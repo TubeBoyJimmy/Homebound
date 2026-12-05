@@ -13,7 +13,8 @@ namespace Homebound.Runtime.Player
     /// </summary>
     public class FirstPersonController : MonoBehaviour
     {
-        public const float StandingEyeHeight = 1.6f;
+        /// <summary>站著時眼睛的高度（公尺）。2026-12-06 依你的手感回饋從 1.6 降到 1.5；VR 用頭盔的實際高度，不看這個值。</summary>
+        public const float StandingEyeHeight = 1.5f;
         public const float SeatedEyeHeight = 1.15f;
 
         const float WalkSpeed = 1.6f;   // 公尺／秒，車廂內慢走

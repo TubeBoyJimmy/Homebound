@@ -7,7 +7,7 @@ namespace Homebound.Runtime.Locations
     /// <summary>
     /// 車廂的燈光與後製：
     /// - 天花板兩條 LED 燈帶下方各一排點光源（實際照明；燈帶本身是發光材質）。
-    /// - 三色環境光：天花板亮、地板暗。
+    /// - 三色環境光：天花板亮、地板暗；夜霧和夜空（沒有天空盒）。
     /// - 一個只在開始時拍一次的反射探針，讓不鏽鋼扶桿和玻璃反射車內（PC 畫質要開「即時反射探針」）。
     /// - 全域後製：輕微 Bloom（讓燈帶微微發光），並把範本預設設定檔裡的色調映射、暗角、動態模糊關掉。
     ///   不做色調映射（Tonemapping = None）：2026-12-06 對照截圖，Neutral 會讓卡通膚色變淡、對比變低。
@@ -15,6 +15,11 @@ namespace Homebound.Runtime.Locations
     /// </summary>
     public static class CarLighting
     {
+        /// <summary>夜空的顏色（攝影機背景、反射探針背景）。</summary>
+        public static readonly Color NightSky = new Color(0.012f, 0.016f, 0.035f);
+        /// <summary>地平線附近的霧：比夜空亮一點、偏暖，看起來像城市的光害。</summary>
+        public static readonly Color HorizonHaze = new Color(0.026f, 0.023f, 0.036f);
+
         const float LightSpacing = 3.2f;
         const float LightRowX = 0.55f;
 
@@ -39,6 +44,14 @@ namespace Homebound.Runtime.Locations
                 }
             }
 
+            // 夜空與夜霧：天空用攝影機的純色背景（見 GameRoot），遠處的街景融進比天空亮一點的霧（城市光害）
+            RenderSettings.skybox = null;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = HorizonHaze;
+            RenderSettings.fogStartDistance = 40f;
+            RenderSettings.fogEndDistance = 650f;
+
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.44f, 0.44f, 0.46f);
             RenderSettings.ambientEquatorColor = new Color(0.36f, 0.36f, 0.37f);
@@ -57,6 +70,8 @@ namespace Homebound.Runtime.Locations
             probe.center = new Vector3(0f, TrainCarSpec.CeilingHeight / 2f - 1.2f, 0f);
             probe.boxProjection = true;
             probe.resolution = 128;
+            probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
+            probe.backgroundColor = NightSky;
             probe.RenderProbe();
 
             var volumeGo = new GameObject("PostProcess");

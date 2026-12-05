@@ -115,6 +115,13 @@ namespace Homebound.Tests.PlayMode
             Assert.IsNotNull(seat);
             Assert.IsTrue(seat.IsOccupied);
             Assert.IsFalse(seat.CanSit(out _), "她坐的位子，玩家不能坐");
+            // 坐下的動作剛開始，大腿還沒抬起來：包包不能浮在她胸前，深色布料也還不用出現
+            yield return null;
+            yield return null;
+            Assert.Less(_heroine.Body.ThighLiftDegrees(), _heroine.Body.ModestyThighAngle, "這時她應該還站著");
+            Assert.IsNotNull(_heroine.Body.LapBag, "第一次坐下時就產生通勤包");
+            Assert.IsFalse(_heroine.Body.LapBag.activeInHierarchy, "坐下的動作剛開始、大腿還沒抬起來時，通勤包先不出現");
+            Assert.IsFalse(_heroine.Body.SkirtShade.activeInHierarchy, "大腿還沒抬起來時，深色布料也不出現（不然會從裙子正面穿出來）");
             yield return WaitSeconds(2.5f);
 
             Assert.IsTrue(InState(CharacterAnimatorIds.SitIdle), "應該在播坐姿 idle");
@@ -147,6 +154,16 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(InState(CharacterAnimatorIds.SitExit), "應該正在播站起來的動畫");
             float kneeGapWhileRising = Vector3.Distance(Bone(HumanBodyBones.LeftLowerLeg).position, Bone(HumanBodyBones.RightLowerLeg).position);
             Assert.Less(kneeGapWhileRising, 0.15f, "站起來的途中膝蓋也要併攏（R16）");
+            Assert.GreaterOrEqual(_heroine.Body.ThighLiftDegrees(), _heroine.Body.ModestyThighAngle, "這時她的大腿應該還抬著");
+            Assert.IsTrue(_heroine.Body.SkirtShade.activeInHierarchy, "站起來的途中、大腿還抬著時，深色布料要維持（R16）");
+            Assert.IsTrue(bag.activeInHierarchy, "站起來的途中、大腿還抬著時，通勤包也還在大腿上");
+            // 快站好時（大腿放下來）：包包和深色布料都收起來，不會浮在她胸前、也不會從裙子正面穿出來
+            float until = Time.realtimeSinceStartup + 3f;
+            while (_heroine.Body.ThighLiftDegrees() >= _heroine.Body.ModestyThighAngle - 15f && Time.realtimeSinceStartup < until) yield return null;
+            yield return null;
+            Assert.IsTrue(InState(CharacterAnimatorIds.SitExit), "應該還在播站起來的動畫");
+            Assert.IsFalse(bag.activeInHierarchy, "快站好時通勤包收起來，不會浮在她胸前");
+            Assert.IsFalse(_heroine.Body.SkirtShade.activeInHierarchy, "快站好時深色布料收起來，不會從裙子正面穿出來");
             yield return WaitSeconds(2f);
             Assert.IsTrue(InState(CharacterAnimatorIds.StandIdle), "站起來後應該回到站姿 idle");
             Assert.Greater(Bone(HumanBodyBones.Hips).position.y, standingHipsY - 0.05f);
@@ -154,6 +171,106 @@ namespace Homebound.Tests.PlayMode
             Assert.IsFalse(bag.activeInHierarchy, "站起來後通勤包收起來（站姿拿包之後再做）");
             Assert.IsFalse(_heroine.Body.SkirtShade.activeInHierarchy, "站起來後深色布料收起來");
             AssertArmsDownOnTheCorrectSides();
+        }
+
+        ModestyProbe AddModestyProbe()
+        {
+            var probe = new GameObject("【自動測試】端莊模式探針").AddComponent<ModestyProbe>();
+            probe.Init(_heroine.Body, Skeleton);
+            return probe;
+        }
+
+        [TearDown]
+        public void RestoreFrameTime()
+        {
+            Time.captureDeltaTime = 0f;
+        }
+
+        /// <summary>
+        /// 坐下、站起的每一個畫出來的幀（在動畫算完、畫面畫出來之前檢查，見 <see cref="ModestyProbe"/>）：
+        /// 大腿抬著時包包和深色布料都在、布料在兩腿之間；放下來時兩樣都收起來。
+        /// 模擬卡頓（每一幀動畫前進 1/12 秒）：幀數很高時大腿每幀只動不到 1 度，「晚一幀才遮」的錯誤看不出來。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Modesty_FollowsTheThighs_EveryRenderedFrameOfSittingDownAndStandingUp()
+        {
+            RequireModel();
+            yield return WaitSeconds(0.5f);
+            ModestyProbe probe = AddModestyProbe();
+            Time.captureDeltaTime = 1f / 12f;
+
+            Assert.IsTrue(DebugOverlay.ToggleHeroineSeated(), "F3 應該讓她坐下");
+            float deadline = Time.time + 4f;
+            while (!InState(CharacterAnimatorIds.SitIdle) && Time.time < deadline) yield return null;
+            Assert.IsTrue(InState(CharacterAnimatorIds.SitIdle), "應該已經坐好");
+            yield return WaitSeconds(0.3f);
+
+            Assert.IsFalse(DebugOverlay.ToggleHeroineSeated(), "再按一次 F3 應該站起來");
+            deadline = Time.time + 4f;
+            while (!InState(CharacterAnimatorIds.StandIdle) && Time.time < deadline) yield return null;
+            Assert.IsTrue(InState(CharacterAnimatorIds.StandIdle), "應該已經站好");
+            yield return WaitSeconds(0.3f);
+
+            Assert.IsEmpty(probe.Violations, string.Join("\n", probe.Violations.Take(10)));
+            Assert.Greater(probe.CoveredFrames, 8, "大腿抬著的幀數");
+            Assert.Greater(probe.UncoveredFrames, 8, "大腿放下來的幀數");
+        }
+
+        /// <summary>一出場就坐著（不播坐下的動畫）時，第一個畫出來的幀就要有遮、膝蓋就要併攏。</summary>
+        [UnityTest]
+        public IEnumerator SeatedFromTheStart_IsCoveredOnTheVeryFirstFrame()
+        {
+            RequireModel();
+            yield return WaitSeconds(0.5f);
+            ModestyProbe probe = AddModestyProbe();
+            Vector3 here = _heroine.transform.position;
+            SeatSpot seat = Object.FindObjectsByType<SeatSpot>()
+                .Where(s => !s.IsOccupied)
+                .OrderBy(s => Vector3.Distance(s.SeatCenter, here))
+                .First();
+
+            _heroine.Body.SitOn(seat, animate: false);
+            probe.CaptureNextFrame();
+            yield return null;
+            Assert.IsTrue(probe.CapturedCovered.HasValue, "探針應該已經檢查過第一個畫出來的幀");
+            Assert.IsTrue(probe.CapturedCovered.Value, "一出場就坐著時，第一個畫面就要有通勤包和深色布料（R16）");
+            Assert.Less(probe.CapturedKneeGap, 0.15f, "一出場就坐著時，第一個畫面膝蓋就要併攏（R16）");
+            yield return WaitSeconds(0.5f);
+            Assert.IsEmpty(probe.Violations, string.Join("\n", probe.Violations.Take(10)));
+            Assert.Greater(probe.CoveredFrames, 5);
+        }
+
+        /// <summary>
+        /// 模型每個部位（臉、頭髮、身體）實際的頂點，都要在 Unity 判斷「在不在畫面裡」用的外框盒裡面；
+        /// 不然近看往下看、外框盒跑出畫面時，那個部位會整塊不畫（2026-12-06 你回報的「臉部穿模」）。
+        /// </summary>
+        void AssertVisibilityBoxesCoverTheModel(string pose)
+        {
+            foreach (SkinnedMeshRenderer skinned in _heroine.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var baked = new Mesh();
+                skinned.BakeMesh(baked, true);
+                // BakeMesh(useScale: true) 已經套用縮放，轉到世界座標時只要位置和旋轉
+                Matrix4x4 toWorld = Matrix4x4.TRS(skinned.transform.position, skinned.transform.rotation, Vector3.one);
+                Vector3[] vertices = baked.vertices;
+                Object.Destroy(baked);
+                Bounds box = skinned.bounds;
+                box.Expand(0.04f);
+                int outside = vertices.Count(v => !box.Contains(toWorld.MultiplyPoint3x4(v)));
+                Assert.AreEqual(0, outside, $"{pose}：{skinned.name} 有 {outside} 個頂點在外框盒（{box.center}，{box.size}）外面");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryPartOfTheModel_StaysInsideItsVisibilityBox_StandingAndSeated()
+        {
+            RequireModel();
+            yield return WaitSeconds(0.5f);
+            AssertVisibilityBoxesCoverTheModel("站著");
+            Assert.IsTrue(DebugOverlay.ToggleHeroineSeated(), "F3 應該讓她坐下");
+            yield return WaitSeconds(2.5f);
+            Assert.IsTrue(InState(CharacterAnimatorIds.SitIdle), "應該已經坐好");
+            AssertVisibilityBoxesCoverTheModel("坐著");
         }
 
         [UnityTest]

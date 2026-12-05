@@ -113,5 +113,51 @@ namespace Homebound.Tests.PlayMode
                 Assert.AreSame(pole, aimed, $"扶桿 {p} 對不到準心：{aimed?.InteractableName}");
             }
         }
+
+        [UnityTest]
+        public IEnumerator WindowScenery_MovesTowardTheRear_AndWrapsAround()
+        {
+            var scenery = Object.FindAnyObjectByType<WindowScenery>();
+            Assert.IsNotNull(scenery, "窗外要有 3D 街景");
+            Assert.Greater(scenery.speed, 0f);
+            Transform segment = scenery.Segments[1];
+            float before = segment.localPosition.z;
+            float start = Time.time;
+            yield return new WaitForSeconds(1f);
+            float moved = before - segment.localPosition.z;
+            float expected = scenery.speed * (Time.time - start);
+            Assert.AreEqual(expected, moved, expected * 0.15f + 0.5f, "街景應該照列車速度往車尾方向移動");
+
+            // 最後面那段離開範圍後，要接到最前面（街景才能一直跑下去）
+            float total = WindowScenery.SegmentLength * WindowScenery.SegmentCount;
+            Transform rear = scenery.Segments.OrderBy(s => s.localPosition.z).First();
+            rear.localPosition = new Vector3(0f, 0f, -total / 2f + 0.01f);
+            yield return null;
+            yield return null;
+            Assert.Greater(rear.localPosition.z, 0f, "最後面那段應該移到最前面");
+        }
+
+        [UnityTest]
+        public IEnumerator WindowScenery_HasNoColliders_AndStaysOutsideTheCar()
+        {
+            yield return null;
+            var scenery = Object.FindAnyObjectByType<WindowScenery>();
+            Assert.AreEqual(0, scenery.GetComponentsInChildren<Collider>().Length, "窗外的街景不能擋住準心或物理");
+            // 車廂內部（地板到天花板）；窗外街景的每一個頂點都要在外面
+            var carInside = new Bounds(new Vector3(0f, TrainCarSpec.CeilingHeight / 2f, 0f),
+                new Vector3(TrainCarSpec.InteriorWidth + 0.1f, TrainCarSpec.CeilingHeight, TrainCarSpec.InteriorLength));
+            int checkedVertices = 0;
+            foreach (MeshFilter filter in scenery.GetComponentsInChildren<MeshFilter>())
+            {
+                Matrix4x4 toWorld = filter.transform.localToWorldMatrix;
+                foreach (Vector3 v in filter.sharedMesh.vertices)
+                {
+                    Vector3 world = toWorld.MultiplyPoint3x4(v);
+                    Assert.IsFalse(carInside.Contains(world), $"{filter.name} 的頂點 {world} 穿進了車廂");
+                    checkedVertices++;
+                }
+            }
+            Assert.Greater(checkedVertices, 1000);
+        }
     }
 }

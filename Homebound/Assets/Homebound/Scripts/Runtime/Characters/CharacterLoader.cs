@@ -97,6 +97,12 @@ namespace Homebound.Runtime.Characters
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
+            // 臉、頭髮、身體每一幀都依「當下的姿勢」重算判斷可見範圍用的外框盒。
+            // UniVRM 讀進來的外框盒固定在站姿的位置：她坐下後頭往下移了約 30 公分，盒子卻留在原處，
+            // 近看往下看、盒子跑出畫面時，Unity 以為整張臉都在畫面外就不畫了（2026-12-06 你回報的「臉部穿模」）。
+            foreach (SkinnedMeshRenderer skinned in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                skinned.updateWhenOffscreen = true;
+
             var presence = go.AddComponent<CharacterPresence>();
             presence.Configure(definition.characterId, definition.keepOutRadius);
             presence.EnsureAimCollider();

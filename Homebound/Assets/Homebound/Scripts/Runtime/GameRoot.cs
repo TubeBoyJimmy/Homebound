@@ -94,6 +94,9 @@ namespace Homebound.Runtime
             go.AddComponent<AudioListener>();
             var camera = go.AddComponent<Camera>();
             camera.nearClipPlane = 0.05f; // 站在擋板、扶桿旁邊時，近的東西不要被切掉
+            camera.farClipPlane = 1500f;  // 窗外遠方的高樓（霧在 650 公尺處完全遮住）
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = CarLighting.NightSky;
             // 後製（Tonemapping、Bloom）由車廂的 Volume 決定，見 CarLighting
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             return camera;

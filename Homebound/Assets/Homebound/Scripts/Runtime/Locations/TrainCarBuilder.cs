@@ -6,7 +6,7 @@ namespace Homebound.Runtime.Locations
 {
     /// <summary>
     /// 通勤電車車廂（DESIGN.md §5 M2.5 車廂外觀 v1），全部在執行時用程式產生。尺寸與配置見 <see cref="TrainCarSpec"/>。
-    /// 內容：長椅（座墊、背靠、底座）、座位端的擋板、扶桿、吊環與橫桿、行李架、側窗與窗外夜景、
+    /// 內容：長椅（座墊、背靠、底座）、座位端的擋板、扶桿、吊環與橫桿、行李架、側窗與窗外的 3D 夜景（<see cref="WindowScenery"/>）、
     /// 每側 4 道雙開門（門窗、門框、門上螢幕）、門邊的開關門鈕、地板（門區顏色與黃色警示帶）、
     /// 天花板（LED 燈帶、冷氣出風口）、車廂兩端的貫通門，以及燈光與後製（<see cref="CarLighting"/>）。
     /// 只有可以互動的東西（座墊、吊環、扶桿、按鈕、員工證）和地板、牆有碰撞體；裝飾品沒有，避免擋住準心。
@@ -34,7 +34,7 @@ namespace Homebound.Runtime.Locations
             BuildSeating(Group(t, "Seating"), m);
             BuildHandholds(Group(t, "Handholds"), m);
             BuildCeiling(Group(t, "Ceiling"), m);
-            BuildOutside(Group(t, "Outside"), m);
+            WindowScenery.Build(t, seed);
             BuildProps(Group(t, "Props"), m);
             CarLighting.Build(t);
             return root;
@@ -330,14 +330,6 @@ namespace Homebound.Runtime.Locations
             Box(g, "AirDuct", new Vector3(0f, h - 0.02f, 0f), new Vector3(0.5f, 0.04f, length - 1.0f), m.Wall);
             for (float z = -length / 2f + 1.3f; z <= length / 2f - 1.3f; z += 1.6f)
                 Box(g, "AirVent", new Vector3(0f, h - 0.041f, z), new Vector3(0.42f, 0.004f, 0.5f), m.Vent);
-        }
-
-        // ---- 窗外 ----
-
-        static void BuildOutside(Transform g, CarMaterials m)
-        {
-            foreach (int s in Sides)
-                Box(g, "NightCity", new Vector3(s * (TrainCarSpec.HalfWidth + 5f), 1.5f, 0f), new Vector3(0.02f, 7f, 80f), m.Backdrop);
         }
 
         // ---- 道具：開關門鈕、員工證 ----

@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-06（M0、M3、M1a、M2、畫質修正已 commit；M2.5 車廂外觀 v1 做完、尚未 commit，寫實度等你確認；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-06（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -18,7 +18,7 @@
 | M1a 桌面互動骨架 | ✅ 已 commit（`11cde5b`，分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
 | M2 角色工作鏈 | ✅ 已 commit（`31cc992`）：角色定義檔與 R1 驗證器、授權檢查、Quaternius 人形動畫（站、坐、坐下、站起）、坐姿併腿（R16）、視線、眨眼、表情、車廂燈光。載入快取移到 M5（DESIGN.md §5 M2） |
 | 畫質修正 | ✅ 已 commit（`8c4f410`、`99ddf7a`）：PC 開 MSAA 4x、OnGUI 文字依 DPI 放大 |
-| M2.5 車廂外觀 v1 | 做完（**未 commit**，寫實度等你確認）：照日本通勤電車尺寸重做車廂（長椅、擋板、扶桿、吊環、行李架、窗戶與夜景、4 門、門上螢幕、天花板）、程式產生的材質、燈光與後製、依配置計算的可走範圍；修正「她坐下後像空氣牆」；她坐著時靠背靠；公共場合的端莊模式（通勤包、兩腿之間的深色布料，R16）；反射探針（DESIGN.md §5 M2.5） |
+| M2.5 車廂外觀 v1 | ✅ v1 已 commit（`ca3b3b6`）：照日本通勤電車尺寸重做車廂（長椅、擋板、扶桿、吊環、行李架、窗戶與夜景、4 門、門上螢幕、天花板）、程式產生的材質、燈光與後製、依配置計算的可走範圍；修正「她坐下後像空氣牆」；她坐著時靠背靠；公共場合的端莊模式（通勤包、兩腿之間的深色布料，R16）；反射探針。依你的試玩回饋再改（已 commit）：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包；端莊模式改看「大腿抬多高」（修正坐下途中有一幀看得到下襬裡面、包包浮在胸前）；臉部穿模修正（你確認穿模時她是坐著的，和重現的情況相同）（DESIGN.md §5 M2.5） |
 | 女主角模型 | 使用者 2026-12-05 選定 `模型/女/主要/2290888234298164700.vrm`（ユズキ，作者 Tovie），複製為 `StreamingAssets/Characters/Heroine.vrm`（被 git 忽略）。定義檔 `Assets/Homebound/Characters/Heroine.asset`（24 歲），由 Boot 場景的 `GameRoot` 直接引用 |
 | 女主角的檢查 | ✅ 完成。授權：模型檔和 VRoid Hub 頁面都允許性相關用途、改造、再配布，不需標示作者；遊戲執行時讀到的 meta 也是「允許、所有人可用」。外觀（R2）：主要模型是套裝、白襯衫、窄裙、包鞋的上班族，身高約 1.57 公尺，成人比例；作者介紹「普通のスーツ姿」，標籤「秘書」。7 個變體由使用者確認沒有學生制服（部分為裸露，Claude 不查閱） |
 | 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
@@ -31,13 +31,15 @@
 |---|---|---|
 | 編譯 | 成功；0 個錯誤、0 個警告 | `script recompile` → `console status` |
 | EditMode 測試 | 128 個全部通過（M3 70 個＋M1a 30 個＋M2 20 個＋M2.5 車廂配置 8 個） | `test run --mode editor` |
-| PlayMode 測試 | 26 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 7 個＋範圍 4 個＋車廂 5 個），約 58 秒，載入真的女主角模型（2026-12-06 M2.5） | `test run --mode playmode --async-tests true` → `test status` |
-| 沒有模型檔時的 PlayMode 測試 | 2026-12-06 M2.5 實測：26 個裡 18 個通過、8 個未執行（Inconclusive：需要模型的 M2 測試 5 個、範圍測試 3 個）、0 個失敗。測完已把模型檔原樣放回 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
+| PlayMode 測試 | 31 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 10 個＋範圍 4 個＋車廂 7 個），約 68 秒，載入真的女主角模型（2026-12-06 M2.5 回饋修改後）。端莊模式的 2 個新測試，故意把判斷改回 `Update` 時都會失敗（確認抓得到） | `test run --mode playmode --async-tests true` → `test status` |
+| 沒有模型檔時的 PlayMode 測試 | 2026-12-06 實測：31 個裡 20 個通過、11 個未執行（Inconclusive：需要模型的 M2 測試 8 個、範圍測試 3 個）、0 個失敗。測完已把模型檔原樣放回（GUID 不變），再跑一次需要模型的測試確認能載入 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
 | 進 Play Mode 前的 R1 攔截 | 實測：放一個沒填年齡的暫時定義檔，`editor.playmode start` 後 Play Mode 維持停止，Console 出現「沒有填年齡（R1）」；暫時檔已刪除 | `editor.playmode start` → `editor status` |
 | 重建角色 Animator | 第二次執行建立器：GUID 不變、6 個狀態、10 條轉換、女主角定義檔仍然引用同一個 Animator，檔案裡沒有殘留的舊物件 | `CharacterAnimatorBuilder.Build()` |
 | 實際進入 Play Mode | 站姿、坐姿（膝蓋併攏）、看回來、開心／驚訝／難過三種表情都截圖確認；臉部亮度正常；除錯面板顯示模型與授權資訊 | `editor.playmode start` → `capture game_view --source camera` |
-| M2.5 車廂截圖 | 整體、座位與吊環、車門區、她站在門邊、她坐著（站著往下看、側面、從對面座位正面與兩個斜前方平視）。截圖在暫存資料夾，可能被系統清掉；檔名都以 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\final_` 開頭：`overview`、`seats`、`door`、`heroine`、`seated_front`、`seated_side`、`opposite_seat`、`opposite_diag`、`opposite_diag2`（.png） | `capture game_view --source camera` |
-| M2.5 效能 | 2203×1046、MSAA 4x、開後製：每幀約 2.7 ms（約 368 FPS） | `Time.smoothDeltaTime` |
+| M2.5 車廂截圖（目前的版本） | 整體、座位與吊環、車門區、她站在門邊；她坐著時從最近的站位往下看（正面、斜 45 度）、從對面座位平視。截圖在暫存資料夾，可能被系統清掉；檔名都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\` 底下：`m25_overview.png`、`m25_seats.png`、`m25_door.png`、`m25_heroine.png`、`m25_closest_front.png`、`m25_closest_45.png`、`m25_opposite.png`。同一個資料夾裡 `final_` 開頭的是回饋修改前的舊截圖 | `capture game_view --source camera` |
+| M2.5 效能 | 2203×1046、MSAA 4x、開後製：每幀約 2.7 ms（約 368 FPS）；加上 3D 街景後約 2.5 ms（約 396 FPS） | `Time.smoothDeltaTime` |
+| M2.5 回饋修改的截圖 | 窗外街景：站在走道看側窗、坐著看對面、車門窗、整體；新的托特包：正面、側面、從對面座位。檔名都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\` 底下：`view4_side.png`、`view4_seated_across.png`、`view4_near_window.png`、`view4_overview.png`、`bag3_front.png`、`bag3_side.png`、`bag3_opposite.png`。臉部穿模修正前後（同一個角度）：`face_cull_before_a.png`、`face_cull_after_a.png`、`face_cull_before_b.png`、`face_cull_after_b.png` | `capture game_view --source camera` |
+| 端莊模式的逐幀檢查 | 坐下、站起的途中從 4 個位置拍，深色布料暫時改成亮綠色，才看得出它在哪裡：`rule\sheet_opp.png`（對面座位）、`rule\sheet_side.png`（走道側面）、`rule\sheet_close.png`（最近的站位往下看）、`rule\sheet_real_vs_green.png`（綠色和實際顏色對照），都在上面那個 `shots\` 資料夾裡。照最後規則拍的 88 張，大腿附近的紅色像素全部是 0 | `script run` 凍結動畫 → `capture game_view` → 程式數像素 |
 | 女主角模型的授權 | VRM 0.x「ユズキ」（Tovie）：性相關用途允許、所有人可用，沒有警告 | 除錯面板、`ModelLicenseReader` |
 | 實際按鍵手感 | 還沒試：需要你親自操作 | — |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
@@ -182,7 +184,8 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| （未 commit） | `homebound/m0-m3` | M2.5 車廂外觀 v1：車廂配置與建造器、材質與燈光、可走範圍、範圍形狀修正、通勤包、測試、文件 |
+| （M2.5 試玩回饋那一筆，在 `ca3b3b6` 之後） | `homebound/m0-m3` | M2.5 試玩回饋：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包、端莊模式改看大腿角度、臉部穿模修正、測試、文件 |
+| `ca3b3b6` | `homebound/m0-m3` | M2.5 車廂外觀 v1：車廂配置與建造器、材質與燈光、可走範圍、範圍形狀修正、通勤包、測試、文件 |
 | `99ddf7a`、`8c4f410` | `homebound/m0-m3` | 畫質：MSAA 4x、OnGUI 依 DPI 放大 |
 | `31cc992` | `homebound/m0-m3` | M2 角色工作鏈：程式、測試、Quaternius 動畫（約 23.8 MB）、Animator、女主角定義檔、Boot 場景引用、文件 |
 | `11cde5b` | `homebound/m0-m3` | M1a 桌面互動骨架與測試；模型檔加入 `.gitignore` |
@@ -192,7 +195,7 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 | `73debd6` | `master` | 舊題材 Phase 3（`master` 目前停在這裡） |
 
 - 要把這些 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
-- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位，需要模型的 5 個 PlayMode 測試會標成「未執行」（Inconclusive，2026-12-06 實測）。
+- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位，需要模型的 11 個 PlayMode 測試會標成「未執行」（Inconclusive，2026-12-06 實測）。
 - Quaternius 的動畫是 CC0，會進版本控制，所以重新取出專案不用再下載。
 
 ## 8. 已知事項
@@ -208,8 +211,9 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 9. Quaternius 的其他片段（例如聊天動作）還沒逐一做 R16 的截圖檢查；用到之前要先檢查（DESIGN.md §6 U12）。
 10. Console 的歷史紀錄裡會看到測試故意觸發的 R1 錯誤和授權警告；測試有攔截並驗證它們，不是實際問題。
 11. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。
-12. 車廂（M2.5）還是程式用方塊、圓柱拼出來的：沒有曲面車壁、廣告、車門開關、行車晃動和聲音、窗外景色不會動（M5 的列車模擬）；沒有乘客（M5）。光照是即時燈，沒有烘焙（M5 改成地點場景時可以烘焙）。
+12. 車廂（M2.5）還是程式用方塊、圓柱拼出來的：沒有曲面車壁、廣告、車門開關、行車晃動和聲音；窗外街景會一直以約 65 km/h 移動，還不會到站停車（M5 的列車模擬）；沒有乘客（M5）。光照是即時燈，沒有烘焙（M5 改成地點場景時可以烘焙）。車窗不反射車內（真實的夜車會像半面鏡子，但會讓窗外看不清楚）。
 13. 關掉 Game 視窗的低解析度後，滑鼠轉視角的速度可能和以前不同；手感測試時如果太快或太慢，調 `DesktopInput` 的 `LookSensitivity`（目前 0.12）。
-14. 她只有坐著時才拿著通勤包（放在大腿上）；站著時拿包的動作之後再做。端莊模式的深色布料是簡化做法：換成裙長不同的模型時，要從對面座位重新截圖檢查。
+14. 她只有坐著時才拿著通勤包（大腿抬到 60 度以上才出現在大腿上）；坐下、站起的途中，包包會直接出現、消失；站著時拿包的動作之後再做。端莊模式的深色布料是簡化做法：坐下、站起的途中（各約 0.2 秒），從側面或正上方看會從裙子邊緣露出一小角，但顏色和裙子幾乎一樣深，截圖上看不出來。換成裙長不同的模型時，要重新逐幀截圖檢查，可以調 `CharacterBody.ModestyThighAngle`（DESIGN.md §5 M2.5）。
 15. 車廂材質在執行時用程式建立，打包前要處理 shader 變體（DESIGN.md §6 U14）。
 16. 她旁邊的座位不能坐（個人空間 0.6 m）：2026-12-06 你決定先維持（DESIGN.md §6 U16）。
+17. 如果你站在她正前方，按 F3 讓她站起來，她會站到離你很近的位置（她站起來時不會檢查你在哪裡）。你往後退就能離開，不會卡住；正式的「她起身、要你讓路」之後跟走路動作一起做（M4、M5）。

@@ -6,7 +6,7 @@ namespace Homebound.Runtime.Locations
     /// <summary>
     /// 車廂用的材質。每種材質整個車廂共用一份（上千個零件也只有二十幾個材質）。
     /// 配色是乾淨的動漫風通勤電車，不模仿任何真實業者。貼圖全部用程式產生：
-    /// 座椅布紋、地板顆粒、窗外夜景、門上螢幕，不需要下載素材，也沒有授權問題。
+    /// 座椅布紋、地板顆粒、門上螢幕，不需要下載素材，也沒有授權問題（窗外夜景見 WindowScenery）。
     /// 材質從管線的預設材質（URP Lit）複製。
     /// 注意：材質在執行時才建立，打包時透明和發光的 shader 變體可能被剔除；
     /// M7 打包前要改成材質資產或加上 shader variant collection（DESIGN.md §6 U14）。
@@ -35,7 +35,6 @@ namespace Homebound.Runtime.Locations
         public Material Led;
         public Material Screen;
         public Material ScreenHousing;
-        public Material Backdrop;
         public Material Dark;
         public Material Vent;
         public Material ButtonOpen;
@@ -51,7 +50,6 @@ namespace Homebound.Runtime.Locations
             var random = new System.Random(seed);
             Texture2D weave = WeaveTexture(random);
             Texture2D speckle = SpeckleTexture(random);
-            Texture2D city = NightCityTexture(random);
             Texture2D screen = ScreenTexture();
 
             var m = new CarMaterials
@@ -73,12 +71,12 @@ namespace Homebound.Runtime.Locations
                 PriorityStrapRing = Lit(new Color(0.98f, 0.80f, 0.12f), 0.6f),
                 Partition = Lit(new Color(0.88f, 0.88f, 0.86f), 0.45f),
                 PartitionGlass = Transparent(new Color(0.86f, 0.90f, 0.94f, 0.38f), 0.85f),
-                Glass = Transparent(new Color(0.70f, 0.82f, 0.90f, 0.16f), 0.95f),
+                // 玻璃的底色要很暗：淺色的玻璃會被車內燈光照亮，在窗外蓋上一層灰霧（2026-12-06 截圖）
+                Glass = WindowGlass(Transparent(new Color(0.04f, 0.05f, 0.06f, 0.15f), 0.95f)),
                 Rack = Lit(new Color(0.32f, 0.33f, 0.35f), 0.5f, 0.6f),
                 Led = Emissive(new Color(1f, 0.98f, 0.94f), 2.6f, null),
                 Screen = Emissive(Color.white, 1.1f, screen),
                 ScreenHousing = Lit(new Color(0.12f, 0.12f, 0.13f), 0.5f),
-                Backdrop = Emissive(Color.white, 1.0f, city, new Vector2(10f, 1f)),
                 Vent = Lit(new Color(0.62f, 0.63f, 0.64f), 0.3f),
                 Dark = Lit(new Color(0.02f, 0.02f, 0.03f), 0.1f),
                 ButtonOpen = Lit(new Color(0.30f, 0.72f, 0.40f), 0.5f),
@@ -119,19 +117,36 @@ namespace Homebound.Runtime.Locations
             return m;
         }
 
+        /// <summary>
+        /// 透明（玻璃）：底色依透明度淡掉，但反射保留（URP 的「Preserve Specular Lighting」：來源混合用 One，
+        /// 加上 _ALPHAPREMULTIPLY_ON）。晚上的車窗會像半面鏡子一樣映出車內。
+        /// </summary>
         static Material Transparent(Color color, float smoothness)
         {
             Material m = Lit(color, smoothness);
             m.SetFloat("_Surface", 1f);
             m.SetFloat("_Blend", 0f);
+            m.SetFloat("_BlendModePreserveSpecular", 1f);
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
             m.SetOverrideTag("RenderType", "Transparent");
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_SrcBlend", (float)BlendMode.One);
             m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
             m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
             m.SetFloat("_ZWrite", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.renderQueue = (int)RenderQueue.Transparent;
+            return m;
+        }
+
+        /// <summary>
+        /// 車窗：不反射環境（反射探針），只保留燈光的亮點反光。
+        /// 晚上真實的車窗會像半面鏡子映出車內，但那會讓窗外的夜景看不清楚（2026-12-06 截圖：窗戶一片灰），所以關掉。
+        /// </summary>
+        static Material WindowGlass(Material m)
+        {
+            m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             return m;
         }
 
@@ -183,66 +198,6 @@ namespace Homebound.Runtime.Locations
                 else if (r < 0.035) v = 1f;
                 pixels[i] = new Color(v, v, v, 1f);
             }
-            tex.SetPixels(pixels);
-            tex.Apply(true);
-            return tex;
-        }
-
-        /// <summary>窗外夜景：深藍漸層的天空、大樓剪影和亮著的窗戶、街燈。當發光貼圖用。</summary>
-        static Texture2D NightCityTexture(System.Random random)
-        {
-            const int width = 1024;
-            const int height = 256;
-            Texture2D tex = NewTexture("NightCity", width, height);
-            var pixels = new Color[width * height];
-            for (int y = 0; y < height; y++)
-            {
-                float t = (float)y / (height - 1);
-                Color sky = Color.Lerp(new Color(0.09f, 0.07f, 0.13f), new Color(0.015f, 0.02f, 0.05f), t);
-                for (int x = 0; x < width; x++) pixels[y * width + x] = sky;
-            }
-
-            // 兩層大樓：遠的比較暗、比較矮
-            for (int layer = 0; layer < 2; layer++)
-            {
-                int x = 0;
-                while (x < width)
-                {
-                    int w = random.Next(18, 70);
-                    int h = layer == 0 ? random.Next(40, 130) : random.Next(70, 210);
-                    Color body = layer == 0 ? new Color(0.035f, 0.04f, 0.06f) : new Color(0.02f, 0.022f, 0.032f);
-                    float lit = layer == 0 ? 0.25f : 0.38f;
-                    for (int px = x; px < Mathf.Min(x + w, width); px++)
-                        for (int py = 0; py < h; py++)
-                            pixels[py * width + px] = body;
-                    for (int wy = 6; wy < h - 6; wy += 8)
-                    {
-                        for (int wx = x + 3; wx < Mathf.Min(x + w - 3, width - 3); wx += 7)
-                        {
-                            if (random.NextDouble() > lit) continue;
-                            bool warm = random.NextDouble() < 0.7;
-                            float b = 0.5f + (float)random.NextDouble() * 0.5f;
-                            Color c = (warm ? new Color(1f, 0.82f, 0.52f) : new Color(0.72f, 0.84f, 1f)) * b * (layer == 0 ? 0.7f : 1f);
-                            for (int dy = 0; dy < 4; dy++)
-                                for (int dx = 0; dx < 3; dx++)
-                                    pixels[(wy + dy) * width + wx + dx] = c;
-                        }
-                    }
-                    x += w + random.Next(0, 6);
-                }
-            }
-
-            // 街燈：靠下方的小亮點
-            for (int i = 0; i < 60; i++)
-            {
-                int sx = random.Next(2, width - 2);
-                int sy = random.Next(4, 26);
-                var c = new Color(1f, 0.7f, 0.35f);
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dx = -1; dx <= 1; dx++)
-                        pixels[(sy + dy) * width + sx + dx] = c * (dx == 0 && dy == 0 ? 1f : 0.45f);
-            }
-
             tex.SetPixels(pixels);
             tex.Apply(true);
             return tex;
