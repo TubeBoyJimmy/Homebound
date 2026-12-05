@@ -15,7 +15,9 @@ namespace Homebound.Tests.PlayMode
     public class BootSmokeTests
     {
         const string BootScene = "Boot";
-        const int MaxFramesToWait = 300;
+
+        /// <summary>等角色出現的上限（真實秒數）。VRM 模型載入可能要好幾秒，所以不用幀數計算。</summary>
+        const float MaxSecondsToWait = 30f;
 
         [UnityTest]
         public IEnumerator Boot_BuildsTrainCarPlayerAndCharacter()
@@ -23,7 +25,8 @@ namespace Homebound.Tests.PlayMode
             yield return SceneManager.LoadSceneAsync(BootScene, LoadSceneMode.Single);
 
             CharacterPresence character = null;
-            for (int frame = 0; frame < MaxFramesToWait && character == null; frame++)
+            float deadline = Time.realtimeSinceStartup + MaxSecondsToWait;
+            while (character == null && Time.realtimeSinceStartup < deadline)
             {
                 yield return null;
                 character = Object.FindAnyObjectByType<CharacterPresence>();

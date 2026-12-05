@@ -38,7 +38,10 @@ namespace Homebound.Tests.PlayMode
         public IEnumerator LoadBoot()
         {
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
-            for (int i = 0; i < 300 && Object.FindAnyObjectByType<CharacterPresence>() == null; i++) yield return null;
+            // 等角色出現：以真實秒數計算，因為 VRM 模型載入可能要好幾秒
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (Object.FindAnyObjectByType<CharacterPresence>() == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
 
             _root = Object.FindAnyObjectByType<GameRoot>();
             Assert.IsNotNull(_root, "Boot 場景裡沒有 GameRoot");

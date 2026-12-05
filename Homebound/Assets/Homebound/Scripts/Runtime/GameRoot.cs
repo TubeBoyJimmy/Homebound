@@ -11,23 +11,34 @@ namespace Homebound.Runtime
 {
     /// <summary>
     /// 組合根（DESIGN.md §4.4）：Boot 場景裡唯一的物件，開機時組裝整個遊戲。
-    /// M1a：建立 GameState（M3 的規則服務）與意圖路由器，組出車廂、桌面玩家、角色佔位和除錯面板。
+    /// M1a：建立 GameState（M3 的規則服務）與意圖路由器，組出車廂、桌面玩家和除錯面板。
+    /// M2：依角色定義檔生成女主角（模型、動畫、視線、表情）。
     /// </summary>
     public class GameRoot : MonoBehaviour
     {
-        /// <summary>女主角的暫定位置：玩家起點前方 2 公尺、偏右。</summary>
-        static readonly Vector3 HeroineSpot = new Vector3(0.6f, 0f, 2f);
+        /// <summary>女主角的暫定位置：玩家起點前方 2 公尺、走道偏右（再往右會踩進長椅）。</summary>
+        static readonly Vector3 HeroineSpot = new Vector3(0.35f, 0f, 2f);
 
         /// <summary>遊戲開始的時刻：第 0 天 18:40（準時下班的第一班車）。時鐘在 M5 才開始走。</summary>
         const int StartMinute = 18 * 60 + 40;
 
         [SerializeField] int seed = 20261205;
 
+        /// <summary>
+        /// 女主角定義檔（Assets/Homebound/Characters/Heroine.asset），在 Boot 場景裡指定。
+        /// 一定要由場景直接引用：只用 Resources.Load 拿到、沒有物件引用的話，
+        /// Unity 載入場景後清理資源時會把它銷毀（2026-12-06 在 PlayMode 測試遇過）。
+        /// </summary>
+        [SerializeField] CharacterDefinition heroineDefinition;
+
+        public CharacterDefinition HeroineDefinition => heroineDefinition;
+
         public GameState State { get; private set; }
         public InteractionRouter Router { get; private set; }
         public FirstPersonController PlayerController { get; private set; }
         public DesktopInput Desktop { get; private set; }
         public DebugOverlay Overlay { get; private set; }
+        public CharacterLoader Characters { get; private set; }
 
         void Awake()
         {
@@ -50,9 +61,11 @@ namespace Homebound.Runtime
 
             var characters = new GameObject("Characters");
             characters.transform.SetParent(car.transform, false);
-            var loader = characters.AddComponent<CharacterLoader>();
-            loader.parent = characters.transform;
-            loader.positions = new[] { HeroineSpot };
+            Characters = characters.AddComponent<CharacterLoader>();
+            Characters.viewer = cam.transform;
+            Characters.seed = seed;
+            // 面向車廂中央的玩家起點（VRM 預設面向 +Z）
+            _ = Characters.SpawnAsync(heroineDefinition, HeroineSpot, 180f);
 
             PlayerController = playerGo.AddComponent<FirstPersonController>();
             PlayerController.Init(cam, Desktop, Router);

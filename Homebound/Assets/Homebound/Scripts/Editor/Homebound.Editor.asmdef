@@ -1,0 +1,19 @@
+{
+    "name": "Homebound.Editor",
+    "rootNamespace": "Homebound.Editor",
+    "references": [
+        "Homebound.Core",
+        "Homebound.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

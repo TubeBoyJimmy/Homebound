@@ -1,0 +1,299 @@
+using System.Collections;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Homebound.Core;
+using Homebound.Runtime;
+using Homebound.Runtime.Characters;
+using Homebound.Runtime.DebugTools;
+using Homebound.Runtime.Interactables;
+using Homebound.Runtime.Player;
+using UniHumanoid;
+using UniVRM10;
+
+namespace Homebound.Tests.PlayMode
+{
+    /// <summary>
+    /// M2 驗收（DESIGN.md §5）：在真的 Boot 場景裡檢查女主角站著、坐著都不是 T-pose，
+    /// 被看時會在合適的時機看回來，表情可以切換，會眨眼；年齡不合格的定義檔不會生成角色（R1）。
+    /// 骨頭位置一律讀模型本身的骨架（UniHumanoid.Humanoid），不讀 Animator 的控制骨架，
+    /// 這樣「控制骨架有動、模型沒跟著動」的問題也測得出來。
+    /// 模型檔不進版本控制：沒有 Heroine.vrm 時，需要模型的測試會標成「未執行」（Inconclusive）。
+    /// </summary>
+    public class M2CharacterPlayTests
+    {
+        sealed class ScriptedMotion : IPlayerMotionInput
+        {
+            public Vector2 Move { get; set; }
+            public Vector2 Look => Vector2.zero;
+        }
+
+        GameRoot _root;
+        CharacterActor _heroine;
+
+        FirstPersonController Player => _root.PlayerController;
+        Humanoid Skeleton => _heroine.GetComponent<Humanoid>();
+        Transform Bone(HumanBodyBones bone) => Skeleton.GetBoneTransform(bone);
+
+        [UnitySetUp]
+        public IEnumerator LoadBoot()
+        {
+            yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (CharacterActor.Find(CharacterIds.Heroine) == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            _root = Object.FindAnyObjectByType<GameRoot>();
+            _heroine = CharacterActor.Find(CharacterIds.Heroine);
+            Assert.IsNotNull(_root, "Boot 場景裡沒有 GameRoot");
+            Assert.IsNotNull(_heroine, "女主角沒有出現（模型或佔位都沒有）");
+            Player.SetMotionInput(new ScriptedMotion());
+        }
+
+        void RequireModel()
+        {
+            Assume.That(!_heroine.IsPlaceholder, "需要 StreamingAssets/Characters/Heroine.vrm（模型檔不進版本控制）");
+        }
+
+        static IEnumerator WaitSeconds(float seconds)
+        {
+            float end = Time.time + seconds;
+            while (Time.time < end) yield return null;
+        }
+
+        bool InState(string state)
+        {
+            return _heroine.Body.Animator.GetCurrentAnimatorStateInfo(0).IsName(state);
+        }
+
+        /// <summary>T-pose 時手和肩膀一樣高、往兩側伸直；動畫正常時手垂在肩膀下方。</summary>
+        void AssertArmsDownOnTheCorrectSides()
+        {
+            Transform root = _heroine.transform;
+            Vector3 hips = Bone(HumanBodyBones.Hips).position;
+            foreach ((HumanBodyBones upper, HumanBodyBones hand, float side) in new[]
+                     {
+                         (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftHand, -1f),
+                         (HumanBodyBones.RightUpperArm, HumanBodyBones.RightHand, 1f),
+                     })
+            {
+                Assert.Less(Bone(hand).position.y, Bone(upper).position.y - 0.25f, $"{hand} 應該垂在肩膀下方（T-pose 時一樣高）");
+                // 控制骨架在旋轉之後才建立時，整個動畫會變成鏡像：左手跑到右邊（2026-12-06 遇過）
+                float sideOffset = Vector3.Dot(Bone(upper).position - hips, root.right);
+                Assert.Greater(sideOffset * side, 0.03f, $"{upper} 應該在身體的{(side < 0 ? "左" : "右")}側");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Standing_IsNotTPose_AndOverlayShowsTheModel()
+        {
+            RequireModel();
+            yield return WaitSeconds(1f);
+            Assert.IsTrue(InState(CharacterAnimatorIds.StandIdle), "應該在播站姿 idle");
+            AssertArmsDownOnTheCorrectSides();
+            Assert.Greater(Bone(HumanBodyBones.Hips).position.y, 0.75f, "站著時髖關節不應該太低");
+
+            string overlay = _root.Overlay.BuildText();
+            StringAssert.Contains("女主角模型：VRM", overlay);
+            StringAssert.Contains("授權：性相關用途 允許", overlay);
+            StringAssert.Contains("女主角動作：站著", overlay);
+        }
+
+        [UnityTest]
+        public IEnumerator SitsOnTheSeat_KneesTogether_ThenStandsUp()
+        {
+            RequireModel();
+            yield return WaitSeconds(0.5f);
+            float standingHipsY = Bone(HumanBodyBones.Hips).position.y;
+
+            Assert.IsTrue(DebugOverlay.ToggleHeroineSeated(), "F3 應該讓她坐下");
+            SeatSpot seat = _heroine.Body.Seat;
+            Assert.IsNotNull(seat);
+            Assert.IsTrue(seat.IsOccupied);
+            Assert.IsFalse(seat.CanSit(out _), "她坐的位子，玩家不能坐");
+            yield return WaitSeconds(2.5f);
+
+            Assert.IsTrue(InState(CharacterAnimatorIds.SitIdle), "應該在播坐姿 idle");
+            Vector3 hips = Bone(HumanBodyBones.Hips).position;
+            Assert.That(hips.y, Is.InRange(seat.SurfaceHeight + 0.03f, seat.SurfaceHeight + 0.16f), "髖關節應該在座面上方幾公分");
+            Vector3 fromCenter = hips - seat.SeatCenter;
+            fromCenter.y = 0f;
+            Assert.Less(fromCenter.magnitude, 0.15f, "髖關節應該落在座墊中央附近");
+            Assert.Less(hips.y, standingHipsY - 0.2f, "坐下後髖關節應該明顯變低");
+            AssertArmsDownOnTheCorrectSides();
+            float kneeGap = Vector3.Distance(Bone(HumanBodyBones.LeftLowerLeg).position, Bone(HumanBodyBones.RightLowerLeg).position);
+            float footGap = Vector3.Distance(Bone(HumanBodyBones.LeftFoot).position, Bone(HumanBodyBones.RightFoot).position);
+            Assert.Less(kneeGap, 0.15f, "坐著時膝蓋要併攏（R16）");
+            Assert.Less(footGap, 0.16f, "坐著時腳要併攏（R16）");
+            StringAssert.Contains("女主角動作：坐著", _root.Overlay.BuildText());
+
+            Assert.IsFalse(DebugOverlay.ToggleHeroineSeated(), "再按一次 F3 應該站起來");
+            // 站起來的動畫播到一半時，人還在座位上，膝蓋也要維持併攏
+            yield return WaitSeconds(0.5f);
+            Assert.IsTrue(InState(CharacterAnimatorIds.SitExit), "應該正在播站起來的動畫");
+            float kneeGapWhileRising = Vector3.Distance(Bone(HumanBodyBones.LeftLowerLeg).position, Bone(HumanBodyBones.RightLowerLeg).position);
+            Assert.Less(kneeGapWhileRising, 0.15f, "站起來的途中膝蓋也要併攏（R16）");
+            yield return WaitSeconds(2f);
+            Assert.IsTrue(InState(CharacterAnimatorIds.StandIdle), "站起來後應該回到站姿 idle");
+            Assert.Greater(Bone(HumanBodyBones.Hips).position.y, standingHipsY - 0.05f);
+            Assert.IsFalse(seat.IsOccupied, "站起來後座位要空出來");
+            AssertArmsDownOnTheCorrectSides();
+        }
+
+        [UnityTest]
+        public IEnumerator WhenWatched_SheLooksBackAfterAMoment_ThenLooksAway_WithoutChangingAnyValue()
+        {
+            RequireModel();
+            CharacterGaze gaze = _heroine.Gaze;
+            Transform root = _heroine.transform;
+            RelationshipState before = _root.State.Relationships.Get(CharacterIds.Heroine);
+
+            // 玩家站在她右前方 45 度、1.5 公尺，先背對她、看別的地方
+            Vector3 spot = root.position + (root.forward + root.right).normalized * 1.5f;
+            Player.transform.position = new Vector3(spot.x, 0f, spot.z);
+            Player.FaceTowards(Player.transform.position + Vector3.up * 1.6f + root.forward * 5f);
+            gaze.ResetToIdle();
+            yield return WaitSeconds(0.5f);
+            Assert.AreEqual(CharacterGaze.Phase.Idle, gaze.State, "沒在看她時，她不會看過來");
+
+            // 用「看前方時的頭」當基準，算出臉的方向（不假設骨頭的軸向）
+            Transform head = Bone(HumanBodyBones.Head);
+            Quaternion headAhead = head.rotation;
+            Vector3 faceAhead = root.forward;
+            Camera cam = Player.Camera;
+            float FaceAngleToPlayer()
+            {
+                Vector3 face = head.rotation * Quaternion.Inverse(headAhead) * faceAhead;
+                return Vector3.Angle(face, cam.transform.position - head.position);
+            }
+            float angleAhead = FaceAngleToPlayer();
+
+            // 開始盯著她的臉
+            Player.FaceTowards(gaze.HeadPosition);
+            float watchStart = Time.time;
+            yield return WaitSeconds(0.3f);
+            Assert.IsTrue(gaze.IsWatched, "準心對著她的頭，應該算在看她");
+            Assert.AreEqual(CharacterGaze.Phase.Idle, gaze.State, "不會一被看就立刻轉頭");
+            while (gaze.State == CharacterGaze.Phase.Idle && Time.time - watchStart < 2f) yield return null;
+            float noticedAfter = Time.time - watchStart;
+            Assert.AreEqual(CharacterGaze.Phase.LookingBack, gaze.State, "被看一陣子後應該看回來");
+            Assert.That(noticedAfter, Is.InRange(CharacterGaze.NoticeSeconds - 0.05f, CharacterGaze.NoticeSeconds + 0.4f));
+
+            yield return WaitSeconds(CharacterGaze.BlendSeconds + 0.2f);
+            float angleLooking = FaceAngleToPlayer();
+            Assert.Less(angleLooking, 25f, "看回來時臉應該朝向玩家");
+            Assert.Less(angleLooking, angleAhead - 15f, "頭應該有轉向玩家");
+
+            float lookStart = Time.time;
+            while (gaze.State == CharacterGaze.Phase.LookingBack && Time.time - lookStart < CharacterGaze.MaxLookSeconds + 1f)
+                yield return null;
+            float lookedFor = Time.time - lookStart + CharacterGaze.BlendSeconds + 0.2f;
+            Assert.AreEqual(CharacterGaze.Phase.Cooldown, gaze.State, "看一陣子後應該移開視線");
+            Assert.That(lookedFor, Is.InRange(CharacterGaze.MinLookSeconds - 0.2f, CharacterGaze.MaxLookSeconds + 0.6f));
+
+            yield return WaitSeconds(CharacterGaze.BlendSeconds + 0.2f);
+            Assert.AreEqual(0f, gaze.Weight, 1e-4f);
+            Assert.Greater(FaceAngleToPlayer(), angleAhead - 10f, "移開後頭應該轉回前方");
+            Assert.IsTrue(gaze.IsWatched, "玩家還在看她");
+            Assert.AreEqual(CharacterGaze.Phase.Cooldown, gaze.State, "剛移開的這段時間，就算玩家還在看也不會再看回來");
+
+            RelationshipState after = _root.State.Relationships.Get(CharacterIds.Heroine);
+            Assert.AreEqual(before.stage, after.stage);
+            Assert.AreEqual(before.familiarity, after.familiarity, "視線不改數值（DESIGN.md §2.5）");
+            Assert.AreEqual(before.affection, after.affection, "視線不改數值（DESIGN.md §2.5）");
+            Assert.AreEqual(before.trust, after.trust, "視線不改數值（DESIGN.md §2.5）");
+        }
+
+        [UnityTest]
+        public IEnumerator Expressions_SwitchSmoothly_AndF2CyclesThem()
+        {
+            RequireModel();
+            CharacterFace face = _heroine.Face;
+            Vrm10RuntimeExpression expression = _heroine.Vrm.Runtime.Expression;
+            FaceExpression[] three = { FaceExpression.Happy, FaceExpression.Surprised, FaceExpression.Sad };
+            foreach (FaceExpression e in three)
+            {
+                Assert.IsTrue(face.Supports(e), $"模型應該有「{e}」表情");
+                Assert.IsTrue(face.SetExpression(e));
+                yield return WaitSeconds(CharacterFace.BlendSeconds + 0.15f);
+                foreach (FaceExpression other in three)
+                {
+                    float expected = other == e ? 1f : 0f;
+                    Assert.AreEqual(expected, expression.GetWeight(CharacterFace.KeyOf(other)), 0.01f, $"切到 {e} 後 {other} 的權重");
+                }
+            }
+
+            Assert.IsTrue(face.SetExpression(FaceExpression.Neutral));
+            yield return WaitSeconds(CharacterFace.BlendSeconds + 0.15f);
+            foreach (FaceExpression e in three)
+                Assert.AreEqual(0f, expression.GetWeight(CharacterFace.KeyOf(e)), 0.01f);
+
+            Assert.AreEqual(FaceExpression.Happy, DebugOverlay.CycleHeroineExpression(), "F2 從平常換到開心");
+            StringAssert.Contains("表情 開心", _root.Overlay.BuildText());
+        }
+
+        [UnityTest]
+        public IEnumerator Blinks_EveryFewSeconds()
+        {
+            RequireModel();
+            CharacterBlink blink = _heroine.Blink;
+            int start = blink.BlinkCount;
+            float deadline = Time.time + CharacterBlink.MaxIntervalSeconds + 1f;
+            while (blink.BlinkCount == start && Time.time < deadline) yield return null;
+            Assert.Greater(blink.BlinkCount, start, $"{CharacterBlink.MaxIntervalSeconds} 秒內應該至少眨一次眼");
+
+            float peak = 0f;
+            float end = Time.time + 0.3f;
+            while (Time.time < end)
+            {
+                peak = Mathf.Max(peak, _heroine.Vrm.Runtime.Expression.GetWeight(ExpressionKey.Blink));
+                yield return null;
+            }
+            Assert.Greater(peak, 0.3f, "眨眼時 VRM 的 Blink 權重應該上升");
+        }
+
+        [UnityTest]
+        public IEnumerator R1_DefinitionWithoutAgeOrUnder20_IsNotSpawned()
+        {
+            foreach (int age in new[] { 0, 19 })
+            {
+                CharacterDefinition definition = Object.Instantiate(_heroine.Definition);
+                definition.name = "年齡不合格的測試角色";
+                definition.characterId = "r1-test";
+                definition.age = age;
+
+                LogAssert.Expect(LogType.Error, new Regex("R1"));
+                Task<CharacterActor> spawn = _root.Characters.SpawnAsync(definition, new Vector3(-0.5f, 0f, -4f), 0f);
+                while (!spawn.IsCompleted) yield return null;
+
+                Assert.IsNull(spawn.Result, $"年齡 {age} 的定義檔不應該生成角色");
+                Assert.IsNull(CharacterActor.Find("r1-test"));
+                Assert.IsFalse(Object.FindObjectsByType<CharacterPresence>().Any(p => p.CharacterId == "r1-test"));
+                Object.Destroy(definition);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MissingModelFile_SpawnsACapsulePlaceholder()
+        {
+            CharacterDefinition definition = Object.Instantiate(_heroine.Definition);
+            definition.name = "佔位測試角色";
+            definition.characterId = "placeholder-test";
+            definition.vrmFile = "Characters/__does_not_exist__.vrm";
+
+            Task<CharacterActor> spawn = _root.Characters.SpawnAsync(definition, new Vector3(-0.5f, 0f, -4f), 0f);
+            while (!spawn.IsCompleted) yield return null;
+
+            CharacterActor actor = spawn.Result;
+            Assert.IsNotNull(actor);
+            Assert.IsTrue(actor.IsPlaceholder);
+            Assert.AreEqual("placeholder-test", actor.GetComponent<CharacterPresence>().CharacterId);
+            Object.Destroy(actor.gameObject);
+            Object.Destroy(definition);
+        }
+    }
+}

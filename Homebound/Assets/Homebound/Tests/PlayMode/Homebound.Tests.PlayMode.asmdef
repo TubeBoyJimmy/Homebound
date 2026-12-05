@@ -5,6 +5,8 @@
         "Homebound.Runtime",
         "Homebound.Core",
         "Homebound.Interaction",
+        "VRM10",
+        "UniHumanoid",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

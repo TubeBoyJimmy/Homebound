@@ -16,8 +16,19 @@ namespace Homebound.Runtime.Locations
         public const float CarHeight = 2.1f;
 
         const float BenchX = 0.85f;
-        const float BenchTopY = 0.49f;
+        /// <summary>
+        /// 長椅頂面高度。座墊（4 公分厚）放在上面，座面在 0.47 公尺，接近真實通勤電車（約 0.43–0.46 公尺）。
+        /// M2 從 0.49 調低：原本座面 0.53 公尺，女主角（1.57 公尺）坐下時會陷進座墊。
+        /// </summary>
+        const float BenchTopY = 0.43f;
+        const float BenchThickness = 0.08f;
         static readonly float[] SeatZ = { -6f, -4f, -2f, 0f, 2f, 4f, 6f };
+
+        /// <summary>天花板燈的間距（公尺）。M2 從 8 公尺改成 4 公尺，臉才不會只有頭頂受光。</summary>
+        const float CeilingLightSpacing = 4f;
+
+        /// <summary>車廂內的環境光（均勻的底光），讓卡通材質（MToon）的暗面不會太黑。</summary>
+        static readonly Color InteriorAmbient = new Color(0.36f, 0.36f, 0.38f);
 
         public static GameObject Build(Vector3 origin)
         {
@@ -34,21 +45,24 @@ namespace Homebound.Runtime.Locations
             MakeBox(t, "WallEndB", new Vector3(0, CarHeight / 2, CarLength / 2), new Vector3(CarWidth, CarHeight + 0.2f, 0.1f));
 
             // 兩側長椅（座面）
-            MakeBox(t, "BenchLeft", new Vector3(-BenchX, 0.45f, 0), new Vector3(0.5f, 0.08f, CarLength - 2f));
-            MakeBox(t, "BenchRight", new Vector3(BenchX, 0.45f, 0), new Vector3(0.5f, 0.08f, CarLength - 2f));
+            float benchCenterY = BenchTopY - BenchThickness / 2f;
+            MakeBox(t, "BenchLeft", new Vector3(-BenchX, benchCenterY, 0), new Vector3(0.5f, BenchThickness, CarLength - 2f));
+            MakeBox(t, "BenchRight", new Vector3(BenchX, benchCenterY, 0), new Vector3(0.5f, BenchThickness, CarLength - 2f));
 
-            // 天花板點光源
-            for (float z = -8f; z <= 8f; z += 8f)
+            // 天花板點光源與環境光
+            for (float z = -8f; z <= 8f; z += CeilingLightSpacing)
             {
                 var lightGo = new GameObject("CeilingLight");
                 lightGo.transform.SetParent(t, false);
                 lightGo.transform.localPosition = new Vector3(0f, CarHeight - 0.15f, z);
                 var light = lightGo.AddComponent<Light>();
                 light.type = LightType.Point;
-                light.range = 9f;
-                light.intensity = 2.2f;
+                light.range = 6f;
+                light.intensity = 1.6f;
                 light.color = new Color(1f, 0.95f, 0.85f);
             }
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = InteriorAmbient;
 
             // 天花板橫桿與吊環：吊環從橫桿往下垂 0.6 公尺（1.4–2.0 公尺高）
             MakeCylinder(t, "RailLeft", new Vector3(-0.5f, CarHeight - 0.1f, 0), new Vector3(0.04f, CarLength / 2f, 0.04f), true);

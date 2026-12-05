@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-05（M0、M3、M1a 已 commit；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-06（M0、M3、M1a 已 commit；M2 完成、尚未 commit；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -12,25 +12,38 @@
 | 題材 | DESIGN.md v1.0 草稿，尚未審閱。使用者 2026-12-05 授權先開始實作 |
 | 內容規則 | DESIGN.md §1（R1–R18），2026-12-05 全部確認 |
 | 專案位置 | 已改名：`e:\Dev\TestGame2\Homebound`（舊的 `ChikanTrain` 資料夾已不存在） |
-| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a → M2 → M4 → M5 → M1b（VR）→ M6 → M7 |
+| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M4 → M5 → M1b（VR）→ M6 → M7 |
 | M0 整理與改名 | ✅ 已 commit（`214d655`，分支 `homebound/m0-m3`） |
 | M3 規則核心 | ✅ 已 commit（`2535e04`，分支 `homebound/m0-m3`） |
-| M1a 桌面互動骨架 | ✅ 已 commit（分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
-| M2 角色工作鏈 | 等你確認女主角模型，以及 idle 動畫（見 [docs/VRM_GUIDE.md](docs/VRM_GUIDE.md)） |
-| 女主角候選模型 | `模型/女/主要/2290888234298164700.vrm`（ユズキ，作者 Tovie）。已查：8 個檔案的授權都允許性相關用途、改造、再配布；主要模型的頭像看起來是成年上班族。未查：全身體型、7 個變體的外觀、VRoid Hub 頁面上的額外條款與第三方素材、作者對角色的描述 |
+| M1a 桌面互動骨架 | ✅ 已 commit（`11cde5b`，分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
+| M2 角色工作鏈 | ✅ 完成（**未 commit**）：角色定義檔與 R1 驗證器、授權檢查、Quaternius 人形動畫（站、坐、坐下、站起）、坐姿併腿（R16）、視線、眨眼、表情、車廂燈光。載入快取移到 M5（DESIGN.md §5 M2） |
+| 女主角模型 | 使用者 2026-12-05 選定 `模型/女/主要/2290888234298164700.vrm`（ユズキ，作者 Tovie），複製為 `StreamingAssets/Characters/Heroine.vrm`（被 git 忽略）。定義檔 `Assets/Homebound/Characters/Heroine.asset`（24 歲），由 Boot 場景的 `GameRoot` 直接引用 |
+| 女主角的檢查 | ✅ 完成。授權：模型檔和 VRoid Hub 頁面都允許性相關用途、改造、再配布，不需標示作者；遊戲執行時讀到的 meta 也是「允許、所有人可用」。外觀（R2）：主要模型是套裝、白襯衫、窄裙、包鞋的上班族，身高約 1.57 公尺，成人比例；作者介紹「普通のスーツ姿」，標籤「秘書」。7 個變體由使用者確認沒有學生制服（部分為裸露，Claude 不查閱） |
+| 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
-| 下一步 | 你試玩桌面操作手感；決定 commit 方式；準備女主角模型 |
+| 下一步 | 你決定是否 commit M2；有空時試玩桌面操作手感（含 F2、F3）；之後開始 M4（先驗證 Yarn Spinner 的相容性） |
 
-## 2. 驗證結果（2026-12-05）
+## 2. 驗證結果（2026-12-06）
 
 | 項目 | 結果 | 怎麼驗證 |
 |---|---|---|
-| 編譯 | 成功；Console 0 個錯誤、0 個警告 | `script recompile` → `console status` |
-| EditMode 測試 | 100 個全部通過（M3 70 個＋M1a 30 個） | `test run --mode editor` |
-| PlayMode 測試 | 10 個全部通過（開機冒煙 1 個＋M1a 驗收 9 個） | `test run --mode playmode --async-tests true` → `test status` |
-| 實際進入 Play Mode | 車廂、互動物件、女主角佔位、除錯面板（中文正常顯示）都出現；Console 0 個錯誤 | `editor.playmode start` → `capture game_view` |
+| 編譯 | 成功；0 個錯誤、0 個警告 | `script recompile` → `console status` |
+| EditMode 測試 | 120 個全部通過（M3 70 個＋M1a 30 個＋M2 20 個） | `test run --mode editor` |
+| PlayMode 測試 | 17 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 7 個），約 33 秒，載入真的女主角模型 | `test run --mode playmode --async-tests true` → `test status` |
+| 沒有模型檔時的 PlayMode 測試 | 12 個通過、5 個未執行（Inconclusive，需要模型的 M2 測試）、0 個失敗：模擬從 git 重新取出專案。測完已把模型檔原樣放回 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
+| 進 Play Mode 前的 R1 攔截 | 實測：放一個沒填年齡的暫時定義檔，`editor.playmode start` 後 Play Mode 維持停止，Console 出現「沒有填年齡（R1）」；暫時檔已刪除 | `editor.playmode start` → `editor status` |
+| 重建角色 Animator | 第二次執行建立器：GUID 不變、6 個狀態、10 條轉換、女主角定義檔仍然引用同一個 Animator，檔案裡沒有殘留的舊物件 | `CharacterAnimatorBuilder.Build()` |
+| 實際進入 Play Mode | 站姿、坐姿（膝蓋併攏）、看回來、開心／驚訝／難過三種表情都截圖確認；臉部亮度正常；除錯面板顯示模型與授權資訊 | `editor.playmode start` → `capture game_view --source camera` |
+| 女主角模型的授權 | VRM 0.x「ユズキ」（Tovie）：性相關用途允許、所有人可用，沒有警告 | 除錯面板、`ModelLicenseReader` |
 | 實際按鍵手感 | 還沒試：需要你親自操作 | — |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
+
+M2 量到的數字（女主角，模型本身的骨架）：
+
+| 姿勢 | 髖關節高度 | 頭的高度 | 其他 |
+|---|---|---|---|
+| 站著（Idle_Loop） | 0.88 公尺 | 1.33 公尺 | 手在肩膀下方約 0.39 公尺 |
+| 坐著（Sitting_Idle_Loop） | 0.57 公尺（座面 0.47） | 1.02 公尺 | 膝蓋間距 0.24 → 併腿後 0.12 公尺；兩腳 0.32 → 0.12 公尺 |
 
 ## 3. 專案結構
 
@@ -41,29 +54,33 @@ e:\Dev\TestGame2\
    ├─ AgentScripts\                     CLI 查詢用腳本（被 gitignore）
    └─ Assets\
       ├─ Homebound\
-      │  ├─ Scenes\Boot.unity           唯一的場景：只有一個掛著 GameRoot 的物件
+      │  ├─ Scenes\Boot.unity           唯一的場景：一個掛著 GameRoot 的物件（引用女主角定義檔）
+      │  ├─ Characters\Heroine.asset    女主角定義檔（M2）
+      │  ├─ Animation\Character.controller  角色共用的 Animator（M2，由 Editor 的建立器產生）
       │  ├─ Scripts\Core\               Homebound.Core：純 C#，不依賴 UnityEngine
       │  │  ├─ ContentRules.cs          R1、R8、R10、R13、R17、R18 的數值與檢查（每個數值只有一行）
       │  │  ├─ GameState.cs             總入口：時間、訊號、關係、同意、事件、存讀檔
-      │  │  ├─ Common\ Time\ Transit\ World\ Signals\
+      │  │  ├─ World\ModelLicense.cs    模型授權資料與檢查（M2）
+      │  │  ├─ Common\ Time\ Transit\ Signals\
       │  │  ├─ Relationships\           RelationshipService：對外只給複本
       │  │  ├─ Consent\                 ConsentGate、ConsentDecision（R4–R11）
       │  │  ├─ Events\                  EventDirector：沒有接觸觸發（R12）
       │  │  └─ Save\                    SaveData、SaveMigrator、ISaveSerializer
       │  ├─ Scripts\Interaction\        Homebound.Interaction：意圖層（純 C#，不引用 Unity、Input System、XRI）
-      │  │  ├─ IntentTypes.cs           動作、意圖、結果
-      │  │  ├─ Interactables.cs         可抓、可按、座位、收件者、角色等介面
-      │  │  └─ InteractionRouter.cs     規則：雙手狀態、坐著與否、R13 白名單
       │  ├─ Scripts\Runtime\            Homebound.Runtime：Unity 執行層
-      │  │  ├─ GameRoot.cs              組合根：建立 GameState、意圖路由器，組出車廂、玩家、角色、除錯面板
+      │  │  ├─ GameRoot.cs              組合根：GameState、意圖路由器、車廂、玩家、女主角、除錯面板
       │  │  ├─ Player\                  桌面輸入、按鍵對應、準心、第一人稱控制、手、R13 範圍檢查
       │  │  ├─ Interactables\           吊環／扶桿、可撿起的物品、按鈕、座位
-      │  │  ├─ Characters\              角色載入、CharacterPresence（準心目標＋範圍）
-      │  │  ├─ Locations\               車廂灰盒
-      │  │  ├─ DebugTools\              除錯面板（F1）
+      │  │  ├─ Characters\              M2：定義檔、載入器、CharacterActor（總入口）、Body（站／坐）、
+      │  │  │                           Face（表情）、Blink（眨眼）、Gaze（視線）、授權讀取、CharacterPresence
+      │  │  ├─ Locations\               車廂灰盒與燈光
+      │  │  ├─ DebugTools\              除錯面板（F1；F2 表情、F3 坐下／站起）
       │  │  └─ Save\JsonSaveSerializer.cs
+      │  ├─ Scripts\Editor\             Homebound.Editor（M2）：R1 驗證器（進 Play Mode 前、打包前）、
+      │  │                              Quaternius 匯入設定、角色 Animator 建立器（選單 Homebound → 重建角色 Animator）
       │  └─ Tests\EditMode\、Tests\PlayMode\
-      ├─ StreamingAssets\Characters\    女主角模型放這裡，檔名 Heroine.vrm
+      ├─ ThirdParty\Quaternius\UniversalAnimationLibrary\  UAL1_Standard.fbx、License.txt（CC0）
+      ├─ StreamingAssets\Characters\    女主角模型放這裡，檔名 Heroine.vrm（不進版本控制）
       └─ Settings\                      URP 設定
 ```
 
@@ -76,7 +93,7 @@ e:\Dev\TestGame2\
 | Unity | 6000.6.12f1（Hub MSIX 版安裝；Editor 路徑 `C:\Program Files\Unity\Hub\Editor\6000.6.12f1`） |
 | Unity CLI | 1.3.0（`%LOCALAPPDATA%\Unity\bin\unity.exe`）；MSIX 重定向問題已用 Junction 修復：`%LOCALAPPDATA%\Unity` → Hub LocalCache |
 | unity-pipeline skill | 已安裝於 `~/.claude/skills/unity-pipeline` |
-| Editor | 開著：一般編輯模式、Boot 場景，auto-tick 開啟 |
+| Editor | 開著：一般編輯模式、Boot 場景，auto-tick 開啟。Editor 自己的 log 在 `Homebound/Logs/Editor.log` |
 | Unity Hub | 已重新加入 `e:\Dev\TestGame2\Homebound`（2026-12-05） |
 | Steam | 已安裝；SteamVR 尚未驗證（M1b） |
 | 頭盔 | Steam Frame（M1b 開始使用） |
@@ -92,10 +109,9 @@ e:\Dev\TestGame2\
 - Play mode 中，`editor.playmode start` 對已在執行的 session 沒有作用；要重測必須先 stop 再 start
 - 游標鎖定：`Cursor.lockState=Locked`＋`visible=false`；Esc 切換、點擊重新鎖定
 
-### 5.2 本 session 查證
+### 5.2 M0–M1a 查證（2026-12-05）
 
 - `Vrm10Importer` 在執行中載入時，會建立人形 Avatar 並加上 `Animator`（套件原始碼 `Runtime/IO/Vrm10Importer.cs` 第 172–175 行）→ 可以套用人形動畫
-- `Vrm10.LoadPathAsync` 有 `vrmMetaInformationCallback` 參數，可以在載入前讀取授權資訊
 - `VRM10ObjectMeta` 有 `SexualUsage`、`ViolentUsage`、`PoliticalOrReligiousUsage`、`AntisocialOrHateUsage`、`Redistribution` 等欄位
 - 已移除的 `AliciaSolid.vrm`：meta 寫著 `sexualUssageName: Disallow`、`violentUssageName: Disallow`
 - Unity registry：XRI 3.7.0、OpenXR 1.19.0、XR Hands 1.10.0；`7.0.0-pre.1` 系列需要 Unity 7000，不使用
@@ -107,13 +123,32 @@ e:\Dev\TestGame2\
 - `Settings/SampleSceneProfile.asset` 被 `PC_RPAsset`、`Mobile_RPAsset` 引用，不能刪
 - 改名後第一次開 Editor 時卡在「Scene Backup Detected」：上一個 session 的 Editor 沒有正常關閉，在 `Temp/__Backupscenes` 留下備份。備份內容只有場景設定、沒有物件，刪除後就正常
 
-### 5.3 工具小提醒
+### 5.3 M2 查證（2026-12-06）
+
+UniVRM（讀過套件原始碼，並在 Play Mode 實測）：
+- **控制骨架與鏡像問題**：預設的 `ControlRigGenerationOption.Generate` 會把根節點 Animator 的 Avatar 換成「控制骨架」的 Avatar（`Vrm10RuntimeControlRig.cs` 第 41–47 行），每幀再把旋轉和髖關節位置搬到模型的骨頭（`Process()` 第 57–61 行）。控制骨架在 `Vrm10Instance.Start()` 才建立（`Vrm10Instance.cs` 第 193、204 行），並記下當時每根骨頭的世界旋轉（`Vrm10ControlBone.cs` 第 64–65 行）。M1a 的載入器在那之前就把模型轉了 180 度，結果動畫整個鏡像（背對玩家、手舉過頭、腳交叉）。修法：載入後先存取 `instance.Runtime`，再移動和旋轉。
+- `Animator.GetBoneTransform` 在換成控制骨架之後，回傳的是控制骨架的骨頭；要讀模型本身的骨頭，用 `UniHumanoid.Humanoid.GetBoneTransform`（assembly 名稱是 `UniHumanoid`，不是 `UniGLTF`）。
+- **VRM 0.x 授權**：`MigrationVrmMeta` 對 `licenseName` 沒有處理（原始碼寫著 TODO），轉換後的「修改」一律是「禁止」、「再配布」一律是「不可」。所以 0.x 模型要讀轉換前的 meta：`vrmMetaInformationCallback(Texture2D thumbnail, Meta vrm10Meta, Vrm0Meta vrm0Meta)`，0.x 檔只給 `vrm0Meta`，1.0 檔只給 `vrm10Meta`。縮圖由載入器的 TextureFactory 管理，會跟著模型一起釋放。
+- 表情：`Vrm10RuntimeExpression.SetWeight` 對模型沒有的表情直接忽略，`GetWeight` 回傳 0。女主角模型有 happy、angry、sad、relaxed、surprised、blink、neutral 等 18 個表情。
+- 眼睛看目標：`Vrm10Instance.LookAtTargetType = SpecifiedTransform`（值 0；`ToString()` 會顯示舊名稱 `CalcYawPitchToGaze`）＋`LookAtTarget`。
+- 執行時期的 awaiter 用一個 `DontDestroyOnLoad` 的隱藏物件（`UniGLTF UnityThreadScheduler`）推進下一幀。
+
+Unity：
+- **場景載入會清掉沒人引用的資源**：用 `Resources.Load` 拿到的定義檔只存在背景工作的區域變數裡時，PlayMode 測試用 `LoadSceneMode.Single` 載入 Boot 後，Unity 清理未使用的資源，把它銷毀了（`MissingReferenceException`）。手動進 Play Mode 不會重新載入場景，所以沒遇到。修法：由 Boot 場景的 `GameRoot` 用序列化欄位直接引用定義檔；`CharacterActor` 也用序列化欄位保存。
+- 不等待的 async 工作（`_ = SpawnAsync(...)`）裡面的例外不會出現在 Console；`CharacterLoader` 現在會自己記錄例外並改放膠囊佔位。
+- Quaternius 的 FBX：片段名稱是 `Armature|Idle_Loop` 這種格式；匯入設定把它清成 `Idle_Loop`。人形 Avatar 有效。片段設定要在 `OnPreprocessAnimation` 做（`defaultClipAnimations` 那時才有值）。根節點位移烘進姿勢（Based Upon: Original）時，坐姿的髖關節會比根節點低、往後 0.24 公尺。
+- 坐姿的腿用 `OnAnimatorIK` 的腳部目標加膝蓋提示點收攏；同一個物件上多個元件都可以實作 `OnAnimatorIK`（視線和坐姿各一個）。
+- `Animator.Play` 後呼叫 `Animator.Update(0)` 可以立刻取樣一個姿勢（用來量坐姿的髖關節位置）。
+
+### 5.4 工具小提醒
 
 - Git Bash 會把 `/GameRoot` 這類以 `/` 開頭的參數轉成 Windows 路徑；呼叫 unity CLI 前先 `export MSYS_NO_PATHCONV=1`
 - `git rm` 對已經 stage 成「搬移」的檔案會拒絕刪除，要加 `-f`
 - 等編譯或等測試：不要在前景 sleep，改在背景執行輪詢 `script recompile_status` 或 `test status` 的腳本
 - Python 用 `-I`（隔離模式）時會忽略 `PYTHONIOENCODING`；要在 cp950 主控台印出非 ASCII 字元，改加 `-X utf8`
 - WMI 回報的顯示卡記憶體（`AdapterRAM`）是 32 位元欄位，會溢位，不要拿來判斷 VRAM
+- **截圖用 `capture game_view --source camera`**：在背景用攝影機算圖，不會把 Editor 視窗拉到最前面。預設的 `--source screen` 會讓視窗跳出來（使用者 2026-12-06 反映 Editor 一直跳出來，原因就是這個）。進出 Play Mode、跑 PlayMode 測試也可能讓視窗跳一下
+- `test run --mode editor --format json` 的輸出是每行一筆 JSON（不是一整個 JSON）
 
 ## 6. 常用驗證指令
 
@@ -130,7 +165,9 @@ unity command test run --mode playmode --async-tests true --project-path $p
 unity command test status --project-path $p
 unity command editor.playmode start --project-path $p
 unity command editor.playmode stop --project-path $p
-unity command capture game_view --project-path $p --output-path <png>
+unity command capture game_view --source camera --project-path $p --output-path <png>
+unity command script run --file AgentScripts/X.cs --entry 類別.方法 --args '[...]' --project-path $p
+unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); return 1;" --project-path $p   # 重建角色 Animator
 ```
 
 ## 7. git 狀態
@@ -139,22 +176,27 @@ unity command capture game_view --project-path $p --output-path <png>
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| M1a（見 `git log`） | `homebound/m0-m3` | M1a 桌面互動骨架與測試；模型檔加入 `.gitignore` |
+| （未 commit） | `homebound/m0-m3` | M2 角色工作鏈：程式、測試、Quaternius 動畫（約 23.8 MB）、Animator、女主角定義檔、Boot 場景引用、文件 |
+| `11cde5b` | `homebound/m0-m3` | M1a 桌面互動骨架與測試；模型檔加入 `.gitignore` |
 | `db450e5` | `homebound/m0-m3` | 文件：里程碑改為桌面先行、VRM 取得指南 |
 | `2535e04` | `homebound/m0-m3` | M3 規則核心與測試；寫入確認過的規則數值 |
 | `214d655` | `homebound/m0-m3` | M0 改名、移除舊機制與樣例模型、新的組件結構、Boot 場景 |
 | `73debd6` | `master` | 舊題材 Phase 3（`master` 目前停在這裡） |
 
 - 要把這些 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
-- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位。
+- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位，需要模型的 5 個 PlayMode 測試會標成「未執行」（Inconclusive，2026-12-06 實測）。
+- Quaternius 的動畫是 CC0，會進版本控制，所以重新取出專案不用再下載。
 
 ## 8. 已知事項
 
-1. 角色目前是膠囊佔位，M2 換成你的模型。
+1. 女主角目前只有站著和坐著兩種狀態；走路、轉身、讓座的動作還沒做（M4、M5）。F3 讓她坐下時，她會瞬間移到座位前方再播坐下動畫（沒有走過去）。
 2. 遊戲內時鐘固定在第 0 天 18:40，M5 才開始走。
 3. 車廂邊界還假設車廂在原點，M5 改成地點場景時處理。
 4. 玩家沒有碰撞體：可以穿過扶桿和長椅，只有牆邊和角色範圍會擋住。
 5. 對角色的「遞東西」路徑已經寫好，但角色還不接收物品，要到 M4 的事件才會用到。
 6. 桌面的手部錨點在鏡頭前約 0.5 公尺。拿著東西停在她範圍邊界（0.6 公尺）時，物品會伸進她的模型，M4 做遞東西時一併調整（§6 U10）。
-7. VRM 模型的載入路徑（非同步載入、補上的碰撞體、角色較晚出現）只用膠囊驗證過。M2 第一步要把 PlayMode 測試等待角色的方式改成以時間計算，因為 20 MB 的模型可能超過目前的 300 幀上限。
-8. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。
+7. R1 的三道關卡都呼叫同一個檢查（`CharacterDefinition.Validate`），檢查本身和「生成前擋下」都有自動測試。「進 Play Mode 前取消」2026-12-06 手動實測過，但沒有自動測試（它會擋住測試自己進 Play Mode）；「打包前讓打包失敗」還沒驗證（專案還沒有打包流程，M7）。
+8. VRM 載入快取延到 M5（DESIGN.md §5）。
+9. Quaternius 的其他片段（例如聊天動作）還沒逐一做 R16 的截圖檢查；用到之前要先檢查（DESIGN.md §6 U12）。
+10. Console 的歷史紀錄裡會看到測試故意觸發的 R1 錯誤和授權警告；測試有攔截並驗證它們，不是實際問題。
+11. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。

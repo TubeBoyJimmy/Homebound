@@ -28,7 +28,7 @@ namespace Homebound.Core
         /// <summary>R10：她拒絕後玩家好好接受時，增加的信任。</summary>
         public const int TrustBonusForRespectingRefusal = 3;
 
-        /// <summary>R13：未經邀請進入女主角個人空間時，信任下降的量（M2 的個人空間系統使用）。</summary>
+        /// <summary>R13：未經邀請進入女主角個人空間時，信任下降的量（M1b 的個人空間系統使用，跟 VR 的手一起做）。</summary>
         public const int TrustPenaltyForUninvitedContact = 10;
 
         /// <summary>R1：年齡一定要填（沒填視為 0），而且不能低於下限。</summary>

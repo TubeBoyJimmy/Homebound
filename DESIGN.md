@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）設計文件
 
-> 狀態：**v1.0 草稿（2026-12-05），尚未審閱**。使用者 2026-12-05 授權先開始實作：M0、M3 已完成，見 [STATUS.md](STATUS.md)
+> 狀態：**v1.0 草稿（2026-12-05），尚未審閱**。使用者 2026-12-05 授權先開始實作：M0、M3、M1a、M2 已完成，見 [STATUS.md](STATUS.md)
 > 取代：v0.2（舊題材，已作廢，內容不再沿用；需要時可從 git 歷史查）
 > 目的：個人興趣開發，不販售
 > 平台：PC（Windows）→ SteamVR → Steam Link 串流到 Steam Frame；桌面模式同步維護
@@ -210,6 +210,7 @@
 - 準心固定在畫面中心；對到可以互動的東西時，準心下方會出現提示，例如「[E] 抓住 吊環」。
 - F1 開關除錯面板。
 - 對著角色按 E，空手時不會有任何動作；角色只接受遞東西、手勢和對話（R13）。
+- 除錯用（M2 實作，只改外觀，不碰任何數值）：F2 換女主角的表情；F3 讓她坐到最近的空座位，或從座位站起來。
 
 ### 2.10 VR 舒適度
 
@@ -293,6 +294,7 @@ Homebound.Core（純 C# 規則層，不依賴 UnityEngine）
 | VR 管理 | XR Plug-in Management | 由 OpenXR 自動帶入（registry latest 標記為 4.6.1） | M1b |
 | 手部追蹤 | XR Hands | 1.10.0 | 延後（Steam Frame 支援度未查證） |
 | 測試 | Unity Test Framework | 1.8.0（builtin） | M0 起列在 manifest |
+| 人形動畫 | Quaternius Universal Animation Library（Standard，免費版） | 43 個片段；CC0 1.0（License.txt 已確認） | M2 匯入 `Assets/ThirdParty/Quaternius/`，授權檔跟著素材 |
 | 對話腳本（首選） | Yarn Spinner for Unity | v3.3.2，MIT 授權，持續維護中 | M4 前做相容性驗證 |
 | 對話腳本（備案） | Ink Unity Integration | 2.0.0 | GitHub 認不出授權類型（NOASSERTION），採用前要確認 |
 | VR 執行環境 | SteamVR（OpenXR runtime）→ Steam Link → Steam Frame | — | M1b 由你安裝並驗證 |
@@ -303,6 +305,8 @@ XRI、OpenXR 的 `7.0.0-pre.1` 是給 Unity 7000 的預覽版，本專案不使�
 - 執行中載入 VRM 時，`Vrm10Importer` 會建立人形 Avatar 並加上 `Animator`，所以可以直接套用人形動畫。
 - `Vrm10.LoadPathAsync` 有 `vrmMetaInformationCallback` 參數，可以在載入前讀取授權資訊。
 - VRM 1.0 的 meta 有 `SexualUsage`、`ViolentUsage` 等欄位；舊版 0.x 模型的 meta 會自動轉換過來。
+- 但 0.x 的授權種類（`licenseName`）在轉換時沒有處理，「修改」一律變成「禁止」。所以 0.x 模型要讀轉換前的 meta：`vrmMetaInformationCallback` 對 0.x 檔給第三個參數（`Vrm0Meta`），對 1.0 檔給第二個參數。（M2 查證）
+- 預設的 `ControlRigGenerationOption.Generate` 會讓根節點的 Animator 改成驅動一副「控制骨架」，每幀再把旋轉和髖關節位置搬到模型的骨頭上。控制骨架在 `Vrm10Instance.Start()` 才建立，並記下當時每根骨頭的世界旋轉；如果在那之前先轉動模型，所有動畫都會變成鏡像。所以載入後要先存取 `instance.Runtime`，再移動和旋轉。（M2 實測）
 
 ### 4.2 程式組件（asmdef）
 
@@ -313,9 +317,9 @@ asmdef 是 Unity 的「組件定義檔」，決定哪些程式碼編譯成同一
 | `Homebound.Core` | 規則與狀態：時間、班表、行程、關係、同意閘門、事件導演、訊號、存檔資料、內容規則驗證 | 無（`noEngineReferences = true`） |
 | `Homebound.Interaction` | 意圖層（M1a）：動作（抓取、放開、遞出、按壓、手勢、選擇、坐下）與目標的定義 | Core。不引用 Input System 和 XRI，用編譯保證不綁定裝置 |
 | `Homebound.Runtime` | Unity 執行層：啟動、地點、角色、互動的裝置實作、玩家（VR／桌面）、UI、聲音、列車模擬、乘客、除錯面板 | Core、Interaction、VRM10、UniGLTF、Input System、UGUI；XRI 從 M1b 起 |
-| `Homebound.Editor` | 驗證器（年齡、地點 privacy、授權）、編輯工具 | Core、Runtime |
-| `Homebound.Tests.EditMode` | Core 的單元測試 | Core |
-| `Homebound.Tests.PlayMode` | 開機冒煙測試、互動流程測試 | Runtime |
+| `Homebound.Editor` | 角色定義檔驗證器（進 Play Mode 前、打包前；R1）、Quaternius 匯入設定、角色 Animator 建立器（M2）。地點驗證器等 M5 有地點定義檔時再加；授權檢查在執行時做（模型在 StreamingAssets，不經過 Unity 匯入） | Core、Runtime |
+| `Homebound.Tests.EditMode` | Core 的單元測試；意圖層；M2 的定義檔、授權、動畫素材與 Animator 檢查 | Core、Interaction、Runtime、Editor、VRM10 |
+| `Homebound.Tests.PlayMode` | 開機冒煙測試、互動流程測試、角色測試（姿勢、坐下、視線、表情、眨眼、R1） | Runtime、Core、Interaction、VRM10、UniHumanoid |
 | `UserContent`（你的） | 成人內容層 | Core、Runtime |
 
 Core 不依賴 Unity 的理由：
@@ -348,7 +352,7 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
 |---|---|
 | `GameRoot` | 組合根：開機時建立並註冊所有服務 |
 | `LocationService` | 用 additive 方式載入地點場景，切換時淡出淡入。地點定義檔包含 id、場景、出生點、privacy、是否掛乘客系統 |
-| `CharacterSystem` | VRM 載入（同一模型只載一次再複製）、授權檢查（讀 meta，不允許時在 Console 警告並顯示在除錯面板）、人形動畫、視線（VRM LookAt＋頭部 IK）、表情、眨眼、MToon 燈光 |
+| `CharacterSystem` | 依角色定義檔生成角色（M2：`CharacterLoader`、`CharacterActor`）：VRM 載入（同一模型只載一次再複製，M5 有乘客時再做）、授權檢查（讀 meta，不允許時在 Console 警告並顯示在除錯面板）、人形動畫與坐下（`CharacterBody`）、視線（VRM LookAt＋頭部 IK，`CharacterGaze`）、表情（`CharacterFace`）、眨眼（`CharacterBlink`）。車廂燈光在 `TrainCarBuilder` |
 | `PersonalSpace` | 執行 R13：手或頭未經邀請進入角色範圍時，角色退開、信任下降（M1b，跟 VR 的手一起做）。桌面版在 M1a 先用「保持距離」和「角色不能被抓取或按壓」守住 |
 | `Interaction` | 意圖層：抓取、放開、遞出、按壓、手勢、選擇、坐下。VR 和桌面各一個實作 |
 | `PlayerRig` | VR 用 XR Origin（XRI），桌面用第一人稱。開機時偵測頭盔自動選擇，也可以用參數強制 |
@@ -378,7 +382,7 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
 順序（2026-12-05 依你的偏好改成「桌面先行」）：
 
 ```
-M0 ✅ → M3 ✅ → M1a 桌面互動骨架 → M2 角色工作鏈 → M4 對話與互動
+M0 ✅ → M3 ✅ → M1a 桌面互動骨架 ✅ → M2 角色工作鏈 ✅ → M4 對話與互動
      → M5 通勤循環垂直切片 → M1b VR 導入 → M6 接手說明 → M7 打磨
 ```
 
@@ -445,26 +449,30 @@ M0 ✅ → M3 ✅ → M1a 桌面互動骨架 → M2 角色工作鏈 → M4 對�
 - 編譯 0 錯誤 0 警告；既有測試全部通過。
 - 實際按鍵的手感（WASD、E、F、Q、滑鼠靈敏度）由你親自試；自動測試只涵蓋「準心＋按鍵對應」之後的部分。
 
-### M2 角色工作鏈
+### M2 角色工作鏈 ✅（2026-12-06）
 
 **目標**：角色站得自然、會看人、有表情。
 
 **內容**：
-- 先把 PlayMode 測試等待角色出現的方式改成以時間計算：VRM 的載入路徑在 M1a 只用膠囊驗證過，20 MB 的模型可能超過目前的 300 幀上限。
-- 角色定義檔與年齡驗證器（R1）。
-- VRM 載入快取；授權檢查：讀 VRM meta 的性相關用途欄位，不允許時在 Console 警告。
-- 人形 Animator：站立和坐著的 idle 動畫。
-- 視線（眼睛＋頭）、眨眼、表情 API。
-- 車廂內的角色燈光，解決臉偏暗的問題。
+- ✅ 先把 PlayMode 測試等待角色出現的方式改成以時間計算：VRM 的載入路徑在 M1a 只用膠囊驗證過，20 MB 的模型可能超過原本的 300 幀上限。（2026-12-05 完成，載入真的模型時 PlayMode 10 個測試全過）
+- ✅ 角色定義檔（`CharacterDefinition`）與年齡驗證器（R1），三道關卡用同一個檢查：進入 Play Mode 前、打包前、執行時生成角色前。女主角定義檔在 `Assets/Homebound/Characters/Heroine.asset`（24 歲），由 Boot 場景的 `GameRoot` 直接引用。
+- ✅ 授權檢查：讀 VRM meta 的性相關用途欄位，不允許或讀不到時在 Console 警告，除錯面板也顯示。只警告、不阻擋：一般內容照常可用，成人內容層不能用不允許的模型。
+- ↪ VRM 載入快取（同一模型只載一次再複製）**移到 M5**：M2 只有一個角色，快取沒有使用者；M5 有乘客時再做，也一併處理 U8 的效能量測。
+- ✅ 人形 Animator：Quaternius UAL 的站姿 idle、坐姿 idle、坐下、站起，以及站著和坐著的聊天動作（`Talking` 參數，M4 用）。
+- ✅ 坐下：根節點放在座位前方，讓坐姿的髖關節落在座墊中央；每個模型第一次坐下時自動量髖關節位置。坐著時（包括坐下和站起來的途中）用腳的 IK 把膝蓋和腳併攏（R16，見 U12）。
+- ✅ 視線（眼睛＋頭）、眨眼、表情 API（平常、開心、驚訝、難過、生氣、放鬆；模型沒有的表情會回報）。
+- ✅ 燈光：天花板燈從每 8 公尺改成每 4 公尺，加上均勻的環境光，臉不再偏暗。
+- 順帶調整：座面從 0.53 公尺降到 0.47 公尺（接近真實通勤電車，原本她坐下會陷進座墊）；她的站位從長椅邊移到走道（原本腳會踩進長椅）。
 
-**驗收**：
-- 角色站著、坐著都沒有 T-pose。
-- 你看著她時，她會在合適的時機看回來；三種表情可以切換。
-- 年齡沒填或小於 20 的定義檔，會被驗證器擋下。
-- 授權不允許性相關用途的模型，載入時會出現警告。
-- 截圖確認。
+**驗收**（2026-12-06）：
+- ✅ 角色站著、坐著都沒有 T-pose：PlayMode 測試讀模型本身的骨架，手在肩膀下方 25 公分以上、左右手在正確的一側；坐下後髖關節在座面上方 3–16 公分、離座墊中心 15 公分內，膝蓋間距小於 15 公分（站起來的途中也是）。
+- ✅ 你看著她時，她會在合適的時機看回來：盯著她約 0.6 秒後轉頭看你，持續 2–4 秒再移開，之後 5–8 秒內不會再看回來；關係數值不變。三種以上表情可以切換（F2）。
+- ✅ 年齡沒填或小於 20 的定義檔，會被驗證器擋下（EditMode 與 PlayMode 測試；進 Play Mode 前的攔截另外手動實測過）。
+- ✅ 授權不允許性相關用途的模型，載入時會出現警告（用 VRM 0.x 和 1.0 兩種 meta 測試）。目前的女主角模型：VRM 0.x「ユズキ」，允許性相關用途、所有人可用，沒有警告。
+- ✅ 截圖確認：站姿、坐姿、看回來、三種表情。
+- ✅ 編譯 0 錯誤 0 警告；EditMode 120 個、PlayMode 17 個測試全部通過。沒有模型檔時，PlayMode 12 個通過、需要模型的 5 個標成未執行、0 個失敗。
 
-**需要你**：提供女主角模型（見 [docs/VRM_GUIDE.md](docs/VRM_GUIDE.md)）和 idle 動畫。
+**需要你**：女主角模型已提供；動畫用 Quaternius（2026-12-05 同意）。
 
 ### M4 對話與互動內容管線
 
@@ -491,6 +499,7 @@ M0 ✅ → M3 ✅ → M1a 桌面互動骨架 → M2 角色工作鏈 → M4 對�
 - E1–E9。
 - 機廠車廂、受困電梯兩個 Private 地點的一般版本。
 - 壞結局路線。
+- VRM 載入快取（同一模型只載一次再複製；從 M2 移過來）。
 
 **驗收**：
 - 桌面連續玩 5 個遊戲日，沒有錯誤。
@@ -542,12 +551,13 @@ M0 ✅ → M3 ✅ → M1a 桌面互動骨架 → M2 角色工作鏈 → M4 對�
 | U3 | Steam Link 串流的延遲與畫質 | 手感 | M1b 由你實測（或可選的 VR 冒煙測試） |
 | U4 | Steam Frame 的解析度與更新率（v0.2 寫的單眼 2160×2160、72–144 Hz 沒有查證） | 效能目標 | M1b 從 SteamVR 讀實際值 |
 | U5 | Yarn Spinner 3.3.2 與 Unity 6000.6 的相容性；Ink Unity Integration 的授權 | 對話系統 | M4 前驗證 |
-| U6 | 動畫素材的使用條款（例如 Mixamo） | 素材 | M2 前由你確認 |
+| U6 | 動畫素材的使用條款 | 素材 | ✅ 已解決：Quaternius Universal Animation Library（Standard 版免費，CC0 1.0，License.txt 已確認），2026-12-05 你同意採用，M2 已匯入。Mixamo 需要 Adobe 帳號，不採用 |
 | U7 | 模型授權：VRoid Studio 製作模型的使用條款、Booth 素材各自的條款 | 素材 | 導入前確認，清單見 docs/VRM_GUIDE.md。VRoid Studio 官方條款頁對自動讀取回應 403，對性相關用途的規定未查證；程式的授權檢查只能讀 VRM meta |
 | U8 | 多個 VRM 角色同時出現的效能（spring bone、蒙皮網格） | 尖峰車廂 | M5 量測後決定乘客上限 |
 | U9 | E3「你被推向她」在 VR 的表現：視角不動，只用震動、音效和她的反應動畫，玩家會不會覺得自然、會不會暈 | 手感、舒適度 | M1b 實測；不自然就改成只保留「她被推向你」的方向 |
 | U10 | R13 個人空間的門檻：滿員車廂裡玩家的手會一直在乘客附近，遞東西時也會伸向她 | 誤判 | M1b 定義門檻，例如只在手伸進身體範圍並停留時才算，遞東西的互動另外處理。另外，桌面的手部錨點在鏡頭前約 0.5 公尺，玩家停在她的範圍邊界（0.6 公尺）時，拿著的物品會伸進她的模型，M4 做遞東西時一併調整 |
 | U11 | 同意請求如果沒有設任何門檻、也沒有設會拒絕的心情，她就永遠會答應，等於「一定成功的確認框」（違反 R6）。目前閘門不會檢查這種設定 | 同意機制 | M4 前決定：在閘門或驗證器加上檢查，例如每個請求至少要有一個門檻或一個拒絕心情 |
+| U12 | Quaternius 的動畫是給中性人偶用的動作，套在穿窄裙的女主角身上，有些姿勢在公共場合會不得體。例如原本的坐姿兩膝相距約 24 公分，從站著的角度往下看不適合出現在營運中的列車（R16） | 內容規則 | M2 已用腳的 IK 把坐姿的膝蓋和腳併攏（約 12 公分）。之後每加一個動畫片段（例如 M4 的聊天動作）都要截圖檢查，不合適就修正或換片段 |
 | X1 | 對話和事件的內容量很大 | 進度 | 先完成 M5 垂直切片，再擴充 |
 
 ---

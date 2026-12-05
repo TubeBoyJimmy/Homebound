@@ -1,15 +1,19 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Homebound.Core;
 using Homebound.Interaction;
+using Homebound.Runtime.Characters;
+using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.DebugTools
 {
     /// <summary>
-    /// 除錯面板 v1（只讀）：遊戲內時間、女主角的關係數值、最近的同意紀錄、手上拿的東西、最近一次動作。
-    /// 按 F1 開關。
+    /// 除錯面板：遊戲內時間、女主角的關係數值、最近的同意紀錄、手上拿的東西、最近一次動作，
+    /// 以及女主角模型的狀態（授權、表情、視線、坐或站）。
+    /// 按 F1 開關；F2 換她的表情、F3 讓她坐下或站起來（只改外觀，不碰任何關係數值）。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
@@ -31,7 +35,39 @@ namespace Homebound.Runtime.DebugTools
         void Update()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb.f1Key.wasPressedThisFrame) Visible = !Visible;
+            if (kb == null) return;
+            if (kb.f1Key.wasPressedThisFrame) Visible = !Visible;
+            if (kb.f2Key.wasPressedThisFrame) CycleHeroineExpression();
+            if (kb.f3Key.wasPressedThisFrame) ToggleHeroineSeated();
+        }
+
+        /// <summary>F2：女主角換下一個表情（只換模型支援的）。</summary>
+        public static FaceExpression? CycleHeroineExpression()
+        {
+            CharacterActor heroine = CharacterActor.Find(CharacterIds.Heroine);
+            if (heroine == null || heroine.Face == null) return null;
+            return heroine.Face.CycleNext();
+        }
+
+        /// <summary>F3：女主角坐到離她最近的空座位，或從座位站起來。回傳她現在是否坐著。</summary>
+        public static bool ToggleHeroineSeated()
+        {
+            CharacterActor heroine = CharacterActor.Find(CharacterIds.Heroine);
+            if (heroine == null || heroine.Body == null) return false;
+            CharacterBody body = heroine.Body;
+            if (body.IsSeated)
+            {
+                body.StandUp(animate: true);
+                return false;
+            }
+            Vector3 here = heroine.transform.position;
+            SeatSpot seat = Object.FindObjectsByType<SeatSpot>()
+                .Where(s => !s.IsOccupied)
+                .OrderBy(s => Vector3.Distance(s.SeatCenter, here))
+                .FirstOrDefault();
+            if (seat == null) return false;
+            body.SitOn(seat, animate: true);
+            return true;
         }
 
         /// <summary>面板上顯示的文字（測試也用這個檢查內容）。</summary>
@@ -58,8 +94,54 @@ namespace Homebound.Runtime.DebugTools
                 if (_router.LastResult.HasValue) _text.AppendLine("最近的動作：" + _router.LastResult.Value);
             }
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板");
+            AppendHeroineModel();
+
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起");
             return _text.ToString();
+        }
+
+        void AppendHeroineModel()
+        {
+            CharacterActor heroine = CharacterActor.Find(CharacterIds.Heroine);
+            if (heroine == null)
+            {
+                _text.AppendLine("女主角模型：（還沒出現）");
+                return;
+            }
+            if (heroine.IsPlaceholder)
+            {
+                _text.AppendLine("女主角模型：膠囊佔位（找不到模型檔）");
+                return;
+            }
+            ModelLicense license = heroine.License;
+            string title = license != null ? $"{license.format}「{license.title}」" : "（讀不到 meta）";
+            _text.AppendLine($"女主角模型：{title}　授權：性相關用途 {ModelLicenseReader.DescribeSexualUsage(license)}"
+                + (license != null ? $"、使用者 {license.allowedUsers}" : ""));
+            foreach (string warning in heroine.LicenseWarnings) _text.AppendLine("授權警告：" + warning);
+            _text.AppendLine($"女主角動作：{(heroine.Body.IsSeated ? "坐著" : "站著")}　表情 {ExpressionName(heroine.Face.Current)}　視線 {GazeName(heroine.Gaze.State)}");
+        }
+
+        static string ExpressionName(FaceExpression expression)
+        {
+            switch (expression)
+            {
+                case FaceExpression.Happy: return "開心";
+                case FaceExpression.Surprised: return "驚訝";
+                case FaceExpression.Sad: return "難過";
+                case FaceExpression.Angry: return "生氣";
+                case FaceExpression.Relaxed: return "放鬆";
+                default: return "平常";
+            }
+        }
+
+        static string GazeName(CharacterGaze.Phase phase)
+        {
+            switch (phase)
+            {
+                case CharacterGaze.Phase.LookingBack: return "看著你";
+                case CharacterGaze.Phase.Cooldown: return "剛移開";
+                default: return "看前方";
+            }
         }
 
         void OnGUI()
@@ -75,7 +157,9 @@ namespace Homebound.Runtime.DebugTools
                     padding = new RectOffset(8, 8, 6, 6),
                 };
             }
-            GUI.Box(new Rect(10f, 10f, 620f, 150f), BuildText(), _style);
+            string text = BuildText();
+            float height = _style.CalcHeight(new GUIContent(text), 700f);
+            GUI.Box(new Rect(10f, 10f, 700f, height), text, _style);
         }
 
         static string WeekdayName(Weekday weekday)

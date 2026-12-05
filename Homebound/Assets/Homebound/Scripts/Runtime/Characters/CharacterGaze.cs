@@ -1,0 +1,149 @@
+using UnityEngine;
+using UniVRM10;
+
+namespace Homebound.Runtime.Characters
+{
+    /// <summary>
+    /// 視線（DESIGN.md §2.5）：玩家盯著她看超過 <see cref="NoticeSeconds"/> 秒，她會轉頭看回來 2–4 秒，
+    /// 然後移開視線，並在 5–8 秒內不再看回來（不會一直盯著玩家）。
+    /// 頭用 Animator 的 LookAt IK 轉；眼睛用 VRM 的 LookAt 看同一個目標。
+    /// 視線只影響她的反應動畫，不改任何關係數值。
+    /// 必須掛在有 Animator 的物件上（VRM 根節點），OnAnimatorIK 才會被呼叫；Animator 的 Base Layer 要開 IK Pass。
+    /// </summary>
+    public sealed class CharacterGaze : MonoBehaviour
+    {
+        /// <summary>玩家要盯著她多久，她才會注意到。</summary>
+        public const float NoticeSeconds = 0.6f;
+        public const float MinLookSeconds = 2f;
+        public const float MaxLookSeconds = 4f;
+        public const float MinCooldownSeconds = 5f;
+        public const float MaxCooldownSeconds = 8f;
+        /// <summary>玩家畫面中心離她的頭幾度以內，算是在看她（桌面版的視線＝畫面中心，DESIGN.md §2.9）。</summary>
+        public const float WatchedAngleDegrees = 12f;
+        public const float MaxWatchDistance = 8f;
+        /// <summary>轉頭和轉回來各花多久。</summary>
+        public const float BlendSeconds = 0.35f;
+
+        const float BodyWeight = 0.15f;
+        const float HeadWeight = 0.7f;
+        const float ClampWeight = 0.5f;
+        const float AheadDistance = 2f;
+
+        public enum Phase
+        {
+            /// <summary>沒在看玩家；玩家看她夠久就會看回來。</summary>
+            Idle,
+            /// <summary>正在看玩家。</summary>
+            LookingBack,
+            /// <summary>剛移開視線，這段時間不會再看回來。</summary>
+            Cooldown,
+        }
+
+        Animator _animator;
+        Transform _eyeTarget;
+        System.Random _random;
+        float _watchedSeconds;
+        float _phaseSeconds;
+        float _phaseLength;
+
+        public Phase State { get; private set; } = Phase.Idle;
+        /// <summary>轉向玩家的程度（0 看前方，1 看玩家）。</summary>
+        public float Weight { get; private set; }
+        /// <summary>這一幀玩家有沒有在看她。</summary>
+        public bool IsWatched { get; private set; }
+        /// <summary>看的人（玩家的頭或攝影機）。</summary>
+        public Transform Viewer { get; set; }
+
+        public void Init(Animator animator, Vrm10Instance vrm, Transform viewer, int seed)
+        {
+            _animator = animator;
+            Viewer = viewer;
+            _random = new System.Random(seed);
+            _eyeTarget = new GameObject("GazeTarget").transform;
+            _eyeTarget.SetParent(transform, false);
+            _eyeTarget.position = AheadPoint();
+            vrm.LookAtTargetType = VRM10ObjectLookAt.LookAtTargetTypes.SpecifiedTransform;
+            vrm.LookAtTarget = _eyeTarget;
+        }
+
+        /// <summary>立刻回到「看前方」：換場景、事件開始時用（測試也用它從乾淨的狀態開始）。</summary>
+        public void ResetToIdle()
+        {
+            Enter(Phase.Idle, 0f);
+            Weight = 0f;
+        }
+
+        /// <summary>頭的位置（Animator 的頭骨）。</summary>
+        public Vector3 HeadPosition
+        {
+            get
+            {
+                Transform head = _animator != null ? _animator.GetBoneTransform(HumanBodyBones.Head) : null;
+                return head != null ? head.position : transform.position + Vector3.up * 1.4f;
+            }
+        }
+
+        void Update()
+        {
+            if (_animator == null) return;
+            float dt = Time.deltaTime;
+            IsWatched = IsWatchedBy(Viewer);
+            _phaseSeconds += dt;
+            switch (State)
+            {
+                case Phase.Idle:
+                    _watchedSeconds = IsWatched ? _watchedSeconds + dt : 0f;
+                    if (_watchedSeconds >= NoticeSeconds) Enter(Phase.LookingBack, Range(MinLookSeconds, MaxLookSeconds));
+                    break;
+                case Phase.LookingBack:
+                    if (_phaseSeconds >= _phaseLength) Enter(Phase.Cooldown, Range(MinCooldownSeconds, MaxCooldownSeconds));
+                    break;
+                case Phase.Cooldown:
+                    if (_phaseSeconds >= _phaseLength) Enter(Phase.Idle, 0f);
+                    break;
+            }
+
+            float target = State == Phase.LookingBack && Viewer != null ? 1f : 0f;
+            Weight = Mathf.MoveTowards(Weight, target, dt / BlendSeconds);
+            _eyeTarget.position = Viewer != null ? Vector3.Lerp(AheadPoint(), Viewer.position, Weight) : AheadPoint();
+        }
+
+        void OnAnimatorIK(int layerIndex)
+        {
+            if (_animator == null) return;
+            if (Viewer == null || Weight <= 0f)
+            {
+                _animator.SetLookAtWeight(0f);
+                return;
+            }
+            _animator.SetLookAtWeight(Weight, BodyWeight, HeadWeight, 0f, ClampWeight);
+            _animator.SetLookAtPosition(Viewer.position);
+        }
+
+        bool IsWatchedBy(Transform viewer)
+        {
+            if (viewer == null) return false;
+            Vector3 toHead = HeadPosition - viewer.position;
+            if (toHead.sqrMagnitude > MaxWatchDistance * MaxWatchDistance) return false;
+            return Vector3.Angle(viewer.forward, toHead) <= WatchedAngleDegrees;
+        }
+
+        Vector3 AheadPoint()
+        {
+            return HeadPosition + transform.forward * AheadDistance;
+        }
+
+        void Enter(Phase phase, float length)
+        {
+            State = phase;
+            _phaseSeconds = 0f;
+            _phaseLength = length;
+            _watchedSeconds = 0f;
+        }
+
+        float Range(float min, float max)
+        {
+            return min + (float)_random.NextDouble() * (max - min);
+        }
+    }
+}

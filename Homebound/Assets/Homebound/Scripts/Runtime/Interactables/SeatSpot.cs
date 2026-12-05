@@ -5,8 +5,8 @@ using Homebound.Runtime.Player;
 namespace Homebound.Runtime.Interactables
 {
     /// <summary>
-    /// 長椅上的一個座位。物件的 forward 朝向走道。
-    /// 坐下、站起前都會確認玩家的位置不在角色的範圍內（R13）。
+    /// 長椅上的一個座位（座墊方塊）。物件的 forward 朝向走道。
+    /// 玩家坐下、站起前都會確認位置不在角色的範圍內（R13）；角色坐下時也會佔用座位（CharacterBody）。
     /// </summary>
     public class SeatSpot : MonoBehaviour, ISeat
     {
@@ -15,9 +15,14 @@ namespace Homebound.Runtime.Interactables
         public string InteractableName => "座位";
         public bool IsOccupied { get; private set; }
 
+        /// <summary>玩家坐下時的位置：座墊正下方的地板。</summary>
         public Vector3 SitPosition => new Vector3(transform.position.x, 0f, transform.position.z);
         public Vector3 FacingDirection => Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
         public Vector3 StandPosition => SitPosition + FacingDirection * StandOffset;
+        /// <summary>座墊中心（世界座標）。</summary>
+        public Vector3 SeatCenter => transform.position;
+        /// <summary>座面的高度（世界座標 y）：座墊是方塊，中心往上半個厚度。</summary>
+        public float SurfaceHeight => transform.position.y + transform.lossyScale.y * 0.5f;
 
         public bool CanSit(out string reason)
         {
