@@ -120,15 +120,25 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(InState(CharacterAnimatorIds.SitIdle), "應該在播坐姿 idle");
             Vector3 hips = Bone(HumanBodyBones.Hips).position;
             Assert.That(hips.y, Is.InRange(seat.SurfaceHeight + 0.03f, seat.SurfaceHeight + 0.16f), "髖關節應該在座面上方幾公分");
-            Vector3 fromCenter = hips - seat.SeatCenter;
-            fromCenter.y = 0f;
-            Assert.Less(fromCenter.magnitude, 0.15f, "髖關節應該落在座墊中央附近");
+            Vector3 fromHipsPoint = hips - seat.HipsPoint;
+            fromHipsPoint.y = 0f;
+            Assert.Less(fromHipsPoint.magnitude, 0.15f, "髖關節應該落在座位的臀部位置（靠背靠）附近");
             Assert.Less(hips.y, standingHipsY - 0.2f, "坐下後髖關節應該明顯變低");
             AssertArmsDownOnTheCorrectSides();
             float kneeGap = Vector3.Distance(Bone(HumanBodyBones.LeftLowerLeg).position, Bone(HumanBodyBones.RightLowerLeg).position);
             float footGap = Vector3.Distance(Bone(HumanBodyBones.LeftFoot).position, Bone(HumanBodyBones.RightFoot).position);
             Assert.Less(kneeGap, 0.15f, "坐著時膝蓋要併攏（R16）");
             Assert.Less(footGap, 0.16f, "坐著時腳要併攏（R16）");
+            GameObject bag = _heroine.Body.LapBag;
+            Assert.IsNotNull(bag, "坐著時要有通勤包");
+            Assert.IsTrue(bag.activeInHierarchy, "坐著時通勤包放在大腿上（R16）");
+            Assert.IsTrue(_heroine.Body.PublicModesty, "公共場合的端莊模式預設開");
+            Assert.IsTrue(_heroine.Body.SkirtShade.activeInHierarchy, "坐好時兩腿之間有深色布料（R16）");
+            Vector3 knees = (Bone(HumanBodyBones.LeftLowerLeg).position + Bone(HumanBodyBones.RightLowerLeg).position) * 0.5f;
+            Vector3 bagPos = bag.transform.position;
+            Assert.Greater(bagPos.y, Mathf.Max(hips.y, knees.y), "通勤包在大腿上方");
+            Assert.Less(Vector3.Distance(new Vector3(bagPos.x, 0f, bagPos.z), new Vector3((hips.x + knees.x) / 2f, 0f, (hips.z + knees.z) / 2f)), 0.15f,
+                "通勤包在臀部和膝蓋之間（大腿中段）");
             StringAssert.Contains("女主角動作：坐著", _root.Overlay.BuildText());
 
             Assert.IsFalse(DebugOverlay.ToggleHeroineSeated(), "再按一次 F3 應該站起來");
@@ -141,6 +151,8 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(InState(CharacterAnimatorIds.StandIdle), "站起來後應該回到站姿 idle");
             Assert.Greater(Bone(HumanBodyBones.Hips).position.y, standingHipsY - 0.05f);
             Assert.IsFalse(seat.IsOccupied, "站起來後座位要空出來");
+            Assert.IsFalse(bag.activeInHierarchy, "站起來後通勤包收起來（站姿拿包之後再做）");
+            Assert.IsFalse(_heroine.Body.SkirtShade.activeInHierarchy, "站起來後深色布料收起來");
             AssertArmsDownOnTheCorrectSides();
         }
 
@@ -262,7 +274,7 @@ namespace Homebound.Tests.PlayMode
             foreach (int age in new[] { 0, 19 })
             {
                 CharacterDefinition definition = Object.Instantiate(_heroine.Definition);
-                definition.name = "年齡不合格的測試角色";
+                definition.name = "【自動測試】年齡不合格的假角色";
                 definition.characterId = "r1-test";
                 definition.age = age;
 
@@ -281,7 +293,7 @@ namespace Homebound.Tests.PlayMode
         public IEnumerator MissingModelFile_SpawnsACapsulePlaceholder()
         {
             CharacterDefinition definition = Object.Instantiate(_heroine.Definition);
-            definition.name = "佔位測試角色";
+            definition.name = "【自動測試】佔位假角色";
             definition.characterId = "placeholder-test";
             definition.vrmFile = "Characters/__does_not_exist__.vrm";
 

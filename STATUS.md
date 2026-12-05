@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-06（M0、M3、M1a 已 commit；M2 完成、尚未 commit；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-06（M0、M3、M1a、M2、畫質修正已 commit；M2.5 車廂外觀 v1 做完、尚未 commit，寫實度等你確認；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -12,28 +12,32 @@
 | 題材 | DESIGN.md v1.0 草稿，尚未審閱。使用者 2026-12-05 授權先開始實作 |
 | 內容規則 | DESIGN.md §1（R1–R18），2026-12-05 全部確認 |
 | 專案位置 | 已改名：`e:\Dev\TestGame2\Homebound`（舊的 `ChikanTrain` 資料夾已不存在） |
-| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M4 → M5 → M1b（VR）→ M6 → M7 |
+| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M2.5（做完，寫實度待確認）→ M4 → M5 → M1b（VR）→ M6 → M7。M2.5 車廂外觀是 2026-12-06 你決定插在 M4 前面的 |
 | M0 整理與改名 | ✅ 已 commit（`214d655`，分支 `homebound/m0-m3`） |
 | M3 規則核心 | ✅ 已 commit（`2535e04`，分支 `homebound/m0-m3`） |
 | M1a 桌面互動骨架 | ✅ 已 commit（`11cde5b`，分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
-| M2 角色工作鏈 | ✅ 完成（**未 commit**）：角色定義檔與 R1 驗證器、授權檢查、Quaternius 人形動畫（站、坐、坐下、站起）、坐姿併腿（R16）、視線、眨眼、表情、車廂燈光。載入快取移到 M5（DESIGN.md §5 M2） |
+| M2 角色工作鏈 | ✅ 已 commit（`31cc992`）：角色定義檔與 R1 驗證器、授權檢查、Quaternius 人形動畫（站、坐、坐下、站起）、坐姿併腿（R16）、視線、眨眼、表情、車廂燈光。載入快取移到 M5（DESIGN.md §5 M2） |
+| 畫質修正 | ✅ 已 commit（`8c4f410`、`99ddf7a`）：PC 開 MSAA 4x、OnGUI 文字依 DPI 放大 |
+| M2.5 車廂外觀 v1 | 做完（**未 commit**，寫實度等你確認）：照日本通勤電車尺寸重做車廂（長椅、擋板、扶桿、吊環、行李架、窗戶與夜景、4 門、門上螢幕、天花板）、程式產生的材質、燈光與後製、依配置計算的可走範圍；修正「她坐下後像空氣牆」；她坐著時靠背靠；公共場合的端莊模式（通勤包、兩腿之間的深色布料，R16）；反射探針（DESIGN.md §5 M2.5） |
 | 女主角模型 | 使用者 2026-12-05 選定 `模型/女/主要/2290888234298164700.vrm`（ユズキ，作者 Tovie），複製為 `StreamingAssets/Characters/Heroine.vrm`（被 git 忽略）。定義檔 `Assets/Homebound/Characters/Heroine.asset`（24 歲），由 Boot 場景的 `GameRoot` 直接引用 |
 | 女主角的檢查 | ✅ 完成。授權：模型檔和 VRoid Hub 頁面都允許性相關用途、改造、再配布，不需標示作者；遊戲執行時讀到的 meta 也是「允許、所有人可用」。外觀（R2）：主要模型是套裝、白襯衫、窄裙、包鞋的上班族，身高約 1.57 公尺，成人比例；作者介紹「普通のスーツ姿」，標籤「秘書」。7 個變體由使用者確認沒有學生制服（部分為裸露，Claude 不查閱） |
 | 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
-| 下一步 | 你決定是否 commit M2；有空時試玩桌面操作手感（含 F2、F3）；之後開始 M4（先驗證 Yarn Spinner 的相容性） |
+| 下一步 | 你看截圖或試玩，確認車廂的寫實度；之後開始 M4（先驗證 Yarn Spinner 的相容性） |
 
 ## 2. 驗證結果（2026-12-06）
 
 | 項目 | 結果 | 怎麼驗證 |
 |---|---|---|
 | 編譯 | 成功；0 個錯誤、0 個警告 | `script recompile` → `console status` |
-| EditMode 測試 | 120 個全部通過（M3 70 個＋M1a 30 個＋M2 20 個） | `test run --mode editor` |
-| PlayMode 測試 | 17 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 7 個），約 33 秒，載入真的女主角模型 | `test run --mode playmode --async-tests true` → `test status` |
-| 沒有模型檔時的 PlayMode 測試 | 12 個通過、5 個未執行（Inconclusive，需要模型的 M2 測試）、0 個失敗：模擬從 git 重新取出專案。測完已把模型檔原樣放回 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
+| EditMode 測試 | 128 個全部通過（M3 70 個＋M1a 30 個＋M2 20 個＋M2.5 車廂配置 8 個） | `test run --mode editor` |
+| PlayMode 測試 | 26 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 7 個＋範圍 4 個＋車廂 5 個），約 58 秒，載入真的女主角模型（2026-12-06 M2.5） | `test run --mode playmode --async-tests true` → `test status` |
+| 沒有模型檔時的 PlayMode 測試 | 2026-12-06 M2.5 實測：26 個裡 18 個通過、8 個未執行（Inconclusive：需要模型的 M2 測試 5 個、範圍測試 3 個）、0 個失敗。測完已把模型檔原樣放回 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
 | 進 Play Mode 前的 R1 攔截 | 實測：放一個沒填年齡的暫時定義檔，`editor.playmode start` 後 Play Mode 維持停止，Console 出現「沒有填年齡（R1）」；暫時檔已刪除 | `editor.playmode start` → `editor status` |
 | 重建角色 Animator | 第二次執行建立器：GUID 不變、6 個狀態、10 條轉換、女主角定義檔仍然引用同一個 Animator，檔案裡沒有殘留的舊物件 | `CharacterAnimatorBuilder.Build()` |
 | 實際進入 Play Mode | 站姿、坐姿（膝蓋併攏）、看回來、開心／驚訝／難過三種表情都截圖確認；臉部亮度正常；除錯面板顯示模型與授權資訊 | `editor.playmode start` → `capture game_view --source camera` |
+| M2.5 車廂截圖 | 整體、座位與吊環、車門區、她站在門邊、她坐著（站著往下看、側面、從對面座位正面與兩個斜前方平視）。截圖在暫存資料夾，可能被系統清掉；檔名都以 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\final_` 開頭：`overview`、`seats`、`door`、`heroine`、`seated_front`、`seated_side`、`opposite_seat`、`opposite_diag`、`opposite_diag2`（.png） | `capture game_view --source camera` |
+| M2.5 效能 | 2203×1046、MSAA 4x、開後製：每幀約 2.7 ms（約 368 FPS） | `Time.smoothDeltaTime` |
 | 女主角模型的授權 | VRM 0.x「ユズキ」（Tovie）：性相關用途允許、所有人可用，沒有警告 | 除錯面板、`ModelLicenseReader` |
 | 實際按鍵手感 | 還沒試：需要你親自操作 | — |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
@@ -73,7 +77,7 @@ e:\Dev\TestGame2\
       │  │  ├─ Interactables\           吊環／扶桿、可撿起的物品、按鈕、座位
       │  │  ├─ Characters\              M2：定義檔、載入器、CharacterActor（總入口）、Body（站／坐）、
       │  │  │                           Face（表情）、Blink（眨眼）、Gaze（視線）、授權讀取、CharacterPresence
-      │  │  ├─ Locations\               車廂灰盒與燈光
+      │  │  ├─ Locations\               車廂（M2.5）：TrainCarSpec 尺寸與配置、TrainCarBuilder 零件、CarMaterials 材質與貼圖、CarLighting 燈光與後製
       │  │  ├─ DebugTools\              除錯面板（F1；F2 表情、F3 坐下／站起）
       │  │  └─ Save\JsonSaveSerializer.cs
       │  ├─ Scripts\Editor\             Homebound.Editor（M2）：R1 驗證器（進 Play Mode 前、打包前）、
@@ -95,7 +99,7 @@ e:\Dev\TestGame2\
 | unity-pipeline skill | 已安裝於 `~/.claude/skills/unity-pipeline` |
 | Editor | 開著：一般編輯模式、Boot 場景，auto-tick 開啟。Editor 自己的 log 在 `Homebound/Logs/Editor.log` |
 | 螢幕 | 3840×2160、240 Hz，Windows 縮放 175%（`Screen.dpi` = 168） |
-| 畫質（2026-12-06） | PC 畫質等級（`PC_RPAsset`）：MSAA 從關閉改成 4x，算繪倍率 1.0。Game 視窗的「Low Resolution Aspect Ratios」已關閉：原本只畫 1259×598 再放大 1.75 倍，現在直接畫 2203×1046。OnGUI 的文字依 DPI 放大（`UiScale`），大小和以前一樣 |
+| 畫質（2026-12-06） | PC 畫質等級（`PC_RPAsset`）：MSAA 從關閉改成 4x，算繪倍率 1.0；M2.5 打開「即時反射探針」（`QualitySettings`，只有 PC 等級）。Game 視窗的「Low Resolution Aspect Ratios」已關閉：原本只畫 1259×598 再放大 1.75 倍，現在直接畫 2203×1046。OnGUI 的文字依 DPI 放大（`UiScale`），大小和以前一樣 |
 | Unity Hub | 已重新加入 `e:\Dev\TestGame2\Homebound`（2026-12-05） |
 | Steam | 已安裝；SteamVR 尚未驗證（M1b） |
 | 頭盔 | Steam Frame（M1b 開始使用） |
@@ -178,7 +182,9 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| （未 commit） | `homebound/m0-m3` | M2 角色工作鏈：程式、測試、Quaternius 動畫（約 23.8 MB）、Animator、女主角定義檔、Boot 場景引用、文件 |
+| （未 commit） | `homebound/m0-m3` | M2.5 車廂外觀 v1：車廂配置與建造器、材質與燈光、可走範圍、範圍形狀修正、通勤包、測試、文件 |
+| `99ddf7a`、`8c4f410` | `homebound/m0-m3` | 畫質：MSAA 4x、OnGUI 依 DPI 放大 |
+| `31cc992` | `homebound/m0-m3` | M2 角色工作鏈：程式、測試、Quaternius 動畫（約 23.8 MB）、Animator、女主角定義檔、Boot 場景引用、文件 |
 | `11cde5b` | `homebound/m0-m3` | M1a 桌面互動骨架與測試；模型檔加入 `.gitignore` |
 | `db450e5` | `homebound/m0-m3` | 文件：里程碑改為桌面先行、VRM 取得指南 |
 | `2535e04` | `homebound/m0-m3` | M3 規則核心與測試；寫入確認過的規則數值 |
@@ -202,5 +208,8 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 9. Quaternius 的其他片段（例如聊天動作）還沒逐一做 R16 的截圖檢查；用到之前要先檢查（DESIGN.md §6 U12）。
 10. Console 的歷史紀錄裡會看到測試故意觸發的 R1 錯誤和授權警告；測試有攔截並驗證它們，不是實際問題。
 11. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。
-12. 車廂還是「灰盒」：全部是程式產生的方塊和圓柱，沒有貼圖、窗戶、車門、椅背、廣告等細節，燈光沒有陰影和後製。原本規劃 M5 改成地點場景、M7 打磨；美術方向（買現成素材、程式加細節、或請人建模）等你決定。
+12. 車廂（M2.5）還是程式用方塊、圓柱拼出來的：沒有曲面車壁、廣告、車門開關、行車晃動和聲音、窗外景色不會動（M5 的列車模擬）；沒有乘客（M5）。光照是即時燈，沒有烘焙（M5 改成地點場景時可以烘焙）。
 13. 關掉 Game 視窗的低解析度後，滑鼠轉視角的速度可能和以前不同；手感測試時如果太快或太慢，調 `DesktopInput` 的 `LookSensitivity`（目前 0.12）。
+14. 她只有坐著時才拿著通勤包（放在大腿上）；站著時拿包的動作之後再做。端莊模式的深色布料是簡化做法：換成裙長不同的模型時，要從對面座位重新截圖檢查。
+15. 車廂材質在執行時用程式建立，打包前要處理 shader 變體（DESIGN.md §6 U14）。
+16. 她旁邊的座位不能坐（個人空間 0.6 m）：2026-12-06 你決定先維持（DESIGN.md §6 U16）。

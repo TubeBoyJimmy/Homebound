@@ -169,8 +169,12 @@ namespace Homebound.Tests.PlayMode
             SeatSpot seat = Object.FindObjectsByType<SeatSpot>()
                 .OrderBy(x => character.HorizontalDistanceTo(x.SitPosition))
                 .First();
-            Assert.Less(character.HorizontalDistanceTo(seat.SitPosition), character.KeepOutRadius,
-                "測試前提：離她最近的座位在她的範圍內");
+            // 讓她站到這個座位前面（M2.5 的車廂裡，她原本站的門邊離座位比較遠）
+            Transform her = character.transform;
+            her.position = new Vector3(seat.StandPosition.x, her.position.y, seat.StandPosition.z);
+            yield return null;
+            Assert.Less(character.DistanceToPersonalSpaceCenter(seat.SitPosition), character.PersonalSpaceRadius,
+                "測試前提：這個座位在她的範圍內");
 
             IntentResult sit = _root.Router.Submit(Intent.Sit(seat));
             Assert.IsFalse(sit.Accepted);

@@ -10,17 +10,29 @@ namespace Homebound.Runtime.Interactables
     /// </summary>
     public class SeatSpot : MonoBehaviour, ISeat
     {
-        const float StandOffset = 0.45f; // 站起來時，往走道方向離開座位的距離（公尺）
+        /// <summary>站起來時，往走道方向離開座位的距離（公尺）。</summary>
+        [SerializeField] float standOffset = 0.45f;
+        /// <summary>坐姿的臀部位置比座墊中心往後（靠背靠）多少（公尺）；沒有背靠的座位是 0。</summary>
+        [SerializeField] float hipsBackOffset;
 
         public string InteractableName => "座位";
         public bool IsOccupied { get; private set; }
 
+        /// <summary>車廂建造器設定站起來的距離和臀部位置（依座位尺寸）。</summary>
+        public void Configure(float standOffsetMeters, float hipsBackOffsetMeters)
+        {
+            standOffset = standOffsetMeters;
+            hipsBackOffset = hipsBackOffsetMeters;
+        }
+
         /// <summary>玩家坐下時的位置：座墊正下方的地板。</summary>
         public Vector3 SitPosition => new Vector3(transform.position.x, 0f, transform.position.z);
         public Vector3 FacingDirection => Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
-        public Vector3 StandPosition => SitPosition + FacingDirection * StandOffset;
+        public Vector3 StandPosition => SitPosition + FacingDirection * standOffset;
         /// <summary>座墊中心（世界座標）。</summary>
         public Vector3 SeatCenter => transform.position;
+        /// <summary>角色坐下時臀部（髖關節）該在的位置（水平方向）：座墊中心往背靠方向移一點。</summary>
+        public Vector3 HipsPoint => SeatCenter - FacingDirection * hipsBackOffset;
         /// <summary>座面的高度（世界座標 y）：座墊是方塊，中心往上半個厚度。</summary>
         public float SurfaceHeight => transform.position.y + transform.lossyScale.y * 0.5f;
 
@@ -31,7 +43,7 @@ namespace Homebound.Runtime.Interactables
                 reason = "座位有人";
                 return false;
             }
-            if (!PlayerSpace.IsFree(SitPosition))
+            if (!PlayerSpace.IsFree(SitPosition) || !PlayerSpace.IsOutsidePersonalSpace(SitPosition))
             {
                 reason = "R13：這個座位在角色的範圍內";
                 return false;

@@ -1,139 +1,402 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 真實尺度的車廂灰盒，全部在執行時用程式產生。
-    /// 尺度對齊真實電車（DESIGN.md §2.10），VR 階段不必重調。
-    /// M1a 加入可互動物件：吊環、扶桿、座位、按鈕、可撿起的員工證。
-    /// M5 會改成可以 additive 載入的「地點場景」。
+    /// 通勤電車車廂（DESIGN.md §5 M2.5 車廂外觀 v1），全部在執行時用程式產生。尺寸與配置見 <see cref="TrainCarSpec"/>。
+    /// 內容：長椅（座墊、背靠、底座）、座位端的擋板、扶桿、吊環與橫桿、行李架、側窗與窗外夜景、
+    /// 每側 4 道雙開門（門窗、門框、門上螢幕）、門邊的開關門鈕、地板（門區顏色與黃色警示帶）、
+    /// 天花板（LED 燈帶、冷氣出風口）、車廂兩端的貫通門，以及燈光與後製（<see cref="CarLighting"/>）。
+    /// 只有可以互動的東西（座墊、吊環、扶桿、按鈕、員工證）和地板、牆有碰撞體；裝飾品沒有，避免擋住準心。
+    /// M5 會改成可以 additive 載入的「地點場景」，屆時可以烘焙光照。
     /// </summary>
     public static class TrainCarBuilder
     {
-        public const float CarWidth = 2.3f;
-        public const float CarLength = 20f;
-        public const float CarHeight = 2.1f;
+        const float WindowMargin = 0.12f;
+        const float WindowMullion = 0.12f;
+        const float DoorLeafThickness = 0.03f;
+        const float RailHangerSpacing = 2.4f;
 
-        const float BenchX = 0.85f;
-        /// <summary>
-        /// 長椅頂面高度。座墊（4 公分厚）放在上面，座面在 0.47 公尺，接近真實通勤電車（約 0.43–0.46 公尺）。
-        /// M2 從 0.49 調低：原本座面 0.53 公尺，女主角（1.57 公尺）坐下時會陷進座墊。
-        /// </summary>
-        const float BenchTopY = 0.43f;
-        const float BenchThickness = 0.08f;
-        static readonly float[] SeatZ = { -6f, -4f, -2f, 0f, 2f, 4f, 6f };
-
-        /// <summary>天花板燈的間距（公尺）。M2 從 8 公尺改成 4 公尺，臉才不會只有頭頂受光。</summary>
-        const float CeilingLightSpacing = 4f;
-
-        /// <summary>車廂內的環境光（均勻的底光），讓卡通材質（MToon）的暗面不會太黑。</summary>
-        static readonly Color InteriorAmbient = new Color(0.36f, 0.36f, 0.38f);
-
-        public static GameObject Build(Vector3 origin)
+        public static GameObject Build(Vector3 origin, int seed = 20261205)
         {
             var root = new GameObject("TrainCar");
             root.transform.position = origin;
-            var t = root.transform;
+            Transform t = root.transform;
+            CarMaterials m = CarMaterials.Create(seed);
 
-            // 地板、天花板、兩側牆、兩端牆
-            MakeBox(t, "Floor", new Vector3(0, -0.05f, 0), new Vector3(CarWidth, 0.1f, CarLength));
-            MakeBox(t, "Ceiling", new Vector3(0, CarHeight + 0.05f, 0), new Vector3(CarWidth, 0.1f, CarLength));
-            MakeBox(t, "WallLeft", new Vector3(-CarWidth / 2, CarHeight / 2, 0), new Vector3(0.1f, CarHeight + 0.2f, CarLength));
-            MakeBox(t, "WallRight", new Vector3(CarWidth / 2, CarHeight / 2, 0), new Vector3(0.1f, CarHeight + 0.2f, CarLength));
-            MakeBox(t, "WallEndA", new Vector3(0, CarHeight / 2, -CarLength / 2), new Vector3(CarWidth, CarHeight + 0.2f, 0.1f));
-            MakeBox(t, "WallEndB", new Vector3(0, CarHeight / 2, CarLength / 2), new Vector3(CarWidth, CarHeight + 0.2f, 0.1f));
-
-            // 兩側長椅（座面）
-            float benchCenterY = BenchTopY - BenchThickness / 2f;
-            MakeBox(t, "BenchLeft", new Vector3(-BenchX, benchCenterY, 0), new Vector3(0.5f, BenchThickness, CarLength - 2f));
-            MakeBox(t, "BenchRight", new Vector3(BenchX, benchCenterY, 0), new Vector3(0.5f, BenchThickness, CarLength - 2f));
-
-            // 天花板點光源與環境光
-            for (float z = -8f; z <= 8f; z += CeilingLightSpacing)
-            {
-                var lightGo = new GameObject("CeilingLight");
-                lightGo.transform.SetParent(t, false);
-                lightGo.transform.localPosition = new Vector3(0f, CarHeight - 0.15f, z);
-                var light = lightGo.AddComponent<Light>();
-                light.type = LightType.Point;
-                light.range = 6f;
-                light.intensity = 1.6f;
-                light.color = new Color(1f, 0.95f, 0.85f);
-            }
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = InteriorAmbient;
-
-            // 天花板橫桿與吊環：吊環從橫桿往下垂 0.6 公尺（1.4–2.0 公尺高）
-            MakeCylinder(t, "RailLeft", new Vector3(-0.5f, CarHeight - 0.1f, 0), new Vector3(0.04f, CarLength / 2f, 0.04f), true);
-            MakeCylinder(t, "RailRight", new Vector3(0.5f, CarHeight - 0.1f, 0), new Vector3(0.04f, CarLength / 2f, 0.04f), true);
-            for (float z = -8f; z <= 8f; z += 2f)
-            {
-                MakeCylinder(t, "吊環", new Vector3(-0.5f, CarHeight - 0.4f, z), new Vector3(0.02f, 0.3f, 0.02f), false)
-                    .AddComponent<GrabHandle>();
-                MakeCylinder(t, "吊環", new Vector3(0.5f, CarHeight - 0.4f, z), new Vector3(0.02f, 0.3f, 0.02f), false)
-                    .AddComponent<GrabHandle>();
-            }
-
-            // 直立扶桿（地板到天花板）
-            foreach (float z in new[] { -5f, 5f })
-            {
-                MakeCylinder(t, "扶桿", new Vector3(0f, CarHeight / 2f, z), new Vector3(0.035f, CarHeight / 2f, 0.035f), false)
-                    .AddComponent<GrabHandle>();
-            }
-
-            // 座位：長椅上一格一格的坐墊，forward 朝向走道
-            foreach (float z in SeatZ)
-            {
-                MakeSeat(t, new Vector3(-BenchX, BenchTopY + 0.02f, z), facingRight: true);
-                MakeSeat(t, new Vector3(BenchX, BenchTopY + 0.02f, z), facingRight: false);
-            }
-
-            // 牆上的按鈕
-            var button = MakeBox(t, "按鈕", new Vector3(-CarWidth / 2 + 0.07f, 1.2f, 1.0f), new Vector3(0.03f, 0.08f, 0.08f));
-            Tint(button, new Color(0.85f, 0.2f, 0.2f));
-            button.AddComponent<PressButton>().SetDisplayName("按鈕");
-
-            // 地上的員工證（E1 事件的道具原型）
-            var card = MakeBox(t, "員工證", new Vector3(-0.35f, 0.01f, 1.2f), new Vector3(0.12f, 0.01f, 0.08f));
-            Tint(card, new Color(0.95f, 0.95f, 0.9f));
-            card.AddComponent<PickupItem>().SetDisplayName("員工證");
-
+            BuildFloor(Group(t, "Floor"), m);
+            BuildSide(Group(t, "SideLeft"), m, -1);
+            BuildSide(Group(t, "SideRight"), m, 1);
+            BuildEnd(Group(t, "EndBack"), m, -1);
+            BuildEnd(Group(t, "EndFront"), m, 1);
+            BuildSeating(Group(t, "Seating"), m);
+            BuildHandholds(Group(t, "Handholds"), m);
+            BuildCeiling(Group(t, "Ceiling"), m);
+            BuildOutside(Group(t, "Outside"), m);
+            BuildProps(Group(t, "Props"), m);
+            CarLighting.Build(t);
             return root;
         }
 
-        static void MakeSeat(Transform parent, Vector3 localPos, bool facingRight)
+        // ---- 地板 ----
+
+        static void BuildFloor(Transform g, CarMaterials m)
         {
-            var seat = MakeBox(parent, "座位", localPos, new Vector3(0.44f, 0.04f, 0.44f));
-            seat.transform.localRotation = Quaternion.Euler(0f, facingRight ? 90f : -90f, 0f);
-            Tint(seat, new Color(0.55f, 0.6f, 0.75f));
-            seat.AddComponent<SeatSpot>();
+            Box(g, "Floor", new Vector3(0f, -0.05f, 0f), new Vector3(TrainCarSpec.InteriorWidth, 0.1f, TrainCarSpec.InteriorLength), m.Floor, collider: true);
+            foreach (int s in Sides)
+            {
+                foreach (float door in TrainCarSpec.DoorCenters)
+                {
+                    Box(g, "DoorFloor", new Vector3(s * (TrainCarSpec.HalfWidth - 0.45f), 0.002f, door),
+                        new Vector3(0.9f, 0.004f, TrainCarSpec.DoorWidth + 0.2f), m.FloorDoor);
+                    Box(g, "DoorEdgeLine", new Vector3(s * (TrainCarSpec.HalfWidth - 0.07f), 0.005f, door),
+                        new Vector3(0.06f, 0.004f, TrainCarSpec.DoorWidth), m.Yellow);
+                }
+            }
         }
 
-        static void Tint(GameObject go, Color color)
+        // ---- 側面：牆、窗、車門 ----
+
+        static void BuildSide(Transform g, CarMaterials m, int s)
         {
-            var r = go.GetComponent<Renderer>();
-            if (r != null) r.material.color = color;
+            float wallX = s * (TrainCarSpec.HalfWidth + TrainCarSpec.WallThickness / 2f);
+            float length = TrainCarSpec.InteriorLength;
+            float bandHeight = TrainCarSpec.WindowTop - TrainCarSpec.WindowBottom;
+            float bandY = (TrainCarSpec.WindowBottom + TrainCarSpec.WindowTop) / 2f;
+
+            Box(g, "WallLower", new Vector3(wallX, TrainCarSpec.WindowBottom / 2f, 0f),
+                new Vector3(TrainCarSpec.WallThickness, TrainCarSpec.WindowBottom, length), m.WallLower, collider: true);
+            float upperHeight = TrainCarSpec.CeilingHeight - TrainCarSpec.WindowTop;
+            Box(g, "WallUpper", new Vector3(wallX, TrainCarSpec.WindowTop + upperHeight / 2f, 0f),
+                new Vector3(TrainCarSpec.WallThickness, upperHeight, length), m.Wall, collider: true);
+
+            // 窗戶那一段：開口（窗戶和車門）之間補上牆柱
+            var windows = new List<(float a, float b)>();
+            foreach (TrainCarSpec.BenchLayout bench in TrainCarSpec.Benches) windows.AddRange(WindowRanges(bench));
+            var openings = new List<(float a, float b)>(windows);
+            foreach (float door in TrainCarSpec.DoorCenters)
+                openings.Add((door - TrainCarSpec.DoorWidth / 2f, door + TrainCarSpec.DoorWidth / 2f));
+            openings.Sort((x, y) => x.a.CompareTo(y.a));
+            float cursor = -length / 2f;
+            foreach ((float a, float b) in openings)
+            {
+                if (a > cursor + 0.001f)
+                    Box(g, "Pier", new Vector3(wallX, bandY, (cursor + a) / 2f), new Vector3(TrainCarSpec.WallThickness, bandHeight, a - cursor), m.Wall, collider: true);
+                cursor = Mathf.Max(cursor, b);
+            }
+            if (cursor < length / 2f - 0.001f)
+                Box(g, "Pier", new Vector3(wallX, bandY, (cursor + length / 2f) / 2f), new Vector3(TrainCarSpec.WallThickness, bandHeight, length / 2f - cursor), m.Wall, collider: true);
+
+            foreach ((float a, float b) in windows) BuildWindow(g, m, s, a, b);
+            foreach (float door in TrainCarSpec.DoorCenters) BuildDoor(g, m, s, door);
         }
 
-        static GameObject MakeBox(Transform parent, string name, Vector3 localPos, Vector3 scale)
+        static IEnumerable<(float a, float b)> WindowRanges(TrainCarSpec.BenchLayout bench)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
+            if (bench.Seats >= TrainCarSpec.LongSeatCount)
+            {
+                yield return (bench.StartZ + WindowMargin, bench.CenterZ - WindowMullion / 2f);
+                yield return (bench.CenterZ + WindowMullion / 2f, bench.EndZ - WindowMargin);
+            }
+            else
+            {
+                yield return (bench.StartZ + WindowMargin, bench.EndZ - WindowMargin);
+            }
+        }
+
+        static void BuildWindow(Transform g, CarMaterials m, int s, float a, float b)
+        {
+            float bottom = TrainCarSpec.WindowBottom;
+            float top = TrainCarSpec.WindowTop;
+            float z = (a + b) / 2f;
+            float width = b - a;
+            float x = s * (TrainCarSpec.HalfWidth + TrainCarSpec.WallThickness / 2f);
+            Box(g, "WindowGlass", new Vector3(x, (bottom + top) / 2f, z), new Vector3(0.01f, top - bottom, width), m.Glass);
+            float frameX = s * (TrainCarSpec.HalfWidth + 0.005f);
+            const float f = 0.025f;
+            Box(g, "WindowFrame", new Vector3(frameX, bottom + f / 2f, z), new Vector3(0.02f, f, width), m.Rubber);
+            Box(g, "WindowFrame", new Vector3(frameX, top - f / 2f, z), new Vector3(0.02f, f, width), m.Rubber);
+            Box(g, "WindowFrame", new Vector3(frameX, (bottom + top) / 2f, a + f / 2f), new Vector3(0.02f, top - bottom, f), m.Rubber);
+            Box(g, "WindowFrame", new Vector3(frameX, (bottom + top) / 2f, b - f / 2f), new Vector3(0.02f, top - bottom, f), m.Rubber);
+        }
+
+        static void BuildDoor(Transform g, CarMaterials m, int s, float door)
+        {
+            Transform d = Group(g, "Door");
+            float halfWidth = TrainCarSpec.DoorWidth / 2f;
+            float height = TrainCarSpec.DoorHeight;
+            float leafX = s * (TrainCarSpec.HalfWidth - DoorLeafThickness / 2f);
+            const float windowBottom = 0.95f;
+            const float windowTop = 1.75f;
+
+            // 兩片門扇（關著）：下板、上板、兩側框、門窗
+            foreach (int side in new[] { -1, 1 })
+            {
+                float leafCenter = door + side * halfWidth / 2f;
+                float leafWidth = halfWidth - 0.01f;
+                Box(d, "DoorLeaf", new Vector3(leafX, windowBottom / 2f, leafCenter), new Vector3(DoorLeafThickness, windowBottom, leafWidth), m.DoorSteel);
+                Box(d, "DoorLeaf", new Vector3(leafX, (windowTop + height) / 2f, leafCenter), new Vector3(DoorLeafThickness, height - windowTop, leafWidth), m.DoorSteel);
+                const float outer = 0.07f;
+                const float inner = 0.05f;
+                float outerZ = leafCenter + side * (leafWidth / 2f - outer / 2f);
+                float innerZ = leafCenter - side * (leafWidth / 2f - inner / 2f);
+                Box(d, "DoorLeaf", new Vector3(leafX, (windowBottom + windowTop) / 2f, outerZ), new Vector3(DoorLeafThickness, windowTop - windowBottom, outer), m.DoorSteel);
+                Box(d, "DoorLeaf", new Vector3(leafX, (windowBottom + windowTop) / 2f, innerZ), new Vector3(DoorLeafThickness, windowTop - windowBottom, inner), m.DoorSteel);
+                float glassWidth = leafWidth - outer - inner;
+                float glassZ = leafCenter + side * ((inner - outer) / 2f);
+                Box(d, "DoorGlass", new Vector3(leafX, (windowBottom + windowTop) / 2f, glassZ), new Vector3(0.01f, windowTop - windowBottom, glassWidth), m.Glass);
+            }
+            // 兩片門中間的橡膠條
+            Box(d, "DoorGasket", new Vector3(leafX - s * 0.005f, height / 2f, door), new Vector3(DoorLeafThickness, height, 0.02f), m.Rubber);
+
+            // 門框（不鏽鋼，凸出車壁一點）
+            float frameX = s * (TrainCarSpec.HalfWidth - 0.02f);
+            foreach (int side in new[] { -1, 1 })
+                Box(d, "DoorFrame", new Vector3(frameX, (height + 0.04f) / 2f, door + side * (halfWidth + 0.02f)), new Vector3(0.04f, height + 0.04f, 0.04f), m.Stainless);
+            Box(d, "DoorFrame", new Vector3(frameX, height + 0.02f, door), new Vector3(0.04f, 0.04f, TrainCarSpec.DoorWidth + 0.08f), m.Stainless);
+
+            // 門上方的車內螢幕（兩面）
+            const float screenY = 2.0f; // 下緣 1.89，剛好在門框上緣上方
+            Box(d, "ScreenHousing", new Vector3(s * (TrainCarSpec.HalfWidth - 0.02f), screenY, door), new Vector3(0.04f, 0.22f, 0.84f), m.ScreenHousing);
+            foreach (int side in new[] { -1, 1 })
+                Box(d, "Screen", new Vector3(s * (TrainCarSpec.HalfWidth - 0.042f), screenY, door + side * 0.2f), new Vector3(0.005f, 0.18f, 0.34f), m.Screen);
+        }
+
+        // ---- 車廂兩端：牆與貫通門 ----
+
+        static void BuildEnd(Transform g, CarMaterials m, int e)
+        {
+            float h = TrainCarSpec.CeilingHeight;
+            float w = TrainCarSpec.HalfWidth;
+            float wallZ = e * (TrainCarSpec.HalfLength + 0.03f);
+            const float doorHalf = 0.45f;
+            const float doorTop = 1.90f;
+            float sideWidth = w - doorHalf;
+            Box(g, "EndWall", new Vector3(-(w + doorHalf) / 2f, h / 2f, wallZ), new Vector3(sideWidth, h, 0.06f), m.Wall, collider: true);
+            Box(g, "EndWall", new Vector3((w + doorHalf) / 2f, h / 2f, wallZ), new Vector3(sideWidth, h, 0.06f), m.Wall, collider: true);
+            Box(g, "EndWall", new Vector3(0f, (doorTop + h) / 2f, wallZ), new Vector3(doorHalf * 2f, h - doorTop, 0.06f), m.Wall, collider: true);
+
+            float leafZ = e * (TrainCarSpec.HalfLength - 0.015f);
+            const float glassBottom = 1.0f;
+            const float glassTop = 1.8f;
+            const float stile = 0.12f;
+            float leafWidth = doorHalf * 2f - 0.04f;
+            Box(g, "GangwayDoor", new Vector3(0f, glassBottom / 2f, leafZ), new Vector3(leafWidth, glassBottom, 0.03f), m.DoorSteel, collider: true);
+            Box(g, "GangwayDoor", new Vector3(0f, (glassTop + doorTop) / 2f, leafZ), new Vector3(leafWidth, doorTop - glassTop, 0.03f), m.DoorSteel);
+            foreach (int side in new[] { -1, 1 })
+                Box(g, "GangwayDoor", new Vector3(side * (leafWidth / 2f - stile / 2f), (glassBottom + glassTop) / 2f, leafZ), new Vector3(stile, glassTop - glassBottom, 0.03f), m.DoorSteel);
+            Box(g, "GangwayGlass", new Vector3(0f, (glassBottom + glassTop) / 2f, leafZ), new Vector3(leafWidth - 2f * stile, glassTop - glassBottom, 0.01f), m.Glass);
+            Box(g, "GangwayBeyond", new Vector3(0f, 1.2f, e * (TrainCarSpec.HalfLength + 0.6f)), new Vector3(1.4f, 2.4f, 0.02f), m.Dark);
+        }
+
+        // ---- 座位、擋板、扶桿 ----
+
+        static void BuildSeating(Transform g, CarMaterials m)
+        {
+            float cushionX = TrainCarSpec.SeatCushionCenterX;
+            float cushionY = TrainCarSpec.SeatSurfaceHeight - TrainCarSpec.SeatCushionThickness / 2f;
+            const float rollRadius = 0.05f;
+
+            foreach (int s in Sides)
+            {
+                foreach (TrainCarSpec.BenchLayout bench in TrainCarSpec.Benches)
+                {
+                    Transform b = Group(g, bench.Priority ? "PriorityBench" : "Bench");
+                    Material cloth = bench.Priority ? m.PrioritySeat : m.Seat;
+
+                    // 背靠（含上緣的圓弧）
+                    float backBottom = TrainCarSpec.SeatSurfaceHeight - 0.02f;
+                    float backHeight = TrainCarSpec.BackrestTop - backBottom;
+                    Box(b, "Backrest", new Vector3(s * (TrainCarSpec.HalfWidth - TrainCarSpec.BackrestThickness / 2f), backBottom + backHeight / 2f, bench.CenterZ),
+                        new Vector3(TrainCarSpec.BackrestThickness, backHeight, bench.Length), cloth);
+                    Rod(b, "BackrestTop", new Vector3(s * (TrainCarSpec.HalfWidth - TrainCarSpec.BackrestThickness / 2f), TrainCarSpec.BackrestTop, bench.StartZ),
+                        new Vector3(s * (TrainCarSpec.HalfWidth - TrainCarSpec.BackrestThickness / 2f), TrainCarSpec.BackrestTop, bench.EndZ), TrainCarSpec.BackrestThickness / 2f, cloth);
+
+                    // 座墊下方的底座（暖氣罩），往內縮一點
+                    float baseHeight = TrainCarSpec.SeatSurfaceHeight - TrainCarSpec.SeatCushionThickness;
+                    Box(b, "SeatBase", new Vector3(s * (TrainCarSpec.HalfWidth - (TrainCarSpec.SeatFrontFromWall - 0.06f) / 2f), baseHeight / 2f, bench.CenterZ),
+                        new Vector3(TrainCarSpec.SeatFrontFromWall - 0.06f, baseHeight, bench.Length), m.SeatBase);
+
+                    // 每人一塊座墊（有碰撞體，掛 SeatSpot），前緣是圓弧
+                    for (int i = 0; i < bench.Seats; i++)
+                    {
+                        float z = bench.SeatZ(i);
+                        GameObject cushion = Box(b, "座位", new Vector3(s * cushionX, cushionY, z),
+                            new Vector3(TrainCarSpec.SeatWidth - 0.012f, TrainCarSpec.SeatCushionThickness, TrainCarSpec.SeatDepth), cloth, collider: true);
+                        cushion.transform.localRotation = Quaternion.LookRotation(new Vector3(-s, 0f, 0f), Vector3.up);
+                        cushion.AddComponent<SeatSpot>().Configure(TrainCarSpec.SeatStandOffset, TrainCarSpec.SeatHipsBackOffset);
+                        float rollX = s * (TrainCarSpec.SeatFrontX + rollRadius);
+                        float halfSeat = (TrainCarSpec.SeatWidth - 0.012f) / 2f;
+                        Rod(b, "SeatFront", new Vector3(rollX, TrainCarSpec.SeatSurfaceHeight - rollRadius, z - halfSeat),
+                            new Vector3(rollX, TrainCarSpec.SeatSurfaceHeight - rollRadius, z + halfSeat), rollRadius, cloth);
+                    }
+
+                    // 7 人長椅：2-3-2 的位置各一根扶桿
+                    if (bench.Seats >= TrainCarSpec.LongSeatCount)
+                    {
+                        foreach (int split in new[] { 2, 5 })
+                        {
+                            float z = bench.StartZ + split * TrainCarSpec.SeatWidth;
+                            Rod(b, "扶桿", new Vector3(s * TrainCarSpec.PoleX, 0.02f, z), new Vector3(s * TrainCarSpec.PoleX, TrainCarSpec.PoleTop, z), 0.017f, m.Stainless, collider: true)
+                                .AddComponent<GrabHandle>();
+                        }
+                    }
+
+                    foreach (float pz in bench.PartitionZs()) BuildPartition(b, m, s, pz);
+                }
+            }
+        }
+
+        /// <summary>座位端的擋板：下半部實心、上半部半透明，前緣是一根可以抓的扶桿。</summary>
+        static void BuildPartition(Transform g, CarMaterials m, int s, float z)
+        {
+            float depth = TrainCarSpec.PartitionDepth;
+            float centerX = s * (TrainCarSpec.HalfWidth - depth / 2f);
+            float frontX = s * (TrainCarSpec.HalfWidth - depth);
+            float glassFrom = TrainCarSpec.PartitionGlassFrom;
+            float top = TrainCarSpec.PartitionHeight;
+            Box(g, "Partition", new Vector3(centerX, glassFrom / 2f + 0.01f, z), new Vector3(depth, glassFrom - 0.02f, TrainCarSpec.PartitionThickness), m.Partition);
+            Box(g, "PartitionGlass", new Vector3(centerX - s * 0.01f, (glassFrom + top) / 2f, z), new Vector3(depth - 0.04f, top - glassFrom, 0.02f), m.PartitionGlass);
+            Rod(g, "PartitionTop", new Vector3(s * TrainCarSpec.HalfWidth, top, z), new Vector3(frontX, top, z), 0.015f, m.Stainless);
+            Rod(g, "扶桿", new Vector3(frontX, 0.02f, z), new Vector3(frontX, top, z), 0.017f, m.Stainless, collider: true)
+                .AddComponent<GrabHandle>();
+        }
+
+        // ---- 吊環、橫桿、行李架 ----
+
+        static void BuildHandholds(Transform g, CarMaterials m)
+        {
+            float railHalf = TrainCarSpec.HalfLength - 0.6f;
+            float ringRadius = TrainCarSpec.StrapRingRadius;
+            float ringCenterY = TrainCarSpec.StrapHandleBottom + ringRadius;
+            float ringTop = TrainCarSpec.StrapHandleBottom + 2f * ringRadius;
+            float priorityFrom = Mathf.Abs(TrainCarSpec.Benches[0].EndZ) - 0.1f;
+
+            foreach (int s in Sides)
+            {
+                Transform side = Group(g, s < 0 ? "Left" : "Right");
+                float x = s * TrainCarSpec.StrapRailX;
+                Rod(side, "StrapRail", new Vector3(x, TrainCarSpec.StrapRailHeight, -railHalf), new Vector3(x, TrainCarSpec.StrapRailHeight, railHalf), 0.015f, m.Stainless);
+                for (float z = -railHalf; z <= railHalf + 0.01f; z += RailHangerSpacing)
+                    Rod(side, "RailHanger", new Vector3(x, TrainCarSpec.StrapRailHeight, z), new Vector3(x, TrainCarSpec.CeilingHeight, z), 0.01f, m.Stainless);
+
+                for (float z = -railHalf + 0.15f; z <= railHalf - 0.15f + 0.001f; z += TrainCarSpec.StrapSpacing)
+                {
+                    bool priority = Mathf.Abs(z) >= priorityFrom;
+                    Box(side, "StrapBand", new Vector3(x, (TrainCarSpec.StrapRailHeight + ringTop) / 2f, z),
+                        new Vector3(0.006f, TrainCarSpec.StrapRailHeight - ringTop, 0.024f), m.StrapBand);
+                    var ring = new GameObject("吊環");
+                    ring.transform.SetParent(side, false);
+                    ring.transform.localPosition = new Vector3(x, ringCenterY, z);
+                    ring.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // 圓環面朝向車寬方向：面對座位時看得到整個圓
+                    ring.AddComponent<MeshFilter>().sharedMesh = CarMeshes.StrapRing;
+                    ring.AddComponent<MeshRenderer>().sharedMaterial = priority ? m.PriorityStrapRing : m.StrapRing;
+                    var collider = ring.AddComponent<BoxCollider>();
+                    collider.size = new Vector3(2f * ringRadius + 0.02f, 2f * ringRadius + 0.02f, 0.03f);
+                    ring.AddComponent<GrabHandle>();
+                }
+
+                foreach (TrainCarSpec.BenchLayout bench in TrainCarSpec.Benches)
+                {
+                    float y = bench.Priority ? TrainCarSpec.PriorityRackHeight : TrainCarSpec.LuggageRackHeight;
+                    float depth = TrainCarSpec.LuggageRackDepth;
+                    float length = bench.Length - 0.1f;
+                    Box(side, "LuggageRack", new Vector3(s * (TrainCarSpec.HalfWidth - depth / 2f), y, bench.CenterZ), new Vector3(depth, 0.015f, length), m.Rack);
+                    Rod(side, "LuggageRackEdge", new Vector3(s * (TrainCarSpec.HalfWidth - depth), y + 0.01f, bench.CenterZ - length / 2f),
+                        new Vector3(s * (TrainCarSpec.HalfWidth - depth), y + 0.01f, bench.CenterZ + length / 2f), 0.012f, m.Stainless);
+                    foreach (float bz in new[] { bench.CenterZ - length / 2f + 0.05f, bench.CenterZ, bench.CenterZ + length / 2f - 0.05f })
+                        Box(side, "LuggageRackBracket", new Vector3(s * (TrainCarSpec.HalfWidth - depth / 2f), y - 0.04f, bz), new Vector3(depth, 0.08f, 0.02f), m.Rack);
+                }
+            }
+        }
+
+        // ---- 天花板 ----
+
+        static void BuildCeiling(Transform g, CarMaterials m)
+        {
+            float h = TrainCarSpec.CeilingHeight;
+            float length = TrainCarSpec.InteriorLength;
+            Box(g, "Ceiling", new Vector3(0f, h + 0.03f, 0f), new Vector3(TrainCarSpec.InteriorWidth, 0.06f, length), m.Ceiling);
+            const float chamfer = 0.16f;
+            foreach (int s in Sides)
+            {
+                GameObject corner = Box(g, "CeilingCorner", new Vector3(s * (TrainCarSpec.HalfWidth - chamfer / 2f), h - chamfer / 2f, 0f),
+                    new Vector3(chamfer * 1.5f, 0.03f, length), m.Ceiling);
+                corner.transform.localRotation = Quaternion.Euler(0f, 0f, -45f * s);
+                Box(g, "LedStrip", new Vector3(s * 0.55f, h - 0.012f, 0f), new Vector3(0.09f, 0.024f, length - 1.2f), m.Led);
+            }
+            Box(g, "AirDuct", new Vector3(0f, h - 0.02f, 0f), new Vector3(0.5f, 0.04f, length - 1.0f), m.Wall);
+            for (float z = -length / 2f + 1.3f; z <= length / 2f - 1.3f; z += 1.6f)
+                Box(g, "AirVent", new Vector3(0f, h - 0.041f, z), new Vector3(0.42f, 0.004f, 0.5f), m.Vent);
+        }
+
+        // ---- 窗外 ----
+
+        static void BuildOutside(Transform g, CarMaterials m)
+        {
+            foreach (int s in Sides)
+                Box(g, "NightCity", new Vector3(s * (TrainCarSpec.HalfWidth + 5f), 1.5f, 0f), new Vector3(0.02f, 7f, 80f), m.Backdrop);
+        }
+
+        // ---- 道具：開關門鈕、員工證 ----
+
+        static void BuildProps(Transform g, CarMaterials m)
+        {
+            // 門邊的「開」「關」按鈕（左側第 2 道門靠車廂中央那一邊的門柱上）
+            float door = TrainCarSpec.DoorCenters[1];
+            float z = door + TrainCarSpec.DoorWidth / 2f + 0.07f;
+            float x = -(TrainCarSpec.HalfWidth - 0.012f);
+            Box(g, "ButtonPanel", new Vector3(-(TrainCarSpec.HalfWidth - 0.004f), 1.14f, z), new Vector3(0.008f, 0.2f, 0.07f), m.ScreenHousing);
+            GameObject open = Box(g, "開門鈕", new Vector3(x, 1.2f, z), new Vector3(0.02f, 0.05f, 0.05f), m.ButtonOpen, collider: true);
+            open.AddComponent<PressButton>().SetDisplayName("開門鈕");
+            GameObject close = Box(g, "關門鈕", new Vector3(x, 1.08f, z), new Vector3(0.02f, 0.05f, 0.05f), m.ButtonClose, collider: true);
+            close.AddComponent<PressButton>().SetDisplayName("關門鈕");
+
+            // 地上的員工證（E1 事件的道具原型）
+            var cardMaterial = new Material(CarMeshes.DefaultMaterial);
+            cardMaterial.SetColor("_BaseColor", new Color(0.95f, 0.95f, 0.9f));
+            GameObject card = Box(g, "員工證", new Vector3(-0.35f, 0.01f, 1.2f), new Vector3(0.12f, 0.01f, 0.08f), cardMaterial, collider: true);
+            card.AddComponent<PickupItem>().SetDisplayName("員工證");
+        }
+
+        // ---- 小工具 ----
+
+        static readonly int[] Sides = { -1, 1 };
+
+        static Transform Group(Transform parent, string name)
+        {
+            Transform group = new GameObject(name).transform;
+            group.SetParent(parent, false);
+            return group;
+        }
+
+        static GameObject Box(Transform parent, string name, Vector3 center, Vector3 size, Material material, bool collider = false)
+        {
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
+            go.transform.localPosition = center;
+            go.transform.localScale = size;
+            go.AddComponent<MeshFilter>().sharedMesh = CarMeshes.Cube;
+            go.AddComponent<MeshRenderer>().sharedMaterial = material;
+            if (collider) go.AddComponent<BoxCollider>();
             return go;
         }
 
-        static GameObject MakeCylinder(Transform parent, string name, Vector3 localPos, Vector3 scale, bool alongZ)
+        /// <summary>從 a 到 b 的圓柱（扶桿、橫桿、圓弧邊）。</summary>
+        static GameObject Rod(Transform parent, string name, Vector3 a, Vector3 b, float radius, Material material, bool collider = false)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = name;
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
-            if (alongZ) go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Vector3 along = b - a;
+            float length = along.magnitude;
+            go.transform.localPosition = (a + b) / 2f;
+            go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, along / length);
+            go.transform.localScale = new Vector3(radius * 2f, length / 2f, radius * 2f);
+            go.AddComponent<MeshFilter>().sharedMesh = CarMeshes.Cylinder;
+            go.AddComponent<MeshRenderer>().sharedMaterial = material;
+            if (collider) go.AddComponent<CapsuleCollider>();
             return go;
         }
     }

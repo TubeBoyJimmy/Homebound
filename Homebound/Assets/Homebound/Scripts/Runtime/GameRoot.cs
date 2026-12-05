@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
@@ -91,7 +92,11 @@ namespace Homebound.Runtime
             go.transform.SetParent(player, false);
             go.transform.localPosition = new Vector3(0f, FirstPersonController.StandingEyeHeight, 0f);
             go.AddComponent<AudioListener>();
-            return go.AddComponent<Camera>();
+            var camera = go.AddComponent<Camera>();
+            camera.nearClipPlane = 0.05f; // 站在擋板、扶桿旁邊時，近的東西不要被切掉
+            // 後製（Tonemapping、Bloom）由車廂的 Volume 決定，見 CarLighting
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            return camera;
         }
     }
 }

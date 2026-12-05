@@ -1,5 +1,6 @@
 using UnityEngine;
 using Homebound.Interaction;
+using Homebound.Runtime.Characters;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
 
@@ -17,8 +18,6 @@ namespace Homebound.Runtime.Player
 
         const float WalkSpeed = 1.6f;   // 公尺／秒，車廂內慢走
         const float MaxPitch = 80f;     // 上下看的角度上限，避免視角翻過頭
-        const float WallMargin = 0.25f; // 與側牆保持的距離（公尺）
-        const float EndMargin = 0.5f;   // 與車廂兩端保持的距離（公尺）
 
         Camera _camera;
         IPlayerMotionInput _input;
@@ -77,33 +76,44 @@ namespace Homebound.Runtime.Player
         }
 
         /// <summary>
-        /// 這一步實際能走到哪裡：先限制在車廂內，再確認沒有進入角色的範圍。
-        /// 整步不行就試著只沿 X 或只沿 Z 滑動；都不行就停在原地。
-        /// 每個候選位置都是「先夾在車廂內、再檢查範圍」，所以不會被牆邊限制推回角色範圍裡。
+        /// 這一步實際能走到哪裡：先限制在車廂可以走的範圍內（走道與門區，見 TrainCarSpec），再確認沒有進入角色的範圍。
+        /// 整步不行時，先試著沿角色範圍的邊緣滑過去（像在車廂裡側身繞過別人），
+        /// 再試只沿 X 或只沿 Z 滑動；都不行就停在原地。
+        /// 每個候選位置都是「先夾在可走範圍內、再檢查角色範圍」，所以不會被牆邊限制推回角色範圍裡。
         /// </summary>
         public static Vector3 ResolveMove(Vector3 from, Vector3 delta)
         {
-            Vector3 full = ClampToCar(from + delta);
-            if (PlayerSpace.Allows(from, full)) return full;
+            Vector3 full = TrainCarSpec.ClampToWalkable(from, from + delta);
+            CharacterPresence blocker = PlayerSpace.FindBlocking(from, full);
+            if (blocker == null) return full;
 
-            Vector3 alongX = ClampToCar(new Vector3(from.x + delta.x, 0f, from.z));
+            // 去掉「朝她走近」的分量，只保留沿著範圍邊緣的分量
+            Vector3 outward = from - blocker.NearestKeepOutPoint(from);
+            outward.y = 0f;
+            if (outward.sqrMagnitude > 1e-8f)
+            {
+                outward.Normalize();
+                float inward = Vector3.Dot(delta, outward);
+                if (inward < 0f)
+                {
+                    Vector3 slide = TrainCarSpec.ClampToWalkable(from, from + (delta - outward * inward));
+                    if (PlayerSpace.Allows(from, slide)) return slide;
+                }
+            }
+
+            Vector3 alongX = TrainCarSpec.ClampToWalkable(from, new Vector3(from.x + delta.x, 0f, from.z));
             if (PlayerSpace.Allows(from, alongX)) return alongX;
 
-            Vector3 alongZ = ClampToCar(new Vector3(from.x, 0f, from.z + delta.z));
+            Vector3 alongZ = TrainCarSpec.ClampToWalkable(from, new Vector3(from.x, 0f, from.z + delta.z));
             if (PlayerSpace.Allows(from, alongZ)) return alongZ;
 
             return from;
         }
 
-        /// <summary>限制在車廂內（車廂中心在原點；M5 改成地點場景後改用地點的邊界）。</summary>
+        /// <summary>限制在車廂可以走的範圍內（車廂中心在原點；M5 改成地點場景後改用地點的邊界）。</summary>
         public static Vector3 ClampToCar(Vector3 position)
         {
-            float halfWidth = TrainCarBuilder.CarWidth / 2f - WallMargin;
-            float halfLength = TrainCarBuilder.CarLength / 2f - EndMargin;
-            position.x = Mathf.Clamp(position.x, -halfWidth, halfWidth);
-            position.z = Mathf.Clamp(position.z, -halfLength, halfLength);
-            position.y = 0f;
-            return position;
+            return TrainCarSpec.ClampToWalkable(position);
         }
 
         void OnIntentHandled(IntentResult result)
