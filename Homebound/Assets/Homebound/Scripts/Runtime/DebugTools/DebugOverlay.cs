@@ -157,9 +157,11 @@ namespace Homebound.Runtime.DebugTools
                     padding = new RectOffset(8, 8, 6, 6),
                 };
             }
+            Vector2 screen = UiScale.Apply();
             string text = BuildText();
-            float height = _style.CalcHeight(new GUIContent(text), 700f);
-            GUI.Box(new Rect(10f, 10f, 700f, height), text, _style);
+            float width = Mathf.Min(700f, screen.x - 20f);
+            float height = _style.CalcHeight(new GUIContent(text), width);
+            GUI.Box(new Rect(10f, 10f, width, height), text, _style);
         }
 
         static string WeekdayName(Weekday weekday)

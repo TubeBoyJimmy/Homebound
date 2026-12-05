@@ -120,11 +120,12 @@ namespace Homebound.Runtime.Player
                 _promptStyle.normal.textColor = Color.white;
             }
 
-            float cx = Screen.width / 2f;
-            float cy = Screen.height / 2f;
+            Vector2 screen = UiScale.Apply();
+            float cx = screen.x / 2f;
+            float cy = screen.y / 2f;
             if (!_locked)
             {
-                GUI.Label(new Rect(cx - 300f, Screen.height - 60f, 600f, 30f), "點一下遊戲畫面開始操作（Esc 解除）", _promptStyle);
+                GUI.Label(new Rect(cx - 300f, screen.y - 60f, 600f, 30f), "點一下遊戲畫面開始操作（Esc 解除）", _promptStyle);
                 return;
             }
 

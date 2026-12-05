@@ -94,6 +94,8 @@ e:\Dev\TestGame2\
 | Unity CLI | 1.3.0（`%LOCALAPPDATA%\Unity\bin\unity.exe`）；MSIX 重定向問題已用 Junction 修復：`%LOCALAPPDATA%\Unity` → Hub LocalCache |
 | unity-pipeline skill | 已安裝於 `~/.claude/skills/unity-pipeline` |
 | Editor | 開著：一般編輯模式、Boot 場景，auto-tick 開啟。Editor 自己的 log 在 `Homebound/Logs/Editor.log` |
+| 螢幕 | 3840×2160、240 Hz，Windows 縮放 175%（`Screen.dpi` = 168） |
+| 畫質（2026-12-06） | PC 畫質等級（`PC_RPAsset`）：MSAA 從關閉改成 4x，算繪倍率 1.0。Game 視窗的「Low Resolution Aspect Ratios」已關閉：原本只畫 1259×598 再放大 1.75 倍，現在直接畫 2203×1046。OnGUI 的文字依 DPI 放大（`UiScale`），大小和以前一樣 |
 | Unity Hub | 已重新加入 `e:\Dev\TestGame2\Homebound`（2026-12-05） |
 | Steam | 已安裝；SteamVR 尚未驗證（M1b） |
 | 頭盔 | Steam Frame（M1b 開始使用） |
@@ -200,3 +202,5 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 9. Quaternius 的其他片段（例如聊天動作）還沒逐一做 R16 的截圖檢查；用到之前要先檢查（DESIGN.md §6 U12）。
 10. Console 的歷史紀錄裡會看到測試故意觸發的 R1 錯誤和授權警告；測試有攔截並驗證它們，不是實際問題。
 11. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。
+12. 車廂還是「灰盒」：全部是程式產生的方塊和圓柱，沒有貼圖、窗戶、車門、椅背、廣告等細節，燈光沒有陰影和後製。原本規劃 M5 改成地點場景、M7 打磨；美術方向（買現成素材、程式加細節、或請人建模）等你決定。
+13. 關掉 Game 視窗的低解析度後，滑鼠轉視角的速度可能和以前不同；手感測試時如果太快或太慢，調 `DesktopInput` 的 `LookSensitivity`（目前 0.12）。
