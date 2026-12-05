@@ -3,6 +3,7 @@
     "rootNamespace": "Homebound.Tests.EditMode",
     "references": [
         "Homebound.Core",
+        "Homebound.Interaction",
         "Homebound.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

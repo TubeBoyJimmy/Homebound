@@ -66,3 +66,7 @@ crashlytics-build.properties
 
 # Unity CLI agent helper scripts (outside Assets/, see unity-pipeline skill)
 AgentScripts/
+# 角色模型檔（大型二進位檔，含 R18 變體）：由使用者自行保存，不進版本控制
+/模型/
+Homebound/Assets/StreamingAssets/Characters/*.vrm
+Homebound/Assets/StreamingAssets/Characters/*.vrm.meta

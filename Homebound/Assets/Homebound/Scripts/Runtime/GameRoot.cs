@@ -1,5 +1,9 @@
+using System;
 using UnityEngine;
+using Homebound.Core;
+using Homebound.Interaction;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.DebugTools;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Player;
 
@@ -7,25 +11,40 @@ namespace Homebound.Runtime
 {
     /// <summary>
     /// 組合根（DESIGN.md §4.4）：Boot 場景裡唯一的物件，開機時組裝整個遊戲。
-    /// M0：灰盒車廂、桌面玩家、角色佔位。M1 接上 VR 玩家，M3 接上 Core 服務。
+    /// M1a：建立 GameState（M3 的規則服務）與意圖路由器，組出車廂、桌面玩家、角色佔位和除錯面板。
     /// </summary>
     public class GameRoot : MonoBehaviour
     {
-        const float EyeHeight = 1.6f;
-
         /// <summary>女主角的暫定位置：玩家起點前方 2 公尺、偏右。</summary>
         static readonly Vector3 HeroineSpot = new Vector3(0.6f, 0f, 2f);
 
-        /// <summary>目前使用的輸入裝置。</summary>
-        public IInteractionDevice Device { get; private set; }
+        /// <summary>遊戲開始的時刻：第 0 天 18:40（準時下班的第一班車）。時鐘在 M5 才開始走。</summary>
+        const int StartMinute = 18 * 60 + 40;
+
+        [SerializeField] int seed = 20261205;
+
+        public GameState State { get; private set; }
+        public InteractionRouter Router { get; private set; }
+        public FirstPersonController PlayerController { get; private set; }
+        public DesktopInput Desktop { get; private set; }
+        public DebugOverlay Overlay { get; private set; }
+
+        void Awake()
+        {
+            State = new GameState(seed, Array.Empty<EventDefinition>());
+            State.Clock.Set(0, StartMinute);
+            Router = new InteractionRouter();
+        }
 
         void Start()
         {
             CreateFillLight();
 
-            var player = new GameObject("Player");
-            Camera cam = CreateCamera(player.transform);
-            Device = new DesktopInteractionDevice(cam);
+            var playerGo = new GameObject("Player");
+            Camera cam = CreateCamera(playerGo.transform);
+            cam.gameObject.AddComponent<PlayerHands>().Init(Router);
+            Desktop = playerGo.AddComponent<DesktopInput>();
+            Desktop.Init(cam, Router);
 
             GameObject car = TrainCarBuilder.Build(Vector3.zero);
 
@@ -35,7 +54,11 @@ namespace Homebound.Runtime
             loader.parent = characters.transform;
             loader.positions = new[] { HeroineSpot };
 
-            player.AddComponent<FirstPersonController>().Init(cam, Device);
+            PlayerController = playerGo.AddComponent<FirstPersonController>();
+            PlayerController.Init(cam, Desktop, Router);
+
+            Overlay = gameObject.AddComponent<DebugOverlay>();
+            Overlay.Init(State, Router);
         }
 
         /// <summary>低強度的方向光補光；車廂的主要照明是 TrainCarBuilder 的天花板燈。</summary>
@@ -53,7 +76,7 @@ namespace Homebound.Runtime
             var go = new GameObject("MainCamera");
             go.tag = "MainCamera";
             go.transform.SetParent(player, false);
-            go.transform.localPosition = new Vector3(0f, EyeHeight, 0f);
+            go.transform.localPosition = new Vector3(0f, FirstPersonController.StandingEyeHeight, 0f);
             go.AddComponent<AudioListener>();
             return go.AddComponent<Camera>();
         }

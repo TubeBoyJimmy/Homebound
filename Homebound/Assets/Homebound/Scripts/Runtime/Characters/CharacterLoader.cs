@@ -8,6 +8,7 @@ namespace Homebound.Runtime.Characters
     /// <summary>
     /// 從 StreamingAssets 載入 VRM 角色（UniVRM10 的 Vrm10.LoadPathAsync）。
     /// 找不到模型或載入失敗時改放膠囊佔位，讓場景不會空掉。
+    /// 載入後（或佔位）都會加上 CharacterPresence：準心對得到、玩家走不進她的範圍。
     /// M2 會補上：載入快取、VRM 授權檢查、角色定義檔與年齡驗證（R1）、動畫與視線。
     /// </summary>
     public class CharacterLoader : MonoBehaviour
@@ -45,6 +46,9 @@ namespace Homebound.Runtime.Characters
                     go.transform.localPosition = positions[i];
                     // VRM 預設面向 +Z；轉 180 度，面向車廂中央的玩家起點
                     go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+                    var presence = go.AddComponent<CharacterPresence>();
+                    presence.EnsureAimCollider();
                 }
                 catch (System.Exception e)
                 {
@@ -64,6 +68,7 @@ namespace Homebound.Runtime.Characters
                 capsule.transform.SetParent(parent, false);
                 // 膠囊高 2 公尺、軸心在中間，往上抬 1 公尺才會站在地板上
                 capsule.transform.localPosition = positions[i] + Vector3.up;
+                capsule.AddComponent<CharacterPresence>();
             }
         }
     }

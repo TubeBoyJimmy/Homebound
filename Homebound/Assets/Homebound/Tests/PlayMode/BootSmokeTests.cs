@@ -4,11 +4,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Homebound.Runtime;
+using Homebound.Runtime.Characters;
 
 namespace Homebound.Tests.PlayMode
 {
     /// <summary>
-    /// 冒煙測試：Boot 場景能開機，組出車廂、玩家和角色（或佔位）。
+    /// 冒煙測試：Boot 場景能開機，組出車廂、玩家和角色（模型或佔位都可以）。
     /// 過程中只要出現 Debug.LogError，Test Framework 就會判定失敗。
     /// </summary>
     public class BootSmokeTests
@@ -21,12 +22,11 @@ namespace Homebound.Tests.PlayMode
         {
             yield return SceneManager.LoadSceneAsync(BootScene, LoadSceneMode.Single);
 
-            GameObject character = null;
+            CharacterPresence character = null;
             for (int frame = 0; frame < MaxFramesToWait && character == null; frame++)
             {
                 yield return null;
-                character = GameObject.Find("CharacterPlaceholder0");
-                if (character == null) character = GameObject.Find("Character0");
+                character = Object.FindAnyObjectByType<CharacterPresence>();
             }
 
             Assert.IsNotNull(Object.FindAnyObjectByType<GameRoot>(), "Boot 場景裡沒有 GameRoot");

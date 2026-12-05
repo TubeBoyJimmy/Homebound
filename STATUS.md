@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-05（M0、M3 已 commit；里程碑改成桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-05（M0、M3、M1a 已 commit；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -15,19 +15,21 @@
 | 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a → M2 → M4 → M5 → M1b（VR）→ M6 → M7 |
 | M0 整理與改名 | ✅ 已 commit（`214d655`，分支 `homebound/m0-m3`） |
 | M3 規則核心 | ✅ 已 commit（`2535e04`，分支 `homebound/m0-m3`） |
-| M1a 桌面互動骨架 | 下一個：意圖層、`GameRoot` 接上 `GameState`、除錯面板 v1 |
-| M2 角色工作鏈 | 等女主角模型（見 [docs/VRM_GUIDE.md](docs/VRM_GUIDE.md)）和 idle 動畫 |
+| M1a 桌面互動骨架 | ✅ 已 commit（分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
+| M2 角色工作鏈 | 等你確認女主角模型，以及 idle 動畫（見 [docs/VRM_GUIDE.md](docs/VRM_GUIDE.md)） |
+| 女主角候選模型 | `模型/女/主要/2290888234298164700.vrm`（ユズキ，作者 Tovie）。已查：8 個檔案的授權都允許性相關用途、改造、再配布；主要模型的頭像看起來是成年上班族。未查：全身體型、7 個變體的外觀、VRoid Hub 頁面上的額外條款與第三方素材、作者對角色的描述 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
-| 下一步 | 審閱 DESIGN.md；準備女主角模型；確認後開始 M1a |
+| 下一步 | 你試玩桌面操作手感；決定 commit 方式；準備女主角模型 |
 
 ## 2. 驗證結果（2026-12-05）
 
 | 項目 | 結果 | 怎麼驗證 |
 |---|---|---|
 | 編譯 | 成功；Console 0 個錯誤、0 個警告 | `script recompile` → `console status` |
-| EditMode 測試 | 70 個全部通過 | `test run --mode editor` |
-| PlayMode 測試 | 1 個通過（Boot 開機冒煙測試） | `test run --mode playmode --async-tests true` → `test status` |
-| 實際進入 Play Mode | 車廂灰盒、玩家、女主角佔位都出現；Console 0 個錯誤 | `editor.playmode start` → `capture game_view` |
+| EditMode 測試 | 100 個全部通過（M3 70 個＋M1a 30 個） | `test run --mode editor` |
+| PlayMode 測試 | 10 個全部通過（開機冒煙 1 個＋M1a 驗收 9 個） | `test run --mode playmode --async-tests true` → `test status` |
+| 實際進入 Play Mode | 車廂、互動物件、女主角佔位、除錯面板（中文正常顯示）都出現；Console 0 個錯誤 | `editor.playmode start` → `capture game_view` |
+| 實際按鍵手感 | 還沒試：需要你親自操作 | — |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
 
 ## 3. 專案結構
@@ -48,9 +50,17 @@ e:\Dev\TestGame2\
       │  │  ├─ Consent\                 ConsentGate、ConsentDecision（R4–R11）
       │  │  ├─ Events\                  EventDirector：沒有接觸觸發（R12）
       │  │  └─ Save\                    SaveData、SaveMigrator、ISaveSerializer
+      │  ├─ Scripts\Interaction\        Homebound.Interaction：意圖層（純 C#，不引用 Unity、Input System、XRI）
+      │  │  ├─ IntentTypes.cs           動作、意圖、結果
+      │  │  ├─ Interactables.cs         可抓、可按、座位、收件者、角色等介面
+      │  │  └─ InteractionRouter.cs     規則：雙手狀態、坐著與否、R13 白名單
       │  ├─ Scripts\Runtime\            Homebound.Runtime：Unity 執行層
-      │  │  ├─ GameRoot.cs              組合根：組出車廂、桌面玩家、角色
-      │  │  ├─ Player\ Locations\ Characters\
+      │  │  ├─ GameRoot.cs              組合根：建立 GameState、意圖路由器，組出車廂、玩家、角色、除錯面板
+      │  │  ├─ Player\                  桌面輸入、按鍵對應、準心、第一人稱控制、手、R13 範圍檢查
+      │  │  ├─ Interactables\           吊環／扶桿、可撿起的物品、按鈕、座位
+      │  │  ├─ Characters\              角色載入、CharacterPresence（準心目標＋範圍）
+      │  │  ├─ Locations\               車廂灰盒
+      │  │  ├─ DebugTools\              除錯面板（F1）
       │  │  └─ Save\JsonSaveSerializer.cs
       │  └─ Tests\EditMode\、Tests\PlayMode\
       ├─ StreamingAssets\Characters\    女主角模型放這裡，檔名 Heroine.vrm
@@ -92,7 +102,8 @@ e:\Dev\TestGame2\
 - XRI 3.7.0 附的範例：Starter Assets、XR Interaction Simulator、World Space UI、Hands Interaction Demo 等
 - Test Framework 1.8.0 是 builtin 套件，本來是間接依賴；已加進 manifest 成為直接依賴
 - GitHub：UniVRM 最新版 v0.131.4（與已安裝相同）；Yarn Spinner for Unity v3.3.2（MIT）；Ink Unity Integration 2.0.0（授權顯示 NOASSERTION）
-- Unity 6.6 把 `Object.FindFirstObjectByType<T>()` 標成過時（CS0618），改用 `FindAnyObjectByType<T>()`
+- Unity 6.6 把 `Object.FindFirstObjectByType<T>()` 標成過時（CS0618），改用 `FindAnyObjectByType<T>()`；帶 `FindObjectsSortMode` 的 `FindObjectsByType` 也過時，改用不帶參數的 `FindObjectsByType<T>()`
+- 專案的 Run In Background 是開著的（`runInBackground: 1`）：Editor 失去焦點時 Play Mode 仍會繼續跑，PlayMode 測試不會卡住
 - `Settings/SampleSceneProfile.asset` 被 `PC_RPAsset`、`Mobile_RPAsset` 引用，不能刪
 - 改名後第一次開 Editor 時卡在「Scene Backup Detected」：上一個 session 的 Editor 沒有正常關閉，在 `Temp/__Backupscenes` 留下備份。備份內容只有場景設定、沒有物件，刪除後就正常
 
@@ -128,16 +139,22 @@ unity command capture game_view --project-path $p --output-path <png>
 
 | Commit | 分支 | 內容 |
 |---|---|---|
+| M1a（見 `git log`） | `homebound/m0-m3` | M1a 桌面互動骨架與測試；模型檔加入 `.gitignore` |
+| `db450e5` | `homebound/m0-m3` | 文件：里程碑改為桌面先行、VRM 取得指南 |
 | `2535e04` | `homebound/m0-m3` | M3 規則核心與測試；寫入確認過的規則數值 |
 | `214d655` | `homebound/m0-m3` | M0 改名、移除舊機制與樣例模型、新的組件結構、Boot 場景 |
 | `73debd6` | `master` | 舊題材 Phase 3（`master` 目前停在這裡） |
 
-- 要把這兩個 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
-- 兩個 commit 之後的文件更新（里程碑改成桌面先行、`docs/VRM_GUIDE.md`、本檔）還沒有 commit。
+- 要把這些 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
+- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位。
 
 ## 8. 已知事項
 
 1. 角色目前是膠囊佔位，M2 換成你的模型。
-2. 輸入抽象層還是舊版的滑鼠射線介面，M1a 換成意圖層。
-3. 上下看已加上 ±80° 限制；車廂邊界還假設車廂在原點，M5 改成地點場景時處理。
-4. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。
+2. 遊戲內時鐘固定在第 0 天 18:40，M5 才開始走。
+3. 車廂邊界還假設車廂在原點，M5 改成地點場景時處理。
+4. 玩家沒有碰撞體：可以穿過扶桿和長椅，只有牆邊和角色範圍會擋住。
+5. 對角色的「遞東西」路徑已經寫好，但角色還不接收物品，要到 M4 的事件才會用到。
+6. 桌面的手部錨點在鏡頭前約 0.5 公尺。拿著東西停在她範圍邊界（0.6 公尺）時，物品會伸進她的模型，M4 做遞東西時一併調整（§6 U10）。
+7. VRM 模型的載入路徑（非同步載入、補上的碰撞體、角色較晚出現）只用膠囊驗證過。M2 第一步要把 PlayMode 測試等待角色的方式改成以時間計算，因為 20 MB 的模型可能超過目前的 300 幀上限。
+8. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。

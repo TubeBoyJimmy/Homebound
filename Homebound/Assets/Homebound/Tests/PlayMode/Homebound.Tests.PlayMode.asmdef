@@ -3,6 +3,8 @@
     "rootNamespace": "Homebound.Tests.PlayMode",
     "references": [
         "Homebound.Runtime",
+        "Homebound.Core",
+        "Homebound.Interaction",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
