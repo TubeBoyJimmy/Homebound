@@ -128,12 +128,14 @@
 - [x] 驗證鏈：CLI recompile 零錯誤、play mode 截圖確認車廂生成、Console 零錯誤
 - [ ] 互動實測（玩家實際靠近 NPC 聽反應音效）——待玩家於 Editor 內確認
 
-### Phase 2：桌面核心循環（目標：完整玩一輪「上車→互動→被目擊→到站結算」）
-- [ ] 目標選擇與滿足度系統
-- [ ] NPC 反應系統（臉紅、回頭、對視 mini-game）
-- [ ] 可疑值與目擊者 AI（簡化版：定時巡視）
-- [ ] 到站結算＋事件
-- [ ] 基礎 UI（滿足度、可疑值、結算畫面）
+### Phase 2：桌面核心循環（目標：完整玩一輪「上車→互動→被目擊→到站結算」）✅ 2026-12-05 程式碼完成
+- [x] 目標選擇與滿足度系統（以右手射線 raycast 觸碰取代獨立選目標UI；`GameSession.AddSatisfaction`）
+- [x] NPC 反應系統（`NpcController`：Reacted 臉紅 → Confronted 回頭對視、移開視線 2s 化解 → Cooldown）
+- [x] 可疑值與目擊者 AI（`WitnessPatrol` 巡視＋注視錐判定；手在動＋被注視 → 可疑值上升）
+- [x] 到站結算＋事件（60s 循環；結算面板顯示本輪滿足度／可疑值；被抓住事件）
+- [x] 基礎 UI（`Hud`：滿足度、可疑值、車廂倒數、結算面板；運行時生成）
+- [x] 驗證：recompile completed、Console 零錯誤、play mode 截圖確認 HUD 與巡視（git 9840f5b）
+- [ ] 玩家實測反饋（手感、數值平衡）——待玩家確認
 
 ### Phase 3：內容生產
 - [ ] VRoid 角色進場景（取代 capsule）

@@ -1,0 +1,17 @@
+{
+    "name": "ChikanTrain.Runtime",
+    "rootNamespace": "ChikanTrain",
+    "references": [
+        "VRM10",
+        "UniGLTF",
+        "UniGLTF.Utils",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "autoReferenced": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

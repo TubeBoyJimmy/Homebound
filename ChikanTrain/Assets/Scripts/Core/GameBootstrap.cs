@@ -14,12 +14,12 @@ namespace ChikanTrain
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            // 燈光佔位（空場景無燈，Phase 3 再作正式照明）
+            // 環境補光（正式照明在車廂內，見 TrainCarBuilder；這裡只留低強度Fill）
             var light = new GameObject("Directional Light");
             light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             var li = light.AddComponent<Light>();
             li.type = LightType.Directional;
-            li.intensity = 1f;
+            li.intensity = 0.3f;
 
             // 玩家：視點（眼高 1.6m）＋第一人稱控制器
             var player = new GameObject("Player");
@@ -39,21 +39,17 @@ namespace ChikanTrain
             var session = sessionGo.AddComponent<GameSession>();
             session.player = player.transform;
 
-            // NPC 反應系統
-            var npcPositions = new[]
+            // NPC：VRM 角色（Phase 3）；載入失敗自動退回膠囊佔位
+            var vrmGo = new GameObject("VrmNpcs");
+            vrmGo.transform.SetParent(car.transform, false);
+            var spawner = vrmGo.AddComponent<VrmCharacterSpawner>();
+            spawner.parent = vrmGo.transform;
+            spawner.positions = new[]
             {
-                new Vector3(-0.85f, 0.9f, -6f),
-                new Vector3(0.85f, 0.9f, -2f),
-                new Vector3(0.0f, 0.9f, 3f),
+                new Vector3(-0.85f, 0f, -6f),
+                new Vector3(0.85f, 0f, -2f),
+                new Vector3(0.0f, 0f, 3f),
             };
-            for (int i = 0; i < npcPositions.Length; i++)
-            {
-                var npc = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                npc.name = $"Npc{i}";
-                npc.transform.SetParent(car.transform, false);
-                npc.transform.localPosition = npcPositions[i];
-                npc.AddComponent<NpcController>();
-            }
 
             // 目擊者：車長巡視
             var witness = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -88,6 +84,12 @@ namespace ChikanTrain
 
         void Update()
         {
+            // 啟動瞬間的瞬態保護（Init 尚未完成時跳過該幀）
+            if (_cam == null || _device == null) return;
+
+            // 桌面游標鎖定管理（Esc 切換、點擊重鎖）
+            if (_device is DesktopInteractionDevice desktop) desktop.PollLockToggle();
+
             // 注視
             Vector2 look = _device.LookDelta;
             transform.Rotate(0f, look.x, 0f);
@@ -103,6 +105,12 @@ namespace ChikanTrain
             pos.z = Mathf.Clamp(pos.z, -9.5f, 9.5f);
             pos.y = 0f;
             transform.position = pos;
+        }
+
+        void OnDestroy()
+        {
+            // 退出 play mode 時歸還游標
+            if (_device is DesktopInteractionDevice desktop) desktop.Unlock();
         }
     }
 }

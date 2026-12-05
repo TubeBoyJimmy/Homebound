@@ -63,3 +63,6 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 [Aa]ssets/[Ss]treamingAssets/aa.meta
 [Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Unity CLI agent helper scripts (outside Assets/, see unity-pipeline skill)
+AgentScripts/

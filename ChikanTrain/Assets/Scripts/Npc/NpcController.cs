@@ -25,7 +25,8 @@ namespace ChikanTrain.Npc
 
         void Awake()
         {
-            _rend = GetComponent<Renderer>();
+            // VRM 模型的 Renderer 在子物件；膠囊佔位則在根節點
+            _rend = GetComponentInChildren<Renderer>();
             _mat = _rend.material;
             _baseColor = _mat.color;
         }

@@ -28,6 +28,19 @@ namespace ChikanTrain.Train
             MakeBox(t, "BenchLeft", new Vector3(-0.85f, 0.45f, 0), new Vector3(0.5f, 0.08f, CarLength - 2f));
             MakeBox(t, "BenchRight", new Vector3(0.85f, 0.45f, 0), new Vector3(0.5f, 0.08f, CarLength - 2f));
 
+            // 車廂照明（Phase 3）：天花板點光源取代單向光佔位
+            for (float z = -8f; z <= 8f; z += 8f)
+            {
+                var lightGo = new GameObject("CeilingLight");
+                lightGo.transform.SetParent(t, false);
+                lightGo.transform.localPosition = new Vector3(0f, CarHeight - 0.15f, z);
+                var light = lightGo.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.range = 9f;
+                light.intensity = 2.2f;
+                light.color = new Color(1f, 0.95f, 0.85f);
+            }
+
             // 天花板橫桿（拉環桿）與吊環
             MakeCylinder(t, "RailLeft", new Vector3(-0.5f, CarHeight - 0.1f, 0), new Vector3(0.04f, CarLength, 0.04f), true);
             MakeCylinder(t, "RailRight", new Vector3(0.5f, CarHeight - 0.1f, 0), new Vector3(0.04f, CarLength, 0.04f), true);
