@@ -282,14 +282,14 @@ Homebound.Core（純 C# 規則層，不依賴 UnityEngine）
 | 輸入 | Input System | 1.20.1 | 已安裝 |
 | UI | UGUI | 2.6.0 | 已安裝 |
 | 角色格式 | UniVRM（VRM10＋UniGLTF） | v0.131.4（GitHub 最新版） | 已安裝 |
-| VR 標準介面 | OpenXR Plugin | 1.19.0 | registry 查證；M1 安裝 |
-| VR 互動 | XR Interaction Toolkit（XRI） | 3.7.0 | registry 查證；M1 安裝，含 Starter Assets、XR Interaction Simulator、World Space UI 範例 |
-| VR 管理 | XR Plug-in Management | 由 OpenXR 自動帶入（registry latest 標記為 4.6.1） | M1 |
+| VR 標準介面 | OpenXR Plugin | 1.19.0 | registry 查證；M1b 安裝 |
+| VR 互動 | XR Interaction Toolkit（XRI） | 3.7.0 | registry 查證；M1b 安裝，含 Starter Assets、XR Interaction Simulator、World Space UI 範例 |
+| VR 管理 | XR Plug-in Management | 由 OpenXR 自動帶入（registry latest 標記為 4.6.1） | M1b |
 | 手部追蹤 | XR Hands | 1.10.0 | 延後（Steam Frame 支援度未查證） |
-| 測試 | Unity Test Framework | 已在專案的 PackageCache 中 | M0 確認可用 |
+| 測試 | Unity Test Framework | 1.8.0（builtin） | M0 起列在 manifest |
 | 對話腳本（首選） | Yarn Spinner for Unity | v3.3.2，MIT 授權，持續維護中 | M4 前做相容性驗證 |
 | 對話腳本（備案） | Ink Unity Integration | 2.0.0 | GitHub 認不出授權類型（NOASSERTION），採用前要確認 |
-| VR 執行環境 | SteamVR（OpenXR runtime）→ Steam Link → Steam Frame | — | M1 由你安裝並驗證 |
+| VR 執行環境 | SteamVR（OpenXR runtime）→ Steam Link → Steam Frame | — | M1b 由你安裝並驗證 |
 
 XRI、OpenXR 的 `7.0.0-pre.1` 是給 Unity 7000 的預覽版，本專案不使用。
 
@@ -305,7 +305,8 @@ asmdef 是 Unity 的「組件定義檔」，決定哪些程式碼編譯成同一
 | 組件 | 內容 | 依賴 |
 |---|---|---|
 | `Homebound.Core` | 規則與狀態：時間、班表、行程、關係、同意閘門、事件導演、訊號、存檔資料、內容規則驗證 | 無（`noEngineReferences = true`） |
-| `Homebound.Runtime` | Unity 執行層：啟動、地點、角色、互動、玩家（VR／桌面）、UI、聲音、列車模擬、乘客、除錯面板 | Core、VRM10、UniGLTF、Input System、XRI、UGUI |
+| `Homebound.Interaction` | 意圖層（M1a）：動作（抓取、放開、遞出、按壓、手勢、選擇、坐下）與目標的定義 | Core。不引用 Input System 和 XRI，用編譯保證不綁定裝置 |
+| `Homebound.Runtime` | Unity 執行層：啟動、地點、角色、互動的裝置實作、玩家（VR／桌面）、UI、聲音、列車模擬、乘客、除錯面板 | Core、Interaction、VRM10、UniGLTF、Input System、UGUI；XRI 從 M1b 起 |
 | `Homebound.Editor` | 驗證器（年齡、地點 privacy、授權）、編輯工具 | Core、Runtime |
 | `Homebound.Tests.EditMode` | Core 的單元測試 | Core |
 | `Homebound.Tests.PlayMode` | 開機冒煙測試、互動流程測試 | Runtime |
@@ -342,7 +343,7 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
 | `GameRoot` | 組合根：開機時建立並註冊所有服務 |
 | `LocationService` | 用 additive 方式載入地點場景，切換時淡出淡入。地點定義檔包含 id、場景、出生點、privacy、是否掛乘客系統 |
 | `CharacterSystem` | VRM 載入（同一模型只載一次再複製）、授權檢查（讀 meta，不允許時在 Console 警告並顯示在除錯面板）、人形動畫、視線（VRM LookAt＋頭部 IK）、表情、眨眼、MToon 燈光 |
-| `PersonalSpace` | 執行 R13 |
+| `PersonalSpace` | 執行 R13：手或頭未經邀請進入角色範圍時，角色退開、信任下降（M1b，跟 VR 的手一起做）。桌面版在 M1a 先用「保持距離」和「角色不能被抓取或按壓」守住 |
 | `Interaction` | 意圖層：抓取、放開、遞出、按壓、手勢、選擇、坐下。VR 和桌面各一個實作 |
 | `PlayerRig` | VR 用 XR Origin（XRI），桌面用第一人稱。開機時偵測頭盔自動選擇，也可以用參數強制 |
 | `DialogueView` | 桌面是螢幕 UI；VR 是角色旁邊的世界空間 UI |
@@ -368,11 +369,19 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
 
 ## 5. 里程碑
 
-順序的原則：**先處理最大的技術風險**，也就是 VR 鏈路和角色工作鏈，再做規則和內容。
+順序（2026-12-05 依你的偏好改成「桌面先行」）：
 
-實際執行時，M0 之後先做了 M3：M1 要戴頭盔驗收、M2 要你提供模型，你不在的時候這兩項沒辦法完成。
+```
+M0 ✅ → M3 ✅ → M1a 桌面互動骨架 → M2 角色工作鏈 → M4 對話與互動
+     → M5 通勤循環垂直切片 → M1b VR 導入 → M6 接手說明 → M7 打磨
+```
 
-### M0 整理與改名 ✅（2026-12-05；「git commit」和「在 Unity Hub 重新加入專案」兩項驗收等你處理）
+- **代價**：Steam Frame 能不能順利跑（§6 的 U1–U4），要到 M1b 才會知道。
+- **為什麼桌面階段不受影響**：意圖層是「動作＋目標」的層級，例如抓取、放開、遞出、按壓、手勢、選擇、坐下。它不綁定滑鼠，也不綁定手把，VR 只是之後多一個實作。
+- **桌面版沒有自由移動的手**：桌面互動維持「對準＋按鍵」（§2.9）。R13 管的是手或頭，而桌面版的鏡頭（頭）仍然可能走進角色，所以 M1a 先用兩條簡單的規則守住：玩家不能走進角色周圍的範圍；角色不能被當成抓取或按壓的目標。個人空間的反應系統（退開、信任下降）等 M1b 跟 VR 的手一起做。
+- **可選的 VR 冒煙測試**：在 M4 之前找半天，只確認頭盔看得到車廂、手把有反應，不開發 VR 功能。要不要做由你決定；要做的話放在用完就丟的分支，主線不安裝 XR 套件。
+
+### M0 整理與改名 ✅（2026-12-05）
 
 **目標**：移除舊機制、改名、建立新的程式結構。
 
@@ -384,88 +393,89 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
   - `Hud` 的兩個數值
   - `AliciaSolid.vrm`：它的 VRM meta 寫著 `sexualUssageName: Disallow`，不能留在成人向專案
 - 改名：資料夾 `ChikanTrain` → `Homebound`、namespace、asmdef，以及 ProjectSettings 的 `productName`、`metroPackageName`、`metroApplicationDescription`。
-- 保留並改寫：`TrainCarBuilder`（車廂灰盒）、`DesktopInteractionDevice`（之後併入桌面玩家）、`VrmCharacterSpawner`（之後變成角色載入器）。
+- 保留並改寫：`TrainCarBuilder`（車廂灰盒）、`DesktopInteractionDevice`（之後併入桌面玩家）、`VrmCharacterSpawner`（改名為 `CharacterLoader`）。
 - 清掉範本殘留：`SampleScene`、`TutorialInfo`、`Readme`；改用新的啟動場景。
 - 建立 §4.2 的組件結構與資料夾。
 
-**驗收**：
+**驗收**（全部完成）：
 - 編譯零錯誤；至少一個 EditMode 測試通過。
 - 按下 Play 後車廂灰盒出現，桌面模式可以移動和轉頭。
 - 在 `Assets` 和 `ProjectSettings` 裡搜尋 `suspicion|OnCaught|WitnessPatrol|AddSatisfaction|Chikan`，沒有結果。
 - 你在 Unity Hub 重新加入專案後能正常開啟。
-- git commit。
-
-**需要你**：在 Unity Hub 移除舊專案，加入新路徑。
-
-### M1 VR 鏈路驗證＋雙模式骨架
-
-**目標**：確認 Steam Frame 能跑這個專案，並建立 VR 和桌面共用的互動骨架。舊規劃把 VR 放在最後，風險太晚才會暴露，所以這次提前。
-
-**內容**：
-- 安裝 OpenXR 1.19.0、XRI 3.7.0，匯入 Starter Assets 和 XR Interaction Simulator 範例。
-- 設定 OpenXR（Windows 平台，SteamVR runtime）。
-- XR Origin：抓拉環、抓物件、按按鈕、快速轉向、短距離移動加暗角。
-- 桌面玩家：同一組互動的滑鼠版本。
-- 意圖層 v1；開機自動選擇模式。
-
-**驗收**：
-- 頭盔內：看得到車廂、頭部追蹤穩定、兩支手把都能抓拉環和按按鈕。
-- 桌面：同樣的互動都能用。
-- 效能：空車廂在頭盔的目標更新率下不掉幀，並記錄數字。
-- 記錄 Steam Frame 手把在 OpenXR 回報的 interaction profile（解決 §6 的 U1）。
-
-**需要你**：安裝 SteamVR、配對 Steam Frame、確認 Steam Link 串流正常；戴上頭盔做驗收。
-
-### M2 角色工作鏈
-
-**目標**：角色站得自然、會看人、有表情，個人空間有反應。
-
-**內容**：
-- 角色定義檔與年齡驗證器（R1）。
-- VRM 載入快取、授權檢查。
-- 人形 Animator：站立和坐著的 idle 動畫（動畫由你下載，例如 Mixamo）。
-- 視線（眼睛＋頭）、眨眼、表情 API。
-- 車廂內的角色燈光，解決臉偏暗的問題。
-- 個人空間 v1（R13）。
-
-**驗收**：
-- 角色站著、坐著都沒有 T-pose。
-- 你看著她時，她會在合適的時機看回來；三種表情可以切換。
-- 手伸進個人空間 → 她退開，信任下降並留下紀錄。
-- 年齡沒填或小於 20 的定義檔，會被驗證器擋下。
-- 截圖確認，加上頭盔內確認。
-
-**需要你**：提供女主角模型（建議用你自己做的 VRoid 模型，或授權允許的模型）；下載 idle 動畫。
+- git commit（`214d655`）。
 
 ### M3 規則核心 ✅（2026-12-05）
 
 **目標**：遊戲規則全部在 Core 完成，並且有測試。
 
-**內容**：§4.3 的全部服務、三種對外訊號、存檔。
+**內容**：§4.3 的全部服務、三種對外訊號、存檔。規則服務還沒接上 `GameRoot`，這件事在 M1a 做。
 
-**驗收**：
+**驗收**（全部完成，git commit `2535e04`）：
 - R4–R11 每條至少一個測試，全部通過。
 - 同一個種子下，事件挑選的結果固定，可以重現。
 - 存檔 → 讀檔後，狀態完全一致。
 - 事件觸發類型的清單裡沒有「接觸」。
 
+### M1a 桌面互動骨架
+
+**目標**：把舊的滑鼠射線介面換成意圖層，並把 M3 的規則服務接上執行中的遊戲。
+
+**內容**：
+- 意圖層：抓取、放開、遞出、按壓、手勢、選擇、坐下，每個動作都帶著目標。遊戲邏輯只看意圖，不看裝置。
+- 意圖層放在獨立的組件，不引用 Input System 或 XRI，用編譯來保證它不綁定裝置。
+- 桌面實作：對準＋按鍵（§2.9），沿用現有的第一人稱移動與游標鎖定。
+- 可互動物件：拉環、扶桿、可撿起的物品、按鈕、座位。
+- R13 的桌面守則：玩家與角色保持最小距離；角色不在抓取、按壓的目標清單裡。
+- `GameRoot` 建立 `GameState`，把時間、關係、同意、事件服務交給執行層。
+- 除錯面板 v1（F1）：顯示遊戲內時間、關係數值、最近的同意紀錄。
+
+**驗收**：
+- 桌面：可以抓住拉環、撿起物品再放下、按下按鈕、坐下再站起。
+- 意圖層組件的引用清單裡沒有 Input System 和 XRI。
+- PlayMode 測試：用程式送出意圖，完成「撿起物品」和「按下按鈕」。
+- PlayMode 測試：玩家朝角色一直往前走，也走不進角色周圍的範圍。
+- PlayMode 測試：對角色送出「抓取」或「按壓」，不會被接受。
+- 開機後，除錯面板看得到 `GameState` 的時間和關係數值。
+- 編譯 0 錯誤 0 警告；既有測試全部通過。
+
+### M2 角色工作鏈
+
+**目標**：角色站得自然、會看人、有表情。
+
+**內容**：
+- 角色定義檔與年齡驗證器（R1）。
+- VRM 載入快取；授權檢查：讀 VRM meta 的性相關用途欄位，不允許時在 Console 警告。
+- 人形 Animator：站立和坐著的 idle 動畫。
+- 視線（眼睛＋頭）、眨眼、表情 API。
+- 車廂內的角色燈光，解決臉偏暗的問題。
+
+**驗收**：
+- 角色站著、坐著都沒有 T-pose。
+- 你看著她時，她會在合適的時機看回來；三種表情可以切換。
+- 年齡沒填或小於 20 的定義檔，會被驗證器擋下。
+- 授權不允許性相關用途的模型，載入時會出現警告。
+- 截圖確認。
+
+**需要你**：提供女主角模型（見 [docs/VRM_GUIDE.md](docs/VRM_GUIDE.md)）和 idle 動畫。
+
 ### M4 對話與互動內容管線
 
-**目標**：一個事件可以在兩種模式下從頭玩到尾。
+**目標**：一個事件可以在桌面從頭玩到尾。
 
 **內容**：
 - 相容性驗證：Yarn Spinner 3.3.2 能否在 Unity 6000.6 上編譯和執行。不行的話改評估 Ink，但要先確認授權。
 - 對話系統與 Core 的橋接：同意閘門、關係變化。
-- 對話 UI（桌面、VR）；VR 的點頭／搖頭偵測。
+- 處理 §6 U11：確保每個同意請求都可能得到「不要」。
+- 對話 UI（桌面）。
 - 遞東西、撿東西、讓座的互動。
 
 **驗收**：
-- E1（掉落的員工證）在桌面和 VR 都能從頭玩到尾。
+- E1（掉落的員工證）在桌面能從頭玩到尾。
 - 同一個同意請求，「好」和「不要」兩條路都走得到；拒絕後，同一事件內不能再問（PlayMode 測試）。
 
 ### M5 通勤循環垂直切片
 
-**目標**：可以連續玩好幾天的完整循環。
+**目標**：可以在桌面連續玩好幾天的完整循環。
 
 **內容**：
 - 選下班時間、月台、搭乘、到站、下車後分支（一般版本）、當天總結與存檔。
@@ -475,9 +485,29 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
 - 壞結局路線。
 
 **驗收**：
-- 桌面連續玩 5 個遊戲日、VR 玩 1 個遊戲日，都沒有錯誤。
+- 桌面連續玩 5 個遊戲日，沒有錯誤。
 - 每個事件都能從除錯面板觸發，並寫下兩個檢查問題的答案。
+- 記錄尖峰滿員車廂在桌面的幀率，當作 M1b 的效能基準。
+
+### M1b VR 導入
+
+**目標**：同一套遊戲可以在 Steam Frame 裡玩。
+
+**內容**：
+- 安裝 OpenXR 與 XRI（§4.1 記錄的是 2026-12-05 的版本，到時候再查一次最新版），設定 OpenXR（Windows、SteamVR runtime）。
+- XR Origin；意圖層的 VR 實作：用手把抓取、遞出、按壓；快速轉向、短距離移動加暗角。
+- 個人空間系統（R13，門檻見 §6 U10）：VR 的手可以自由移動，從這裡開始需要。
+- VR 的對話 UI（角色旁的世界空間 UI）與點頭／搖頭偵測。
+- 開機時偵測頭盔，自動選擇 VR 或桌面。
+
+**驗收**：
+- 頭盔內：看得到車廂、頭部追蹤穩定、兩支手把都能抓拉環和按按鈕。
+- 記錄 Steam Frame 的 interaction profile（U1）、串流手感（U3）、解析度與更新率（U4）。
+- 手伸進她的個人空間 → 她退開，信任下降並留下紀錄。
+- E1 在 VR 能從頭玩到尾；VR 玩 1 個遊戲日沒有錯誤。
 - 尖峰滿員車廂在頭盔內維持目標更新率，並記錄數字。
+
+**需要你**：安裝 SteamVR、配對 Steam Frame、確認 Steam Link 串流正常；戴上頭盔做驗收。
 
 ### M6 接手說明與模板
 
@@ -499,16 +529,16 @@ Core 不能用 UnityEngine 的型別，而 `JsonUtility` 和 ScriptableObject �
 
 | # | 項目 | 影響 | 在哪裡處理 |
 |---|---|---|---|
-| U1 | Steam Frame 手把在 OpenXR 回報的 interaction profile | 輸入綁定 | M1 實測 |
-| U2 | Steam Frame 的手部追蹤、眼動追蹤在 Unity OpenXR 的支援 | 進階功能 | 延後；M1 順便記錄 |
-| U3 | Steam Link 串流的延遲與畫質 | 手感 | M1 由你實測 |
-| U4 | Steam Frame 的解析度與更新率（v0.2 寫的單眼 2160×2160、72–144 Hz 沒有查證） | 效能目標 | M1 從 SteamVR 讀實際值 |
+| U1 | Steam Frame 手把在 OpenXR 回報的 interaction profile | 輸入綁定 | M1b 實測（或可選的 VR 冒煙測試） |
+| U2 | Steam Frame 的手部追蹤、眼動追蹤在 Unity OpenXR 的支援 | 進階功能 | 延後；M1b 順便記錄 |
+| U3 | Steam Link 串流的延遲與畫質 | 手感 | M1b 由你實測（或可選的 VR 冒煙測試） |
+| U4 | Steam Frame 的解析度與更新率（v0.2 寫的單眼 2160×2160、72–144 Hz 沒有查證） | 效能目標 | M1b 從 SteamVR 讀實際值 |
 | U5 | Yarn Spinner 3.3.2 與 Unity 6000.6 的相容性；Ink Unity Integration 的授權 | 對話系統 | M4 前驗證 |
 | U6 | 動畫素材的使用條款（例如 Mixamo） | 素材 | M2 前由你確認 |
-| U7 | 模型授權：VRoid Studio 製作模型的使用條款、Booth 素材各自的條款 | 素材 | 導入前確認；程式的授權檢查只能讀 VRM meta |
+| U7 | 模型授權：VRoid Studio 製作模型的使用條款、Booth 素材各自的條款 | 素材 | 導入前確認，清單見 docs/VRM_GUIDE.md。VRoid Studio 官方條款頁對自動讀取回應 403，對性相關用途的規定未查證；程式的授權檢查只能讀 VRM meta |
 | U8 | 多個 VRM 角色同時出現的效能（spring bone、蒙皮網格） | 尖峰車廂 | M5 量測後決定乘客上限 |
-| U9 | E3「你被推向她」在 VR 的表現：視角不動，只用震動、音效和她的反應動畫，玩家會不會覺得自然、會不會暈 | 手感、舒適度 | M5 實測；不自然就改成只保留「她被推向你」的方向 |
-| U10 | R13 個人空間的門檻：滿員車廂裡玩家的手會一直在乘客附近，遞東西時也會伸向她 | 誤判 | M2 定義門檻，例如只在手伸進身體範圍並停留時才算，遞東西的互動另外處理 |
+| U9 | E3「你被推向她」在 VR 的表現：視角不動，只用震動、音效和她的反應動畫，玩家會不會覺得自然、會不會暈 | 手感、舒適度 | M1b 實測；不自然就改成只保留「她被推向你」的方向 |
+| U10 | R13 個人空間的門檻：滿員車廂裡玩家的手會一直在乘客附近，遞東西時也會伸向她 | 誤判 | M1b 定義門檻，例如只在手伸進身體範圍並停留時才算，遞東西的互動另外處理 |
 | U11 | 同意請求如果沒有設任何門檻、也沒有設會拒絕的心情，她就永遠會答應，等於「一定成功的確認框」（違反 R6）。目前閘門不會檢查這種設定 | 同意機制 | M4 前決定：在閘門或驗證器加上檢查，例如每個請求至少要有一個門檻或一個拒絕心情 |
 | X1 | 對話和事件的內容量很大 | 進度 | 先完成 M5 垂直切片，再擴充 |
 

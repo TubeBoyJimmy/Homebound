@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-05（M0、M3 完成；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-05（M0、M3 已 commit；里程碑改成桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -12,11 +12,13 @@
 | 題材 | DESIGN.md v1.0 草稿，尚未審閱。使用者 2026-12-05 授權先開始實作 |
 | 內容規則 | DESIGN.md §1（R1–R18），2026-12-05 全部確認 |
 | 專案位置 | 已改名：`e:\Dev\TestGame2\Homebound`（舊的 `ChikanTrain` 資料夾已不存在） |
-| M0 整理與改名 | ✅ 完成（git 已 stage，沒有 commit） |
-| M3 規則核心 | ✅ 完成（沒有 stage，沒有 commit） |
-| M1 VR 鏈路 | 未開始：需要你安裝 SteamVR、配對 Steam Frame、戴上頭盔驗收 |
-| M2 角色工作鏈 | 未開始：需要你提供女主角模型和 idle 動畫 |
-| 下一步 | 審閱 DESIGN.md → 在 Unity Hub 重新加入專案 → 決定要不要 commit → M1 |
+| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a → M2 → M4 → M5 → M1b（VR）→ M6 → M7 |
+| M0 整理與改名 | ✅ 已 commit（`214d655`，分支 `homebound/m0-m3`） |
+| M3 規則核心 | ✅ 已 commit（`2535e04`，分支 `homebound/m0-m3`） |
+| M1a 桌面互動骨架 | 下一個：意圖層、`GameRoot` 接上 `GameState`、除錯面板 v1 |
+| M2 角色工作鏈 | 等女主角模型（見 [docs/VRM_GUIDE.md](docs/VRM_GUIDE.md)）和 idle 動畫 |
+| M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
+| 下一步 | 審閱 DESIGN.md；準備女主角模型；確認後開始 M1a |
 
 ## 2. 驗證結果（2026-12-05）
 
@@ -65,9 +67,9 @@ e:\Dev\TestGame2\
 | Unity CLI | 1.3.0（`%LOCALAPPDATA%\Unity\bin\unity.exe`）；MSIX 重定向問題已用 Junction 修復：`%LOCALAPPDATA%\Unity` → Hub LocalCache |
 | unity-pipeline skill | 已安裝於 `~/.claude/skills/unity-pipeline` |
 | Editor | 開著：一般編輯模式、Boot 場景，auto-tick 開啟 |
-| Unity Hub | 專案登錄還是舊路徑，需要重新加入 `e:\Dev\TestGame2\Homebound` |
-| Steam | 已安裝；SteamVR 尚未驗證（M1） |
-| 頭盔 | Steam Frame（M1 開始使用） |
+| Unity Hub | 已重新加入 `e:\Dev\TestGame2\Homebound`（2026-12-05） |
+| Steam | 已安裝；SteamVR 尚未驗證（M1b） |
+| 頭盔 | Steam Frame（M1b 開始使用） |
 
 ## 5. 已查證的技術事實
 
@@ -122,14 +124,20 @@ unity command capture game_view --project-path $p --output-path <png>
 
 ## 7. git 狀態
 
-- HEAD 仍是 `73debd6`（舊題材）。沒有 remote。
-- **已 stage**：M0（改名、刪除舊機制與樣例模型、新的組件結構、Boot 場景、M0 測試）。
-- **沒有 stage**：M3（規則核心與測試）、`BootSmokeTests` 的過時 API 修正、DESIGN.md 與本檔的更新。
-- 沒有任何 commit。M3 有問題時，可以只丟掉沒有 stage 的部分，回到 M0。
+- 目前分支：`homebound/m0-m3`。沒有 remote。
+
+| Commit | 分支 | 內容 |
+|---|---|---|
+| `2535e04` | `homebound/m0-m3` | M3 規則核心與測試；寫入確認過的規則數值 |
+| `214d655` | `homebound/m0-m3` | M0 改名、移除舊機制與樣例模型、新的組件結構、Boot 場景 |
+| `73debd6` | `master` | 舊題材 Phase 3（`master` 目前停在這裡） |
+
+- 要把這兩個 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
+- 兩個 commit 之後的文件更新（里程碑改成桌面先行、`docs/VRM_GUIDE.md`、本檔）還沒有 commit。
 
 ## 8. 已知事項
 
 1. 角色目前是膠囊佔位，M2 換成你的模型。
-2. 輸入抽象層還是舊版的滑鼠射線介面，M1 換成意圖層。
+2. 輸入抽象層還是舊版的滑鼠射線介面，M1a 換成意圖層。
 3. 上下看已加上 ±80° 限制；車廂邊界還假設車廂在原點，M5 改成地點場景時處理。
 4. `AliciaSolid.vrm` 已從工作目錄移除，但還留在舊 commit 的歷史裡。
