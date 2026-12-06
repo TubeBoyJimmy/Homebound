@@ -28,6 +28,7 @@ namespace Homebound.Tests.VR
         [UnitySetUp]
         public IEnumerator LoadVrScene()
         {
+            VrTestUtil.UseDefaultComfort();
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
             yield return VrTestUtil.LoadVrScene(new FakeXrSession());
             _root = VrTestUtil.Root();
@@ -42,6 +43,7 @@ namespace Homebound.Tests.VR
         [TearDown]
         public void Restore()
         {
+            VrTestUtil.RestoreComfort();
             VrBootstrap.SessionOverride = null;
             PassengerCrowd.DensityOverride = null;
         }

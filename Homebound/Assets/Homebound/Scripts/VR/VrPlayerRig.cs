@@ -37,6 +37,10 @@ namespace Homebound.VR
         public const float MoveSpeed = 1.2f;
         /// <summary>右搖桿每次轉的角度（度）。</summary>
         public const float SnapTurnDegrees = 30f;
+        /// <summary>左搖桿按下切換的「走快一點」（公尺／秒）。2026-12-06 試玩：出了車廂之後 1.2 有點慢。</summary>
+        public const float FastMoveSpeed = 2.0f;
+        /// <summary>平滑轉向的速度（度／秒），在 VR 選單切換（<see cref="VrComfort.SmoothTurn"/>）。</summary>
+        public const float SmoothTurnSpeed = 75f;
         /// <summary>頭盔啟動之後，等多久還沒有畫面就在 Console 提醒（秒）。</summary>
         const float DisplayWarningSeconds = 10f;
 
@@ -53,11 +57,18 @@ namespace Homebound.VR
         LocomotionMediator _mediator;
         VrMoveProvider _move;
         SnapTurnProvider _turn;
+        ContinuousTurnProvider _smoothTurn;
+        VrMenu _menu;
+        bool _fastWalk;
+        bool _headWasTracked = true;
+        float _displayStartedAt = -1f;
+        bool _displayDetailsLogged;
         TunnelingVignetteController _vignette;
         VrDialoguePanel _dialogue;
         VrWristPanel _wrist;
         InputAction _headPosition;
         InputAction _headTrackingState;
+        VrPoseDriverGuard _headGuard;
         readonly PickupItem[] _carried = new PickupItem[2];
         readonly List<Object> _created = new List<Object>();
         readonly FadeProvider _fade = new FadeProvider();
@@ -80,6 +91,17 @@ namespace Homebound.VR
         public VrHand Hand(HandSide side) => side == HandSide.Left ? _left : _right;
         public VrMoveProvider MoveProvider => _move;
         public SnapTurnProvider TurnProvider => _turn;
+        public ContinuousTurnProvider SmoothTurnProvider => _smoothTurn;
+        /// <summary>VR 選單（左手 B／Y 或選單鍵）。</summary>
+        public VrMenu Menu => _menu;
+        /// <summary>現在是不是「走快一點」（左搖桿按下切換，每次開 VR 都從一般速度開始）。</summary>
+        public bool FastWalk => _fastWalk;
+        /// <summary>
+        /// 真的頭盔（不是模擬器、也不是測試）：應該有真的手把。這時還沒有手把的手當作沒有追蹤、藏起來（<see cref="VrHand.IsTracked"/>）。
+        /// </summary>
+        public bool ExpectsRealDevices => _session != null && _session.ExpectsDisplay;
+        /// <summary>要不要在 Console 記診斷（只有真的頭盔才記；測試、模擬器不記）。</summary>
+        public bool LogsDiagnostics => ExpectsRealDevices;
         public TunnelingVignetteController Vignette => _vignette;
         public VrDialoguePanel Dialogue => _dialogue;
         public VrWristPanel WristPanel => _wrist;
@@ -144,6 +166,7 @@ namespace Homebound.VR
             // 模擬器的頭盔從地板開始；真正的頭盔由 XR Origin 依追蹤原點設定（Floor：0）
             if (session.NeedsStandingHeightOffset) _cameraOffset.localPosition = new Vector3(0f, FirstPersonController.StandingEyeHeight, 0f);
             _camera = CreateCamera(_cameraOffset);
+            _headGuard = new VrPoseDriverGuard(_camera.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>());
 
             _body = new GameObject("Body（頭盔正下方的地板）").transform;
             _body.SetParent(transform, false);
@@ -167,9 +190,12 @@ namespace Homebound.VR
 
             _dialogue = VrDialoguePanel.Create(transform, _camera.transform, root.Dialogue != null ? root.Dialogue.View : null, _router);
             _wrist = VrWristPanel.Create(transform, _left.transform, this);
+            _wrist.Visible = false;
+            _menu = VrMenu.Create(transform, this);
 
             _router.IntentHandled += OnIntentHandled;
             InputSystem.onDeviceChange += OnDeviceChange;
+            Application.focusChanged += OnFocusChanged;
         }
 
         /// <summary>和桌面的鏡頭一樣（GameRoot.CreateCamera）：MainCamera、聲音的接收、裁切距離、URP 後製。位置和旋轉由頭盔決定。</summary>
@@ -218,6 +244,15 @@ namespace Homebound.VR
             _turn.enableTurnAround = false;
             _turn.leftHandTurnInput = VrBindings.Unused("左手轉向（不使用）");
             _turn.rightHandTurnInput = VrBindings.StickReader("右手轉向", HandSide.Right);
+
+            var smoothGo = new GameObject("Smooth Turn（右搖桿）");
+            smoothGo.transform.SetParent(go.transform, false);
+            _smoothTurn = smoothGo.AddComponent<ContinuousTurnProvider>();
+            _smoothTurn.mediator = _mediator;
+            _smoothTurn.turnSpeed = SmoothTurnSpeed;
+            _smoothTurn.leftHandTurnInput = VrBindings.Unused("左手平滑轉向（不使用）");
+            _smoothTurn.rightHandTurnInput = VrBindings.StickReader("右手平滑轉向", HandSide.Right);
+            _smoothTurn.enabled = false;
 
             var moveGo = new GameObject("Move（左搖桿）");
             moveGo.transform.SetParent(go.transform, false);
@@ -348,8 +383,14 @@ namespace Homebound.VR
 
         // ---- 每一幀 ----
 
+        /// <summary>頭盔的姿勢元件被取消、馬上重新啟動過幾次（測試、診斷用）。</summary>
+        public int HeadDriverRestarts => _headGuard != null ? _headGuard.Restarts : 0;
+
         void Update()
         {
+            // 頭盔的姿勢元件被取消了（Editor 的遊戲畫面取得或失去焦點時會這樣），頭盔卻還說有追蹤：馬上重新啟動，畫面才不會跟著頭轉
+            if (_headGuard != null && _headGuard.Check(HeadTracked) && LogsDiagnostics)
+                Debug.Log("[VR] 頭盔：姿勢元件被取消了，頭盔還在追蹤 → 重新啟動");
             if (_placementWaitsForTracking && HeadTracked)
             {
                 _placementWaitsForTracking = false;
@@ -360,9 +401,20 @@ namespace Homebound.VR
             bool transitioning = locations != null && locations.IsTransitioning;
             bool canMove = !_router.IsSeated && !DialogueActive && !transitioning;
             if (_move.enabled != canMove) _move.enabled = canMove;
-            if (_turn.enabled == transitioning) _turn.enabled = !transitioning;
+            // 轉向：每次 30 度或平滑（VR 選單切換）；換地點中兩種都不能轉
+            bool smooth = VrComfort.SmoothTurn;
+            bool snapOn = !transitioning && !smooth;
+            bool smoothOn = !transitioning && smooth;
+            if (_turn.enabled != snapOn) _turn.enabled = snapOn;
+            if (_smoothTurn.enabled != smoothOn) _smoothTurn.enabled = smoothOn;
+            float speed = _fastWalk ? FastMoveSpeed : MoveSpeed;
+            if (!Mathf.Approximately(_move.moveSpeed, speed)) _move.moveSpeed = speed;
+            // 手腕狀態面板：在選單打開，而且左手有追蹤時才顯示（一開始手把還沒追蹤時不會貼在臉上）
+            bool wrist = VrComfort.WristPanel && _left != null && _left.IsTracked;
+            if (_wrist != null && _wrist.Visible != wrist) _wrist.Visible = wrist;
             UpdateFade(transitioning);
             WatchDisplay();
+            WatchHead();
         }
 
         void LateUpdate()
@@ -391,9 +443,18 @@ namespace Homebound.VR
             if (_session == null || !_session.ExpectsDisplay) return;
             if (_session.IsDisplayRunning)
             {
-                if (_displayLogged) return;
-                _displayLogged = true;
-                VrDiagnostics.LogStarted(_session.Name);
+                if (!_displayLogged)
+                {
+                    _displayLogged = true;
+                    _displayStartedAt = Time.realtimeSinceStartup;
+                    VrDiagnostics.LogStarted(_session.Name);
+                }
+                // 剛開始顯示的那一刻還讀不到更新率和解析度（2026-12-06 實測是 0 Hz、0×0）：3 秒後再記一次（U4）
+                else if (!_displayDetailsLogged && Time.realtimeSinceStartup - _displayStartedAt >= 3f)
+                {
+                    _displayDetailsLogged = true;
+                    Debug.Log($"[VR] 頭盔顯示（開始 3 秒後）：{VrDiagnostics.Display()}\n手把：{VrDiagnostics.Controllers().Replace('\n', '；')}");
+                }
                 return;
             }
             // 不會自動退回桌面（2026-12-06 你決定）：只提醒，要不要切回桌面由你按 F12
@@ -404,15 +465,55 @@ namespace Homebound.VR
 
         void OnDeviceChange(InputDevice device, InputDeviceChange change)
         {
-            if (!(device is XRController)) return;
-            if (change == InputDeviceChange.Added || change == InputDeviceChange.Reconnected)
+            if (!(device is XRController) && !(device is XRHMD)) return;
+            if (device is XRController && (change == InputDeviceChange.Added || change == InputDeviceChange.Reconnected))
                 Debug.Log("[VR] 手把連線：" + VrDiagnostics.Describe(device));
+            else if (LogsDiagnostics && change != InputDeviceChange.ConfigurationChanged)
+                Debug.Log($"[VR] 裝置 {change}：#{device.deviceId} {VrDiagnostics.Describe(device)}");
         }
 
-        /// <summary>開關手腕面板（左手 B／Y 或選單鍵）。</summary>
+        /// <summary>診斷：Unity 視窗取得、失去焦點（例如拿下頭盔去按鍵盤）。取得焦點時兩隻手重新啟動姿勢追蹤。</summary>
+        void OnFocusChanged(bool focused)
+        {
+            if (LogsDiagnostics)
+                Debug.Log($"[VR] Unity 視窗{(focused ? "取得" : "失去")}焦點；左手 {VrDiagnostics.DescribeHand(HandSide.Left)}；右手 {VrDiagnostics.DescribeHand(HandSide.Right)}");
+            if (!focused) return;
+            if (_left != null) _left.RestartPoseDriver();
+            if (_right != null) _right.RestartPoseDriver();
+        }
+
+        /// <summary>診斷：頭盔追蹤中斷、恢復（例如拿下頭盔）。</summary>
+        void WatchHead()
+        {
+            if (!LogsDiagnostics) return;
+            bool tracked = HeadTracked;
+            if (tracked == _headWasTracked) return;
+            _headWasTracked = tracked;
+            Debug.Log($"[VR] 頭盔：{(tracked ? "恢復追蹤" : "追蹤中斷")}");
+        }
+
+        /// <summary>開關 VR 選單（左手 B／Y 或選單鍵）。</summary>
+        public void ToggleMenu()
+        {
+            if (_menu != null) _menu.Toggle();
+        }
+
+        /// <summary>切換走路速度（左搖桿按下、或 VR 選單）。</summary>
+        public void ToggleFastWalk()
+        {
+            _fastWalk = !_fastWalk;
+        }
+
+        /// <summary>轉向方式：平滑或每次 30 度（記住，下次開 VR 還是一樣）。</summary>
+        public void SetSmoothTurn(bool smooth)
+        {
+            VrComfort.SmoothTurn = smooth;
+        }
+
+        /// <summary>開關手腕狀態面板（也記住）。手腕面板只在左手有追蹤時顯示。</summary>
         public void ToggleWristPanel()
         {
-            if (_wrist != null) _wrist.Visible = !_wrist.Visible;
+            VrComfort.WristPanel = !VrComfort.WristPanel;
         }
 
         void OnGUI()
@@ -433,12 +534,14 @@ namespace Homebound.VR
         {
             if (_router != null) _router.IntentHandled -= OnIntentHandled;
             InputSystem.onDeviceChange -= OnDeviceChange;
+            Application.focusChanged -= OnFocusChanged;
             _headPosition?.Dispose();
             _headTrackingState?.Dispose();
             _headPosition = null;
             _headTrackingState = null;
             DisposeReader(_move != null ? _move.leftHandMoveInput : null);
             DisposeReader(_turn != null ? _turn.rightHandTurnInput : null);
+            DisposeReader(_smoothTurn != null ? _smoothTurn.rightHandTurnInput : null);
             foreach (Object o in _created)
                 if (o != null) Destroy(o);
             _created.Clear();

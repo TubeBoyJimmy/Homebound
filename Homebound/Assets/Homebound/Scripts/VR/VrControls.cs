@@ -79,6 +79,13 @@ namespace Homebound.VR
         public readonly InputAction Secondary;
         public readonly InputAction AimPosition;
         public readonly InputAction AimRotation;
+        /// <summary>手把的追蹤狀態（位置、旋轉有沒有在追蹤）。</summary>
+        public readonly InputAction TrackingState;
+        /// <summary>
+        /// 按下搖桿（左手用來切換走路速度）。用控制名稱 thumbstickClicked 綁：Vive 的觸控板按下已經是「站起來」，不能重複。
+        /// XRI 的模擬手把沒有這個名稱，另外綁它的 primary2DAxisClick（測試、模擬用）。
+        /// </summary>
+        public readonly InputAction StickClick;
 
         public VrHandControls(HandSide side)
         {
@@ -103,7 +110,21 @@ namespace Homebound.VR
 
             AimPosition = VrBindings.Action(prefix + "指向位置", InputActionType.Value, VrBindings.AimPosition(side), "Vector3");
             AimRotation = VrBindings.Action(prefix + "指向旋轉", InputActionType.Value, VrBindings.AimRotation(side), "Quaternion");
+            TrackingState = VrBindings.Action(prefix + "追蹤狀態", InputActionType.Value, VrBindings.TrackingState(side), "Integer");
+            StickClick = new InputAction(prefix + "按下搖桿", InputActionType.Button);
+            StickClick.AddBinding($"<XRController>{hand}/thumbstickClicked");
+            StickClick.AddBinding($"<XRSimulatedController>{hand}/primary2DAxisClick");
         }
+
+        /// <summary>有沒有綁到這隻手的手把（還沒連上、測試沒有放手把時是 false）。</summary>
+        public bool IsBound => TrackingState.controls.Count > 0;
+
+        /// <summary>
+        /// 綁到的手把現在有沒有在追蹤位置：追蹤狀態沒有「位置」時就是沒有追蹤（頭盔拿下來時）。
+        /// 直接讀手把的數值，不看動作的階段。沒有綁到手把時是 false；這時要不要當作有追蹤由 <see cref="VrHand.IsTracked"/> 決定。
+        /// </summary>
+        public bool IsTracked => IsBound && TrackingState.controls[0] is InputControl<int> state
+            && (state.ReadValue() & (int)UnityEngine.XR.InputTrackingState.Position) != 0;
 
         /// <summary>這支手把有沒有回報指向的位置（OpenXR 的 aim pose）。</summary>
         public bool HasAimPose => AimPosition.controls.Count > 0 && AimRotation.controls.Count > 0;
@@ -116,6 +137,8 @@ namespace Homebound.VR
             Secondary.Enable();
             AimPosition.Enable();
             AimRotation.Enable();
+            TrackingState.Enable();
+            StickClick.Enable();
         }
 
         public void Disable()
@@ -126,6 +149,8 @@ namespace Homebound.VR
             Secondary.Disable();
             AimPosition.Disable();
             AimRotation.Disable();
+            TrackingState.Disable();
+            StickClick.Disable();
         }
 
         public void Dispose()
@@ -136,6 +161,8 @@ namespace Homebound.VR
             Secondary.Dispose();
             AimPosition.Dispose();
             AimRotation.Dispose();
+            TrackingState.Dispose();
+            StickClick.Dispose();
         }
     }
 }

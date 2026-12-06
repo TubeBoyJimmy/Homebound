@@ -59,6 +59,23 @@ namespace Homebound.VR
             return $"{hand}：{device.layout}{product}";
         }
 
+        /// <summary>這隻手現在綁到哪些手把（追蹤狀態、裝置編號），診斷「手停在原地」用。</summary>
+        public static string DescribeHand(Homebound.Interaction.HandSide side)
+        {
+            InternedString usage = side == Homebound.Interaction.HandSide.Left ? UnityEngine.InputSystem.CommonUsages.LeftHand : UnityEngine.InputSystem.CommonUsages.RightHand;
+            var sb = new StringBuilder();
+            foreach (InputDevice device in InputSystem.devices)
+            {
+                if (!(device is XRController controller) || !device.usages.Contains(usage)) continue;
+                if (sb.Length > 0) sb.Append('；');
+                int state = controller.trackingState != null ? controller.trackingState.ReadValue() : -1;
+                // 距離上一筆資料幾秒：分辨「執行環境還在送資料」和「執行環境沒有再送」
+                double since = UnityEngine.InputSystem.LowLevel.InputState.currentTime - device.lastUpdateTime;
+                sb.Append($"#{device.deviceId} {device.layout} 追蹤狀態 {state}{(device.enabled ? "" : "（停用）")} 上一筆資料 {since:0.00} 秒前");
+            }
+            return sb.Length > 0 ? sb.ToString() : "沒有手把";
+        }
+
         /// <summary>寫進 Console 一次（XR 畫面開始送到頭盔時）。</summary>
         public static void LogStarted(string session)
         {

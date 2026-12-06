@@ -42,6 +42,7 @@ namespace Homebound.Tests.VR
         [UnitySetUp]
         public IEnumerator LoadVrScene()
         {
+            VrTestUtil.UseDefaultComfort();
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
             yield return VrTestUtil.LoadVrScene(new FakeXrSession());
             _root = VrTestUtil.Root();
@@ -62,6 +63,7 @@ namespace Homebound.Tests.VR
         [TearDown]
         public void Restore()
         {
+            VrTestUtil.RestoreComfort();
             if (_root != null) Router.IntentHandled -= Record;
             VrBootstrap.SessionOverride = null;
             PassengerCrowd.DensityOverride = null;
@@ -433,10 +435,10 @@ namespace Homebound.Tests.VR
 
         /// <summary>
         /// 搖桿和其他按鍵的綁定也接得上：左手模擬手把的搖桿 → 移動，右手的搖桿 → 轉 30 度，坐著時 A／X → 站起來，
-        /// 左手的 B／Y → 開關手腕面板。
+        /// 左手的 B／Y → 打開 VR 選單（2026-12-06 起，原本是手腕面板）。
         /// </summary>
         [UnityTest]
-        public IEnumerator SimulatedControllers_SticksMoveAndTurn_PrimaryStands_SecondaryTogglesTheWristPanel()
+        public IEnumerator SimulatedControllers_SticksMoveAndTurn_PrimaryStands_SecondaryOpensTheMenu()
         {
             var left = InputSystem.AddDevice<XRSimulatedController>();
             InputSystem.SetDeviceUsage(left, UnityEngine.InputSystem.CommonUsages.LeftHand);
@@ -482,12 +484,12 @@ namespace Homebound.Tests.VR
                 InputSystem.QueueStateEvent(right, idle);
                 yield return null;
 
-                // 左手 B／Y：開關手腕面板
-                bool visible = _rig.WristPanel.Visible;
+                // 左手 B／Y：打開 VR 選單
+                Assert.IsFalse(_rig.Menu.IsOpen);
                 InputSystem.QueueStateEvent(left, idle.WithButton(ControllerButton.SecondaryButton, true));
                 yield return null;
                 yield return null;
-                Assert.AreNotEqual(visible, _rig.WristPanel.Visible, "左手 B／Y 應該開關手腕面板");
+                Assert.IsTrue(_rig.Menu.IsOpen, "左手 B／Y 應該打開 VR 選單");
                 InputSystem.QueueStateEvent(left, idle);
                 yield return null;
             }

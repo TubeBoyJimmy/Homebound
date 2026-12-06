@@ -19,15 +19,18 @@ namespace Homebound.Runtime.Player
         }
 
         /// <summary>同上，但從任意一條視線找（地點檢查用：從走得到的位置看得到這個東西嗎）。</summary>
-        public static IInteractable FindTarget(Ray ray)
+        public static IInteractable FindTarget(Ray ray) => FindTarget(ray, Reach, Radius);
+
+        /// <summary>可以指定距離和粗射線半徑（VR 的手把指向：比桌面的準心遠、寬一點，見 VrHand）。</summary>
+        public static IInteractable FindTarget(Ray ray, float reach, float radius)
         {
-            if (Physics.Raycast(ray, out RaycastHit hit, Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(ray, out RaycastHit hit, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 IInteractable exact = hit.collider.GetComponentInParent<IInteractable>();
                 if (exact != null) return exact;
             }
 
-            if (Physics.SphereCast(ray, Radius, out hit, Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (Physics.SphereCast(ray, radius, out hit, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return hit.collider.GetComponentInParent<IInteractable>();
             return null;
         }

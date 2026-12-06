@@ -52,6 +52,29 @@ namespace Homebound.Tests.VR
     /// <summary>VR 測試的共用工具：開 VR 場景、確認沒有啟動 XR、建測試用的角色。</summary>
     public static class VrTestUtil
     {
+        static bool? _savedSmoothTurn;
+        static bool? _savedWristPanel;
+
+        /// <summary>
+        /// 舒適設定改回預設（每次轉 30 度、手腕面板關），測試才不受使用者自己的設定影響；
+        /// 原本的設定記下來，<see cref="RestoreComfort"/> 時放回去（存在 PlayerPrefs，是使用者真的設定）。
+        /// </summary>
+        public static void UseDefaultComfort()
+        {
+            if (!_savedSmoothTurn.HasValue) _savedSmoothTurn = VrComfort.SmoothTurn;
+            if (!_savedWristPanel.HasValue) _savedWristPanel = VrComfort.WristPanel;
+            VrComfort.SmoothTurn = false;
+            VrComfort.WristPanel = false;
+        }
+
+        public static void RestoreComfort()
+        {
+            if (_savedSmoothTurn.HasValue) VrComfort.SmoothTurn = _savedSmoothTurn.Value;
+            if (_savedWristPanel.HasValue) VrComfort.WristPanel = _savedWristPanel.Value;
+            _savedSmoothTurn = null;
+            _savedWristPanel = null;
+        }
+
         public const string VrScenePath = "Assets/Homebound/Scenes/VR.unity";
 
         /// <summary>
@@ -159,6 +182,61 @@ namespace Homebound.Tests.VR
         public static float Flat(Vector3 a, Vector3 b)
         {
             return new Vector2(a.x - b.x, a.z - b.z).magnitude;
+        }
+
+        /// <summary>加一支 XRI 的模擬手把（左手或右手）。測試結束時要用 InputSystem.RemoveDevice 拿掉。</summary>
+        public static UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRSimulatedController AddController(HandSide side)
+        {
+            var device = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRSimulatedController>();
+            UnityEngine.InputSystem.InputSystem.SetDeviceUsage(device,
+                side == HandSide.Left ? UnityEngine.InputSystem.CommonUsages.LeftHand : UnityEngine.InputSystem.CommonUsages.RightHand);
+            return device;
+        }
+
+        /// <summary>模擬手把回報一個位置（有追蹤：位置、旋轉都有效；手把朝前、沒有按任何鍵）。</summary>
+        public static void SendPose(UnityEngine.InputSystem.InputDevice device, Vector3 position, bool tracked = true)
+        {
+            var state = new UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRSimulatedControllerState();
+            state.Reset();
+            state.devicePosition = position;
+            state.deviceRotation = Quaternion.identity;
+            state.isTracked = tracked;
+            state.trackingState = tracked ? (int)(InputTrackingState.Position | InputTrackingState.Rotation) : 0;
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(device, state);
+        }
+
+        /// <summary>
+        /// 用這個鏡頭畫一張圖（不顯示、不存檔，只給程式數像素），回傳像素（從左下角開始一列一列）。
+        /// 鏡頭的長寬比先設成和圖一樣，WorldToViewportPoint 算出來的位置才對得上；畫完再改回來。
+        /// </summary>
+        public static Color32[] RenderPixels(Camera camera, int width, int height)
+        {
+            var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                var request = new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = rt };
+                if (UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera, request))
+                    UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
+                else
+                {
+                    camera.targetTexture = rt;
+                    camera.Render();
+                    camera.targetTexture = null;
+                }
+                RenderTexture.active = rt;
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                texture.Apply();
+                Color32[] pixels = texture.GetPixels32();
+                Object.DestroyImmediate(texture);
+                return pixels;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
         }
     }
 }

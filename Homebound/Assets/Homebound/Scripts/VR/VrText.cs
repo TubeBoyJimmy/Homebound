@@ -17,6 +17,18 @@ namespace Homebound.VR
             "Microsoft JhengHei UI", "Microsoft JhengHei", "PMingLiU", "Microsoft YaHei UI", "Noto Sans CJK TC", "Arial Unicode MS", "Arial",
         };
 
+        /// <summary>
+        /// VR 畫布的排序（排在一般的透明物件之後）：對話框、選單用這個。畫的先後（小的先畫）：
+        /// 對話框、選單（100，永遠在最上層）→ 手和射線（<see cref="VrHand.DrawOrder"/>，200，才不會被面板蓋住）
+        /// → 手上的提示、手腕面板（<see cref="OverHandsOrder"/>，300）→ 移動時的暗角（XRI 範例，30010，照樣蓋住全部）。
+        /// </summary>
+        public const int SortingOrder = 100;
+        /// <summary>
+        /// 排在手之後的畫布。手上的提示永遠在最上層，不會被手蓋住；手腕面板照深度比
+        /// （手在面板前面時手擋住面板、面板在手前面時面板擋住手；面板不寫深度，所以一定要比手晚畫）。
+        /// </summary>
+        public const int OverHandsOrder = 300;
+
         static Font s_Font;
         static Material s_OnTop;
 
@@ -43,14 +55,14 @@ namespace Homebound.VR
             }
         }
 
-        /// <summary>建一個世界空間的畫布：1 個單位 = 1 公釐。</summary>
-        public static Canvas CreateCanvas(string name, Transform parent, Vector2 sizeMillimeters)
+        /// <summary>建一個世界空間的畫布：1 個單位 = 1 公釐。sortingOrder 見 <see cref="SortingOrder"/>。</summary>
+        public static Canvas CreateCanvas(string name, Transform parent, Vector2 sizeMillimeters, int sortingOrder = SortingOrder)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 100;
+            canvas.sortingOrder = sortingOrder;
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.dynamicPixelsPerUnit = 3f; // 文字用比較高的解析度產生，頭盔裡比較清楚
             var rect = (RectTransform)go.transform;

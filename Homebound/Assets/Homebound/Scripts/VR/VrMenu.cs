@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using Homebound.Runtime;
+using Homebound.Runtime.Commute;
+using Homebound.Runtime.DebugTools;
+using Homebound.Runtime.Locations;
+using Homebound.Runtime.Passengers;
+
+namespace Homebound.VR
+{
+    /// <summary>
+    /// VR 選單（2026-12-06 你試玩後的回饋：戴著頭盔看不到鍵盤，要有一個用手把就能操作的選單）。
+    /// <list type="bullet">
+    /// <item>左手 B／Y 或選單鍵打開、關上。打開時出現在面前、固定在那裡（跟著你移動），用手把指著按扳機選。</item>
+    /// <item>打開時扳機只給選單：對話框、地點裡的東西都收不到（例如選班次的對話框開著時，先選選單）。</item>
+    /// <item>內容對應桌面的除錯按鍵：回到桌面（F12）、通勤下一步（F9）、換地點（F8）、乘客人數（F7）；
+    /// 加上 VR 的設定：轉向方式、走路速度、手腕狀態面板、回到出生點。</item>
+    /// <item>事件要她在場，VR 裡現在沒有她（R13、R16 的 VR 處理還沒做），所以這一行先顯示原因、不能按。</item>
+    /// </list>
+    /// </summary>
+    public sealed class VrMenu : MonoBehaviour
+    {
+        public const float Width = 560f;        // 公釐
+        public const float RowHeight = 62f;
+        public const float Distance = 0.8f;     // 打開時離頭的水平距離（公尺）
+        public const float BelowEyes = 0.15f;   // 比眼睛低一點
+        const float Padding = 18f;
+        const float TitleHeight = 56f;
+
+        public const string BackToDesktop = "desktop";
+        public const string CommuteNext = "commute";
+        public const string NextLocation = "location";
+        public const string Passengers = "passengers";
+        public const string TurnMode = "turn";
+        public const string WalkSpeed = "walk";
+        public const string WristPanel = "wrist";
+        public const string BackToSpawn = "spawn";
+        public const string Events = "events";
+        public const string Close = "close";
+
+        sealed class Item
+        {
+            public string Id;
+            public Func<string> Label;
+            public Func<bool> Enabled;
+            public Action Run;
+            public Image Back;
+            public Text Text;
+        }
+
+        static readonly Color BackgroundColor = new Color(0.03f, 0.04f, 0.06f, 0.92f);
+        static readonly Color ItemColor = new Color(0.14f, 0.16f, 0.22f, 1f);
+        static readonly Color HoverColor = new Color(0.27f, 0.42f, 0.70f, 1f);
+        static readonly Color TextColor = Color.white;
+        static readonly Color DisabledColor = new Color(0.55f, 0.57f, 0.62f);
+
+        VrPlayerRig _rig;
+        Canvas _canvas;
+        RectTransform _rect;
+        readonly List<Item> _items = new List<Item>();
+        int _hovered = -1;
+        int _hoverFrame = -10;
+        float _nextRefresh;
+
+        public bool IsOpen => _canvas != null && _canvas.enabled;
+        /// <summary>手把指著的那一行（-1 = 沒有）。</summary>
+        public int HoveredIndex => _hoverFrame >= Time.frameCount - 1 ? _hovered : -1;
+        /// <summary>最近一次選單動作的結果（顯示在選單最上面，也給測試看）。</summary>
+        public string LastMessage { get; private set; } = string.Empty;
+
+        public static VrMenu Create(Transform parent, VrPlayerRig rig)
+        {
+            var go = new GameObject("VR 選單");
+            go.transform.SetParent(parent, false);
+            var menu = go.AddComponent<VrMenu>();
+            menu.Init(rig);
+            return menu;
+        }
+
+        void Init(VrPlayerRig rig)
+        {
+            _rig = rig;
+            GameRoot Root() => _rig.Root;
+
+            Add(BackToDesktop, () => $"回到桌面（鍵盤 {GameRoot.PlayerModeToggleKey}）", () => true, () =>
+            {
+                if (Root().TryTogglePlayerMode(out string why)) LastMessage = "回到桌面";
+                else LastMessage = "不能回到桌面：" + why;
+            });
+            Add(CommuteNext, () =>
+            {
+                CommuteLoop commute = Root().Commute;
+                return commute == null ? "通勤：下一步" : $"通勤：下一步（現在：{CommuteLoop.PhaseName(commute.Phase)}）";
+            }, () => Root().Commute != null, () =>
+            {
+                Root().Commute.SkipPhase();
+                LastMessage = Root().Commute.LastMessage;
+            });
+            Add(NextLocation, () =>
+            {
+                LocationRoot here = Root().Location;
+                string name = here != null && here.Definition != null ? here.Definition.displayName : here != null ? here.Id : "？";
+                return $"換地點（現在：{name}）";
+            }, () => Root().Locations != null, () =>
+            {
+                LocationSwitcher locations = Root().Locations;
+                if (locations.TryEnter(locations.Next(), LocationRoot.DefaultSpawnId, out string why)) LastMessage = "換地點";
+                else LastMessage = "不能換地點：" + why;
+            });
+            Add(Passengers, () =>
+            {
+                PassengerCrowd crowd = Root().Passengers;
+                return crowd == null ? "乘客人數" : $"乘客人數：{DensityName(crowd.TargetDensity)}";
+            }, () => Root().Passengers != null, () =>
+            {
+                PassengerDensity? next = DebugOverlay.CyclePassengerDensity(Root().Passengers, Root().State);
+                LastMessage = next.HasValue ? "乘客人數：" + DensityName(next.Value) : "事件進行中，乘客不能換";
+            });
+            Add(TurnMode, () => "轉向：" + (VrComfort.SmoothTurn ? "平滑（無段）" : $"每次 {VrPlayerRig.SnapTurnDegrees:0} 度"), () => true, () =>
+            {
+                _rig.SetSmoothTurn(!VrComfort.SmoothTurn);
+                LastMessage = VrComfort.SmoothTurn ? "改成平滑轉向" : "改成每次轉 30 度";
+            });
+            Add(WalkSpeed, () => "走路速度：" + (_rig.FastWalk ? "快" : "一般") + "（左搖桿按下也可以切換）", () => true, () =>
+            {
+                _rig.ToggleFastWalk();
+                LastMessage = _rig.FastWalk ? "走快一點" : "一般速度";
+            });
+            Add(WristPanel, () => "手腕狀態面板：" + (VrComfort.WristPanel ? "開" : "關"), () => true, () =>
+            {
+                VrComfort.WristPanel = !VrComfort.WristPanel;
+                LastMessage = VrComfort.WristPanel ? "手腕狀態面板打開了（左手）" : "手腕狀態面板關掉了";
+            });
+            Add(BackToSpawn, () => "回到這個地點的出生點", () => Root().Location != null, () =>
+            {
+                LocationSpawnPoint spawn = Root().Location.FindSpawnOrDefault(LocationRoot.DefaultSpawnId);
+                if (spawn == null) return;
+                _rig.PlaceAt(spawn.Position, spawn.Facing);
+                LastMessage = "回到出生點";
+            });
+            Add(Events, () => "事件：她還不在 VR 裡（下一批做）", () => false, null);
+            Add(Close, () => "關閉選單", () => true, () => SetOpen(false));
+
+            float height = TitleHeight + Padding * 2f + _items.Count * RowHeight;
+            _canvas = VrText.CreateCanvas("VR 選單畫面", transform, new Vector2(Width, height));
+            _rect = (RectTransform)_canvas.transform;
+            Image background = VrText.CreateImage(_rect, "底色", BackgroundColor);
+            background.rectTransform.anchorMin = Vector2.zero;
+            background.rectTransform.anchorMax = Vector2.one;
+            background.rectTransform.offsetMin = Vector2.zero;
+            background.rectTransform.offsetMax = Vector2.zero;
+            _title = VrText.CreateText(_rect, "標題", 26, new Color(1f, 0.92f, 0.7f));
+            VrText.Block(_title.rectTransform, Padding, Padding, Width - Padding * 2f, TitleHeight - 8f);
+            for (int i = 0; i < _items.Count; i++)
+            {
+                Item item = _items[i];
+                item.Back = VrText.CreateImage(_rect, "選項 " + item.Id, ItemColor);
+                VrText.Block(item.Back.rectTransform, Padding, Padding + TitleHeight + i * RowHeight, Width - Padding * 2f, RowHeight - 8f);
+                item.Text = VrText.CreateText(item.Back.rectTransform, "文字", 26, TextColor, TextAnchor.MiddleLeft);
+                VrText.Block(item.Text.rectTransform, 16f, 0f, Width - Padding * 2f - 32f, RowHeight - 8f);
+            }
+            _canvas.enabled = false;
+        }
+
+        Text _title;
+
+        void Add(string id, Func<string> label, Func<bool> enabled, Action run)
+        {
+            _items.Add(new Item { Id = id, Label = label, Enabled = enabled, Run = run });
+        }
+
+        static string DensityName(PassengerDensity density)
+        {
+            switch (density)
+            {
+                case PassengerDensity.Empty: return "沒有乘客";
+                case PassengerDensity.Few: return "人很少";
+                case PassengerDensity.Some: return "有空位";
+                case PassengerDensity.Crowded: return "擁擠";
+                default: return density.ToString();
+            }
+        }
+
+        /// <summary>打開或關上。打開時放在面前（頭的水平前方、比眼睛低一點）。</summary>
+        public void SetOpen(bool open)
+        {
+            if (open == IsOpen) return;
+            if (open)
+            {
+                Transform head = _rig.Camera.transform;
+                Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+                if (forward.sqrMagnitude < 1e-6f) forward = _rig.transform.forward;
+                forward.Normalize();
+                transform.position = head.position + forward * Distance + Vector3.down * BelowEyes;
+                VrText.FaceAwayFrom(transform, head.position);
+                LastMessage = string.Empty;
+                Refresh();
+            }
+            _canvas.enabled = open;
+        }
+
+        public void Toggle() => SetOpen(!IsOpen);
+
+        /// <summary>每一幀由指著的手呼叫：高亮指到的那一行。</summary>
+        public int Hover(Ray ray)
+        {
+            int index = IndexAt(ray);
+            if (index >= 0)
+            {
+                _hovered = index;
+                _hoverFrame = Time.frameCount;
+            }
+            return index;
+        }
+
+        /// <summary>按下扳機：執行指到的那一行（不能按的那一行不做事）。回傳有沒有用掉這次按鍵。</summary>
+        public bool HandleTrigger(Ray ray)
+        {
+            int index = IndexAt(ray);
+            if (index < 0) return false;
+            Item item = _items[index];
+            if (!item.Enabled() || item.Run == null) return true;
+            item.Run();
+            if (this != null && IsOpen) Refresh();
+            return true;
+        }
+
+        /// <summary>射線和選單平面的交點落在哪一行（-1 = 沒有）。</summary>
+        public int IndexAt(Ray ray)
+        {
+            if (!IsOpen) return -1;
+            var plane = new Plane(_rect.forward, _rect.position);
+            if (!plane.Raycast(ray, out float distance) || distance > 4f) return -1;
+            Vector3 hit = ray.GetPoint(distance);
+            for (int i = 0; i < _items.Count; i++)
+            {
+                RectTransform row = _items[i].Back.rectTransform;
+                Vector3 local = row.InverseTransformPoint(hit);
+                if (row.rect.Contains(new Vector2(local.x, local.y))) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>射線打到選單平面的距離（畫指向射線用）；沒有打到時回傳 null。</summary>
+        public float? DistanceAlong(Ray ray)
+        {
+            if (!IsOpen) return null;
+            var plane = new Plane(_rect.forward, _rect.position);
+            return plane.Raycast(ray, out float distance) && distance <= 4f ? distance : (float?)null;
+        }
+
+        /// <summary>某一行中心的世界座標（測試用：讓手把指著它）。</summary>
+        public Vector3 ItemCenter(string id)
+        {
+            Item item = _items.Find(i => i.Id == id);
+            RectTransform row = item.Back.rectTransform;
+            return row.TransformPoint(row.rect.center);
+        }
+
+        /// <summary>某一行現在的文字（測試用）。</summary>
+        public string LabelOf(string id) => _items.Find(i => i.Id == id).Label();
+
+        void Refresh()
+        {
+            _title.text = LastMessage.Length > 0 ? "選單　·　" + LastMessage : "選單（手把指著按扳機；左手 B／Y 關上）";
+            foreach (Item item in _items)
+            {
+                item.Text.text = item.Label();
+                item.Text.color = item.Enabled() ? TextColor : DisabledColor;
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!IsOpen) return;
+            if (Time.unscaledTime >= _nextRefresh)
+            {
+                _nextRefresh = Time.unscaledTime + 0.25f;
+                Refresh();
+            }
+            int hovered = HoveredIndex;
+            for (int i = 0; i < _items.Count; i++)
+                _items[i].Back.color = i == hovered && _items[i].Enabled() ? HoverColor : ItemColor;
+        }
+    }
+}
