@@ -29,7 +29,7 @@ namespace Homebound.Runtime.Locations
 
         GameState _state;
         InteractionRouter _router;
-        FirstPersonController _player;
+        IPlayerRig _player;
         Camera _camera;
         PassengerCrowd _passengers;
         EventRunner _events;
@@ -58,7 +58,7 @@ namespace Homebound.Runtime.Locations
         /// <summary>最近一次換地點失敗的原因（除錯面板顯示）。</summary>
         public string LastMessage { get; private set; } = string.Empty;
 
-        public void Init(GameState state, InteractionRouter router, FirstPersonController player, Camera camera,
+        public void Init(GameState state, InteractionRouter router, IPlayerRig player, Camera camera,
             PassengerCrowd passengers, EventRunner events, IReadOnlyList<LocationDefinition> locations)
         {
             _state = state;
@@ -68,6 +68,13 @@ namespace Homebound.Runtime.Locations
             _passengers = passengers;
             _events = events;
             _locations = locations ?? new List<LocationDefinition>();
+        }
+
+        /// <summary>換掉玩家（VR 玩家不能用、退回桌面時）：之後換地點時放的是新的玩家，鏡頭背景色也設在新的鏡頭上。</summary>
+        public void ReplacePlayer(IPlayerRig player, Camera camera)
+        {
+            _player = player;
+            _camera = camera;
         }
 
         /// <summary>開機時建好的第一個地點：記下來並發出「進入地點」訊號。</summary>
@@ -142,7 +149,7 @@ namespace Homebound.Runtime.Locations
             Current = location;
             if (_camera != null) _camera.backgroundColor = location.CameraBackground;
             LocationSpawnPoint spawn = location.FindSpawnOrDefault(spawnId);
-            if (_player != null && spawn != null) _player.transform.SetPositionAndRotation(spawn.Position, spawn.Facing);
+            if (_player != null && spawn != null) _player.PlaceAt(spawn.Position, spawn.Facing);
             PlaceHeroine(location, HeroineFilter);
             if (_passengers != null && _state != null)
                 _passengers.Populate(location, _passengers.TargetDensity, _state.Seed, PassengerSeedDay ?? _state.Clock.Day);

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
@@ -11,7 +12,7 @@ namespace Homebound.Runtime.Player
     /// 移動限制在目前地點可以走的範圍內（LocationRoot），而且走不進角色周圍的範圍（R13，見 PlayerSpace）。
     /// 坐下、站起時，位置同樣經過範圍檢查（由座位在接受意圖前判斷）。
     /// </summary>
-    public class FirstPersonController : MonoBehaviour
+    public class FirstPersonController : MonoBehaviour, IPlayerRig
     {
         /// <summary>站著時眼睛的高度（公尺）。2026-12-06 依你的手感回饋從 1.6 降到 1.5；VR 用頭盔的實際高度，不看這個值。</summary>
         public const float StandingEyeHeight = 1.5f;
@@ -27,6 +28,20 @@ namespace Homebound.Runtime.Player
         float _pitch;
 
         public Camera Camera => _camera;
+        public Transform Body => transform;
+
+        /// <summary>換地點時放到出生點（IPlayerRig）。</summary>
+        public void PlaceAt(Vector3 position, Quaternion facing)
+        {
+            transform.SetPositionAndRotation(position, facing);
+        }
+
+        /// <summary>桌面玩家建好就一定能用，不會發出（IPlayerRig）。</summary>
+        public event Action<string> Failed
+        {
+            add { }
+            remove { }
+        }
         public bool IsSeated => _seat != null;
 
         public void Init(Camera playerCamera, IPlayerMotionInput input, InteractionRouter router)

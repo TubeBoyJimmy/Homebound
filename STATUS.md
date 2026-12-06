@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-06 深夜（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；M4 對話與互動已 commit（2026-12-06 早上你同意）；M5 第一批（地點與乘客）已 commit（2026-12-06 你同意）；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-06 下午（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；M4 對話與互動已 commit；M5 第一批（地點與乘客）、第二批（通勤的一天）已 commit（都經你同意）。**還沒 commit**：E1 改成機率、M5 第三批「關係的階梯」、VR 接口與 VR 基底（已合併進主專案，真的頭盔還沒試）。里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -25,8 +25,10 @@
 | 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
 | M5 第一批：地點與乘客 | ✅ 已 commit。內容：<br>・地點的共用規格與共通檢查<br>・新地點 6 個：月台、住家附近的街道、公寓電梯（一般、受困）、他的住處、機廠車廂<br>・背景乘客（F7 換人數）<br>・換地點（F8）<br>3 個地點由幫手在專案副本裡同時搭（DESIGN.md §5 M5） |
-| M5 第二批：通勤的一天 | ✅ 已 commit：從選下班時間、月台、搭乘（每站停車）、住家站下車、出站、街道、公寓電梯、他的住處，到當天總結、存檔、隔天；她只在她那一班；末班車跨午夜；讀檔繼續。玩法：打開 `Assets/Homebound/Scenes/Commute.unity` 按 Play（DESIGN.md §5 M5 第二批） |
-| 下一步 | 看 §9「待你決定」：下載 Quaternius Universal Base Characters（乘客外觀 B，你下載好之後把乘客、路人換掉）；之後做 M5 其餘部分（時鐘、班表、她的行程、到站與下車、E3–E9、當天總結與存檔） |
+| M5 第二批：通勤的一天 | ✅ 已 commit（`43db90e`）：從選下班時間、月台、搭乘（每站停車）、住家站下車、出站、街道、公寓電梯、他的住處，到當天總結、存檔、隔天；她只在她那一班；末班車跨午夜；讀檔繼續。玩法：打開 `Assets/Homebound/Scenes/Commute.unity` 按 Play（DESIGN.md §5 M5 第二批） |
+| M5 第三批：關係的階梯 | 做完、還沒 commit。E1 改成看機率（你 2026-12-06 決定）之後，補上前三階的事件：<br>・月台巧遇（E10，新增）：她也搭這班時，到月台約一半機會遇到她<br>・E4 加班巧遇：只在加班的班次<br>・E8 交換聯絡方式：聊得來之後；她心情好時由她提出，其他時候由你問<br>・新的同意請求：聊開來（`talk`）、交換聯絡方式（`exchange_contacts`）<br>・一趟車最多自動發生一個事件；F11 開始這裡能發生的關係事件<br>台詞都是草稿（DESIGN.md §5 M5 第三批） |
+| VR 基底（M1b 的第一步） | 做完、已合併進主專案、還沒 commit。**真的頭盔還沒試過**。內容：<br>・接口 `IPlayerRig`：桌面和 VR 玩家共用；`GameRoot` 有「桌面／VR」選項，預設桌面<br>・OpenXR 1.19.0、XRI 3.7.0；VR 的程式是獨立組件，只有 `Scenes/VR.unity` 會啟動 XR，Boot、Commute 不會<br>・VR 玩家：搖桿移動、轉向、抓、按、坐、站、遞東西、頭盔裡的對話框、手腕面板<br>・XR 啟動不了，或 20 秒都沒有畫面、也沒有追蹤時，退回桌面<br>VR 玩家由幫手在專案副本裡做，我合併時另外修了 3 個地方（DESIGN.md §5 M1b「基底」） |
+| 下一步 | 看 §9「待你決定」：要不要 commit（E1 機率、關係的階梯、VR 基底）；你回來試玩關係的階梯；有空時戴頭盔試 VR 場景；下載 Quaternius Universal Base Characters（乘客外觀 B）；之後做 M5 其餘部分（下車後的分支、E3、E5–E7、E9、當天總結的手機訊息） |
 
 ## 2. 驗證結果（2026-12-06）
 
@@ -50,6 +52,9 @@
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
 | M5 第一批的測試（2026-12-06，整合用副本 `E:\Dev\hb\m5`，沒有女主角模型） | 編譯 0 錯誤 0 警告。EditMode 198 個全部通過（比 M4 的 147 個多 51 個：地點規格 8、內容檢查 3、月台 12、街道 12、公寓 16）。PlayMode 96 個：82 通過、14 未執行（需要模型）、0 失敗，約 41 秒（比 M4 的 45 個多 51 個：地點規格 5、乘客 7、換地點 4、機廠車廂 2、月台 11、街道 8、公寓 14）。合併進主專案後，有女主角模型再跑一次：**EditMode 198/198、PlayMode 97/97 全部通過**（需要模型的 14 個也都通過：端莊模式、個人空間、讓座）；Console 0 錯誤 0 警告 | `test run`（背景 Unity；主專案） |
 | M5 第二批的測試（2026-12-06，主專案，有女主角模型） | 編譯 0 錯誤 0 警告。EditMode 203 個全部通過（新增：通勤計畫 5）。PlayMode 106 個全部通過（新增：通勤的一天 9：一天走完、她只在她那一班、末班車跨午夜、到站時事件沒結束要等、出入口擁擠時對得到準心、連續 5 天＋讀檔、擁擠車廂裡的 E1 走得完且電車繼續開、從通勤場景開機用「選擇」意圖選班次並照真實時間開到住家站、「繼續上次的進度」只問一次）；Console 0 錯誤 0 警告 | `test run`（主專案） |
+| M5 第三批的測試（2026-12-06，主專案，有女主角模型） | 編譯 0 錯誤 0 警告。EditMode 204 個全部通過（新增：每個里程碑都有「不限時段、可以重複發生」的自動事件走得到 1）。PlayMode 117 個全部通過（新增：關係的階梯 11），約 228 秒。Console 只有測試故意觸發的訊息（R1 假角色、Private 測試房間、授權、讓座同意），已清掉 | `test run`（主專案） |
+| VR 基底合併後的測試（2026-12-06，主專案，有女主角模型） | 編譯 0 錯誤。EditMode 204 個全部通過。PlayMode 159 個全部通過（桌面 117＋VR 42），約 236 秒。<br>・VR 的 42 個：幫手的 41 個，加上我合併時加的「一直沒有畫面時退回桌面」1 個。<br>・合併後第一次跑，VR 有 2 個按鍵測試失敗（幫手的副本裡會過），原因見 §8 第 41 項，修好後全過。<br>・Console：除了測試故意觸發的訊息，多了一則「女主角模型載入中斷」的警告。是測試換場景時她還在載入，不影響結果。已清掉 | `test run`（主專案） |
+| 自動事件的機率（E1 改成機率之後） | 2000 個存檔種子、階段 0、每天都搭她那一班：<br>・月台巧遇：約 50%<br>・E1 還沒發生時，同車一趟發生 E1：準時 29.9%、末班 29.6%、加班 19.1%（加班時 E4 先擲）<br>預設存檔：<br>・第 0 天 18:40 到月台就遇到她<br>・第一次 E1：第 1 天 18:55，從第 3 站開出之後<br>・第一次 E4：第 10 天 21:15 | `AgentScripts/LadderOdds.cs` |
 | M5 第二批截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5b\` 底下：`c1_choose_departure.png`（選班次，背景是公司站月台）、`c2_platform_waiting.png`（她在月台等同一班車） | `capture game_view --source camera --width 3840 --height 1825` |
 | M5 效能（主專案，有女主角模型） | Game 視窗 3840×1825、MSAA 4x、開後製，`Time.smoothDeltaTime`：沒有乘客 2.42 ms（413 FPS）、有空位 39 人 2.89 ms（346 FPS）、擁擠 83 人 3.44 ms（291 FPS）。截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\main_heroine_with_passengers.png`（真的女主角和乘客同框） | `AgentScripts/PerfProbe.cs` |
 | M5 截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\` 底下：<br>・乘客：`crowd_some_1_along.png`、`crowd_crowded_1_along.png`、`crowd_some_5_face.png`<br>・機廠車廂：`depot_1_left_window.png`、`depot_3_right_window.png`<br>・換地點走一趟：`tour_platform_crowded.png`（擁擠的月台）、`tour_street_crowded.png`<br>・幫手們的截圖：`platform\final_*.png`、`street\final_*.png`、`apartment\room_*.png`、`apartment\elev_*.png` | `capture game_view --source camera` |
@@ -70,10 +75,10 @@ e:\Dev\TestGame2\
    ├─ AgentScripts\                     CLI 查詢用腳本（被 gitignore）
    └─ Assets\
       ├─ Homebound\
-      │  ├─ Scenes\Boot.unity           唯一的場景：一個掛著 GameRoot 的物件（引用女主角定義檔）
+      │  ├─ Scenes\Boot.unity           沙盒場景：一個掛著 GameRoot 的物件（引用女主角定義檔）；M5：Commute.unity（通勤的一天）；M1b：VR.unity（VR 玩家，只有它會啟動 XR）
       │  ├─ Characters\Heroine.asset    女主角定義檔（M2）
-      │  ├─ Content\                    M4：ContentLibrary（內容清單）、ConsentRequests\（greet、take_seat）、Events\（E1、E2）
-      │  ├─ Dialogue\                   M4：Homebound.yarnproject（對話專案）、E1_DroppedBadge.yarn、E2_GiveUpSeat.yarn
+      │  ├─ Content\                    M4：ContentLibrary（內容清單）、ConsentRequests\（greet、take_seat；M5：talk、exchange_contacts）、Events\（E1、E2；M5：E10、E4、E8）
+      │  ├─ Dialogue\                   M4：Homebound.yarnproject（對話專案）、E1_DroppedBadge.yarn、E2_GiveUpSeat.yarn；M5：E10_PlatformMeet.yarn、E4_OvertimeMeet.yarn、E8_ExchangeContacts.yarn
       │  ├─ Animation\Character.controller  角色共用的 Animator（M2，由 Editor 的建立器產生）
       │  ├─ Scripts\Core\               Homebound.Core：純 C#，不依賴 UnityEngine
       │  │  ├─ ContentRules.cs          R1、R8、R10、R13、R17、R18 的數值與檢查（每個數值只有一行）
@@ -87,21 +92,24 @@ e:\Dev\TestGame2\
       │  ├─ Scripts\Interaction\        Homebound.Interaction：意圖層（純 C#，不引用 Unity、Input System、XRI）
       │  ├─ Scripts\Runtime\            Homebound.Runtime：Unity 執行層
       │  │  ├─ GameRoot.cs              組合根：GameState、意圖路由器、車廂、玩家、女主角、除錯面板
-      │  │  ├─ Player\                  桌面輸入、按鍵對應、準心、第一人稱控制、手、R13 範圍檢查
+      │  │  ├─ Player\                  桌面輸入、按鍵對應、準心、第一人稱控制、手、R13 範圍檢查；M1b：IPlayerRig（桌面和 VR 玩家共用的接口）
       │  │  ├─ Interactables\           吊環／扶桿、可撿起的物品、按鈕、座位
       │  │  ├─ Characters\              M2：定義檔、載入器、CharacterActor（總入口）、Body（站／坐）、
       │  │  │                           Face（表情）、Blink（眨眼）、Gaze（視線）、授權讀取、CharacterPresence
       │  │  ├─ Locations\               車廂（M2.5）：TrainCarSpec 尺寸與配置、TrainCarBuilder 零件、CarMaterials 材質與貼圖、CarLighting 燈光與後製
       │  │  ├─ Dialogue\                M4：DialogueHost（Yarn）、DialogueBridge（腳本能做的事）、DialogueView（對話框）、HomeboundYarnActions
-      │  │  ├─ Events\                  M4：EventRunner、EventScript、E1DroppedBadge、E2GiveUpSeat
+      │  │  ├─ Events\                  M4：EventRunner、EventScript、E1DroppedBadge、E2GiveUpSeat；M5：DialogueEvent（只有對話的事件）、E10PlatformMeet、E4OvertimeMeet、E8ExchangeContacts
       │  │  ├─ Content\                 M4：ContentLibrary、ConsentRequestAsset、EventAsset
-      │  │  ├─ DebugTools\              除錯面板（F1；F2 表情、F3 坐下／站起、F4 E1、F5 心情、F6 讓座）
+      │  │  ├─ DebugTools\              除錯面板（F1；F2 表情、F3 坐下／站起、F4 E1、F5 心情、F6 讓座；M5：F7 乘客、F8 換地點、F9 通勤、F11 關係事件）
       │  │  └─ Save\JsonSaveSerializer.cs
       │  ├─ Scripts\Editor\             Homebound.Editor（M2）：R1 驗證器（進 Play Mode 前、打包前）、
       │  │                              Quaternius 匯入設定、角色 Animator 建立器（選單 Homebound → 重建角色 Animator）
-      │  └─ Tests\EditMode\、Tests\PlayMode\
+      │  ├─ Scripts\VR\                 M1b：VR 組件 Homebound.VR（VR 玩家、手把、移動、頭盔裡的對話框、手腕面板、XR 的開關）
+      │  └─ Tests\EditMode\、Tests\PlayMode\（M1b：PlayMode\VR\ 是 VR 的測試，用假的 XR，不會開 SteamVR）
       ├─ ThirdParty\Quaternius\UniversalAnimationLibrary\  UAL1_Standard.fbx、License.txt（CC0）
       ├─ StreamingAssets\Characters\    女主角模型放這裡，檔名 Heroine.vrm（不進版本控制）
+      ├─ XR\、XRI\                      M1b：XR Plug-in Management、OpenXR、XRI 的設定檔（套件產生）
+      ├─ Samples\                       M1b：XRI 3.7.0 的範例（Starter Assets、XR Interaction Simulator，約 44 MB）
       └─ Settings\                      URP 設定
 ```
 
@@ -200,10 +208,13 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
   - `m5`：整合用，分支 `homebound/m5`。
   - `platform`、`street`、`apartment`：三個幫手用，分支 `homebound/m5-*`。
 - 2026-12-06 中午已合併進主專案（工作目錄，尚未 commit）；三個幫手的副本和分支已刪除。commit 之後，整合用的 `E:\Dev\hb\m5` 和分支 `homebound/m5` 也已刪除。
+- **還沒 commit 的**（主專案的工作目錄）：VR 接口、E1 改成機率、M5 第三批（關係的階梯）。你放在 `docs/` 的字幕檔不會一起 commit。
+- **VR 基底**：幫手在副本 `E:\Dev\hb\vr`（分支 `homebound/vr`，沒有 commit）裡做，已合併進主專案；副本的背景 Unity 已關掉。你同意 commit 之後，我會刪掉副本和分支。
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| （M5 第一批這一次） | `homebound/m0-m3` | M5 第一批：地點規格、6 個新地點、背景乘客、換地點、測試、文件。2026-12-06 你同意後 commit |
+| `43db90e` | `homebound/m0-m3` | M5 第二批：通勤的一天（選班次、月台、搭乘、下車、回家、存檔、隔天）、測試、文件。2026-12-06 你同意後 commit |
+| `d748adc` | `homebound/m0-m3` | M5 第一批：地點規格、6 個新地點、背景乘客、換地點、測試、文件。2026-12-06 你同意後 commit |
 | `f247d36` | `homebound/m0-m3` | M4 對話與互動：Yarn Spinner、對話橋接、U11、對話框、E1、E2 後半段、內容定義檔、測試、文件 |
 | `ca1cc6d` | `homebound/m0-m3` | M2.5 試玩回饋：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包、端莊模式改看大腿角度、臉部穿模修正、測試、文件 |
 | `ca3b3b6` | `homebound/m0-m3` | M2.5 車廂外觀 v1：車廂配置與建造器、材質與燈光、可走範圍、範圍形狀修正、通勤包、測試、文件 |
@@ -257,14 +268,52 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - 出入口（上車、下車、出站、回家、睡覺）是看不見的方塊，準心對到時會提示「[E] 按 上車」。電梯裡按 5 樓按鈕。
     - F9 跳到下一步。Boot 場景維持原本的沙盒模式（測試和預覽用），在 Boot 裡按 F9 也能開始通勤。
 31. （M5 第二批）月台沒有電車進站的畫面（列車外觀還沒做），時間到了就出現「上車」；車門不會開關；她不會走路，下車後直接不在場（各自回家）；乘客不會上下車。
-32. （M5 第二批）E1 的機率是 1：只要她和你搭同一班、關係還在前三個階段，第一段一定發生（兩人第一次有交集）；整份存檔只發生一次。
+32. （M5）E1 改成看機率（你 2026-12-06 決定）：每兩站之間擲一次，每次 0.058。她和你搭同一班時，一趟大約 30%；加班的班次約 19%，因為 E4 先擲。整份存檔只發生一次。
 33. （M5 第二批）存檔在 `%USERPROFILE%\AppData\LocalLow\<公司名>\Homebound\save_slot1.json`（Unity 的 persistentDataPath），一天結束時存；按 Play 不會自動讀檔。
-34. （M5 第二批）新遊戲的第 0 天（星期一），她搭的是選項 1（18:40）。選這班的話，上車後約 6 秒就會發生 E1（員工證掉了）；擁擠的車廂裡一樣撿得到、還得了（有測試）。
-35. （M5 第二批）只影響除錯鍵：末班車過了午夜之後，F4、F6、F7 用的是時鐘的日期（隔天），時段也會被當成「準時下班」（00:03 落在 20 點以前）；通勤流程本身用的是出發那天和出發的時段，不受影響。
+34. （M5）新遊戲的第 0 天（星期一），她搭選項 1（18:40）。選這班的話，到月台約一秒後就會開始月台巧遇（可以打招呼）。第一次 E1 在第 1 天（星期二）選 18:55，從第 3 站開出之後（上車後約 40 秒）；擁擠的車廂裡一樣撿得到、還得了（有測試）。
+35. （M5 第三批已修正）通勤中（月台、車上），F4、F6、F11 用的是出發那天和班次的時段，末班車過了午夜也一樣。F7（乘客人數）還是用時鐘的日期，只影響乘客怎麼排。
+36. （M5 第三批）怎麼試關係的階梯：
+    - 打開通勤場景，選她搭的那班車。除錯面板上會顯示「她搭同一班」或「她不在這班」；新遊戲第 0 天是 18:40。
+    - 月台上約一半機會自動遇到她。想直接試，按 F11（開始這裡能發生的關係事件）。Boot 場景（沙盒）也可以：先用 F8 換到月台，再按 F11。
+    - F5 換她的心情：累或壓力大時她會婉拒（「現在不要」），好好接受信任會增加。
+    - 往上走：打招呼 → 點頭之交；另一天聊開 → 聊得來；熟悉度 10、好感 6 以上時，在車上按 F11 是交換聯絡方式（E8）→ 朋友。
+    - 同一個事件一天只發生一次，E8 被婉拒要隔兩天。想重來，重新進 Play Mode。
+37. （M5 第三批）一趟車最多自動發生一個事件（月台那次另外算），所以一天最多兩段自動對話。
+38. （M5 第三批）三個新事件只有對話：她不會走過來，也不會轉身面向你。你離她很遠時，對話照樣開始。走路和轉身要等新的動作片段先過 R16 的逐幀檢查（DESIGN.md §6 U12）。
+39. （M5 第三批）還沒做：E4 階段 ≥ 4 的「一起在某站下車」、交換聯絡方式之後的手機訊息。
+40. （VR 基底）怎麼戴頭盔試：見 DESIGN.md §5 M1b「基底」。簡單說：
+    - 啟動 SteamVR，用 Steam Link 連上 Steam Frame。
+    - 開 `Assets/Homebound/Scenes/VR.unity` 按 Play。
+    - 左搖桿移動、右搖桿轉向、握把抓、扳機按或選、A／X 站起來、左手 B／Y 開關手腕面板。
+    - 手腕面板會顯示手把被當成哪一種（U1）、更新率和解析度（U4）。
+    - 第一次開專案時，如果 Console 說 OpenXR 要重新啟動 Unity，就重開一次。
+41. （VR 基底）合併時修的按鍵問題：VR 手把原本用「這一幀剛按下」判斷按鍵。在有視窗的 Unity 裡按鍵會全部漏掉，因為 XR 手把在畫面繪製前也會更新，按下如果剛好在那時處理，下一幀就看不到。幫手的背景 Unity 沒有視窗、不繪製，所以它那邊測試會過。改成每一幀比對「現在有沒有按著」。戴頭盔時如果還覺得按鍵偶爾沒反應，告訴我。
+42. （VR 基底）VR 場景還沒有她：E1、E2 在 VR 還不能測。要先做 R13 的個人空間反應（手伸進她的範圍時退開、信任下降）和蹲低視角的 R16 檢查。
+43. （VR 基底）專案多了 XRI 的兩個範例，共約 44 MB（`Assets/Samples/`）：移動時的暗角和沒有頭盔時的模擬器。VR 場景直接引用它們，所以要進版本控制。其中 32 MB 是模擬器的手部追蹤錄影，我們沒用到，但刪掉可能弄斷模擬器的引用，所以先保留。
+44. （VR 基底）「沒有頭盔時用鍵盤滑鼠模擬」只確認建得起來：幫手的背景 Unity 裡，模擬的頭盔一直沒有追蹤，操作沒驗證。
 
-## 9. 待你決定（2026-12-06 中午整理）
+## 9. 待你決定（2026-12-06 下午整理）
 
-**這一輪（M5 第一批）**
+**這一輪（E1 機率、M5 第三批、VR 基底）**
+
+13. **要不要 commit**：E1 改成機率、關係的階梯、VR 基底（含約 44 MB 的 XRI 範例，§8 第 43 項）。可以一起 commit，也可以分兩次（關係的階梯一次、VR 一次）。你放在 `docs/` 的字幕檔不會一起 commit。
+14. **關係階梯的數字都是我先訂的，可以改**：
+    - 月台巧遇：她搭同一班時每天擲一次，50%。
+    - E4 加班巧遇：加班的班次，每兩站之間 15%。
+    - E8 交換聯絡方式：聊得來、熟悉度 ≥ 10、好感 ≥ 6，每兩站之間 12%；被婉拒隔兩天才會再出現。
+    - 聊開來（`talk`）：她累或壓力大時說「現在不要」。交換聯絡方式：好感 ≥ 6，她壓力大時說「現在不要」。
+    - 都在 `Content/Events/`、`Content/ConsentRequests/` 的資料檔。
+15. **「聊得來」也可以在月台發生**：DESIGN.md §2.7 原本寫 E4「階段 0–1：點頭」。我改成月台巧遇和 E4 都可以第一次聊開，這樣只搭準時班次也走得到下一階。要不要改回「只有加班巧遇才能聊開」？那樣比較有「摸清她的行程」的感覺，但沒搭過加班車的玩家會停在點頭之交。
+16. **一趟車最多一個自動事件**：要不要放寬，或改成一天一個？
+17. **三個新事件的台詞**：都是草稿，可以全部改寫：`Assets/Homebound/Dialogue/` 的 `E10_PlatformMeet.yarn`、`E4_OvertimeMeet.yarn`、`E8_ExchangeContacts.yarn`。
+18. **拒絕之後好好接受，信任會增加（R10）**：現在「打招呼」「聊開來」可以在不同天重複問，所以她累或壓力大的日子，每問一次被拒絕、你好好接受，信任就 +3；加班那天最多兩次（月台巧遇、E4）。要不要限制，例如同一天只加一次？
+19. **VR 的操作方式**（幫手先決定，你戴頭盔試過之後可以改）：
+    - 只有「東西」可以指著抓；吊環、扶桿要真的伸手。指尖戳只對按鈕有效，出入口要用扳機。
+    - 移動每秒 1.2 公尺（桌面 1.6）；坐著、對話中、換地點中不能移動。坐下時頭盔移到座位上方，但高度不變，你要自己坐下。
+    - 對話框在前方 1 公尺、比眼睛低一點，頭轉超過 28 度才跟過來。
+    - 啟動 20 秒都沒有畫面、也沒有追蹤就退回桌面（10 秒先提醒）。如果 SteamVR 比較慢連上，可以調長。
+
+**上一輪（M5 第一批、第二批）**
 
 1. ~~要不要 commit M5 第一批~~：✅ 2026-12-06 你同意，已 commit（§7）。你放在 `docs/` 的字幕檔沒有一起 commit。
 2. **乘客外觀走 B**（你 2026-12-06 決定）：請把 Quaternius **Universal Base Characters** 免費版的壓縮檔放到 `E:\Dev\downloads\quaternius-ubc\`（官方頁面：https://quaternius.com/packs/universalbasecharacters.html）。我會：
@@ -295,7 +344,7 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
    - 人數：準時下班擁擠、加班有空位、末班車人很少。
    - 隔天從 17:30 開始；她每天的心情：普通 4、開心 2、累 3、壓力大 2（權重）。
    - 都在 `Content/Transit/` 的兩個資料檔和 `CommuteLoop` 的常數。
-7c. **E1 的機率是 1**：第一次和她搭同一班就一定會發生。要不要改成機率性的，讓「巧遇」晚一點才來？
+7c. ~~E1 的機率是 1~~：✅ 你 2026-12-06 決定「看機率」，已改成每兩站之間 0.058（同車一趟約 30%，§8 第 32 項）。
 
 **M4 留下、還沒決定的**
 

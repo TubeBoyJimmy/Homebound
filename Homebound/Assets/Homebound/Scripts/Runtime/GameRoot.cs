@@ -47,6 +47,11 @@ namespace Homebound.Runtime
             PendingLoad = null;
         }
 
+        [Tooltip("Desktop：滑鼠＋鍵盤。VR：頭盔＋手把（要有 VR 組件；只在 VR 場景設定，開機不會自動啟動 VR）")]
+        [SerializeField] PlayerMode playerMode = PlayerMode.Desktop;
+
+        public PlayerMode PlayerMode => playerMode;
+
         [Tooltip("Sandbox：在開機的地點自由測試。Commute：從選下班時間開始玩通勤的一天")]
         [SerializeField] GameStartMode startMode = GameStartMode.Sandbox;
 
@@ -82,7 +87,10 @@ namespace Homebound.Runtime
 
         public GameState State { get; private set; }
         public InteractionRouter Router { get; private set; }
+        /// <summary>桌面的第一人稱控制（VR 模式時是 null；需要玩家位置的地方請用 <see cref="Rig"/>）。</summary>
         public FirstPersonController PlayerController { get; private set; }
+        /// <summary>玩家（桌面或 VR）：身體、眼睛、換地點時放到出生點。</summary>
+        public IPlayerRig Rig { get; private set; }
         public DesktopInput Desktop { get; private set; }
         public DebugOverlay Overlay { get; private set; }
         public CharacterLoader Characters { get; private set; }
@@ -123,45 +131,49 @@ namespace Homebound.Runtime
 
         void Start()
         {
-            var playerGo = new GameObject("Player");
-            Camera cam = CreateCamera(playerGo.transform);
-            cam.gameObject.AddComponent<PlayerHands>().Init(Router);
-            Desktop = playerGo.AddComponent<DesktopInput>();
-            Desktop.Init(cam, Router);
-
             var dialogueGo = new GameObject("Dialogue");
             Dialogue = dialogueGo.AddComponent<DialogueHost>();
             Dialogue.Init(content != null ? content.dialogue : null);
-            Desktop.Dialogue = Dialogue.View;
 
             LocationDefinition first = startLocation != null ? startLocation : content != null ? content.FindLocation(EventRunner.TrainCarLocationId) : null;
             _firstLocation = first != null && first.prefab != null ? CreateLocation(first) : CreateTrainCar(seed);
+
+            // 玩家：VR 場景而且 VR 組件有登記時用 VR，否則用桌面（開機不會自動啟動 VR）
+            if (playerMode == PlayerMode.VR)
+            {
+                Rig = PlayerRigFactory.CreateVr != null ? PlayerRigFactory.CreateVr(this) : null;
+                if (Rig == null) Debug.LogWarning("VR 模式：VR 組件沒有登記，或 VR 啟動失敗，改用桌面");
+            }
+            if (Rig == null) Rig = CreateDesktopPlayer();
+            Rig.Failed += OnRigFailed;
+            Camera cam = Rig.Camera;
             cam.backgroundColor = Location.CameraBackground;
             LocationSpawnPoint start = Location.FindSpawnOrDefault(LocationRoot.DefaultSpawnId);
-            if (start != null) playerGo.transform.SetPositionAndRotation(start.Position, start.Facing);
+            if (start != null) Rig.PlaceAt(start.Position, start.Facing);
 
             // 角色不放在地點底下：換地點時地點會整個刪掉，她要留著
             var characters = new GameObject("Characters");
             Characters = characters.AddComponent<CharacterLoader>();
             Characters.viewer = cam.transform;
             Characters.seed = seed;
-            // 她一定會生成（之後換到她在的地點時要用）；開機的地點是 Private 或沒有她的位置時，生成後就讓她不在場
-            LocationSpawnPoint heroineSpot = LocationSwitcher.HeroineSpotFor(Location);
-            _ = SpawnHeroineAsync(heroineSpot);
+            // 她一定會生成（之後換到她在的地點時要用）；開機的地點是 Private 或沒有她的位置時，生成後就讓她不在場。
+            // VR 先不放她：R13 的個人空間反應（手伸進她的範圍時退開、信任下降）和蹲低視角的 R16 檢查（§6 U12）都還沒做
+            if (playerMode != PlayerMode.VR || PlayerController != null)
+            {
+                LocationSpawnPoint heroineSpot = LocationSwitcher.HeroineSpotFor(Location);
+                _ = SpawnHeroineAsync(heroineSpot);
+            }
 
             Passengers = new GameObject("PassengerCrowd").AddComponent<PassengerCrowd>();
             Passengers.Init(content != null ? content.passengerModel : null, heroineDefinition != null ? heroineDefinition.animatorController : null);
             Passengers.Populate(Location, PassengerCrowd.DensityOverride ?? PassengerCrowd.DefaultDensity, seed, State.Clock.Day);
-
-            PlayerController = playerGo.AddComponent<FirstPersonController>();
-            PlayerController.Init(cam, Desktop, Router);
 
             Events = gameObject.AddComponent<EventRunner>();
             Events.Init(State, Dialogue, Router);
 
             Overlay = gameObject.AddComponent<DebugOverlay>();
             Locations = gameObject.AddComponent<LocationSwitcher>();
-            Locations.Init(State, Router, PlayerController, cam, Passengers, Events, content != null ? content.locations : null);
+            Locations.Init(State, Router, Rig, cam, Passengers, Events, content != null ? content.locations : null);
             Commute = gameObject.AddComponent<CommuteLoop>();
             Commute.Init(this);
             Locations.Adopt(_firstLocation);
@@ -171,6 +183,47 @@ namespace Homebound.Runtime
             Overlay.Locations = Locations;
             Overlay.Commute = Commute;
             if (startMode == GameStartMode.Commute) Commute.Begin();
+        }
+
+        /// <summary>
+        /// VR 玩家建好之後才發現不能用（例如 XR 啟動了，但頭盔一直沒有畫面、也沒有追蹤）：改用桌面玩家，站在同一個位置，
+        /// 遊戲照樣能玩。舊的 VR 玩家刪掉時會自己關掉 XR。VR 模式原本不放她，換成桌面之後才生成。
+        /// </summary>
+        void OnRigFailed(string why)
+        {
+            IPlayerRig failed = Rig;
+            if (failed == null || ReferenceEquals(failed, PlayerController)) return;
+            failed.Failed -= OnRigFailed;
+            Debug.LogWarning($"VR 玩家不能用：{why}；改用桌面");
+            Transform body = failed.Body;
+            Vector3 position = body != null ? body.position : Vector3.zero;
+            Quaternion facing = body != null ? Quaternion.Euler(0f, body.eulerAngles.y, 0f) : Quaternion.identity;
+            if (failed is Component component && component != null) Destroy(component.gameObject);
+
+            Rig = CreateDesktopPlayer();
+            Rig.Failed += OnRigFailed;
+            Rig.Camera.backgroundColor = Location.CameraBackground;
+            Rig.PlaceAt(position, facing);
+            if (Characters != null) Characters.viewer = Rig.Camera.transform;
+            if (Locations != null) Locations.ReplacePlayer(Rig, Rig.Camera);
+            if (CharacterActor.FindIncludingInactive(CharacterIds.Heroine) == null)
+                _ = SpawnHeroineAsync(LocationSwitcher.HeroineSpotFor(Location));
+            if (Dialogue != null && Dialogue.View != null)
+                Dialogue.View.ShowHint("頭盔一直沒有畫面，先改用桌面玩。接好頭盔之後，重新進 Play Mode。", 8f);
+        }
+
+        /// <summary>桌面的玩家：第一人稱鏡頭、桌面按鍵、手、走路與坐下（M1a）。</summary>
+        IPlayerRig CreateDesktopPlayer()
+        {
+            var playerGo = new GameObject("Player");
+            Camera cam = CreateCamera(playerGo.transform);
+            cam.gameObject.AddComponent<PlayerHands>().Init(Router);
+            Desktop = playerGo.AddComponent<DesktopInput>();
+            Desktop.Init(cam, Router);
+            Desktop.Dialogue = Dialogue.View;
+            PlayerController = playerGo.AddComponent<FirstPersonController>();
+            PlayerController.Init(cam, Desktop, Router);
+            return PlayerController;
         }
 
         /// <summary>營運中的車廂（地點 train_car）：先掛建造器，再掛 LocationRoot，LocationRoot 醒來時就會建好車廂。</summary>

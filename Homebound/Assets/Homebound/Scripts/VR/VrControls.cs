@@ -1,0 +1,141 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
+using Homebound.Interaction;
+
+namespace Homebound.VR
+{
+    /// <summary>
+    /// VR 的輸入綁定（Input System 的動作直接寫在程式裡，不依賴範例的輸入設定檔）。
+    /// 按鍵用 XRController 的「用途」（usage）或通用的控制名稱綁定：OpenXR 的 Valve Index、HTC Vive、Oculus Touch、
+    /// Khronos Simple 手把和 XRI 的模擬手把都對得上。Steam Frame 的手把由 SteamVR 對應到其中一種（§6 U1，實際是哪一種看手腕面板）。
+    /// </summary>
+    public static class VrBindings
+    {
+        public static string HandUsage(HandSide side) => side == HandSide.Left ? "{LeftHand}" : "{RightHand}";
+
+        /// <summary>頭盔的位置、旋轉、追蹤狀態。</summary>
+        public const string HeadPosition = "<XRHMD>/centerEyePosition";
+        public const string HeadRotation = "<XRHMD>/centerEyeRotation";
+        public const string HeadTrackingState = "<XRHMD>/trackingState";
+
+        /// <summary>手把握把的位置（OpenXR 的 grip pose）。</summary>
+        public static string DevicePosition(HandSide side) => $"<XRController>{HandUsage(side)}/devicePosition";
+        public static string DeviceRotation(HandSide side) => $"<XRController>{HandUsage(side)}/deviceRotation";
+        public static string TrackingState(HandSide side) => $"<XRController>{HandUsage(side)}/trackingState";
+
+        /// <summary>手把指向的位置（OpenXR 的 aim pose；XRI 的模擬手把沒有，這時改用握把的方向）。</summary>
+        public static string AimPosition(HandSide side) => $"<XRController>{HandUsage(side)}/pointerPosition";
+        public static string AimRotation(HandSide side) => $"<XRController>{HandUsage(side)}/pointerRotation";
+
+        /// <summary>搖桿（Vive 是觸控板）。</summary>
+        public static string Stick(HandSide side) => $"<XRController>{HandUsage(side)}/{{Primary2DAxis}}";
+
+        /// <summary>建一個只有一個綁定的動作。</summary>
+        public static InputAction Action(string name, InputActionType type, string binding, string expectedControlType = null)
+        {
+            var action = new InputAction(name, type, binding, expectedControlType: expectedControlType);
+            return action;
+        }
+
+        /// <summary>讓 Tracked Pose Driver（Input System）照著頭盔或手把移動。動作由它自己啟用。</summary>
+        public static TrackedPoseDriver AddPoseDriver(GameObject go, string position, string rotation, string trackingState)
+        {
+            var driver = go.AddComponent<TrackedPoseDriver>();
+            driver.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+            driver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+            driver.positionInput = new InputActionProperty(Action(go.name + " 位置", InputActionType.Value, position, "Vector3"));
+            driver.rotationInput = new InputActionProperty(Action(go.name + " 旋轉", InputActionType.Value, rotation, "Quaternion"));
+            driver.trackingStateInput = new InputActionProperty(Action(go.name + " 追蹤狀態", InputActionType.Value, trackingState, "Integer"));
+            return driver;
+        }
+
+        /// <summary>給 XRI 移動元件用的搖桿讀取器（直接用 Input System 的動作，元件啟用時會自己啟用它）。</summary>
+        public static XRInputValueReader<Vector2> StickReader(string name, HandSide side)
+        {
+            return new XRInputValueReader<Vector2>(name, XRInputValueReader.InputSourceMode.InputAction)
+            {
+                inputAction = Action(name, InputActionType.Value, Stick(side), "Vector2"),
+            };
+        }
+
+        /// <summary>不使用的讀取器（XRI 的移動元件預設兩手都讀，這裡只用一隻手）。</summary>
+        public static XRInputValueReader<Vector2> Unused(string name)
+        {
+            return new XRInputValueReader<Vector2>(name, XRInputValueReader.InputSourceMode.Unused);
+        }
+    }
+
+    /// <summary>一支手把的按鍵和指向（握把、扳機、A／X、B／Y、指向的位置和方向）。</summary>
+    public sealed class VrHandControls : IDisposable
+    {
+        public readonly InputAction Grip;
+        public readonly InputAction Trigger;
+        /// <summary>A／X（Vive 是按下觸控板）：坐著時站起來。</summary>
+        public readonly InputAction Primary;
+        /// <summary>B／Y 或選單鍵：左手用來開關手腕面板。</summary>
+        public readonly InputAction Secondary;
+        public readonly InputAction AimPosition;
+        public readonly InputAction AimRotation;
+
+        public VrHandControls(HandSide side)
+        {
+            string hand = VrBindings.HandUsage(side);
+            string prefix = side == HandSide.Left ? "左手" : "右手";
+
+            Grip = new InputAction(prefix + "握把", InputActionType.Button);
+            Grip.AddBinding($"<XRController>{hand}/{{GripButton}}");
+
+            Trigger = new InputAction(prefix + "扳機", InputActionType.Button);
+            Trigger.AddBinding($"<XRController>{hand}/{{TriggerButton}}");
+            Trigger.AddBinding($"<KHRSimpleController>{hand}/select");
+
+            // 用控制名稱（不是用途）：Khronos Simple 手把的 select 的用途也是 PrimaryButton，會和扳機重複
+            Primary = new InputAction(prefix + "主要按鈕", InputActionType.Button);
+            Primary.AddBinding($"<XRController>{hand}/primaryButton");
+            Primary.AddBinding($"<ViveController>{hand}/trackpadClicked");
+
+            Secondary = new InputAction(prefix + "次要按鈕", InputActionType.Button);
+            Secondary.AddBinding($"<XRController>{hand}/secondaryButton");
+            Secondary.AddBinding($"<XRController>{hand}/{{MenuButton}}");
+
+            AimPosition = VrBindings.Action(prefix + "指向位置", InputActionType.Value, VrBindings.AimPosition(side), "Vector3");
+            AimRotation = VrBindings.Action(prefix + "指向旋轉", InputActionType.Value, VrBindings.AimRotation(side), "Quaternion");
+        }
+
+        /// <summary>這支手把有沒有回報指向的位置（OpenXR 的 aim pose）。</summary>
+        public bool HasAimPose => AimPosition.controls.Count > 0 && AimRotation.controls.Count > 0;
+
+        public void Enable()
+        {
+            Grip.Enable();
+            Trigger.Enable();
+            Primary.Enable();
+            Secondary.Enable();
+            AimPosition.Enable();
+            AimRotation.Enable();
+        }
+
+        public void Disable()
+        {
+            Grip.Disable();
+            Trigger.Disable();
+            Primary.Disable();
+            Secondary.Disable();
+            AimPosition.Disable();
+            AimRotation.Disable();
+        }
+
+        public void Dispose()
+        {
+            Grip.Dispose();
+            Trigger.Dispose();
+            Primary.Dispose();
+            Secondary.Dispose();
+            AimPosition.Dispose();
+            AimRotation.Dispose();
+        }
+    }
+}

@@ -120,10 +120,11 @@ namespace Homebound.Runtime.Events
             Finish();
         }
 
+        /// <summary>你站在哪裡：桌面和 VR 都用 GameRoot 的玩家（VR 是頭盔正下方的地板）。</summary>
         static Transform PlayerTransform()
         {
-            var player = FindAnyObjectByType<Player.FirstPersonController>();
-            return player != null ? player.transform : null;
+            GameRoot root = FindAnyObjectByType<GameRoot>();
+            return root != null && root.Rig != null ? root.Rig.Body : null;
         }
     }
 }
