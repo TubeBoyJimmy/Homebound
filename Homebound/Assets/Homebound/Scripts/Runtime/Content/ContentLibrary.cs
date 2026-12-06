@@ -24,6 +24,12 @@ namespace Homebound.Runtime.Content
         [Tooltip("背景乘客的模型（M5：Quaternius 動畫檔裡的人偶，CC0）。沒有指定時不會出現乘客")]
         public GameObject passengerModel;
 
+        [Tooltip("路線與班表（M5 第二批：通勤的一天）")]
+        public TimetableAsset timetable;
+
+        [Tooltip("女主角的通勤習慣（星期幾、各時段的權重）")]
+        public CommuteScheduleAsset heroineSchedule;
+
         /// <summary>依 id 找地點定義檔；找不到回傳 null。</summary>
         public Locations.LocationDefinition FindLocation(string id)
         {

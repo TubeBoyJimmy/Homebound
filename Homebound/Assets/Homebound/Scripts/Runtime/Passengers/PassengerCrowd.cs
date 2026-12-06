@@ -106,6 +106,12 @@ namespace Homebound.Runtime.Passengers
             }
         }
 
+        /// <summary>設定想要的人數，下次進入有乘客的地點時用（通勤流程依時段設定：尖峰擁擠、加班有空位、末班車人很少）。</summary>
+        public void SetTargetDensity(PassengerDensity density)
+        {
+            TargetDensity = density;
+        }
+
         /// <summary>乘客的模型（Quaternius 的人偶，在內容清單指定）和動畫（和女主角共用同一個 Animator）。</summary>
         public void Init(GameObject model, RuntimeAnimatorController controller)
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -38,7 +39,22 @@ namespace Homebound.Runtime.Locations
 
         public LocationRoot Current { get; private set; }
         public bool IsTransitioning { get; private set; }
+
+        /// <summary>
+        /// 她在不在這個地點的額外條件（通勤流程設定：她今天沒搭這班車、或已經各自回家時，就不在場）。
+        /// 沒有設定時，只看地點有沒有她的出生點、是不是 Public。
+        /// </summary>
+        public Func<LocationRoot, bool> HeroineFilter { get; set; }
+
+        /// <summary>進入地點之後（地點建好、玩家和她都放好、訊號發出去之後）通知：通勤流程在這時候放出入口。</summary>
+        public event Action<LocationRoot> Entered;
         public IReadOnlyList<LocationDefinition> Locations => _locations;
+        /// <summary>
+        /// 放乘客時用的「第幾天」：通勤流程把它固定在出發那天（末班車過了午夜，乘客還是出發那天的安排）。
+        /// 沒有設定時用時鐘的日期。
+        /// </summary>
+        public int? PassengerSeedDay { get; set; }
+
         /// <summary>最近一次換地點失敗的原因（除錯面板顯示）。</summary>
         public string LastMessage { get; private set; } = string.Empty;
 
@@ -59,6 +75,13 @@ namespace Homebound.Runtime.Locations
         {
             Current = location;
             Publish(location);
+            Entered?.Invoke(location);
+        }
+
+        /// <summary>依目前的條件重新決定她在不在目前的地點（例如通勤流程換了階段，或她的模型剛載入完成）。</summary>
+        public void RefreshHeroine()
+        {
+            PlaceHeroine(Current, HeroineFilter);
         }
 
         /// <summary>現在能不能換地點；不能時回傳原因。</summary>
@@ -120,10 +143,11 @@ namespace Homebound.Runtime.Locations
             if (_camera != null) _camera.backgroundColor = location.CameraBackground;
             LocationSpawnPoint spawn = location.FindSpawnOrDefault(spawnId);
             if (_player != null && spawn != null) _player.transform.SetPositionAndRotation(spawn.Position, spawn.Facing);
-            PlaceHeroine(location);
+            PlaceHeroine(location, HeroineFilter);
             if (_passengers != null && _state != null)
-                _passengers.Populate(location, _passengers.TargetDensity, _state.Seed, _state.Clock.Day);
+                _passengers.Populate(location, _passengers.TargetDensity, _state.Seed, PassengerSeedDay ?? _state.Clock.Day);
             Publish(location);
+            Entered?.Invoke(location);
 
             yield return null;
             yield return Fade(1f, 0f);
@@ -134,11 +158,11 @@ namespace Homebound.Runtime.Locations
         /// 女主角站到這個地點的 <c>heroine_*</c> 出生點；沒有就讓她不在場。
         /// 她的模型載入要幾秒，載入完成時如果玩家已經換了地點，GameRoot 也會呼叫這裡把她放到正確的地方。
         /// </summary>
-        public static void PlaceHeroine(LocationRoot location)
+        public static void PlaceHeroine(LocationRoot location, Func<LocationRoot, bool> filter = null)
         {
             CharacterActor heroine = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
             if (heroine == null || location == null) return;
-            LocationSpawnPoint spot = HeroineSpotFor(location);
+            LocationSpawnPoint spot = filter == null || filter(location) ? HeroineSpotFor(location) : null;
             if (spot == null)
             {
                 heroine.gameObject.SetActive(false);

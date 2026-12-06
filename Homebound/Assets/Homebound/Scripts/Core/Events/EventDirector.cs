@@ -44,6 +44,23 @@ namespace Homebound.Core
             return null;
         }
 
+        /// <summary>
+        /// 和 <see cref="Select(EventContext)"/> 一樣，但只考慮 filter 接受的事件（例如通勤時只讓 E1 自動發生）。
+        /// 每個事件擲機率的方式不變（同一格、同一個事件的結果相同），所以加上篩選不會改變其他事件的結果。
+        /// </summary>
+        public EventDefinition Select(EventContext context, Func<EventDefinition, bool> filter)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            if (filter == null) return Select(context);
+            foreach (var e in _events)
+            {
+                if (!filter(e) || WhyNotEligible(e, context) != null) continue;
+                var rng = DeterministicRandom.For(context.Seed, context.Day, "event:" + context.SlotId + ":" + e.id);
+                if (rng.Chance(e.chance)) return e;
+            }
+            return null;
+        }
+
         /// <summary>除錯面板用：跳過隨機，但其他條件照樣要符合；不符合時 whyNot 說明原因。</summary>
         public EventDefinition SelectIgnoringChance(EventContext context, string eventId, out string whyNot)
         {

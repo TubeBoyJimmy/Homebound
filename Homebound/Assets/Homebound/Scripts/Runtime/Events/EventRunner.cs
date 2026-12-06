@@ -54,16 +54,46 @@ namespace Homebound.Runtime.Events
         /// <summary>現在的情境：時間、地點、她在不在。沒有任何手部或接觸的資料（R12）。</summary>
         public EventContext CurrentContext(string characterId)
         {
+            return BuildContext(characterId, "debug", _state.Clock.Day, PeriodOf(_state.Clock.MinuteOfDay));
+        }
+
+        /// <summary>
+        /// 通勤時兩站之間：用事件導演的正式挑選（照機率），只考慮 allowed 接受的事件（M5 第二批只自動挑 E1）。
+        /// day、period 是通勤固定的「出發那天」和時段（末班車過了午夜也不變）。回傳有沒有開始事件。
+        /// </summary>
+        public bool TrySelectAndStart(string slotId, int day, DeparturePeriod period, Func<string, bool> allowed, out string message)
+        {
+            message = null;
+            if (_state == null) message = "遊戲狀態還沒建立";
+            else if (_state.ActiveEvent != null) message = $"事件 {_state.ActiveEvent.InstanceId} 還沒結束";
+            else if (Dialogue == null || !Dialogue.HasProject) message = "沒有對話專案";
+            if (message != null) return false;
+
+            EventContext context = BuildContext(CharacterIds.Heroine, slotId, day, period);
+            EventDefinition chosen = _state.Events.Select(context, e =>
+                (allowed == null || allowed(e.id)) && Scripts.TryGetValue(e.id, out ScriptEntry s) && s.WhyNotNow(this) == null);
+            if (chosen == null)
+            {
+                message = $"{slotId}：沒有事件";
+                return false;
+            }
+            StartEvent(chosen, Scripts[chosen.id].Type, day);
+            LastMessage = message = $"開始事件 {chosen.id}（{slotId}）";
+            return true;
+        }
+
+        EventContext BuildContext(string characterId, string slotId, int day, DeparturePeriod period)
+        {
             return new EventContext
             {
                 Seed = _state.Seed,
-                Day = _state.Clock.Day,
+                Day = day,
                 MinuteOfDay = _state.Clock.MinuteOfDay,
-                SlotId = "debug",
+                SlotId = slotId,
                 LocationId = LocationRoot.Current != null ? LocationRoot.Current.Id : TrainCarLocationId,
                 Privacy = LocationRoot.Current != null && LocationRoot.Current.Definition != null
                     ? LocationRoot.Current.Definition.privacy : LocationPrivacy.Public,
-                Period = PeriodOf(_state.Clock.MinuteOfDay),
+                Period = period,
                 CharacterPresent = CharacterActor.Find(characterId) != null,
             };
         }
@@ -99,9 +129,9 @@ namespace Homebound.Runtime.Events
             return script.WhyNotNow(this);
         }
 
-        void StartEvent(EventDefinition definition, Type scriptType)
+        void StartEvent(EventDefinition definition, Type scriptType, int? day = null)
         {
-            EventSession session = _state.BeginEvent(definition);
+            EventSession session = _state.BeginEvent(definition, day);
             var go = new GameObject($"Event {session.InstanceId}");
             go.transform.SetParent(transform, false);
             var script = (EventScript)go.AddComponent(scriptType);

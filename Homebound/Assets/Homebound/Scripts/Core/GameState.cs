@@ -36,12 +36,14 @@ namespace Homebound.Core
         /// 開始一個事件：記下發生紀錄（冷卻、只發生一次），建立這一次的事件 id。
         /// 條件要先用 <see cref="EventDirector"/> 判斷過；同一時間只能有一個事件。
         /// </summary>
-        public EventSession BeginEvent(EventDefinition definition)
+        /// <param name="day">記在發生紀錄上的「第幾天」；沒給就用時鐘的日期。通勤時用出發那天（末班車過了午夜也還算出發那天）。</param>
+        public EventSession BeginEvent(EventDefinition definition, int? day = null)
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             if (ActiveEvent != null) throw new InvalidOperationException($"事件 {ActiveEvent.InstanceId} 還沒結束。");
-            Events.MarkFired(definition, Clock.Day);
-            string instanceId = $"{definition.id}@d{Clock.Day}#{++_eventSequence}";
+            int firedDay = day ?? Clock.Day;
+            Events.MarkFired(definition, firedDay);
+            string instanceId = $"{definition.id}@d{firedDay}#{++_eventSequence}";
             ActiveEvent = new EventSession(this, definition.id, instanceId, definition.characterId, OnEventEnded);
             return ActiveEvent;
         }

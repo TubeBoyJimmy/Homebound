@@ -25,6 +25,7 @@
 | 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
 | M5 第一批：地點與乘客 | ✅ 已 commit。內容：<br>・地點的共用規格與共通檢查<br>・新地點 6 個：月台、住家附近的街道、公寓電梯（一般、受困）、他的住處、機廠車廂<br>・背景乘客（F7 換人數）<br>・換地點（F8）<br>3 個地點由幫手在專案副本裡同時搭（DESIGN.md §5 M5） |
+| M5 第二批：通勤的一天 | ✅ 已 commit：從選下班時間、月台、搭乘（每站停車）、住家站下車、出站、街道、公寓電梯、他的住處，到當天總結、存檔、隔天；她只在她那一班；末班車跨午夜；讀檔繼續。玩法：打開 `Assets/Homebound/Scenes/Commute.unity` 按 Play（DESIGN.md §5 M5 第二批） |
 | 下一步 | 看 §9「待你決定」：下載 Quaternius Universal Base Characters（乘客外觀 B，你下載好之後把乘客、路人換掉）；之後做 M5 其餘部分（時鐘、班表、她的行程、到站與下車、E3–E9、當天總結與存檔） |
 
 ## 2. 驗證結果（2026-12-06）
@@ -48,6 +49,8 @@
 | 實際按鍵手感 | 2026-12-06 你試過 E1 和讓座，流程大致 OK。你的鍵盤沒有數字鍵盤；選項用上排的數字鍵 1–9 也可以（程式兩種都收），上排有沒有選到還待你確認 | 你親自操作 |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
 | M5 第一批的測試（2026-12-06，整合用副本 `E:\Dev\hb\m5`，沒有女主角模型） | 編譯 0 錯誤 0 警告。EditMode 198 個全部通過（比 M4 的 147 個多 51 個：地點規格 8、內容檢查 3、月台 12、街道 12、公寓 16）。PlayMode 96 個：82 通過、14 未執行（需要模型）、0 失敗，約 41 秒（比 M4 的 45 個多 51 個：地點規格 5、乘客 7、換地點 4、機廠車廂 2、月台 11、街道 8、公寓 14）。合併進主專案後，有女主角模型再跑一次：**EditMode 198/198、PlayMode 97/97 全部通過**（需要模型的 14 個也都通過：端莊模式、個人空間、讓座）；Console 0 錯誤 0 警告 | `test run`（背景 Unity；主專案） |
+| M5 第二批的測試（2026-12-06，主專案，有女主角模型） | 編譯 0 錯誤 0 警告。EditMode 203 個全部通過（新增：通勤計畫 5）。PlayMode 106 個全部通過（新增：通勤的一天 9：一天走完、她只在她那一班、末班車跨午夜、到站時事件沒結束要等、出入口擁擠時對得到準心、連續 5 天＋讀檔、擁擠車廂裡的 E1 走得完且電車繼續開、從通勤場景開機用「選擇」意圖選班次並照真實時間開到住家站、「繼續上次的進度」只問一次）；Console 0 錯誤 0 警告 | `test run`（主專案） |
+| M5 第二批截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5b\` 底下：`c1_choose_departure.png`（選班次，背景是公司站月台）、`c2_platform_waiting.png`（她在月台等同一班車） | `capture game_view --source camera --width 3840 --height 1825` |
 | M5 效能（主專案，有女主角模型） | Game 視窗 3840×1825、MSAA 4x、開後製，`Time.smoothDeltaTime`：沒有乘客 2.42 ms（413 FPS）、有空位 39 人 2.89 ms（346 FPS）、擁擠 83 人 3.44 ms（291 FPS）。截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\main_heroine_with_passengers.png`（真的女主角和乘客同框） | `AgentScripts/PerfProbe.cs` |
 | M5 截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\` 底下：<br>・乘客：`crowd_some_1_along.png`、`crowd_crowded_1_along.png`、`crowd_some_5_face.png`<br>・機廠車廂：`depot_1_left_window.png`、`depot_3_right_window.png`<br>・換地點走一趟：`tour_platform_crowded.png`（擁擠的月台）、`tour_street_crowded.png`<br>・幫手們的截圖：`platform\final_*.png`、`street\final_*.png`、`apartment\room_*.png`、`apartment\elev_*.png` | `capture game_view --source camera` |
 
@@ -249,6 +252,15 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 29. （M5）背景 Unity 的副作用（2026-12-06）：
     - 第一個背景 Unity 是複製你專案的快取資料夾開的。那時它照快取裡記的程序編號，關掉了你 Unity 的「編譯輔助程式」（IL Post Processing runner）。你的 Unity 下次編譯時會自己重開一個，Unity 本身沒有受影響。之後複製快取時已排除這類檔案。
     - 兩個幫手共用了一個截圖腳本，有一個幫手因此對另一個幫手的 Unity 下過幾次「移動玩家」的指令。最後的截圖都是在那之後拍的，不受影響；腳本已經各自分開。
+30. （M5 第二批）通勤的一天怎麼玩：打開 `Assets/Homebound/Scenes/Commute.unity` 按 Play。
+    - 數字鍵選班次；第一次如果有存檔，第一個選項是「繼續上次的進度」。
+    - 出入口（上車、下車、出站、回家、睡覺）是看不見的方塊，準心對到時會提示「[E] 按 上車」。電梯裡按 5 樓按鈕。
+    - F9 跳到下一步。Boot 場景維持原本的沙盒模式（測試和預覽用），在 Boot 裡按 F9 也能開始通勤。
+31. （M5 第二批）月台沒有電車進站的畫面（列車外觀還沒做），時間到了就出現「上車」；車門不會開關；她不會走路，下車後直接不在場（各自回家）；乘客不會上下車。
+32. （M5 第二批）E1 的機率是 1：只要她和你搭同一班、關係還在前三個階段，第一段一定發生（兩人第一次有交集）；整份存檔只發生一次。
+33. （M5 第二批）存檔在 `%USERPROFILE%\AppData\LocalLow\<公司名>\Homebound\save_slot1.json`（Unity 的 persistentDataPath），一天結束時存；按 Play 不會自動讀檔。
+34. （M5 第二批）新遊戲的第 0 天（星期一），她搭的是選項 1（18:40）。選這班的話，上車後約 6 秒就會發生 E1（員工證掉了）；擁擠的車廂裡一樣撿得到、還得了（有測試）。
+35. （M5 第二批）只影響除錯鍵：末班車過了午夜之後，F4、F6、F7 用的是時鐘的日期（隔天），時段也會被當成「準時下班」（00:03 落在 20 點以前）；通勤流程本身用的是出發那天和出發的時段，不受影響。
 
 ## 9. 待你決定（2026-12-06 中午整理）
 
@@ -274,6 +286,16 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 6. **「同步搭場景」的成本**，給你以後判斷要不要再這樣做：
    - 3 個幫手各做了 75～85 分鐘，加上評估影片的幫手，一共用了約 230 萬 tokens。
    - 做的期間，4 個背景 Unity 一起用掉大約 14 GB 記憶體、約一半的 CPU（你截圖時 4 個加起來約 48%）。它們都設成「低於正常」的優先權，你自己的 Unity 會先拿到 CPU。現在只剩我整合用的那一個，跑完主專案的測試後就關掉。
+
+7a. ~~要不要 commit M5 第二批~~：✅ 2026-12-06 你同意，已 commit。
+7b. **通勤的數字都是我先訂的，可以改**（2026-12-06 你說先這樣）：
+   - 班次：準時下班 18:40／18:55／19:10、加班 21:15／22:00、末班 23:48。全程 15 分鐘，7 站，站名還沒定。
+   - 她的習慣：星期三幾乎都準時下班，星期五比較常搭末班車，週末不搭。
+   - 節奏：遊戲 1 分鐘＝現實 4 秒，每站停 6 秒。
+   - 人數：準時下班擁擠、加班有空位、末班車人很少。
+   - 隔天從 17:30 開始；她每天的心情：普通 4、開心 2、累 3、壓力大 2（權重）。
+   - 都在 `Content/Transit/` 的兩個資料檔和 `CommuteLoop` 的常數。
+7c. **E1 的機率是 1**：第一次和她搭同一班就一定會發生。要不要改成機率性的，讓「巧遇」晚一點才來？
 
 **M4 留下、還沒決定的**
 

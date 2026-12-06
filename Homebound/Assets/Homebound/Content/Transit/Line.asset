@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3cd0090d724f244187dc258fb230fc2, type: 3}
+  m_Name: Line
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Content.TimetableAsset
+  data:
+    stations:
+    - id: s0
+      displayName: "\u516C\u53F8\u7AD9"
+    - id: s1
+      displayName: "\u7B2C 2 \u7AD9"
+    - id: s2
+      displayName: "\u7B2C 3 \u7AD9"
+    - id: s3
+      displayName: "\u7B2C 4 \u7AD9"
+    - id: s4
+      displayName: "\u7B2C 5 \u7AD9"
+    - id: s5
+      displayName: "\u7B2C 6 \u7AD9"
+    - id: s6
+      displayName: "\u4F4F\u5BB6\u7AD9"
+    segmentMinutes: 030000000200000003000000020000000300000002000000i
+    departures:
+    - id: ontime_1840
+      departureMinute: 1120
+      period: 0
+    - id: ontime_1855
+      departureMinute: 1135
+      period: 0
+    - id: ontime_1910
+      departureMinute: 1150
+      period: 0
+    - id: overtime_2115
+      departureMinute: 1275
+      period: 1
+    - id: overtime_2200
+      departureMinute: 1320
+      period: 1
+    - id: last_2348
+      departureMinute: 1428
+      period: 2

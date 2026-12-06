@@ -1,0 +1,701 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Threading;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using Homebound.Core;
+using Homebound.Interaction;
+using Homebound.Runtime.Characters;
+using Homebound.Runtime.Events;
+using Homebound.Runtime.Interactables;
+using Homebound.Runtime.Locations;
+using Homebound.Runtime.Passengers;
+using Homebound.Runtime.Save;
+
+namespace Homebound.Runtime.Commute
+{
+    /// <summary>通勤一天裡的階段（DESIGN.md §5 M5 第二批）。</summary>
+    public enum CommutePhase
+    {
+        /// <summary>沒有在跑（沙盒模式）。</summary>
+        Off,
+        ChooseDeparture,
+        /// <summary>公司站月台，等車。</summary>
+        OriginPlatform,
+        /// <summary>搭乘中（含每站停車）。</summary>
+        Riding,
+        /// <summary>住家站月台（下車之後）。</summary>
+        HomePlatform,
+        Street,
+        Elevator,
+        Room,
+        DaySummary,
+    }
+
+    /// <summary>
+    /// 通勤的一天（M5 第二批，「各自回家」這條最基本的路線）：
+    /// 選下班時間 → 公司站月台 → 上車 → 搭乘（每站停車；兩站之間可能隨機發生 E1）→ 住家站下車 → 出站 → 街道 →
+    /// 公寓電梯（按 5 樓）→ 他的住處（睡覺）→ 當天總結、存檔 → 隔天。
+    /// <list type="bullet">
+    /// <item>「今天是哪一天」固定在出發那天（<see cref="CommuteDayPlan"/>）：末班車過了午夜，乘客、她的行程、事件都還是出發那天。</item>
+    /// <item>她只在她今天搭的那一班出現（出發的月台、車廂）；下車後各自回家，Private 地點一律不在場。</item>
+    /// <item>換地點的出入口都是按壓目標（<see cref="LocationExit"/>），經過意圖路由器；事件、對話進行中或手上拿著東西時不能換地點。
+    /// 到了住家站如果事件還沒結束，電車就停在站上等，事件結束才下得了車。</item>
+    /// <item>存檔只在一天結束、沒有事件時存（<see cref="SaveSlot"/>）。</item>
+    /// </list>
+    /// 測試可以直接推進：<see cref="StartDay"/>、<see cref="AdvanceMinutes"/>、<see cref="SkipPhase"/>。
+    /// </summary>
+    public sealed class CommuteLoop : MonoBehaviour
+    {
+        public const string PlatformId = "station_platform";
+        public const string CarId = "train_car";
+        public const string StreetId = "home_street";
+        public const string ElevatorId = "apartment_elevator";
+        public const string RoomId = "his_room";
+        public const string HomeFloorButton = "5 樓按鈕";
+
+        /// <summary>搭乘時，遊戲裡 1 分鐘等於現實幾秒（15 分鐘的路程約 1 分鐘）。</summary>
+        public const float RealSecondsPerGameMinute = 4f;
+        /// <summary>到月台時離發車還有幾分鐘。</summary>
+        public const int PlatformLeadMinutes = 3;
+        /// <summary>每一站停車幾秒（現實時間）。</summary>
+        public const float StationStopSeconds = 6f;
+        /// <summary>電梯從 1 樓到 5 樓幾秒。</summary>
+        public const float ElevatorRideSeconds = 2.5f;
+        /// <summary>隔天從幾點開始（選下班時間的時候）。</summary>
+        public const int NextDayStartMinute = 17 * 60 + 30;
+
+        /// <summary>通勤時自動挑選的事件：M5 第二批只有 E1。E2 怎麼觸發還沒決定（STATUS.md §9），維持除錯面板的 F6。</summary>
+        static readonly HashSet<string> AutoEvents = new HashSet<string> { E1DroppedBadge.EventId };
+
+        GameRoot _root;
+        Timetable _timetable;
+        CommuteSchedule _heroineSchedule;
+        readonly List<LocationExit> _exits = new List<LocationExit>();
+        CancellationTokenSource _choosing;
+        PressButton _floorButton;
+        float _realSeconds;
+        float _stopTimer;
+        float _elevatorTimer;
+        bool _segmentEventTried;
+        bool _offeredContinue;
+        int _summaryShownFrame = -1;
+        WindowScenery _scenery;
+        float _sceneryCruise = 18f;
+
+        public CommutePhase Phase { get; private set; } = CommutePhase.Off;
+        public CommuteDayPlan Plan { get; private set; }
+        /// <summary>出發那天的第幾分鐘（可能超過 1440）。</summary>
+        public int CommuteMinute { get; private set; }
+        /// <summary>電車目前所在（或最近離開）的站。</summary>
+        public int Station { get; private set; }
+        public bool AtStation { get; private set; }
+        public bool TrainArrived { get; private set; }
+        public string LastMessage { get; private set; } = string.Empty;
+        public string Summary { get; private set; } = string.Empty;
+        public bool LastSaveSucceeded { get; private set; }
+        public IReadOnlyList<LocationExit> Exits => _exits;
+        public bool HasTimetable => _timetable != null;
+        public Timetable Timetable => _timetable;
+        public CommuteSchedule HeroineSchedule => _heroineSchedule;
+
+        public void Init(GameRoot root)
+        {
+            _root = root;
+            var content = root.Content;
+            if (content != null && content.timetable != null)
+            {
+                _timetable = new Timetable(content.timetable.ToData());
+                if (content.heroineSchedule != null) _heroineSchedule = new CommuteSchedule(content.heroineSchedule.ToData(), _timetable);
+            }
+            root.Locations.Entered += OnEntered;
+        }
+
+        // ---- 開始、選下班時間 ----
+
+        /// <summary>開始通勤：從選下班時間開始（通勤場景開機時、除錯面板 F9）。</summary>
+        public void Begin()
+        {
+            if (_timetable == null)
+            {
+                Say("內容清單沒有路線與班表，沒辦法開始通勤");
+                return;
+            }
+            _root.Locations.HeroineFilter = HeroineAllowedIn;
+            EnterChooseDeparture();
+        }
+
+        void EnterChooseDeparture()
+        {
+            Phase = CommutePhase.ChooseDeparture;
+            Plan = null;
+            ClearExits();
+            _root.Locations.RefreshHeroine();
+            ChooseAsync();
+        }
+
+        async void ChooseAsync()
+        {
+            var ids = new List<string>();
+            var labels = new List<string>();
+            // 讀檔重新開始之後不再問一次「繼續」（不然選了又會讀同一份存檔）
+            bool canContinue = !_offeredContinue && !_root.LoadedFromSave && SaveSlot.Exists;
+            SaveData saved = canContinue ? SaveSlot.Read(out _) : null;
+            if (saved != null)
+            {
+                ids.Add("continue");
+                labels.Add($"繼續上次的進度（第 {saved.day + 1} 天）");
+            }
+            _offeredContinue = true;
+            foreach (DepartureData d in _timetable.Departures)
+            {
+                ids.Add(d.id);
+                labels.Add($"{PeriodName(d.period)}　{GameClock.Format(d.departureMinute)} 發車");
+            }
+            GameClock clock = _root.State.Clock;
+            Say($"第 {clock.Day + 1} 天（{WeekdayName(clock.Weekday)}）：今天搭哪一班回家？（數字鍵選擇）");
+            _choosing?.Cancel();
+            _choosing = new CancellationTokenSource();
+            int choice;
+            try
+            {
+                choice = await _root.Dialogue.View.ChooseAsync(labels, _choosing.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            if (this == null || Phase != CommutePhase.ChooseDeparture || choice < 0) return;
+            if (ids[choice] == "continue") ContinueFromSave(saved);
+            else StartDay(ids[choice]);
+        }
+
+        /// <summary>讀存檔、重新載入場景（開機時 GameRoot 用存檔的狀態，通勤從存檔的那一天開始）。</summary>
+        void ContinueFromSave(SaveData saved)
+        {
+            GameRoot.PendingLoad = saved;
+            SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        /// <summary>選了一班車：決定今天的計畫（她搭不搭同一班），到公司站的月台等車。測試可以直接呼叫。</summary>
+        public void StartDay(string departureId)
+        {
+            _choosing?.Cancel();
+            int day = _root.State.Clock.Day;
+            Plan = new CommuteDayPlan(_timetable, _heroineSchedule, _root.State.Seed, day, departureId);
+            RollMood(day);
+            CommuteMinute = Math.Max(0, Plan.Departure.departureMinute - PlatformLeadMinutes);
+            // 一天的開始直接設定時鐘（新遊戲開機時時鐘是 18:40，選了 18:40 的車要回到 18:37 在月台等）；之後時間只往前走
+            (int startDay, int startMinute) = Plan.ToClock(CommuteMinute);
+            _root.State.Clock.Set(startDay, startMinute);
+            Station = Plan.OriginStation;
+            AtStation = false;
+            TrainArrived = false;
+            _segmentEventTried = false;
+            _realSeconds = 0f;
+            _root.Locations.PassengerSeedDay = Plan.Day;
+            _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
+            Go(CommutePhase.OriginPlatform, PlatformId, LocationRoot.DefaultSpawnId);
+            Say($"公司站的月台：等 {GameClock.Format(Plan.Departure.departureMinute)} 的電車。");
+        }
+
+        /// <summary>她今天的心情（DESIGN.md §2.5：每天重新決定；同一份存檔、同一天結果相同）。</summary>
+        void RollMood(int day)
+        {
+            var rng = DeterministicRandom.For(_root.State.Seed, day, "mood:" + CharacterIds.Heroine);
+            int roll = rng.NextInt(0, 11);
+            Mood mood = roll < 4 ? Mood.Neutral : roll < 6 ? Mood.Happy : roll < 9 ? Mood.Tired : Mood.Stressed;
+            _root.State.Relationships.SetMood(CharacterIds.Heroine, mood);
+        }
+
+        // ---- 每一幀 ----
+
+        void Update()
+        {
+            switch (Phase)
+            {
+                case CommutePhase.OriginPlatform:
+                    if (!TrainArrived && !Busy()) Tick(Plan.Departure.departureMinute);
+                    if (!TrainArrived && CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
+                    break;
+                case CommutePhase.Riding:
+                    UpdateRide();
+                    break;
+                case CommutePhase.Elevator:
+                    if (_elevatorTimer > 0f)
+                    {
+                        _elevatorTimer -= Time.deltaTime;
+                        if (_elevatorTimer <= 0f) Go(CommutePhase.Room, RoomId, LocationRoot.DefaultSpawnId);
+                    }
+                    break;
+                case CommutePhase.DaySummary:
+                    // 按 E「睡覺」的那一幀，總結畫面才剛出現：同一個 E 不能順便把它關掉
+                    if (Time.frameCount <= _summaryShownFrame) break;
+                    Keyboard kb = Keyboard.current;
+                    if (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                        ContinueToNextDay();
+                    break;
+            }
+            UpdateScenery();
+        }
+
+        /// <summary>事件或對話進行中：時間停住（電車在兩站之間時不會到站，到站時不會開走）。</summary>
+        bool Busy()
+        {
+            return _root.State.ActiveEvent != null || _root.Dialogue.IsRunning || _root.Locations.IsTransitioning;
+        }
+
+        /// <summary>時間往前走（現實時間換算成遊戲分鐘），最多走到 limit。</summary>
+        void Tick(int limit)
+        {
+            _realSeconds += Time.deltaTime;
+            while (_realSeconds >= RealSecondsPerGameMinute && CommuteMinute < limit)
+            {
+                _realSeconds -= RealSecondsPerGameMinute;
+                CommuteMinute++;
+                SetClock();
+            }
+        }
+
+        void UpdateRide()
+        {
+            if (Busy()) return;
+            if (AtStation)
+            {
+                if (Station == Plan.HomeStation) return; // 住家站：等你下車
+                _stopTimer -= Time.deltaTime;
+                if (_stopTimer <= 0f) Depart();
+                return;
+            }
+            if (!_segmentEventTried)
+            {
+                _segmentEventTried = true;
+                _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, id => AutoEvents.Contains(id), out string message);
+                LastMessage = message;
+                if (_root.State.ActiveEvent != null) return;
+            }
+            int next = Plan.ArrivalMinute(Station + 1);
+            Tick(next);
+            if (CommuteMinute >= next) ArriveAt(Station + 1);
+        }
+
+        // ---- 電車 ----
+
+        void TrainArrives()
+        {
+            TrainArrived = true;
+            AddBoardExit();
+            Say("電車進站了：對準月台邊的車門位置，按 E 上車。");
+        }
+
+        void Board()
+        {
+            Station = Plan.OriginStation;
+            AtStation = true;
+            _stopTimer = StationStopSeconds;
+            Go(CommutePhase.Riding, CarId, LocationRoot.DefaultSpawnId);
+        }
+
+        void Depart()
+        {
+            AtStation = false;
+            _segmentEventTried = false;
+            _scenery = _root.Location != null ? _root.Location.GetComponentInChildren<WindowScenery>() : null;
+            Say($"往{Plan.StationName(Plan.HomeStation)}方向，下一站：{Plan.StationName(Station + 1)}。");
+        }
+
+        void ArriveAt(int station)
+        {
+            Station = station;
+            AtStation = true;
+            _stopTimer = StationStopSeconds;
+            CommuteMinute = Math.Max(CommuteMinute, Plan.ArrivalMinute(station));
+            SetClock();
+            if (station == Plan.HomeStation)
+            {
+                AddAlightExits();
+                Say($"{Plan.StationName(station)}到了：對準車門按 E 下車。");
+            }
+            else Say($"{Plan.StationName(station)}到了。");
+        }
+
+        /// <summary>窗外街景在站上停下來、開車後再加速（現實時間約 2 秒的平滑）。</summary>
+        void UpdateScenery()
+        {
+            if (Phase != CommutePhase.Riding)
+            {
+                _scenery = null;
+                return;
+            }
+            if (_scenery == null && _root.Location != null)
+            {
+                _scenery = _root.Location.GetComponentInChildren<WindowScenery>();
+                if (_scenery != null && _scenery.speed > 0.1f) _sceneryCruise = _scenery.speed;
+            }
+            if (_scenery == null) return;
+            float target = AtStation ? 0f : _sceneryCruise;
+            _scenery.speed = Mathf.Lerp(_scenery.speed, target, 1f - Mathf.Exp(-Time.deltaTime / 1.2f));
+        }
+
+        // ---- 換地點與出入口 ----
+
+        void Go(CommutePhase phase, string locationId, string spawnId)
+        {
+            LocationDefinition definition = _root.Content != null ? _root.Content.FindLocation(locationId) : null;
+            if (definition == null)
+            {
+                Say($"內容清單裡沒有地點 {locationId}");
+                return;
+            }
+            CommutePhase previous = Phase;
+            Phase = phase;
+            // 出入口要等確定換得了地點才清掉：被拒絕時（事件還沒結束、手上拿著東西）出入口要留著，不然會卡在原地
+            if (!_root.Locations.TryEnter(definition, spawnId, out string why))
+            {
+                Phase = previous;
+                Say("現在不能離開：" + why);
+                return;
+            }
+            ClearExits();
+        }
+
+        void OnEntered(LocationRoot location)
+        {
+            ClearExits();
+            _floorButton = null;
+            switch (Phase)
+            {
+                case CommutePhase.OriginPlatform:
+                    if (TrainArrived) AddBoardExit();
+                    if (Plan.HeroineRides) Say("月台上，她也在等同一班車。");
+                    break;
+                case CommutePhase.Riding:
+                    if (AtStation && Station == Plan.HomeStation) AddAlightExits();
+                    break;
+                case CommutePhase.HomePlatform:
+                    AddExit("出站", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.8f, 2.4f, 0.4f), OnExitStation);
+                    Say("出站：樓梯在月台中間。");
+                    break;
+                case CommutePhase.Street:
+                    AddExit("回家", location, "apartment_entrance", back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnGoHome);
+                    Say("回家：公寓在街道的另一頭。");
+                    break;
+                case CommutePhase.Elevator:
+                    foreach (PressButton b in location.GetComponentsInChildren<PressButton>())
+                        if (b.InteractableName == HomeFloorButton) _floorButton = b;
+                    if (_floorButton != null) _floorButton.Pressed += OnFloorPressed;
+                    Say($"按 {HomeFloorButton}。");
+                    break;
+                case CommutePhase.Room:
+                    AddBedExit(location);
+                    Say("到家了：對準床按 E 睡覺，結束今天。");
+                    break;
+            }
+        }
+
+        void AddBoardExit()
+        {
+            LocationRoot location = _root.Location;
+            if (location == null || location.Definition == null || location.Definition.id != PlatformId) return;
+            // 「下車後站的位置」面向月台內側，車門在它背後的月台邊緣
+            AddExit("上車", location, "from_train", back: 0.85f, height: 1.15f, size: new Vector3(1.4f, 2.3f, 0.3f), Board);
+        }
+
+        void AddAlightExits()
+        {
+            LocationRoot location = _root.Location;
+            if (location == null || location.Definition == null || location.Definition.id != CarId) return;
+            foreach (int side in new[] { -1, 1 })
+                foreach (float door in TrainCarSpec.DoorCenters)
+                {
+                    Vector3 center = new Vector3(side * (TrainCarSpec.HalfWidth - 0.12f), 1.0f, door);
+                    LocationExit exit = LocationExit.Create(location.transform, "下車", center, new Vector3(0.2f, 1.9f, TrainCarSpec.DoorWidth - 0.1f));
+                    exit.Pressed += Alight;
+                    _exits.Add(exit);
+                }
+        }
+
+        void AddBedExit(LocationRoot location)
+        {
+            HisRoomSpec.Footprint bed = HisRoomSpec.Bed;
+            Vector3 center = new Vector3((bed.XMin + bed.XMax) / 2f, bed.Height + 0.12f, (bed.ZMin + bed.ZMax) / 2f);
+            LocationExit exit = LocationExit.Create(location.transform, "睡覺", center, new Vector3(bed.XMax - bed.XMin, 0.24f, bed.ZMax - bed.ZMin));
+            exit.Pressed += Sleep;
+            _exits.Add(exit);
+        }
+
+        /// <summary>在某個出生點附近放出入口：出生點背後 back 公尺、高 height 公尺。</summary>
+        void AddExit(string label, LocationRoot location, string spawnId, float back, float height, Vector3 size, Action onPressed)
+        {
+            LocationSpawnPoint spawn = location.FindSpawnOrDefault(spawnId);
+            if (spawn == null) return;
+            Vector3 forward = spawn.Facing * Vector3.forward;
+            Vector3 center = spawn.Position - forward * back + Vector3.up * height;
+            LocationExit exit = LocationExit.Create(location.transform, label, center, size);
+            exit.transform.rotation = spawn.Facing;
+            exit.Pressed += onPressed;
+            _exits.Add(exit);
+        }
+
+        void ClearExits()
+        {
+            foreach (LocationExit exit in _exits)
+                if (exit != null) Destroy(exit.gameObject);
+            _exits.Clear();
+            if (_floorButton != null) _floorButton.Pressed -= OnFloorPressed;
+            _floorButton = null;
+        }
+
+        void Alight()
+        {
+            if (Phase != CommutePhase.Riding || !AtStation || Station != Plan.HomeStation) return;
+            Go(CommutePhase.HomePlatform, PlatformId, "from_train");
+        }
+
+        void OnExitStation() => Go(CommutePhase.Street, StreetId, LocationRoot.DefaultSpawnId);
+
+        void OnGoHome() => Go(CommutePhase.Elevator, ElevatorId, LocationRoot.DefaultSpawnId);
+
+        void OnFloorPressed()
+        {
+            if (Phase != CommutePhase.Elevator || _elevatorTimer > 0f) return;
+            _elevatorTimer = ElevatorRideSeconds;
+            Say("電梯往上……");
+        }
+
+        void Sleep()
+        {
+            if (Phase != CommutePhase.Room) return;
+            string why = _root.Locations.WhyNotNow();
+            if (why != null)
+            {
+                Say("現在不能睡：" + why);
+                return;
+            }
+            EndDay();
+        }
+
+        // ---- 一天結束 ----
+
+        void EndDay()
+        {
+            ClearExits();
+            int day = Plan.Day;
+            Summary = BuildSummary();
+            // 隔天：從出發那天的下一天開始（末班車過了午夜也一樣，不會跳過一天）
+            _root.State.Clock.Set(day + 1, NextDayStartMinute);
+            LastSaveSucceeded = false;
+            if (_root.State.ActiveEvent == null)
+            {
+                try
+                {
+                    SaveSlot.Write(_root.State.Capture());
+                    LastSaveSucceeded = true;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("存檔失敗：" + e.Message);
+                }
+            }
+            Phase = CommutePhase.DaySummary;
+            _summaryShownFrame = Time.frameCount;
+            Say(LastSaveSucceeded ? "已存檔。按 E 進入隔天。" : "沒有存檔。按 E 進入隔天。");
+        }
+
+        string BuildSummary()
+        {
+            var sb = new StringBuilder();
+            GameClock clock = _root.State.Clock;
+            sb.AppendLine($"第 {Plan.Day + 1} 天（{WeekdayName(GameClock.WeekdayOf(Plan.Day))}）結束");
+            sb.AppendLine($"搭的車：{PeriodName(Plan.Period)} {GameClock.Format(Plan.Departure.departureMinute)} 發車，{GameClock.Format(Plan.ArrivalMinute(Plan.HomeStation))} 到{Plan.StationName(Plan.HomeStation)}");
+            sb.AppendLine(Plan.HeroineRides ? "她今天搭同一班車。" : Plan.HeroineDeparture == null ? "她今天沒有搭這條線。" : "她今天搭別的班次。");
+            RelationshipState r = _root.State.Relationships.Get(CharacterIds.Heroine);
+            sb.AppendLine($"她：{StageName(r.stage)}　熟悉度 {r.familiarity}　好感 {r.affection}　信任 {r.trust}");
+            int events = 0;
+            foreach (EventFireRecord record in _root.State.Events.History)
+                if (record.day == Plan.Day) events++;
+            sb.Append($"今天發生的事件：{events} 個");
+            return sb.ToString();
+        }
+
+        /// <summary>進入隔天（總結畫面按 E；測試直接呼叫）。</summary>
+        public void ContinueToNextDay()
+        {
+            if (Phase != CommutePhase.DaySummary) return;
+            Summary = string.Empty;
+            EnterChooseDeparture();
+        }
+
+        // ---- 給測試和除錯面板 ----
+
+        /// <summary>推進時間 minutes 分鐘（測試用，不等真實時間）：月台上會讓電車進站，搭乘時會一站一站到站。</summary>
+        public void AdvanceMinutes(int minutes)
+        {
+            for (int i = 0; i < minutes; i++)
+            {
+                if (Phase == CommutePhase.OriginPlatform && !TrainArrived)
+                {
+                    CommuteMinute++;
+                    SetClock();
+                    if (CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
+                }
+                else if (Phase == CommutePhase.Riding)
+                {
+                    if (Busy()) return;
+                    if (AtStation)
+                    {
+                        if (Station == Plan.HomeStation) return;
+                        Depart();
+                    }
+                    if (!_segmentEventTried)
+                    {
+                        _segmentEventTried = true;
+                        _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, id => AutoEvents.Contains(id), out string message);
+                        LastMessage = message;
+                        if (_root.State.ActiveEvent != null) return;
+                    }
+                    CommuteMinute++;
+                    SetClock();
+                    if (CommuteMinute >= Plan.ArrivalMinute(Station + 1)) ArriveAt(Station + 1);
+                }
+                else return;
+            }
+        }
+
+        /// <summary>除錯面板 F9：沒開始就開始；否則跳到下一步（不經過出入口，但事件、對話進行中照樣不能換地點）。</summary>
+        public void SkipPhase()
+        {
+            switch (Phase)
+            {
+                case CommutePhase.Off: Begin(); break;
+                case CommutePhase.ChooseDeparture: StartDay(_timetable.Departures[0].id); break;
+                case CommutePhase.OriginPlatform:
+                    if (!TrainArrived) AdvanceMinutes(PlatformLeadMinutes + 1);
+                    else Board();
+                    break;
+                case CommutePhase.Riding:
+                    if (AtStation && Station == Plan.HomeStation) Alight();
+                    else AdvanceMinutes(24 * 60);
+                    break;
+                case CommutePhase.HomePlatform: OnExitStation(); break;
+                case CommutePhase.Street: OnGoHome(); break;
+                case CommutePhase.Elevator: OnFloorPressed(); break;
+                case CommutePhase.Room: Sleep(); break;
+                case CommutePhase.DaySummary: ContinueToNextDay(); break;
+            }
+        }
+
+        /// <summary>
+        /// 她在不在這個地點：只在她今天搭的那一班出現（出發的月台、車廂），而且電車還沒到住家站時；
+        /// 下車之後各自回家；Private 地點一律不在場（LocationSwitcher 另外擋）。
+        /// </summary>
+        bool HeroineAllowedIn(LocationRoot location)
+        {
+            if (Plan == null || !Plan.HeroineRides || location == null || location.Definition == null) return false;
+            if (Phase == CommutePhase.OriginPlatform) return location.Definition.id == PlatformId;
+            if (Phase == CommutePhase.Riding) return location.Definition.id == CarId;
+            return false;
+        }
+
+        void SetClock()
+        {
+            (int day, int minute) = Plan.ToClock(CommuteMinute);
+            if (day > _root.State.Clock.Day || (day == _root.State.Clock.Day && minute >= _root.State.Clock.MinuteOfDay))
+                _root.State.Clock.Set(day, minute);
+        }
+
+        void Say(string text)
+        {
+            LastMessage = text;
+            if (_root != null && _root.Dialogue != null && _root.Dialogue.View != null) _root.Dialogue.View.ShowHint(text, 6f);
+        }
+
+        public static PassengerDensity DensityFor(DeparturePeriod period)
+        {
+            switch (period)
+            {
+                case DeparturePeriod.OnTime: return PassengerDensity.Crowded;
+                case DeparturePeriod.Overtime: return PassengerDensity.Some;
+                default: return PassengerDensity.Few;
+            }
+        }
+
+        public static string PeriodName(DeparturePeriod period)
+        {
+            switch (period)
+            {
+                case DeparturePeriod.OnTime: return "準時下班";
+                case DeparturePeriod.Overtime: return "加班";
+                default: return "末班車";
+            }
+        }
+
+        public static string StageName(RelationshipStage stage)
+        {
+            switch (stage)
+            {
+                case RelationshipStage.Recognized: return "認得臉";
+                case RelationshipStage.Acquaintance: return "點頭之交";
+                case RelationshipStage.Chatting: return "聊得來";
+                case RelationshipStage.Friends: return "朋友";
+                case RelationshipStage.Dating: return "曖昧";
+                default: return "戀人";
+            }
+        }
+
+        public static string PhaseName(CommutePhase phase)
+        {
+            switch (phase)
+            {
+                case CommutePhase.ChooseDeparture: return "選班次";
+                case CommutePhase.OriginPlatform: return "公司站月台";
+                case CommutePhase.Riding: return "搭乘中";
+                case CommutePhase.HomePlatform: return "住家站月台";
+                case CommutePhase.Street: return "回家的路上";
+                case CommutePhase.Elevator: return "公寓電梯";
+                case CommutePhase.Room: return "他的住處";
+                case CommutePhase.DaySummary: return "當天總結";
+                default: return "沒有開始";
+            }
+        }
+
+        static string WeekdayName(Weekday weekday)
+        {
+            switch (weekday)
+            {
+                case Weekday.Monday: return "一";
+                case Weekday.Tuesday: return "二";
+                case Weekday.Wednesday: return "三";
+                case Weekday.Thursday: return "四";
+                case Weekday.Friday: return "五";
+                case Weekday.Saturday: return "六";
+                default: return "日";
+            }
+        }
+
+        void OnGUI()
+        {
+            if (Phase != CommutePhase.DaySummary || string.IsNullOrEmpty(Summary)) return;
+            Vector2 screen = UiScale.Apply();
+            var style = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 18,
+                alignment = TextAnchor.UpperLeft,
+                wordWrap = true,
+                padding = new RectOffset(20, 20, 16, 16),
+            };
+            float w = Mathf.Min(screen.x * 0.6f, 900f);
+            float h = 260f;
+            GUI.Box(new Rect((screen.x - w) / 2f, (screen.y - h) / 2f, w, h), Summary + "\n\n（按 E 進入隔天）", style);
+        }
+
+        void OnDestroy()
+        {
+            _choosing?.Cancel();
+            if (_root != null && _root.Locations != null) _root.Locations.Entered -= OnEntered;
+            ClearExits();
+        }
+    }
+}

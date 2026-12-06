@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using Homebound.Core;
 using Homebound.Interaction;
+using System.Collections.Generic;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.Commute;
 using Homebound.Runtime.Content;
 using Homebound.Runtime.DebugTools;
 using Homebound.Runtime.Dialogue;
@@ -22,8 +24,36 @@ namespace Homebound.Runtime
     /// M5：車廂改成「地點」（LocationRoot＋TrainCarLocation，定義檔在內容清單），玩家的可走範圍、出生點都從地點來；
     /// 有乘客的地點放進背景乘客（PassengerCrowd）。
     /// </summary>
+    /// <summary>開機後做什麼。</summary>
+    public enum GameStartMode
+    {
+        /// <summary>沙盒：站在開機的地點自由測試（M4 以前的行為；測試和各地點的預覽場景用這個）。</summary>
+        Sandbox,
+        /// <summary>通勤的一天：從選下班時間開始，一天接一天（M5 第二批，Scenes/Commute.unity）。</summary>
+        Commute,
+    }
+
     public class GameRoot : MonoBehaviour
     {
+        /// <summary>
+        /// 下一次開機要讀的存檔（通勤場景選「繼續上次的進度」時設定，然後重新載入場景）。
+        /// 每次進 Play Mode 都清掉：專案關掉了重新載入程式，靜態欄位會留著，不清的話按 Play 會讀到舊的存檔。
+        /// </summary>
+        public static SaveData PendingLoad;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetPendingLoad()
+        {
+            PendingLoad = null;
+        }
+
+        [Tooltip("Sandbox：在開機的地點自由測試。Commute：從選下班時間開始玩通勤的一天")]
+        [SerializeField] GameStartMode startMode = GameStartMode.Sandbox;
+
+        public GameStartMode StartMode => startMode;
+
+        /// <summary>這次開機是讀存檔開始的（通勤選單就不再問「繼續」）。</summary>
+        public bool LoadedFromSave { get; private set; }
         /// <summary>遊戲開始的時刻：第 0 天 18:40（準時下班的第一班車）。時鐘在 M5 才開始走。</summary>
         const int StartMinute = 18 * 60 + 40;
 
@@ -62,17 +92,32 @@ namespace Homebound.Runtime
         public PassengerCrowd Passengers { get; private set; }
         /// <summary>換地點（M5）。</summary>
         public LocationSwitcher Locations { get; private set; }
-        /// <summary>目前的地點（M5：先只有營運中的車廂；換地點的服務之後加上）。</summary>
-        public LocationRoot Location { get; private set; }
+        /// <summary>目前的地點（換地點之後跟著變；換地點的功能還沒建好時是開機的地點）。</summary>
+        public LocationRoot Location => Locations != null && Locations.Current != null ? Locations.Current : _firstLocation;
+        LocationRoot _firstLocation;
+
+        /// <summary>通勤的一天（M5 第二批）。沙盒模式時也在，但沒有開始（除錯面板 F9 可以開始）。</summary>
+        public CommuteLoop Commute { get; private set; }
 
         void Awake()
         {
             // 同意請求不合格（例如她永遠會答應，R6）時這裡就會丟出例外，不會帶著錯的資料開始遊戲
-            State = content != null
-                ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions())
-                : new GameState(seed, Array.Empty<EventDefinition>());
+            SaveData load = PendingLoad;
+            PendingLoad = null;
+            LoadedFromSave = load != null;
+            if (load != null)
+            {
+                State = GameState.Restore(load, content != null ? content.EventDefinitions() : new List<EventDefinition>(),
+                    content != null ? content.ConsentDefinitions() : null);
+            }
+            else
+            {
+                State = content != null
+                    ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions())
+                    : new GameState(seed, Array.Empty<EventDefinition>());
+                State.Clock.Set(0, StartMinute);
+            }
             if (content == null) Debug.LogWarning("GameRoot 沒有指定內容清單，沒有事件和對話");
-            State.Clock.Set(0, StartMinute);
             Router = new InteractionRouter();
         }
 
@@ -90,7 +135,7 @@ namespace Homebound.Runtime
             Desktop.Dialogue = Dialogue.View;
 
             LocationDefinition first = startLocation != null ? startLocation : content != null ? content.FindLocation(EventRunner.TrainCarLocationId) : null;
-            Location = first != null && first.prefab != null ? CreateLocation(first) : CreateTrainCar(seed);
+            _firstLocation = first != null && first.prefab != null ? CreateLocation(first) : CreateTrainCar(seed);
             cam.backgroundColor = Location.CameraBackground;
             LocationSpawnPoint start = Location.FindSpawnOrDefault(LocationRoot.DefaultSpawnId);
             if (start != null) playerGo.transform.SetPositionAndRotation(start.Position, start.Facing);
@@ -117,11 +162,15 @@ namespace Homebound.Runtime
             Overlay = gameObject.AddComponent<DebugOverlay>();
             Locations = gameObject.AddComponent<LocationSwitcher>();
             Locations.Init(State, Router, PlayerController, cam, Passengers, Events, content != null ? content.locations : null);
-            Locations.Adopt(Location);
+            Commute = gameObject.AddComponent<CommuteLoop>();
+            Commute.Init(this);
+            Locations.Adopt(_firstLocation);
 
             Overlay.Init(State, Router, Events);
             Overlay.Passengers = Passengers;
             Overlay.Locations = Locations;
+            Overlay.Commute = Commute;
+            if (startMode == GameStartMode.Commute) Commute.Begin();
         }
 
         /// <summary>營運中的車廂（地點 train_car）：先掛建造器，再掛 LocationRoot，LocationRoot 醒來時就會建好車廂。</summary>
@@ -162,7 +211,7 @@ namespace Homebound.Runtime
             float yaw = spot != null ? spot.Facing.eulerAngles.y : 0f;
             CharacterActor actor = await Characters.SpawnAsync(heroineDefinition, position, yaw);
             if (actor == null || this == null || Locations == null) return;
-            LocationSwitcher.PlaceHeroine(Locations.Current);
+            Locations.RefreshHeroine();
         }
 
         static Camera CreateCamera(Transform player)
