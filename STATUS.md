@@ -28,8 +28,8 @@
 | M5 第二批：通勤的一天 | ✅ 已 commit（`43db90e`）：從選下班時間、月台、搭乘（每站停車）、住家站下車、出站、街道、公寓電梯、他的住處，到當天總結、存檔、隔天；她只在她那一班；末班車跨午夜；讀檔繼續。玩法：打開 `Assets/Homebound/Scenes/Commute.unity` 按 Play（DESIGN.md §5 M5 第二批） |
 | M5 第三批：關係的階梯 | ✅ 已 commit（`b0dadbf`）。E1 改成看機率（你 2026-12-06 決定）之後，補上前三階的事件：<br>・月台巧遇（E10，新增）：她也搭這班時，到月台約一半機會遇到她<br>・E4 加班巧遇：只在加班的班次<br>・E8 交換聯絡方式：聊得來之後；她心情好時由她提出，其他時候由你問<br>・新的同意請求：聊開來（`talk`）、交換聯絡方式（`exchange_contacts`）<br>・一趟車最多自動發生一個事件；F11 開始這裡能發生的關係事件<br>台詞都是草稿（DESIGN.md §5 M5 第三批） |
 | VR 基底（M1b 的第一步） | ✅ 已 commit（`657418a`）。2026-12-06 你戴頭盔試過一次（§8 第 46 項），依回饋做的修改已 commit（`e9cc70b`），還沒在頭盔上試。內容：<br>・接口 `IPlayerRig`：桌面和 VR 玩家共用；`GameRoot` 有「桌面／VR」選項，預設桌面<br>・OpenXR 1.19.0、XRI 3.7.0；VR 的程式是獨立組件，開機時只有 `Scenes/VR.unity` 會啟動 XR，Boot、Commute 開機不會；任何場景按 F12 切到 VR 也會啟動 XR（這台電腦會開 SteamVR）<br>・VR 玩家：搖桿移動、轉向、抓、按、坐、站、遞東西、頭盔裡的對話框、手腕面板<br>・XR 啟動不了時用桌面；**F12 切換桌面／VR**（2026-12-06 你決定，取代原本「20 秒沒有畫面就退回」）<br>VR 玩家由幫手在專案副本裡做，我合併時另外修了 3 個地方（DESIGN.md §5 M1b「基底」） |
-| M1b 第二步：她出現在 VR 裡 | 做好了，還沒 commit、還沒在頭盔上試（§8 第 55–58 項）：R13 的個人空間（手碰到她、頭湊到她臉前 → 信任 −10、皺眉、退開）；R16 的 VR 低角度檢查與裙襬封口、頭在她身體裡就變黑；VR 選單可以開始事件；E1 在 VR 可以從頭玩到尾；真人的手（§8 第 58 項） |
-| 下一步 | 看 §9「待你決定」第 26–33 項（commit、胸罩、R16 剩下的、R13 的反應、電扶梯幫手的決定、乘客工具、乘客的下一步、手）；有空時戴頭盔試：手停住有沒有修好（§8 第 46 項）、她在 VR 裡（E1、R13）、描邊、真人的手。<br>之後：下一批第一件是遮擋改成「虛化」（§8 第 59 項）；乘客第 0 步剩下的 0.6、0.8 和第 1 步試作（等你決定）；M5 其餘部分（下車後的分支、E3、E5–E7、E9、當天總結的手機訊息） |
+| M1b 第二步：她出現在 VR 裡 | ✅ 已 commit（`9b15da9`），還沒在頭盔上試（§8 第 55–58 項）：R13 的個人空間（手碰到她、頭湊到她臉前 → 信任 −10、退開）；R16 的 VR 低角度檢查與裙襬封口；VR 選單可以開始事件；E1 在 VR 可以從頭玩到尾；真人的手。<br>之後做好、還沒 commit：VR 的三種「整個畫面變黑」改成她**虛化**（網點式淡出，§8 第 60 項）；R13 站著時加上**稍微困擾**的表情（第 61 項）；電扶梯**上下行對調**（第 62 項） |
+| 下一步 | 你 2026-12-06 深夜先用 VR 模式測試（測試期間我不操作 Unity）：虛化、R13（含稍微困擾的表情）、手停住有沒有修好（§8 第 46 項）、她在 VR 裡（E1）、描邊、真人的手。<br>乘客交給 Codex（你 2026-12-06 決定），交接文件 `docs/codex-handoff-passengers.md`（§8 第 65 項）；角色相關的問題我不再問你。<br>之後：M5 其餘部分（下車後的分支、E3、E5–E7、E9、當天總結的手機訊息） |
 
 ## 2. 驗證結果（2026-12-06）
 
@@ -60,6 +60,10 @@
 | 2026-12-06 晚上：VR 修正＋電扶梯＋街道之後的測試（主專案，有女主角模型） | 編譯 0 錯誤。**EditMode 217 個、PlayMode 184 個全部通過**，約 255 秒。<br>新增：EditMode 9（電扶梯 3、街道 6）；PlayMode 16（VR 選單和舒適設定 6、電扶梯 5、街道 5）。<br>兩個場景幫手的成果在主專案重跑過：月台 EditMode 15／PlayMode 16、街道 EditMode 18／PlayMode 13 全過。<br>Console 只有測試故意觸發的訊息，已清掉 | `test run`（主專案） |
 | 2026-12-06 晚上：手停住的修正、繪製順序之後的測試（主專案，有女主角模型） | 編譯 0 錯誤。**EditMode 217 個、PlayMode 191 個全部通過**，約 270 秒。<br>新增 PlayMode 7（VR 共 59 個）：<br>・手跟著手把動 4：F8、F9 之後；手把重設、停用再啟用之後；照 Input System 的做法模擬 Editor 焦點變化（不救的對照組停住、有救的手和頭盔幾幀內恢復、對照組被 0.5 秒的保險救回來）；位置凍結的診斷<br>・VR 選單那組 3：真的頭盔還沒有手把時藏手；手畫在選單前面（像素檢查＋對照組）；手腕面板和手照深度互相遮擋<br>Console 只有測試故意觸發的訊息（R1 假角色、Private 房間、缺出生點、焦點測試的對照組），以及之前記錄過的「測試換場景時她還在載入、改放膠囊佔位」，已清掉。<br>之後只改了 VR 的註解、診斷文字和測試（加上「平常不會重新啟動」的檢查），VR 的 59 個重跑全部通過，Console 已清掉 | `test run`（主專案） |
 | 2026-12-06 晚上：描邊、下行電扶梯、R13、R16 裙襬封口、她出現在 VR、真人的手之後的測試（主專案，有女主角模型） | 編譯 0 錯誤。**EditMode 221 個、PlayMode 223 個全部通過**，約 310 秒。<br>新增：EditMode 4（下行電扶梯）；PlayMode 32（之後再加 1 個：變黑的規則平常不會亂變黑；VR 共 78 個，全部通過）：R13 的個人空間 11（`R13PersonalSpacePlayTests`，含她不在場時封口跟著消失、身體形狀有裙子那一段）、VR 和她 5（`VrHeroineTests`：她在 VR 裡、手伸進她身體、頭在她身體裡變黑、E1 在 VR 從頭玩到尾、選單開始事件）、真人的手 13（`VrHandTests`）、下行電扶梯 3。VR 切換的 3 個測試改成「VR 時她照樣在場」。VR 測試共 77 個。<br>幫手的副本：下行電扶梯 EditMode 221／PlayMode 175 通過＋19 個缺模型沒執行；手 VR 72 個裡 71 通過＋1 個缺模型。合併後都在主專案重跑過。<br>Console 只有測試故意觸發的訊息，以及「測試換場景時她還在載入、改放膠囊佔位」（VR 場景現在也會生成她，所以變多，都是同一種），已清掉 | `test run`（主專案） |
+| 2026-12-06 深夜：虛化、R13 的表情、電扶梯對調之後的測試（主專案，有女主角模型） | 編譯 0 錯誤（淡出版的 shader 0 個錯誤，只有 URP 對 `_FORWARD_PLUS` 舊關鍵字的提醒，原本的 MToon10 也有）。**EditMode 221 個、PlayMode 231 個全部通過**，約 330 秒。<br>新增 PlayMode 7：虛化 5（`CharacterFadePlayTests`、`CharacterFadeConversionTests`：她的材質全部換成淡出版；同一幀畫原本的 MToon10 和淡出 0，**0 個像素不同**（含描邊、影子）；淡出 1 和「她不在」（用另一種方法拿掉，影子照常）**一模一樣**；淡出 0.25、0.5 剩下的像素比例；裙襬封口、通勤包、深色布料跟著淡出又換回來、共用的材質沒被改；換 shader 保留繪製順序、關鍵字、RenderType 標籤；不是 MToon 的東西只會「完全看不到」）、VR 2（她完全看不到時按 F12 切回桌面，她馬上回來；淡出的時間規則）。<br>改寫 2 個：虛化的範圍（平常的位置淡出一定是 0：站 0.6 m、E1 對話的 0.9 m、蹲在 0.9 m 和 0.6 m 外、坐她隔壁、她對面的座位）；頭在她身體裡她完全看不到、頭盔畫面照常。R13 加上表情的檢查（站著：難過的表情一半強度、幾秒後換回；坐著：皺眉、不退開）。電扶梯的測試改成上行 -X、下行 +X。VR 共 80 個。<br>Console 只有測試故意觸發的訊息和「測試換場景時她還在載入」，已清掉 | `test run`（主專案） |
+| 2026-12-06 深夜：合併乘客試作之後的最終驗證（主專案，有女主角模型） | 虛化的像素測試補強（影子照常時比「原本 vs 淡出 0」和「淡出 1 vs 用 `enabled = false` 拿掉她」，只有比例那幾張關掉影子；shader 還在編譯就不比）之後 5 個重跑全過。合併乘客試作的腳本和匯入設定之後：編譯 0 錯誤，**EditMode 221 個、PlayMode 231 個全部通過**（約 325 秒）。Console 只有測試故意觸發的訊息，已清掉 | `test run`（主專案） |
+| 2026-12-06 深夜：虛化之後的 R16 低角度檢查（主專案，有女主角模型） | `LowAngleModestyProbe.RunAllFade`（嚴格標記，13790 個角度，只數像素、不存圖；第一次 314 秒只比內褲那一塊，第二次 357 秒加上胸罩那一塊，兩次的結果一致）：<br>・照 VR 實際的淡出畫：站姿 **0／6930**、坐姿（端莊模式開）**0／6370** 個角度看得到內褲；對照組（端莊模式關）26 個角度、最多 59 像素，和之前一樣，證明數得到。<br>・強制淡出 0.25、0.5、0.75（她的影子關掉）：三種姿勢「漏」都是 **0 個角度**（漏＝淡出後是內衣、淡出 0 時同一個像素卻不是），沒有任何一個角度的內衣像素比淡出 0 多；內衣像素總數剛好剩 75%、50%、25%（網點照設計運作）。<br>・胸罩那一塊（洋紅，2026-12-06 顧問提醒：靠近她胸口時看到的是這一塊）也強制淡出比過：三種姿勢「漏」都是 **0 個角度**，總數剛好剩 75%、50%、25%。少數角度（站姿最多 46 個、坐姿最多 3 個，對照組 0 個）洋紅像素比淡出 0 多一點，但「漏」是 0：多出來的像素在淡出 0 時就是比較暗的胸罩，淡出後她身上的環境光遮蔽變少、變亮而超過門檻，不是看進衣服裡。<br>・照 VR 的淡出畫時，站姿 959 個、坐姿 770 個角度看得到幾個胸罩的像素：都是淡出 0 時就看得到的（你選了 A：維持原樣，§9 第 27 項），淡出不會讓它變多。 | `script run`（Play Mode） |
+| 2026-12-06 深夜：截圖 | 虛化（桌面、正常眼睛高度、強制淡出，不是 VR 觸發時的角度）：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.png`（照常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.5.png`（淡出一半）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.85.png`（快看不到）。<br>R13 的表情：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_neutral.png`（平常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_troubled.png`（稍微困擾，站著時）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_frown.png`（皺眉：坐著時用的表情，這張是站著拍的）。<br>電扶梯對調：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_front.png`（從月台看樓梯井）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_floor_marks.png`（樓梯口地上的標示） | `capture game_view --source camera` |
 | M5 第二批截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5b\` 底下：`c1_choose_departure.png`（選班次，背景是公司站月台）、`c2_platform_waiting.png`（她在月台等同一班車） | `capture game_view --source camera --width 3840 --height 1825` |
 | M5 效能（主專案，有女主角模型） | Game 視窗 3840×1825、MSAA 4x、開後製，`Time.smoothDeltaTime`：沒有乘客 2.42 ms（413 FPS）、有空位 39 人 2.89 ms（346 FPS）、擁擠 83 人 3.44 ms（291 FPS）。截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\main_heroine_with_passengers.png`（真的女主角和乘客同框） | `AgentScripts/PerfProbe.cs` |
 | M5 截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\` 底下：<br>・乘客：`crowd_some_1_along.png`、`crowd_crowded_1_along.png`、`crowd_some_5_face.png`<br>・機廠車廂：`depot_1_left_window.png`、`depot_3_right_window.png`<br>・換地點走一趟：`tour_platform_crowded.png`（擁擠的月台）、`tour_street_crowded.png`<br>・幫手們的截圖：`platform\final_*.png`、`street\final_*.png`、`apartment\room_*.png`、`apartment\elev_*.png` | `capture game_view --source camera` |
@@ -200,7 +204,18 @@ Unity：
 - 0.4：MPFB 沒有歲數換算，只有 0–1 的滑桿。錨點和 MakeHuman `human.py` 相同：10 歲 = 0.1875、25 歲 = 0.5、90 歲 = 1.0。滑桿 ≥ 0.5 時不會載入 baby、child 的形狀。25 歲以上：滑桿 = 0.5 + (歲數 − 25) / 130（28 歲 0.523、45 歲 0.654）。
 - 0.5：`Tools/CharacterFactory/out/cc0_inventory.json` 共 94 項，全部 CC0，沒有 CC-BY。衣服 20 件、鞋子 6 雙、帽子 2 頂、頭髮 10 款、拓樸 7 種。系統包沒有裙子。
 - 0.7：改數值不會自動重新擬合骨架。呼叫 `HumanService.refit()` 後：體重 0.0–1.0 骨頭移動 0.0 cm；年齡 28→45 歲 1.7–2.0 cm、28→65 歲 4.4 cm。結論：體重變化可以共用一副骨架，年齡段要各自擬合（骨頭同名）。
-- 還沒做：0.6（匯入 Unity）、0.8（量她的頭身比）。
+- 0.6（2026-12-06 深夜，幫手在副本做）：全部通過。
+  - 骨架用 MPFB 的 `game_engine`（不需要備案），Unity 自動對到 52 根人形骨頭（含手指）；冒煙測試的 FBX 和 4 個試作 FBX 都是 `isValid && isHuman`。
+  - 用 `Character.controller` 播得出 `Stand_Idle`、`Sit_Idle`，腳尖朝前；prefab 根節點旋轉 0、縮放 1。骨架節點本身帶 X 89.98°（Blender 輸出骨架的固有做法），骨頭的世界座標和 Blender 一致（差不到 0.1 mm），Humanoid 不受影響。
+  - `CharacterBody.SitOn` 量得到臀部：女的臀部高於座面 0.090 m（等於 `HipsAboveSeat`）；男的腿比較長、腳不離地，所以高 2 cm（0.110 m）。
+  - 匯入設定 `Scripts/Editor/PassengerImportSettings.cs`（只套用在 `Characters/Passengers/`）。調查報告 §4.8 要補的四件事（輸出端都處理了，報告也補上了）：只照 §4.8 的參數輸出，角色在 Unity 會面向 −Z，要在 Blender 先轉 180°；MPFB 的靜止姿勢是 A-pose，要改成 T-pose，否則 Unity 的站姿兩腳大開、膝蓋外翻；Unity 子網格的順序是材質在 FBX 裡第一次出現的順序，要在 Blender 依材質排序面；女性的鞋底比地面低 2 cm，整個角色往上抬。另外每次匯入都清掉舊的人形對應、讓 Unity 重新自動對應（骨架節點改名時，舊的對應會讓 Avatar 建立失敗）。
+  - 網格不可讀，Play Mode 裡讀不到頂點：量乘客要在 Edit Mode 用 `AnimationMode` 取樣同一個 Idle 再 `BakeMesh`（頭骨頭的高度和 Play Mode 實際播放差不到 1 mm）。
+- 0.8 她的頭身比（只用數字，不算圖；**幫手在副本量的，主專案沒有重跑**）：Boot 場景進 Play Mode，UniVRM 執行時載入 `Heroine.vrm`，站姿 `Stand_Idle` 每 0.25 秒量一次、共 12 次，`BakeMesh` 量頂點。
+  - 頭髮＝材質名稱含 `HAIR` 的子網格；頭部頂點＝不是頭髮、權重最大的骨頭是頭或它底下的骨頭；頭骨頂＝頭部頂點的最高點；下巴＝頭部頂點中離中線 1.5 cm 以內、在頭骨頭前方的最低點；地面＝角色根節點的高度。
+  - 身高 1.541 m（含頭髮）／1.510 m（到頭骨頂）、下巴 1.288 m、頭高 0.253／0.222 m → **頭身比 6.10（含頭髮）／6.81（不含頭髮）**。站姿晃動 ±0.1；鞋底最低點比根節點低 1.3 cm，改用最低點當地面約多 0.05。
+  - 以前記的「約 1.57 m」是別的量法（外框盒；站姿大約矮 3 cm）。
+  - 這是給你確認的門檻候選，不是我訂的（§9 第 39 項）。
+- MPFB 素材的授權（讀 `E:\Dev\downloads\mpfb-2.0.18\repo-docs-v2.0.18\LICENSE.md`）：C 節把「素材」定義成所有會進到輸出的資料——基本網格和代理網格、形狀（targets、modifiers）、貼圖、衣服、骨架、姿勢和表情、網格資料 JSON——整包 CC0 1.0（全文在同一個資料夾的 `LICENSE.ASSETS.md`）；D 節：MPFB 的輸出（FBX 等匯出檔、算圖、截圖、存檔）MakeHuman 團隊不主張任何權利。程式（Python 等）是 GPLv3。試作時幫手發現個別的形狀、骨架檔沒有逐檔寫授權，但都在 C 節的範圍裡。
 
 ### 5.3d R16 低角度檢查、R13（2026-12-06）
 
@@ -211,6 +226,10 @@ Unity：
 - **UniVRM 的執行順序**：`Vrm10Instance` 在 LateUpdate（執行順序 11000）套用姿勢和彈簧骨頭；要跟著裙子擺動的東西（裙襬封口）排在 12000。
 - **VRM 執行時載入的資源**：網格可以讀（`mesh.isReadable`），貼圖不能直接讀，要先 `Graphics.Blit` 到 RenderTexture 再 `ReadPixels`。
 - **她的裙子**：材質 `N00_003_01_Bottoms_01_CLOTH`，在 `Body` 的 SkinnedMeshRenderer 裡；下襬是一圈 26 個點的邊界（依位置合併 UV 接縫之後）。
+- **換 shader 會清掉材質自己設的標籤**（`Material.shader` 的 setter，2026-12-06 測試抓到：`RenderType` 從 `TransparentCutout` 變成 `Opaque`）。`CharacterFade.TryConvert` 換之前把標籤、繪製順序、關鍵字存起來，換完再設回去。
+- **MToon10（UniVRM v0.131.4）的四個片段程式**（一般上色和描邊共用一個、深度、深度法線、陰影）都用同一份材質常數；頂點輸出 `Varyings.pos` 是 SV_POSITION，在片段程式裡是像素座標。淡出版（`Assets/Homebound/Shaders/MToon10Fade/`）在四個片段程式最前面呼叫 `HbFadeClip`（4×4 Bayer 網點）。授權 MIT，`LICENSE.md` 是 tag `v0.131.4` 根目錄 `LICENSE.txt` 的原文（2026-12-06 讀 GitHub）。
+- **淡出時她的影子是一片淡淡的灰**（網點在陰影圖裡被柔化），不是網點：比較「她剩多少像素」時要關掉她的影子，否則會算多（第一次跑淡出 0.5 算出 68%，關掉影子後是 50%）。
+- **桌面鏡頭的畫面處理**：MSAA 4x、沒有時間性抗鋸齒、沒有升頻（`PC_RPAsset`），每一張圖各自獨立，網點不會被前幾幀混掉。
 
 ### 5.4 工具小提醒
 
@@ -249,13 +268,20 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
   - `m5`：整合用，分支 `homebound/m5`。
   - `platform`、`street`、`apartment`：三個幫手用，分支 `homebound/m5-*`。
 - 2026-12-06 中午已合併進主專案（工作目錄，尚未 commit）；三個幫手的副本和分支已刪除。commit 之後，整合用的 `E:\Dev\hb\m5` 和分支 `homebound/m5` 也已刪除。
-- **還沒 commit 的**（主專案的工作目錄，2026-12-06 晚上這一輪，§9 第 26 項）：描邊（`PC_Renderer.asset`）、第二台下行電扶梯、R13 的個人空間、R16 的裙襬封口和 VR 變黑保護、她出現在 VR 裡、VR 選單的事件、測試、文件、乘客工具的冒煙測試腳本 `Tools/CharacterFactory/smoke/` 和 `.gitignore`。你放在 `docs/` 的字幕檔一直沒有一起 commit。
+- 2026-12-06 晚上那一輪已分三次 commit（`0d4d860`、`9b15da9`、`f626eda`，你同意的分法）。
+- 2026-12-06 深夜這一輪你同意分兩次 commit：`9c1f57e`（虛化、R13 的表情、電扶梯對調、測試、DESIGN.md），以及下一個 commit（乘客試作的腳本和匯入設定、調查報告 §4.8 的補充、STATUS.md）。
+- **還沒 commit 的**：給 Codex 的交接文件 `docs/codex-handoff-passengers.md`（要不要放進版本控制，等你看過再說）。你放在 `docs/` 的字幕檔一直沒有一起 commit。
+- 乘客試作的幫手副本：`E:\Dev\hb\passengers`（分支 `homebound/passenger-trial`，從 `f626eda` 開；做完了、沒有 commit，我確認過）。腳本和匯入設定已合併進主專案（還沒 commit）；試作的 Unity 素材（2.2 MB）留在副本，副本留不留見 §9 第 43 項。幫手的暫存 `E:\Dev\hb\passengers-scratch\`（50 MB）可以一起刪；截圖 `E:\Dev\hb\passengers-shots\`（66 MB）留著。
 - 這一輪的幫手副本：`E:\Dev\hb\escalator2`（分支 `homebound/escalator-down`，已合併，副本和分支已刪除）、`E:\Dev\hb\hands`（分支 `homebound/vr-hands`，已合併，副本和分支已刪除）。
 - 電扶梯、街道是兩個幫手在副本 `E:\Dev\hb\escalator`、`E:\Dev\hb\street` 裡做的，合併進主專案之後副本和分支都已刪除。
 - **VR 基底**：幫手在副本 `E:\Dev\hb\vr`（分支 `homebound/vr`）裡做，合併、commit 之後，副本和分支都已刪除。
 
 | Commit | 分支 | 內容 |
 |---|---|---|
+| `9c1f57e` | `homebound/m0-m3` | VR 的三種變黑改成她虛化（網點式淡出）；R13 站著時稍微困擾的表情；電扶梯上下行對調；測試；DESIGN.md。2026-12-06 你同意後 commit（分兩次的第一次；乘客試作的腳本和文件在下一個 commit） |
+| `f626eda` | `homebound/m0-m3` | 乘客工具的冒煙測試腳本（第 0 步）；那一輪的文件。2026-12-06 你同意後 commit（分三次的第三次） |
+| `9b15da9` | `homebound/m0-m3` | VR：她出現在 VR 裡、R13 個人空間、R16 裙襬封口與變黑保護、真人的手 v0、VR 選單的事件、測試。2026-12-06 你同意後 commit（分三次的第二次） |
+| `0d4d860` | `homebound/m0-m3` | 車站多一台下行電扶梯（樓梯夾在兩台中間）；打開 MToon 描邊。2026-12-06 你同意後 commit（分三次的第一次） |
 | `bd09870` | `homebound/m0-m3` | 場景寫實度：車站電扶梯會動、住家街道更豐富；乘客與 VR 手的調查報告；這一輪的文件。2026-12-06 你同意後 commit（分兩次的第二次） |
 | `e9cc70b` | `homebound/m0-m3` | VR 試玩回饋：VR 選單、舒適設定、手停住的修正、手畫在面板前面、測試。2026-12-06 你同意後 commit（分兩次的第一次） |
 | `1a38168` | `homebound/m0-m3` | VR 改用 F12 切換桌面／VR（拿掉 20 秒自動退回）、VR 時她不在場、預設暗角、測試；這一輪的文件。2026-12-06 你同意後 commit |
@@ -380,7 +406,7 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - 前後對照（同一個姿勢，描邊關、開各拍一張）：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\outline\before_face.png` 和 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\outline\after_face.png`；同一個資料夾還有 `full`（全身）、`upper`（上半身）、`side`（斜前方）三組。
     - R16：她兩側座位和對面座位的逐幀檢查，描邊開、關都跑一次：端莊模式開時都是 0；對照組（端莊模式關）82 → 91，證明照樣數得到。
     - VR：描邊和一般畫法用同一套頂點程式，支援雙眼一次畫完；寬度是世界座標，左右眼一致。頭盔裡實際的樣子要等你戴上看。
-53. （2026-12-06 你同意）**第二台下行電扶梯**：幫手在副本做、合併進主專案。版面、依據、幫手的決定見 DESIGN.md §5 M5「場景的寫實度」。改之前、改之後的截圖都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator2\`（`before_*.png`、`after_*.png`，同樣的角度）。副本的月台測試全過；主專案重跑見 §2。
+53. （2026-12-06 你同意）**第二台下行電扶梯**：幫手在副本做、合併進主專案。版面、依據、幫手的決定見 DESIGN.md §5 M5「場景的寫實度」。改之前、改之後的截圖都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator2\`（`before_*.png`、`after_*.png`，同樣的角度）。副本的月台測試全過；主專案重跑見 §2。→ 2026-12-06 深夜上下行對調了（第 62 項）；`after_*.png` 是對調之前的樣子。
 54. （2026-12-06 你請我裝）**Blender 5.2.5 LTS、MPFB 2.0.18、VRM Add-on 4.10.5、MakeHuman 的 CC0 素材**：幫手下載、核對、安裝，做完第 0 步裡不需要 Unity 的檢查，結果見 §5.3c。
     - 裝在 `E:\Dev\Tools\blender-5.2\`（免安裝版，旁邊有 `portable` 資料夾，設定、外掛、素材都在裡面；沒有動系統設定、PATH、登錄檔）。
     - 下載檔約 700 MB 留在 `E:\Dev\downloads\`（每一項一個資料夾）。
@@ -392,14 +418,14 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - 發現：站著時趴低、蹲低（眼睛 0.6 m 以下，2 m 內）看得到內褲；坐下、站起的途中（大腿 30–55 度，深色布料還沒出現）從正常高度也看得到少量，**桌面版也會**（以前 M2.5 的檢查用比較粗的紅色判斷，沒抓到）。
     - 修正：
         - 裙襬封口（DESIGN.md §5 M1b）：一片深色薄片封住下襬開口，再用一圈帶子接回真正的下襬，沒有縫；掛在她身上（她不在場時一起消失）。
-        - VR 的變黑保護（`VrBodyClipGuard`），三種情況立刻變黑：鏡頭在她的身體或裙子裡（身體形狀多了一段臀部到下襬的裙子）；頭貼到她腿邊（30 cm 內）；趴在地上（離她的腳踝 0.25 m 以下）、水平離她 0.7 m 內。這三種都標了 `虛化==true`，下一批改成虛化（第 59 項）。
+        - VR 的變黑保護（`VrBodyClipGuard`），三種情況立刻變黑：鏡頭在她的身體或裙子裡（身體形狀多了一段臀部到下襬的裙子）；頭貼到她腿邊（30 cm 內）；趴在地上（離她的腳踝 0.25 m 以下）、水平離她 0.7 m 內。這三種都標了 `虛化==true`。→ 2026-12-06 深夜已改成虛化（第 60 項）。
     - 最後的結果（嚴格標記：只標記內衣顏色本身、貼圖不產生縮小版）：在變黑保護之外，站姿、坐姿（端莊模式開）看得到內褲的角度都是 **0**；對照組（端莊模式關）在保護之外照樣有 26 個角度、最多 59 個像素，證明數得到。共約 13800 個角度。注意：這個 0 是在取樣的格點上量到的（距離、高度、方向、姿勢都是一格一格），「趴在地上」那一條的門檻是照最後兩個失敗點訂的；這些都還沒在頭盔上試過。
     - 之前以為的「1–2 個像素」：是檢查方法的誤差，已經證明：保留「往外擴 2 個像素」、只拿掉縮小版（mipmap），遠處的殘留就全部消失（縮小版的貼圖會把標記色滲到 UV 上相鄰的區塊）。嚴格標記下剩下的 2 個角度（各 1 個像素，鏡頭離地 5 cm）用「趴在地上」那一條蓋住。
     - 胸罩：從正常高度、2 m 外也看得到 1–9 個像素，近距離往下看最多約 50 個。和端莊模式無關，是這套衣服本身的樣子（領口或蕾絲透出邊緣），桌面版一直都是這樣。要不要處理見 §9 第 27 項。
     - 裙襬封口的外觀（一般的視角：眼睛 1.5 m 從正面、側面、背面往下看裙襬，以及她坐著時從正對面看）：加了帶子、改掛在她身上之後重拍，封口沒有從裙子露出來，裙襬邊緣沒有深色線或閃爍；坐著時和原本一樣（通勤包、膝蓋併攏、裙子底下是深色陰影）。截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\hemcap\v2_hem_front.png`、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\hemcap\v2_hem_side.png`、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\hemcap\v2_hem_back.png`、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\hemcap\v2_seated_opposite.png`（同一個資料夾裡沒有 `v2_` 的是加帶子之前的）。
 56. （2026-12-06）**R13 的個人空間**：門檻見 DESIGN.md §6 U10。
-    - 她退開是「平移」0.35 m（還沒有走路的動作；新的動作片段要先過 R16 的逐幀檢查），站著時才退；坐著時只皺眉、看你。
-    - 提示會顯示在對話框的位置（「她皺起眉頭退開了（信任 −10）」），Console 也會記一行 `[R13]`。
+    - 她退開是「平移」0.35 m（還沒有走路的動作；新的動作片段要先過 R16 的逐幀檢查），站著時才退；坐著時只皺眉、看你。→ 2026-12-06 深夜：站著時改成「稍微困擾」的表情加退開（第 61 項）。
+    - 提示會顯示在對話框的位置，Console 也會記一行 `[R13]`。2026-12-06 深夜起：站著「她有點困擾地退開了（信任 −10）」、坐著「她皺起眉頭（信任 −10）」。
     - 只在 VR 實際會觸發：桌面的鏡頭高度固定、走不進她的範圍。
     - 手只看兩個點：握把的中心、「指」手勢的食指尖（換成真人的手之後也一樣）。手掌、其他手指貼著她不會算；碰到她的裙子會算（身體形狀有裙子那一段）。戴頭盔時請注意。
 57. （2026-12-06）**她出現在 VR 裡**：E1 在 VR 可以從頭玩到尾（測試裡用手撿員工證、伸手遞給她、扳機選選項）。VR 選單可以開始 E1、讓座 E2、關係事件。**這些都還沒在頭盔上試過**；E2（讓座）在 VR 只靠現有的坐、站、移動，沒有專門的測試。
@@ -412,11 +438,49 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - 還不知道的：SteamVR 把 Steam Frame 當成 Oculus Touch 時，會不會送出扳機、搖桿的「碰到」。不送的話食指、拇指平常會一直伸直，按下去才彎。
     - 已知的小問題：真的頭盔、偏移是 0 時，手腕狀態面板會和西裝袖子交錯（面板中心離前臂中心 5.4 cm，袖子半徑約 5.1 cm）；鏡頭貼近前臂時會看到袖子內側（袖子是單面的）。
     - 外觀是人偶式的分節手指，近看像美術用的木頭人偶；照計畫 v1 會改用選定的男性乘客身體裁出來的手。
-59. （你 2026-12-06 提出，下一批第一件）**遮擋改成「虛化」**：
+59. ✅（你 2026-12-06 提出）**遮擋改成「虛化」**：做好了，見第 60 項。以下是當時的計畫：
     - 我的理解：鏡頭太靠近或穿進她時，讓她本身慢慢淡出（很多遊戲處理鏡頭穿模的做法），玩家照樣看得到周圍，比整個畫面變黑舒服。
     - R16 的限制：不能只把她變半透明（裙子變半透明反而看得到裡面），要用網點式淡出（screen-door dither）：同一個畫面位置上，她身上每一層要嘛全畫、要嘛全不畫，透出來的永遠是背後的場景。MToon 本身沒有這個功能，要在畫面設定加步驟，改完重跑 R16 的低角度檢查。
     - 需要虛化的情境標上 `虛化==true`（程式和文件都標，方便搜尋）：鏡頭在她的身體或裙子裡、頭貼到她腿邊、趴在地上在她附近（`VrBodyClipGuard.ShouldBlack` 已經標了）；之後鏡頭穿過乘客也可以用同一個標記。
     - 改好之前，這三種情況照樣先變黑。
+60. （2026-12-06 深夜，你確認範圍 A）**虛化做好了**（還沒在頭盔上試、還沒 commit）：
+    - 她的 MToon10 材質在載入時換成「同一份程式加上網點淡出」的版本（`Assets/Homebound/Shaders/MToon10Fade/`，從 UniVRM v0.131.4 複製，MIT，附原文授權和來源說明）。只換 shader，材質本身不變；淡出 0 時畫出來和原本**一個像素都不差**（測試，含描邊）。
+    - `VrBodyClipGuard` 不再讓畫面變黑：三種情況（鏡頭在她身體或裙子裡、頭貼到她腿邊、趴在地上在她附近，都標 `虛化==true`）她**完全看不到**——她身上所有東西都不畫（不靠著色程式，膠囊佔位也一樣）；範圍外面再多 10 cm 越靠近越淡（網點）；離開後 0.3 秒回來。頭盔的畫面照常，看得到周圍。平常的位置（E1 對話、坐她隔壁、她對面、蹲下撿東西）淡出一定是 0（測試）。
+    - 網點的好處（R16）：每個像素只有「畫」或「不畫」，她身上每一層的決定都一樣，所以淡出到一半時透出來的是她背後的場景，不是衣服裡面。低角度檢查強制淡出 25%、50%、75% 都是 0 個角度漏（內褲、胸罩兩塊都比了，§2）。
+    - 裙襬封口、坐著時的通勤包和深色布料：淡出中換成同樣會淡出的材質（每個角色一份），回到 0 換回原本的（共用的材質不改）。
+    - 切回桌面、她被重新生成或藏起來時，淡出自動歸零。
+    - 截圖（桌面、正常眼睛高度、強制淡出）：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.png`（照常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.5.png`（淡出一半）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.85.png`（快看不到）。
+    - 小提醒：淡出時她的影子是一片淡淡的灰，不是網點；VR 裡近看網點會有一點「紗窗」感，戴頭盔時請你看看能不能接受（可以改：範圍外淡出的距離 10 cm、回來的時間 0.3 秒）。
+61. （你 2026-12-06 決定）**R13 站著時加上「稍微困擾」的表情**（還沒 commit）：她的模型沒有現成的「困擾」表情，用「難過」（眉毛中間往上）的一半強度；表情系統（`CharacterFace`）多了強度。坐著時維持皺眉（生氣的表情）。都維持 3 秒後換回原本的表情（這段時間表情被對話換掉就不換回）。提示文字：站著「她有點困擾地退開了」、坐著「她皺起眉頭」。
+    - 原本站著、坐著都是皺眉；「站著時把皺眉換成困擾」是我對你說的「加上」的理解。你戴頭盔試的時候覺得不對，可以改成皺眉再加困擾，或調強度。
+    - 截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_neutral.png`（平常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_troubled.png`（稍微困擾，站著時）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_frown.png`（皺眉：坐著時用的表情，這張是站著拍的）。
+62. （你 2026-12-06 決定）**電扶梯上下行對調**（還沒 commit）：照「靠左」，上行改到 -X、下行改到 +X（從大廳下來的人面向 -Z，左手邊是 +X）。外牆、隔牆、靠樓梯那一側的緊急停止按鈕、地上的進入標示都照每一台自己的位置和方向算，跟著換了。
+    - 截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_front.png`（從月台看樓梯井）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_floor_marks.png`（樓梯口地上的標示）。
+63. （你 2026-12-06 決定「用得到的留、用不到的刪」）**下載資料夾整理**（`E:\Dev\downloads\`）：
+    - 刪掉：Blender 的安裝壓縮檔 `blender-5.2.5-windows-x64.zip`（約 387 MB）。已經解壓到 `E:\Dev\Tools\blender-5.2\`（`--version` 正常）；刪之前核對過官方校驗碼 SHA256 `1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a`（和官方 `.sha256` 一致），官方 `.sha256`、`.md5` 留著。要重新下載：https://download.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip （安裝的幫手當時下載用的網址）。
+    - 留著：MPFB 外掛 zip（44 MB）和 VRM Add-on zip（1.7 MB）——重裝要用；MakeHuman 系統素材包 `makehuman_system_assets_cc0.zip`（268 MB）——冒煙測試在素材沒裝時會用它重裝，而且官方沒有校驗碼，重新下載的檔案沒辦法核對；MakeHuman 的 `human.py`（年齡換算的依據）、下載時的 HTTP 標頭、各套件的授權和說明。
+    - 沒有動：`quaternius-ubc\`（157 MB）是你自己放的，不在這次的問題裡。
+64. （你 2026-12-06 同意）**乘客試作（A 案：MPFB，一女一男）**：幫手在副本 `E:\Dev\hb\passengers` 做。Blender 腳本和匯入設定已合併進主專案（還沒 commit），試作的 Unity 素材留在副本。
+    - 規格：女 28 歲（年齡滑桿 0.523）、男 45 歲（0.654），腳本裡 `assert` ≥ 0.5；低面數拓樸 `female1605`／`male1591`；被衣服蓋住的身體三角形刪掉（剩頭、脖子、手）；形狀鍵烘掉；每頂點最多 4 個權重；每人 1 個 SkinnedMeshRenderer、3 個材質（皮膚／臉、衣服、頭髮；MToon10、描邊關掉）。
+    - 數字（用和她一樣的方法量）：
+      - 女 28 歲：赤腳身高 1.630 m；頭身比 6.89（含頭髮）／7.20（不含）；三角形 8,648（F1、F2）、8,804（F3，多了眼球）；3 個材質。
+      - 男 45 歲：赤腳身高 1.744 m（目標 1.74）；頭身比 6.66／6.97；三角形 8,633（F1、F2）、8,789（F3）；3 個材質。
+      - 女主角：站姿身高 1.541 m；頭身比 6.10／6.81。兩個乘客的頭身比都比她高（比例更寫實）；三角形都在 1.4 萬以內。
+    - 臉：F1 動漫風貼圖臉、F2 極簡臉（眼睛和眉毛）、F3 保留 MPFB 的臉部立體形狀加卡通著色（眼睛是半閉的寫實感）。都是程式畫的，沒有用外部美術。
+    - 衣服（都是系統素材包的 CC0）：男 `male_elegantsuit01`（西裝、襯衫、領帶）＋ `shoes04`。女也穿 `male_elegantsuit01`（MPFB 照她的身材擬合），把畫在襯衫上的領帶那幾個面刪掉補平，變成西裝外套＋白襯衫＋直筒褲，加 `shoes03`。理由：系統包沒有女性西裝外套；`female_casualsuit01` 是印 MakeHuman 標誌的 T 恤配牛仔褲、`female_casualsuit02` 是短褲、`female_elegantsuit01` 是膝上短裙（R2 排除）、`female_sportsuit01` 是運動服（你同意可以用，但不像辦公室服裝）。頭髮：女 `bob02`、男 `short02`，轉成不透明的髮塊。
+    - R2 逐條對照：沒有水手領、不是詰襟、沒有格子、沒有裙子、沒有書包、不是運動服、沒有雙馬尾或髮帶。請你人工確認：外套胸口的小口袋記號（不是校徽）、女的鮑伯頭加斜瀏海、兩人穿同一件西裝素材。
+    - 截圖（全部是穿好衣服的；鏡頭 1.2 m 以上）：
+      - Blender 20 張，在 `E:\Dev\hb\passengers-shots\blender\`：女、男 × F1、F2、F3 × 正面、側面、斜前方（例如 `E:\Dev\hb\passengers-shots\blender\HB_Trial_F_F1_front_1m.png`），加上兩張全身 T-pose（`E:\Dev\hb\passengers-shots\blender\HB_Trial_F_F1_fullbody_3m.png`、`E:\Dev\hb\passengers-shots\blender\HB_Trial_M_F1_fullbody_3m.png`）。
+      - Unity 車廂 28 張，在 `E:\Dev\hb\passengers-shots\unity\`：每人每種臉 4 張（站姿、坐姿 × 1 m、3 m，例如 `E:\Dev\hb\passengers-shots\unity\F_F1_stand_1m.png`、`E:\Dev\hb\passengers-shots\unity\M_F2_sit_1m.png`）；擁擠（試作角色複製 83 人、4 種配色）`E:\Dev\hb\passengers-shots\unity\crowd_F1.png`、`E:\Dev\hb\passengers-shots\unity\crowd_F2.png`、`E:\Dev\hb\passengers-shots\unity\crowd_F3.png`；現在的人偶對照 `E:\Dev\hb\passengers-shots\unity\crowd_mannequin_reference.png`。
+      - 我抽看了 4 張（Unity 女 F1 站姿、男 F2 站姿、擁擠 F1；Blender 女 F3 斜前方）：都穿好衣服、成人外觀，和幫手的描述一致；風格明顯比她寫實。
+    - 還沒解決：男的頭髮 `short02` 有瀏海，不是要求的「短髮旁分」；髮塊有點像安全帽；F3 的眼睛是半閉的寫實感。
+    - 合併進主專案的：`Tools/CharacterFactory/trial/`（7 個腳本，重跑約 17 秒、不含算圖；我改了兩處寫死的副本路徑，預覽圖改存到 `Tools/CharacterFactory/out/trial/shots/`）、`Scripts/Editor/PassengerImportSettings.cs`。Unity 端的試作工具（`PassengerTrial.cs`、`PassengerTrialPlay.cs`、`PassengerMeasureEdit.cs`、`PassengerCheck.cs`）複製到主專案的 `AgentScripts/`（不進 git；量頭身比之後還用得到）。副本裡 `ProjectSettings` 的 3 個檔只是換行的差異，沒有合併。
+    - → 2026-12-06 你決定乘客交給 Codex，見第 65 項。
+    - 幫手自己說的事：主專案沒改、沒下 `unity command`；除了 Library 和 `Heroine.vrm`，另外從主專案複製了冒煙測試的 FBX（用完刪掉），也在主專案資料夾下過唯讀指令（cat、grep、git log）；只看過 CC0 衣服和鞋子的貼圖，沒有開皮膚貼圖、沒有碰 `模型/`；沒有算、也沒有截沒穿衣服的身體；沒有啟動 XR、沒有下載。我確認過：副本沒有 commit，它開的 Unity、Blender 都關了（剩下的兩個 Unity 程序是主專案編輯器底下的匯入程序）。
+65. （你 2026-12-06 決定）**乘客交給 Codex**：你想讓 Codex 照女主角的風格做出其他角色，或你去找原作者（Tovie）的其他角色給它參考修改；重點是乘客的隨機性要夠（「公版＋隨機」）。
+    - 交接文件：`docs/codex-handoff-passengers.md`（寫給 Codex，台灣繁體中文）。內容：你的原話和目標、專案背景、女主角（畫風的基準、授權、尺寸）、現在的乘客系統、已經試過的（MPFB 試作風格不搭）、你給的 YouTube 影片的工作流程（設定圖 → Tripo → Blender 精修、A／B／C／D 四種提示詞）和之前的評估、五條可以走的路、「公版＋隨機」的要求和隨機性要怎麼量、內容規則和素材界線、技術規格、環境（Blender、Unity 命令列、專案副本的做法）、停止點和回報格式、和我的分工。
+    - 影片的流程取自 `docs/` 裡的字幕檔和之前幫手的評估（2026-12-06 M5 第一批）。
+    - 角色相關的問題（§9 第 37–43 項）你說不再回答，交給 Codex 和你直接談；我這邊不再問。
 
 ## 9. 待你決定（2026-12-06 下午整理）
 
@@ -454,28 +518,37 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 
 **這一輪（2026-12-06 晚上，你的五個決定之後）**
 
-26. ✅ 2026-12-06 你同意，分三次 commit：場景和描邊；VR、R13、R16、她在 VR、手；乘客工具和文件（§7）。原本的問題：**要不要 commit 這一輪**：描邊、第二台下行電扶梯、R13 的個人空間、R16 的裙襬封口和 VR 變黑保護、她出現在 VR 裡、VR 選單的事件、真人的手（§8 第 58 項）、測試、文件，加上乘客工具的冒煙測試腳本 `Tools/CharacterFactory/smoke/` 和 `.gitignore`。可以一次，也可以分開（例如：場景和描邊一次、VR 和 R13／R16 一次、乘客工具一次）。
+26. ✅ 2026-12-06 你同意，已分三次 commit（`0d4d860`、`9b15da9`、`f626eda`，§7）。原本的問題：**要不要 commit 這一輪**：描邊、第二台下行電扶梯、R13 的個人空間、R16 的裙襬封口和 VR 變黑保護、她出現在 VR 裡、VR 選單的事件、真人的手（§8 第 58 項）、測試、文件，加上乘客工具的冒煙測試腳本 `Tools/CharacterFactory/smoke/` 和 `.gitignore`。可以一次，也可以分開（例如：場景和描邊一次、VR 和 R13／R16 一次、乘客工具一次）。
 27. ✅ 2026-12-06 你選 A：胸罩維持原樣（是這套衣服本身的樣子）。原本的問題：**胸罩從正常高度看得到幾個像素**（§8 第 55 項）：是這套衣服本身的樣子，桌面版一直如此。
     - A：保持原樣。
     - B：公共場合（端莊模式開）把胸罩的顏色換成和襯衫一樣的白色，看起來像打底衫；私人地點照原樣。只換顏色，看得到的範圍不變。
     - 我建議 B。
 28. ~~R16 剩下的一點點~~：已解決（§8 第 55 項）。嚴格標記下，變黑保護之外是 0；之前的 1–2 個像素大多是檢查方法的誤差，剩下貼地的 2 個角度用「趴在地上」那一條蓋住。
-29. ✅ 2026-12-06 你說：站著時除了退開，加上「稍微困擾」的表情（進行中）。原本的問題：**R13 的反應**：站著時平移退開 0.35 m（還沒有走路的動作），坐著時只皺眉、看你。可以先這樣嗎？門檻（DESIGN.md §6 U10）要不要調，等你戴頭盔試過再說也可以。
-30. ✅ 2026-12-06 你說上下行要換（照「靠左」，進行中）；其他決定照幫手的。原本的問題：**下行電扶梯幫手的決定**（DESIGN.md §5 M5）：上行在 +X、下行在 -X（照「靠左」應該反過來）；樓梯縮成 1.8 m；柱子 20 → 18 根；地上的進入標示；排隊線縮短；靠牆的乘客；燈位。外牆上的光斑還在。
-31. ✅ 2026-12-06 你說：運動服 `female_sportsuit01` 要用；GPL 的註記這樣放可以；下載檔用得到的留、用不到的刪（進行中）。原本的問題：**乘客工具的幾件事**（§8 第 54 項）：
+29. ✅ 2026-12-06 你說：站著時除了退開，加上「稍微困擾」的表情（做好了，§8 第 61 項）。原本的問題：**R13 的反應**：站著時平移退開 0.35 m（還沒有走路的動作），坐著時只皺眉、看你。可以先這樣嗎？門檻（DESIGN.md §6 U10）要不要調，等你戴頭盔試過再說也可以。
+30. ✅ 2026-12-06 你說上下行要換（照「靠左」，做好了，§8 第 62 項）；其他決定照幫手的。原本的問題：**下行電扶梯幫手的決定**（DESIGN.md §5 M5）：上行在 +X、下行在 -X（照「靠左」應該反過來）；樓梯縮成 1.8 m；柱子 20 → 18 根；地上的進入標示；排隊線縮短；靠牆的乘客；燈位。外牆上的光斑還在。
+31. ✅ 2026-12-06 你說：運動服 `female_sportsuit01` 要用；GPL 的註記這樣放可以；下載檔用得到的留、用不到的刪（整理好了，§8 第 63 項）。原本的問題：**乘客工具的幾件事**（§8 第 54 項）：
     - `female_sportsuit01`（運動服）要不要用：R2 的排除清單裡有學生聯想的服裝，請你確認。
     - 冒煙測試有一小段照 MPFB 的範例改寫，檔頭註明「對外發佈時視為 GPL-3.0-or-later」。只放在工具資料夾、不進遊戲，可以這樣放進專案嗎？
     - 下載檔約 700 MB 要留著（方便重裝和核對）還是刪掉。
     - MakeHuman 的系統素材包沒有裙子和西裝外套，這些要 Agent 自己做（調查報告 §3.4）。
-32. ✅ 2026-12-06 你說要，做試作（A 案，加上第 0 步的 0.6、0.8；進行中）。原本的問題：**乘客的下一步**：第 0 步還剩 0.6（把冒煙測試的 FBX 匯入 Unity，確認是 Humanoid、站姿坐姿正常）和 0.8（用數字量她的頭身比）。之後是第 1 步試作：A 案（MPFB）一男一女我可以直接做；B 案（CC0 動漫風素體）要你先看 SiroinoSotai、Girush YW 的頁面圖片，確認是成人外觀。要我接著做 0.6、0.8 和 A 案試作嗎？
+32. ✅ 2026-12-06 你說要，做試作（A 案，加上第 0 步的 0.6、0.8；做好了，§8 第 64 項、§5.3c；要你選的在第 37–43 項）。原本的問題：**乘客的下一步**：第 0 步還剩 0.6（把冒煙測試的 FBX 匯入 Unity，確認是 Humanoid、站姿坐姿正常）和 0.8（用數字量她的頭身比）。之後是第 1 步試作：A 案（MPFB）一男一女我可以直接做；B 案（CC0 動漫風素體）要你先看 SiroinoSotai、Girush YW 的頁面圖片，確認是成人外觀。要我接著做 0.6、0.8 和 A 案試作嗎？
 33. **真人的手 v0**（§8 第 58 項）：
     - 幫手的決定（可以改）：拇指沒碰任何按鍵時，手張開就是張開的拇指（不會變成比讚），握把按下才混到比讚；食指沒碰扳機時照握把的值從張開混到「指」；沒有扳機觸碰感應的手把，扳機值超過 0.05 就算碰到；名稱是「吊環」的當吊環，其他把手都當扶桿；拿掉原本的「指尖記號」小球。
     - 戴頭盔時請你看：手和手把對不對得上（偏移我可以照你的描述調）、手指會不會跟著動、手腕面板有沒有和袖子交錯（要的話我把面板改掛在手腕的手背那一側）。
-34. ✅ 你 2026-12-06 提出：遮擋改成「虛化」，需要這個功能的情境標上 `虛化==true`。你確認範圍是 **A**（VR 的三種變黑；裙襬封口、通勤包和深色布料維持原樣；進行中）。原本列的遮擋：
+34. ✅ 你 2026-12-06 提出：遮擋改成「虛化」，需要這個功能的情境標上 `虛化==true`。你確認範圍是 **A**（VR 的三種變黑；裙襬封口、通勤包和深色布料維持原樣；做好了，§8 第 60 項）。原本列的遮擋：
     - A：VR 的三種變黑（鏡頭在她身體或裙子裡、頭貼到她腿邊、趴在地上在她附近）。**目前只有這三種標了 `虛化==true`**。
     - B：裙襬封口（從外面、低角度往裙子裡看時，看到的是深色）。
     - C：她坐著時的通勤包和兩腿之間的深色布料（桌面版也有）。
     - 我先假設你要換的只有 A（整個畫面變黑 → 她淡出）；B、C 是讓裙子裡看起來是陰影，和虛化的作用不一樣。如果 B、C 也要改，請告訴我。
+35. ✅ 2026-12-06 你同意分兩次 commit（`9c1f57e` 和下一個，§7）。原本的問題：要不要 commit 這一輪。
+36. （你先用 VR 測試）**請看截圖**：虛化 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.png`（照常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.5.png`（淡出一半）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.85.png`（快看不到）；R13 的表情 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_neutral.png`（平常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_troubled.png`（稍微困擾，站著時）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_frown.png`（皺眉：坐著時用的表情，這張是站著拍的）；電扶梯 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_front.png`（從月台看樓梯井）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_floor_marks.png`（樓梯口地上的標示）。表情的強度（現在一半）、虛化的距離和回來的速度都可以調。
+37. ➡️ 交給 Codex（你 2026-12-06 決定，§8 第 65 項；第 37–43 項我不再問）。**乘客的身體來源**（§8 第 64 項，看擁擠的截圖最明顯）：A（這次的 MPFB）、B（CC0 動漫風素體，要你先看 SiroinoSotai、Girush YW 的頁面圖片確認是成人外觀）、還是 C（VRoid Studio，每個人要手動做）？試作的比例和小眼睛，和她的動漫風差很多。
+38. **乘客的臉**（選 A 的話）：F1（動漫風貼圖臉）、F2（極簡臉）、F3（立體的臉加卡通著色）？
+39. **頭身比的門檻**（「乘客不低於她」）：她量到含頭髮 **6.10**、不含頭髮 **6.81**（§5.3c）。要用哪一個？試作的兩個乘客都高於她。
+40. **有沒有看起來不像成人的地方**？例如女乘客的鮑伯頭加斜瀏海。
+41. **女乘客借用男西裝可以嗎**？還是要我做 Agent 自製的女性西裝外套（和及膝窄裙，要有深色內層，R16）？
+42. **男乘客的髮型要不要換成真正的旁分**（現在是 `short02`，有瀏海）？
+43. **試作的副本** `E:\Dev\hb\passengers`（2.1 GB，大多是 Library 的複本；裡面有可以在 Unity 直接看的試作 prefab）：我建議**留到你選完再刪**。腳本雖然合併進主專案了，但還沒在主專案跑過（「約 17 秒重新產生」是幫手在副本量的，只有 Blender 那一半）；Unity 那一半（材質、prefab、量頭身比）靠的是不進 git 的 `AgentScripts`（我複製到主專案了，也還沒在主專案跑過）。截圖會留著。
 
 **上一輪（M5 第一批、第二批）**
 

@@ -800,6 +800,15 @@ skinWeights = Standard（4 個）
 isReadable = false（離線合成，執行時不讀網格）
 ```
 
+**2026-12-06 試作實測補充**（`Tools/CharacterFactory/trial/`、`Scripts/Editor/PassengerImportSettings.cs`）：
+- 只照上面的 FBX 參數輸出，角色在 Unity 會面向 −Z。測了四種輸出設定，只有「在 Blender 先轉 180°」能讓角色面向 +Z、左右手也正確。
+- MPFB 的靜止姿勢是 A-pose；要改成 T-pose（§3.3 的規定）再輸出，否則 Unity 的站姿兩腳大開、膝蓋外翻。
+- Unity 子網格的順序是材質在 FBX 裡第一次出現的順序；在 Blender 依材質排序面，Unity 端再用位置核對。
+- 鞋底可能比地面低（女性試作低 2 cm）：整個角色往上抬到鞋底貼地。
+- 匯入時每次都清掉 `.meta` 記住的人形對應、讓 Unity 重新自動對應：骨架節點改名時，舊的對應會讓 Avatar 建立失敗。
+- 骨架用 `game_engine` 就通過 Humanoid（52 根人形骨頭，含手指），不需要 `mixamo_unity` 或自己指定 HumanDescription。
+- 網格不可讀，Play Mode 裡讀不到頂點；量頭身比要在 Edit Mode 用 `AnimationMode` 取樣動畫再 `BakeMesh`。
+
 ---
 
 ## 5. 風險和還沒確定的事
