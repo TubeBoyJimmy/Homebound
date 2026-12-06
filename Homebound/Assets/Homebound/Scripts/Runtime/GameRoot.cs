@@ -98,6 +98,8 @@ namespace Homebound.Runtime
         public CharacterLoader Characters { get; private set; }
         public DialogueHost Dialogue { get; private set; }
         public EventRunner Events { get; private set; }
+        /// <summary>R13 的個人空間：手或頭未經邀請伸進她的範圍時，她皺眉退開、信任下降（M1b）。</summary>
+        public PersonalSpaceMonitor PersonalSpace { get; private set; }
         /// <summary>背景乘客（M5）。</summary>
         public PassengerCrowd Passengers { get; private set; }
         /// <summary>換地點（M5）。</summary>
@@ -158,12 +160,10 @@ namespace Homebound.Runtime
             Characters.viewer = cam.transform;
             Characters.seed = seed;
             // 她一定會生成（之後換到她在的地點時要用）；開機的地點是 Private 或沒有她的位置時，生成後就讓她不在場。
-            // VR 先不放她：R13 的個人空間反應（手伸進她的範圍時退開、信任下降）和蹲低視角的 R16 檢查（§6 U12）都還沒做
-            if (playerMode != PlayerMode.VR || PlayerController != null)
-            {
-                LocationSpawnPoint heroineSpot = LocationSwitcher.HeroineSpotFor(Location);
-                _ = SpawnHeroineAsync(heroineSpot);
-            }
+            // VR 也有她（2026-12-06）：R13 的個人空間（PersonalSpaceMonitor）、R16 的低角度檢查與裙襬封口（SkirtHemCap）、
+            // 頭在她身體裡就變黑（VR 的 VrBodyClipGuard）都做好了
+            LocationSpawnPoint heroineSpot = LocationSwitcher.HeroineSpotFor(Location);
+            _ = SpawnHeroineAsync(heroineSpot);
 
             Passengers = new GameObject("PassengerCrowd").AddComponent<PassengerCrowd>();
             Passengers.Init(content != null ? content.passengerModel : null, heroineDefinition != null ? heroineDefinition.animatorController : null);
@@ -172,10 +172,12 @@ namespace Homebound.Runtime
             Events = gameObject.AddComponent<EventRunner>();
             Events.Init(State, Dialogue, Router);
 
+            PersonalSpace = gameObject.AddComponent<PersonalSpaceMonitor>();
+            PersonalSpace.Init(this);
+
             Overlay = gameObject.AddComponent<DebugOverlay>();
             Locations = gameObject.AddComponent<LocationSwitcher>();
             Locations.Init(State, Router, Rig, cam, Passengers, Events, content != null ? content.locations : null);
-            Locations.HideHeroine = PlayerController == null;
             Commute = gameObject.AddComponent<CommuteLoop>();
             Commute.Init(this);
             Locations.Adopt(_firstLocation);
@@ -237,8 +239,6 @@ namespace Homebound.Runtime
             PlayerController = null;
             Desktop = null;
             AdoptRig(vr, position, facing);
-            Locations.HideHeroine = true;
-            Locations.RefreshHeroineAndPassengers();
             Hint($"VR 模式：按 {PlayerModeToggleKey} 回到桌面");
             return true;
         }
@@ -255,11 +255,9 @@ namespace Homebound.Runtime
             AdoptRig(CreateDesktopPlayer(), position, facing);
             // 坐著就照樣坐著（站不站得起來照平常的規則）
             if (Router.CurrentSeat is SeatSpot seat) PlayerController.AdoptSeat(seat);
-            Locations.HideHeroine = false;
-            // VR 場景一開始沒有生成她；換成桌面之後才生成（載入完成時會自己放到正確的位置）
+            // 她一直都在（VR 也有她）；還沒生成的話（例如模型還在載入時切換）在這裡補（載入完成時會自己放到正確的位置）
             if (CharacterActor.FindIncludingInactive(CharacterIds.Heroine) == null)
                 _ = SpawnHeroineAsync(LocationSwitcher.HeroineSpotFor(Location));
-            else Locations.RefreshHeroineAndPassengers();
             Hint($"桌面模式：按 {PlayerModeToggleKey} 切到 VR");
         }
 
@@ -275,6 +273,9 @@ namespace Homebound.Runtime
                 if (gaze != null && gaze.gameObject.scene.IsValid()) gaze.Viewer = rig.Camera.transform;
             if (Locations != null) Locations.ReplacePlayer(rig, rig.Camera);
         }
+
+        /// <summary>畫面上（對話框的位置）顯示一行提示 4 秒。</summary>
+        public void ShowHint(string text) => Hint(text);
 
         void Hint(string text)
         {

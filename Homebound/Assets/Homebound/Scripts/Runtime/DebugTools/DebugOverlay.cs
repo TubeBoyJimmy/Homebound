@@ -45,8 +45,8 @@ namespace Homebound.Runtime.DebugTools
         /// <summary>通勤的一天（M5 第二批，由 GameRoot 設定）。</summary>
         public Commute.CommuteLoop Commute { get; set; }
 
-        /// <summary>F11 會試的關係事件：在這裡、現在能發生的裡面，挑優先度最高的一個（E8 → 月台巧遇 → E4）。</summary>
-        static readonly string[] RelationshipEvents =
+        /// <summary>F11（和 VR 選單）會試的關係事件：在這裡、現在能發生的裡面，挑優先度最高的一個（E8 → 月台巧遇 → E4）。</summary>
+        public static readonly string[] RelationshipEvents =
         {
             E10PlatformMeet.EventId, E4OvertimeMeet.EventId, E8ExchangeContacts.EventId,
         };

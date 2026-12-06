@@ -235,8 +235,9 @@ namespace Homebound.Tests.VR
 
         /// <summary>
         /// 手伸到選單前面時看得到手：選單永遠畫在最上層，手要排在它之後畫（2026-12-06 檢查「手不見了」時發現會被蓋住）。
-        /// 用鏡頭畫一張圖、數手的位置有多少綠色像素（手暫時改成亮綠色；只數、不存圖）。
+        /// 用鏡頭畫一張圖、數手背的位置有多少綠色像素（手、袖口、袖子暫時換成亮綠色的純色材質，畫的順序照舊；只數、不存圖）。
         /// 對照組：改回原本的畫法（手排在面板之前），同一個位置應該被選單蓋住，證明這個檢查看得出差別。
+        /// 真人的手有前臂和袖子：手指朝右、手背朝著眼睛擺（指著選單的話，前臂和袖子會擋在眼睛和手之間）。
         /// </summary>
         [UnityTest]
         public IEnumerator HandInFrontOfTheMenu_IsDrawnOverIt()
@@ -245,28 +246,19 @@ namespace Homebound.Tests.VR
             yield return null;
             Assert.IsTrue(_rig.Menu.IsOpen);
             Vector3 item = _rig.Menu.ItemCenter(VrMenu.TurnMode);
-            // 手放在眼睛和選單之間（離眼睛 35 公分），指著選單
-            VrTestUtil.PointHand(Right, Head.position + (item - Head.position).normalized * 0.35f, item);
+            // 手放在眼睛和選單之間（離眼睛 35 公分），手指朝右、手背朝著眼睛
+            Vector3 at = Head.position + (item - Head.position).normalized * 0.35f;
+            VrTestUtil.PointHand(Right, at, at + Head.right);
             yield return null;
+            AssertDrawnAfterThePanels(Right);
 
-            MeshRenderer body = Right.transform.Find("手把外觀").GetComponent<MeshRenderer>();
-            Material material = body.sharedMaterial;
-            Color original = material.GetColor("_BaseColor");
-            material.SetColor("_BaseColor", Color.green);
-            try
+            using (var green = new GreenHand(Right))
             {
-                float now = GreenAround(body.transform.position);
-                body.sortingOrder = 0;
-                material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
-                float before = GreenAround(body.transform.position);
+                float now = GreenAround(BackOfHand(Right));
+                green.DrawBeforeThePanels();
+                float before = GreenAround(BackOfHand(Right));
                 Assert.Less(before, 0.2f, $"對照組：手排在面板之前畫，會被選單蓋住（綠色 {before:P0}）");
                 Assert.Greater(now, 0.8f, $"手伸到選單前面，看得到手（綠色 {now:P0}）");
-            }
-            finally
-            {
-                material.SetColor("_BaseColor", original);
-                material.renderQueue = VrHand.DrawQueue;
-                body.sortingOrder = VrHand.DrawOrder;
             }
         }
 
@@ -285,24 +277,87 @@ namespace Homebound.Tests.VR
             Assert.IsTrue(_rig.WristPanel.Visible, "手腕面板開著");
             Assert.Less(Vector3.Distance(_rig.WristPanel.transform.position, Head.TransformPoint(new Vector3(0f, 0f, 0.35f))), 0.01f, "面板在眼睛正前方 35 公分");
 
-            MeshRenderer body = Right.transform.Find("手把外觀").GetComponent<MeshRenderer>();
-            Material material = body.sharedMaterial;
-            Color original = material.GetColor("_BaseColor");
-            material.SetColor("_BaseColor", Color.green);
-            try
+            AssertDrawnAfterThePanels(Right);
+            using (new GreenHand(Right))
             {
-                VrTestUtil.PointHand(Right, Head.TransformPoint(new Vector3(0f, 0f, 0.6f)), Head.TransformPoint(new Vector3(0f, 0f, 1.6f)));
+                // 手指朝右、手背朝著眼睛（前臂和袖子往左伸，整隻手和面板的前後關係一致）
+                VrTestUtil.PointHand(Right, Head.TransformPoint(new Vector3(0.03f, 0f, 0.6f)), Head.TransformPoint(new Vector3(1.03f, 0f, 0.6f)));
                 yield return null;
-                float behind = GreenAround(body.transform.position);
-                VrTestUtil.PointHand(Right, Head.TransformPoint(new Vector3(0f, 0f, 0.25f)), Head.TransformPoint(new Vector3(0f, 0f, 1.25f)));
+                float behind = GreenAround(BackOfHand(Right));
+                VrTestUtil.PointHand(Right, Head.TransformPoint(new Vector3(0.03f, 0f, 0.25f)), Head.TransformPoint(new Vector3(1.03f, 0f, 0.25f)));
                 yield return null;
-                float front = GreenAround(body.transform.position);
+                float front = GreenAround(BackOfHand(Right));
                 Assert.Less(behind, 0.2f, $"右手在手腕面板後面：被面板擋住（綠色 {behind:P0}）");
                 Assert.Greater(front, 0.8f, $"右手在手腕面板前面：看得到手（綠色 {front:P0}）");
             }
-            finally
+        }
+
+        /// <summary>手背中心（世界座標）：手背朝著眼睛時，這一點一定在手上。</summary>
+        static Vector3 BackOfHand(VrHand hand)
+        {
+            Assert.IsNotNull(hand.Model, "手的模型（真人的手）應該建好了");
+            return hand.Model.transform.TransformPoint(hand.Model.BackOfHand);
+        }
+
+        /// <summary>手的外觀（手、袖口、袖子）都排在對話框、選單之後畫：renderer 的 sortingOrder 和材質的 renderQueue。</summary>
+        static void AssertDrawnAfterThePanels(VrHand hand)
+        {
+            foreach (Renderer renderer in hand.Model.Renderers)
             {
-                material.SetColor("_BaseColor", original);
+                Assert.AreEqual(VrHand.DrawOrder, renderer.sortingOrder, renderer.name + " 的 sortingOrder");
+                foreach (Material material in renderer.sharedMaterials)
+                    Assert.AreEqual(VrHand.DrawQueue, material.renderQueue, renderer.name + " 的材質 renderQueue");
+            }
+        }
+
+        /// <summary>
+        /// 暫時把手的外觀換成亮綠色：複製真正的手的材質（同一個 shader，寫深度、畫的順序都一樣），
+        /// 亮部、陰影色設成黑色，自發光設成綠色（燈光怎麼照都是同一個綠，數像素才準），結束時換回來。
+        /// </summary>
+        sealed class GreenHand : System.IDisposable
+        {
+            readonly Renderer[] _renderers;
+            readonly Material[][] _original;
+            readonly System.Collections.Generic.List<Material> _green = new System.Collections.Generic.List<Material>();
+
+            public GreenHand(VrHand hand)
+            {
+                _renderers = hand.Model.Renderers;
+                _original = new Material[_renderers.Length][];
+                for (int i = 0; i < _renderers.Length; i++)
+                {
+                    _original[i] = _renderers[i].sharedMaterials;
+                    var replaced = new Material[_original[i].Length];
+                    for (int m = 0; m < replaced.Length; m++)
+                    {
+                        Material green = new Material(_original[i][m]) { name = "【自動測試】綠色的手" };
+                        foreach (string color in new[] { "_Color", "_BaseColor", "_ShadeColor" })
+                            if (green.HasProperty(color)) green.SetColor(color, Color.black);
+                        green.SetColor("_EmissionColor", Color.green);
+                        green.EnableKeyword("_EMISSION"); // URP Lit 才需要；MToon 沒有自發光貼圖時直接用 _EmissionColor
+                        Assert.AreEqual(_original[i][m].renderQueue, green.renderQueue);
+                        replaced[m] = green;
+                        _green.Add(green);
+                    }
+                    _renderers[i].sharedMaterials = replaced;
+                }
+            }
+
+            /// <summary>對照組：改回「手排在面板之前畫」。</summary>
+            public void DrawBeforeThePanels()
+            {
+                foreach (Renderer renderer in _renderers) renderer.sortingOrder = 0;
+                foreach (Material material in _green) material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+            }
+
+            public void Dispose()
+            {
+                for (int i = 0; i < _renderers.Length; i++)
+                {
+                    _renderers[i].sharedMaterials = _original[i];
+                    _renderers[i].sortingOrder = VrHand.DrawOrder;
+                }
+                foreach (Material material in _green) Object.Destroy(material);
             }
         }
 

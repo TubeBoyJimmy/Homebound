@@ -281,6 +281,17 @@ namespace Homebound.Runtime.Characters
             return 0f;
         }
 
+        /// <summary>正在坐下、站起，或在兩個動作之間切換（她的身體在移動，R13 不算這段時間的接觸）。</summary>
+        public bool IsChangingPose
+        {
+            get
+            {
+                if (_animator == null || _animator.runtimeAnimatorController == null) return false;
+                AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(0);
+                return state.IsName(CharacterAnimatorIds.SitEnter) || state.IsName(CharacterAnimatorIds.SitExit) || _animator.IsInTransition(0);
+            }
+        }
+
         /// <summary>Animator 是否在坐下、坐著、聊天（坐著）或站起來的狀態，或正要切換進去。</summary>
         bool InSittingState()
         {

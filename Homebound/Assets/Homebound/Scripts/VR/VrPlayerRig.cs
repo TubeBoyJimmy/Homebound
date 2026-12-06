@@ -31,7 +31,7 @@ namespace Homebound.VR
     /// 所有動作都經過意圖路由器（<see cref="VrHand"/>）。女主角在 VR 場景暫時不出現（GameRoot 決定，見 R13、§6 U12）。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class VrPlayerRig : MonoBehaviour, IPlayerRig
+    public sealed class VrPlayerRig : MonoBehaviour, IPlayerRig, IPlayerReach
     {
         /// <summary>左搖桿的移動速度（公尺／秒）。比桌面的 1.6 慢一點，比較不會暈。</summary>
         public const float MoveSpeed = 1.2f;
@@ -192,6 +192,8 @@ namespace Homebound.VR
             _wrist = VrWristPanel.Create(transform, _left.transform, this);
             _wrist.Visible = false;
             _menu = VrMenu.Create(transform, this);
+            // 頭盔進到她的身體裡面時整個變黑（R16 的低角度檢查，見 VrBodyClipGuard）
+            gameObject.AddComponent<VrBodyClipGuard>().Init(this);
 
             _router.IntentHandled += OnIntentHandled;
             InputSystem.onDeviceChange += OnDeviceChange;
@@ -291,12 +293,20 @@ namespace Homebound.VR
             };
         }
 
-        /// <summary>產生一個純色材質（手把外觀用），玩家刪除時一起刪掉。</summary>
+        /// <summary>產生一個純色材質（手的射線、找不到手的模型時的方塊用），玩家刪除時一起刪掉。</summary>
         public Material CreateColorMaterial(string materialName, Color color)
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
             var material = new Material(shader) { name = "VR " + materialName };
             material.SetColor("_BaseColor", color);
+            _created.Add(material);
+            return material;
+        }
+
+        /// <summary>複製一份材質（手的外觀用：改畫的順序、測試改顏色都不會動到素材本身），玩家刪除時一起刪掉。</summary>
+        public Material CopyMaterial(Material source)
+        {
+            var material = new Material(source) { name = "VR " + source.name };
             _created.Add(material);
             return material;
         }
@@ -490,6 +500,30 @@ namespace Homebound.VR
             if (tracked == _headWasTracked) return;
             _headWasTracked = tracked;
             Debug.Log($"[VR] 頭盔：{(tracked ? "恢復追蹤" : "追蹤中斷")}");
+        }
+
+        /// <summary>頭盔整個變黑的保護（頭在她身體裡面時，見 <see cref="VrBodyClipGuard"/>）。</summary>
+        public VrBodyClipGuard BodyClipGuard => GetComponent<VrBodyClipGuard>();
+
+        /// <summary>
+        /// R13 的個人空間用：頭（頭盔有追蹤時；測試、模擬器沒有頭盔也算）和兩隻有追蹤的手。
+        /// 手有兩個點：握把的中心和指尖。追蹤空間的位置用 Camera Offset 底下的位置（搖桿走路、被傳送都不會改變它）。
+        /// </summary>
+        public void GetReachPoints(List<PlayerReachPoint> points)
+        {
+            if (_camera != null && (HeadTracked || !ExpectsRealDevices))
+                points.Add(new PlayerReachPoint(ReachPart.Head, _camera.transform.position, _camera.transform.localPosition));
+            AddHand(points, _left, ReachPart.LeftHand);
+            AddHand(points, _right, ReachPart.RightHand);
+        }
+
+        void AddHand(List<PlayerReachPoint> points, VrHand hand, ReachPart part)
+        {
+            if (hand == null || !hand.IsTracked) return;
+            IGrabbable held = _router != null ? _router.HeldIn(hand.Side) : null;
+            Vector3 tracked = hand.transform.localPosition;
+            points.Add(new PlayerReachPoint(part, hand.transform.position, tracked, held));
+            points.Add(new PlayerReachPoint(part, hand.PokePoint, tracked, held));
         }
 
         /// <summary>開關 VR 選單（左手 B／Y 或選單鍵）。</summary>

@@ -1,0 +1,19 @@
+{
+    "name": "Homebound.VR.Editor",
+    "rootNamespace": "Homebound.VR.Editor",
+    "references": [
+        "Homebound.VR",
+        "Homebound.Interaction"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

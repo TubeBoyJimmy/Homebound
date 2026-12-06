@@ -38,6 +38,8 @@ namespace Homebound.VR
         public const string WristPanel = "wrist";
         public const string BackToSpawn = "spawn";
         public const string Events = "events";
+        public const string EventSeat = "events_seat";
+        public const string EventRelationship = "events_relationship";
         public const string Close = "close";
 
         sealed class Item
@@ -140,7 +142,15 @@ namespace Homebound.VR
                 _rig.PlaceAt(spawn.Position, spawn.Facing);
                 LastMessage = "回到出生點";
             });
-            Add(Events, () => "事件：她還不在 VR 裡（下一批做）", () => false, null);
+            // 事件（2026-12-06 起 VR 也有她）：和桌面的除錯鍵一樣，跳過機率直接開始；開始不了時選單下方說原因
+            Add(Events, () => "開始事件：E1 員工證（F4）", CanStartEvent, () => StartEvent(Homebound.Runtime.Events.E1DroppedBadge.EventId, "E1 員工證"));
+            Add(EventSeat, () => "開始事件：讓座 E2（F6）", CanStartEvent, () => StartEvent(Homebound.Runtime.Events.E2GiveUpSeat.EventId, "讓座 E2"));
+            Add(EventRelationship, () => "開始這裡能發生的關係事件（F11）", CanStartEvent, () =>
+            {
+                bool ok = Root().Events.TryStartAnyIgnoringChance(DebugOverlay.RelationshipEvents);
+                LastMessage = ok ? "開始關係事件" : "這裡現在沒有能發生的關係事件（月台巧遇、E4、E8）";
+                if (ok) SetOpen(false);
+            });
             Add(Close, () => "關閉選單", () => true, () => SetOpen(false));
 
             float height = TitleHeight + Padding * 2f + _items.Count * RowHeight;
@@ -165,6 +175,17 @@ namespace Homebound.VR
         }
 
         Text _title;
+
+        /// <summary>沒有事件在進行時才能開始新的事件。</summary>
+        bool CanStartEvent() => _rig != null && _rig.Root != null && _rig.Root.Events != null && _rig.Root.Events.ActiveScript == null;
+
+        /// <summary>跳過機率開始一個事件（和桌面的除錯鍵一樣）；開始了就關掉選單，開始不了就在選單下方說原因。</summary>
+        void StartEvent(string eventId, string name)
+        {
+            bool ok = _rig.Root.Events.TryStartIgnoringChance(eventId, out string why);
+            LastMessage = ok ? $"開始 {name}" : $"不能開始 {name}：{why}";
+            if (ok) SetOpen(false);
+        }
 
         void Add(string id, Func<string> label, Func<bool> enabled, Action run)
         {

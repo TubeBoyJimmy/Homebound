@@ -52,6 +52,12 @@ namespace Homebound.Runtime.Characters
         /// </summary>
         public IItemReceiver Receiver { get; set; }
 
+        /// <summary>
+        /// 同意過的接觸（R5、R13）：由經過同意閘門的事件設定（例如牽手），這段時間手或頭靠近她不算侵入個人空間。
+        /// 預設 false；M1b 沒有任何事件設定它（見 <see cref="PersonalSpaceMonitor"/>）。
+        /// </summary>
+        public bool ContactInvited { get; set; }
+
         public void SetDisplayName(string displayName)
         {
             _displayName = displayName ?? string.Empty;

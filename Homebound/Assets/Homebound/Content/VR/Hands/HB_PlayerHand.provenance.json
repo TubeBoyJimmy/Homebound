@@ -1,0 +1,15 @@
+{
+  "part": "HB_PlayerHand_L, HB_PlayerHand_R, HB_HandPose_*",
+  "sources": [
+    {
+      "package": "Quaternius Universal Animation Library",
+      "file": "Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/UAL1_Standard.fbx",
+      "license": "CC0 1.0 Universal",
+      "licenseFile": "Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/License.txt",
+      "url": "https://quaternius.com",
+      "used": "手、手指、手腕附近前臂的三角形與權重（關節球重做成較少的面）；骨頭名稱與綁定姿勢"
+    }
+  ],
+  "generated": "襯衫袖口、西裝袖子、材質、七個手勢：程式產生（Agent 自製）",
+  "generator": "Assets/Homebound/Scripts/VR/Editor/PlayerHandBuilder.cs（版本 1）"
+}

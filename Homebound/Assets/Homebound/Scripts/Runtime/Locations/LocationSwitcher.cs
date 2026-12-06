@@ -93,8 +93,8 @@ namespace Homebound.Runtime.Locations
         public Func<LocationRoot, SeatSpot> HeroineSeat { get; set; }
 
         /// <summary>
-        /// VR 模式時她一律不在場：R13 的不適反應（VR 的手和頭可以自由移動）和蹲低視角的 R16 檢查還沒做（DESIGN.md §5 M1b）。
-        /// 由 GameRoot 依玩家是桌面還是 VR 設定。
+        /// true：不管地點和流程，她都不在場。預設 false。2026-12-06 以前 VR 模式會設成 true（R13、R16 的 VR 處理還沒做）；
+        /// 現在 VR 也有她，保留給之後需要暫時讓她不在場的情況。
         /// </summary>
         public bool HideHeroine { get; set; }
 

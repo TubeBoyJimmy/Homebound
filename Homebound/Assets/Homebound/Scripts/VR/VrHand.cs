@@ -18,6 +18,8 @@ namespace Homebound.VR
     /// <item>手指尖戳到按鈕 → 按下（只限按鈕；出入口要用扳機）。</item>
     /// <item>拿著物品、把手伸向她停 0.5 秒 → 遞給她（<see cref="OfferGesture"/>）。</item>
     /// <item>抓著吊環、扶桿時手離開太遠 → 自動放開。</item>
+    /// <item>外觀是真人的手（v0：Quaternius 人偶裁出來的手＋白色襯衫袖口＋深色西裝袖子，<see cref="VrHandModel"/>），
+    /// 手指由 <see cref="HandPoseDriver"/> 跟著扳機、握把、拇指的觸碰動，抓著吊環、扶桿時換成握持的手勢（只看路由器的結果）。</item>
     /// </list>
     /// 手的位置由 Tracked Pose Driver 照手把移動。按鍵處理是公開方法，測試可以不用手把直接呼叫。
     /// </summary>
@@ -40,8 +42,21 @@ namespace Homebound.VR
         public const float OfferMinReach = 0.3f;
         /// <summary>抓著吊環、扶桿時，手離開它超過這個距離就自動放開（公尺）。</summary>
         public const float HandleReleaseDistance = 0.3f;
-        /// <summary>沒有指向姿勢的手把（XRI 的模擬手把）：指尖在握把前方多遠（公尺）。</summary>
-        const float TipForward = 0.08f;
+        /// <summary>沒有指向姿勢的手把（XRI 的模擬手把、測試）：食指尖在手把前方多遠（公尺）。</summary>
+        public const float TipForward = 0.08f;
+
+        /// <summary>
+        /// 手的模型相對於手把握把姿勢（OpenXR 的 grip pose）的位置偏移（公尺）。寫的是右手，左手自動左右對稱（x 變號）。
+        /// 握把座標：+X 往右（右手是手背那一側）、+Y 往手腕、+Z 沿著握把往上（小指→拇指）。
+        /// 0 就是建立器算好的位置：手指包住的管子對到握把的軸、手掌中心對到原點（<see cref="VrHandModel"/>）。
+        /// 戴頭盔時在這裡調，例如手要往握把上方移 1 公分就把 z 加 0.01。
+        /// </summary>
+        public static readonly Vector3 GripPositionOffset = Vector3.zero;
+        /// <summary>
+        /// 手的模型相對於握把姿勢的角度偏移（度，Unity 的 Euler 角，在握把座標裡）：x 繞左右軸（手往前、往後倒），
+        /// y 繞往手腕的軸，z 繞握把的軸（手繞著握把轉）。寫的是右手，左手自動對稱（y、z 變號）。
+        /// </summary>
+        public static readonly Vector3 GripRotationOffset = Vector3.zero;
         /// <summary>
         /// 手的外觀和射線排在對話框、選單之後畫：它們永遠畫在最上層（<see cref="VrText"/>），手排在前面的話，
         /// 手伸到面板前面就會被整片蓋掉、像是不見了（2026-12-06 檢查試玩回饋時發現）。
@@ -69,6 +84,10 @@ namespace Homebound.VR
         Text _prompt;
         PressButton _poking;
         readonly List<GameObject> _parts = new List<GameObject>();
+        Transform _mount;
+        VrHandModel _model;
+        HandPoseDriver _poses;
+        bool? _placedForGrip;
         bool _wasTracked = true;
         float _stuckSeconds;
         float _lastPoke = -10f;
@@ -103,6 +122,17 @@ namespace Homebound.VR
         public bool IsTracked => _controls != null && (_controls.IsBound ? _controls.IsTracked : !_rig.ExpectsRealDevices);
         /// <summary>手的外觀現在有沒有顯示（測試用）。</summary>
         public bool VisualsShown => _parts.Count > 0 && _parts[0] != null && _parts[0].activeSelf;
+        /// <summary>手的模型（真人的手＋袖子）；素材不見時是 null（改用方塊）。</summary>
+        public VrHandModel Model => _model;
+        /// <summary>手指跟著手把動的元件（手的模型上）。</summary>
+        public HandPoseDriver Poses => _poses;
+        /// <summary>
+        /// 手的模型怎麼放：null（預設）看手把有沒有指向姿勢；true 一律照握把姿勢＋偏移（真的頭盔的放法），
+        /// false 一律把「指」的食指對到手把的 +Z（模擬手把、測試的放法）。截圖、測試用。
+        /// </summary>
+        public bool? GripPlacementOverride { get; set; }
+        /// <summary>手的模型現在是照握把姿勢放的（真的頭盔的放法）。</summary>
+        public bool PlacedForGrip => _placedForGrip == true;
         bool MenuOpen => _rig.Menu != null && _rig.Menu.IsOpen;
         string SideName => Side == HandSide.Left ? "左手" : "右手";
 
@@ -193,8 +223,10 @@ namespace Homebound.VR
         /// <summary>重新找手邊、手指方向的東西（每一幀做一次；按鍵方法也會先呼叫）。</summary>
         public void Refresh()
         {
+            UpdatePlacement();
             AimRay = ComputeAimRay();
-            _pokePoint = _controls.HasAimPose ? AimRay.origin : _tip.position;
+            // 戳按鈕的位置：手的模型「指」的手勢時的食指尖（跟著手的放法走；不用手把的指向原點，那裡不一定在看得到的指尖上）
+            _pokePoint = _tip.position;
             bool menu = MenuOpen;
             bool dialogue = _rig.DialogueActive;
             // 選單開著時，扳機只給選單；對話中只給對話框
@@ -450,12 +482,9 @@ namespace Homebound.VR
 
         void BuildVisuals()
         {
-            Material body = _rig.CreateColorMaterial("手把", new Color(0.2f, 0.21f, 0.25f));
             Material accent = _rig.CreateColorMaterial("手把指尖", new Color(0.55f, 0.85f, 1f));
-            body.renderQueue = DrawQueue;
             accent.renderQueue = DrawQueue;
-            _parts.Add(CreatePart(PrimitiveType.Cube, "手把外觀", transform, new Vector3(0f, -0.01f, -0.02f), new Vector3(0.035f, 0.035f, 0.11f), body));
-            _parts.Add(CreatePart(PrimitiveType.Sphere, "指尖記號", _tip, Vector3.zero, Vector3.one * 0.014f, accent));
+            BuildHandModel();
 
             _ray = gameObject.AddComponent<LineRenderer>();
             _ray.sharedMaterial = accent;
@@ -473,6 +502,99 @@ namespace Homebound.VR
             _prompt = VrText.CreateText(_promptCanvas.transform, "文字", 14, new Color(1f, 0.97f, 0.85f), TextAnchor.LowerCenter);
             VrText.Block(_prompt.rectTransform, 0f, 0f, 240f, 70f);
             _promptCanvas.enabled = false;
+        }
+
+        /// <summary>
+        /// 真人的手（v0：從 Quaternius 人偶裁出來的手＋白色襯衫袖口＋深色西裝袖子，見 <see cref="VrHandModel"/>）：
+        /// 手指由 <see cref="HandPoseDriver"/> 跟著扳機、握把、拇指的觸碰動。材質複製一份（素材本身不動），
+        /// 排在對話框、選單之後畫（<see cref="DrawQueue"/>、<see cref="DrawOrder"/>）、不投影子；外觀沒有碰撞體（R13）。
+        /// 素材不見時（建立器沒跑過）改用原本的方塊，手不會整個消失。
+        /// </summary>
+        void BuildHandModel()
+        {
+            VrHandAssets assets = VrHandAssets.Load();
+            VrHandModel prefab = assets != null ? assets.Prefab(Side) : null;
+            if (prefab == null || !assets.HasAllPoses)
+            {
+                Debug.LogWarning("VR：找不到玩家的手（Content/VR/Hands/Resources/HB_PlayerHands.asset），先用方塊代替；請在 Editor 執行選單 Homebound/VR/重建玩家的手");
+                Material body = _rig.CreateColorMaterial("手把", new Color(0.2f, 0.21f, 0.25f));
+                body.renderQueue = DrawQueue;
+                _parts.Add(CreatePart(PrimitiveType.Cube, "手把外觀", transform, new Vector3(0f, -0.01f, -0.02f), new Vector3(0.035f, 0.035f, 0.11f), body));
+                return;
+            }
+
+            _mount = new GameObject("手的外觀").transform;
+            _mount.SetParent(transform, false);
+            _model = Instantiate(prefab, _mount, false);
+            _model.name = prefab.name;
+            foreach (Collider collider in _model.GetComponentsInChildren<Collider>(true))
+                DestroyImmediate(collider); // 外觀不能有碰撞體（prefab 本來就沒有，這裡再保險一次）
+            foreach (Renderer renderer in _model.Renderers)
+            {
+                if (renderer == null) continue;
+                Material[] materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    materials[i] = materials[i] != null ? _rig.CopyMaterial(materials[i]) : _rig.CreateColorMaterial("手", new Color(0.85f, 0.66f, 0.55f));
+                    materials[i].renderQueue = DrawQueue;
+                }
+                renderer.sharedMaterials = materials;
+                renderer.sortingOrder = DrawOrder;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            // 戳按鈕的位置：「指」的手勢時的食指尖
+            _tip.SetParent(_model.transform, false);
+            _tip.localPosition = _model.PointTip;
+            _poses = _model.gameObject.AddComponent<HandPoseDriver>();
+            _poses.Init(_model, assets, ReadFingers);
+            _parts.Add(_mount.gameObject);
+            UpdatePlacement();
+            _poses.Snap();
+        }
+
+        /// <summary>手指的輸入：手把的扳機、握把、觸碰，加上路由器說這隻手抓著什麼（吊環、扶桿換成握持的手勢）。</summary>
+        HandPoseInputs ReadFingers()
+        {
+            HandPoseInputs inputs = _controls.ReadFingers();
+            inputs.Held = HeldKind(_router.HeldIn(Side));
+            return inputs;
+        }
+
+        /// <summary>抓著的把手是哪一種：名稱是「吊環」的是吊環；其他把手（扶桿、電梯的扶手）都當扶桿。不是把手時是 None。</summary>
+        public static HandGripKind HeldKind(IGrabbable held)
+        {
+            if (!(held is GrabHandle handle) || handle == null) return HandGripKind.None;
+            return handle.name == "吊環" ? HandGripKind.Strap : HandGripKind.Pole;
+        }
+
+        /// <summary>
+        /// 手的模型放在手把底下的位置。有指向姿勢的手把（真的頭盔）：照握把姿勢＋<see cref="GripPositionOffset"/>、<see cref="GripRotationOffset"/>。
+        /// 沒有指向姿勢的手把（XRI 的模擬手把、測試）把手把的 +Z 當成指的方向：「指」的食指對到 +Z，指尖在前方 <see cref="TipForward"/>。
+        /// 手把連上、換手把時會重新判斷。
+        /// </summary>
+        void UpdatePlacement()
+        {
+            if (_model == null) return;
+            bool grip = GripPlacementOverride ?? _controls.HasAimPose;
+            if (_placedForGrip == grip) return;
+            _placedForGrip = grip;
+            Pose pose = grip ? GripPlacement(Side) : _model.AlignPointingTo(new Vector3(0f, 0f, TipForward));
+            _mount.SetLocalPositionAndRotation(pose.position, pose.rotation);
+        }
+
+        /// <summary>手的模型相對於握把姿勢的偏移（右手照常數；左手左右對稱）。</summary>
+        public static Pose GripPlacement(HandSide side)
+        {
+            Vector3 position = GripPositionOffset;
+            Quaternion rotation = Quaternion.Euler(GripRotationOffset);
+            if (side == HandSide.Left)
+            {
+                position.x = -position.x;
+                rotation = new Quaternion(rotation.x, -rotation.y, -rotation.z, rotation.w);
+            }
+            return new Pose(position, rotation);
         }
 
         static GameObject CreatePart(PrimitiveType type, string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material)

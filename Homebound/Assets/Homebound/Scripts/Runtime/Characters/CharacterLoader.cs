@@ -110,6 +110,8 @@ namespace Homebound.Runtime.Characters
 
             var body = go.AddComponent<CharacterBody>();
             body.Init(animator);
+            // 裙襬封口（R16：VR 可以從低角度往上看；坐下、站起的途中也要遮住，見 SkirtHemCap）
+            SkirtHemCap.TryAttach(go, body, animator);
             var face = go.AddComponent<CharacterFace>();
             face.Init(instance);
             var blink = go.AddComponent<CharacterBlink>();

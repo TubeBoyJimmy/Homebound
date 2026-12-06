@@ -86,7 +86,7 @@ namespace Homebound.Tests.VR
         }
 
         [UnityTest]
-        public IEnumerator VrScene_WithXrRunning_BuildsTheVrRig_AtTheStartSpawn_WithoutTheHeroine()
+        public IEnumerator VrScene_WithXrRunning_BuildsTheVrRig_AtTheStartSpawn_WithTheHeroine()
         {
             var session = new FakeXrSession();
             yield return VrTestUtil.LoadVrScene(session);
@@ -98,7 +98,9 @@ namespace Homebound.Tests.VR
             Assert.IsNull(root.PlayerController, "VR 模式不應該有桌面的玩家");
             Assert.IsNull(Object.FindAnyObjectByType<FirstPersonController>());
             Assert.IsNull(Object.FindAnyObjectByType<DesktopInput>(), "VR 模式不應該有桌面的按鍵輸入");
-            Assert.IsNull(Object.FindAnyObjectByType<CharacterPresence>(), "VR 場景暫時不放女主角（R13 的個人空間反應還沒做）");
+            float wait = Time.realtimeSinceStartup + 30f;
+            while (Object.FindAnyObjectByType<CharacterPresence>() == null && Time.realtimeSinceStartup < wait) yield return null;
+            Assert.IsNotNull(Object.FindAnyObjectByType<CharacterPresence>(), "VR 場景也有女主角（2026-12-06：R13、R16 的 VR 處理做好了）");
 
             // 鏡頭：和桌面一樣的設定，位置由頭盔決定
             Camera cam = rig.Camera;

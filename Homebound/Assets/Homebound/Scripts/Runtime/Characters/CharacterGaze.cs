@@ -67,6 +67,13 @@ namespace Homebound.Runtime.Characters
         }
 
         /// <summary>立刻回到「看前方」：換場景、事件開始時用（測試也用它從乾淨的狀態開始）。</summary>
+        /// <summary>馬上轉頭看玩家 seconds 秒，之後照常移開視線（R13：手或頭伸進她的個人空間時）。</summary>
+        public void LookAtViewer(float seconds)
+        {
+            if (Viewer == null) return;
+            Enter(Phase.LookingBack, seconds);
+        }
+
         public void ResetToIdle()
         {
             Enter(Phase.Idle, 0f);

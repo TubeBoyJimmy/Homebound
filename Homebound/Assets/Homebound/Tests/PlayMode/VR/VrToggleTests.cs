@@ -49,15 +49,17 @@ namespace Homebound.Tests.VR
             while (root.Locations.IsTransitioning && Time.realtimeSinceStartup < deadline) yield return null;
         }
 
-        /// <summary>VR 場景（一開始就是 VR）：按 F12 換成桌面，VR 玩家刪掉、XR 關掉，她出現。</summary>
+        /// <summary>VR 場景（一開始就是 VR）：她在場（2026-12-06 起 VR 也有她）；按 F12 換成桌面，VR 玩家刪掉、XR 關掉，她照樣在。</summary>
         [UnityTest]
-        public IEnumerator VrScene_ToggleToDesktop_StopsXr_AndSheAppears()
+        public IEnumerator VrScene_ToggleToDesktop_StopsXr_AndSheStays()
         {
             var session = new FakeXrSession();
             yield return VrTestUtil.LoadVrScene(session);
             GameRoot root = VrTestUtil.Root();
             Assert.IsTrue(root.IsVr, "VR 場景一開始是 VR");
-            Assert.IsNull(CharacterActor.Find(CharacterIds.Heroine), "VR 時她不在場");
+            float wait = Time.realtimeSinceStartup + 30f;
+            while (CharacterActor.Find(CharacterIds.Heroine) == null && Time.realtimeSinceStartup < wait) yield return null;
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "VR 場景也有她");
 
             Assert.IsTrue(root.TryTogglePlayerMode(out string why), why);
             yield return null;
@@ -68,16 +70,16 @@ namespace Homebound.Tests.VR
             Assert.AreEqual(1, session.StopCalls, "XR 關掉了");
             float deadline = Time.realtimeSinceStartup + 30f;
             while (CharacterActor.Find(CharacterIds.Heroine) == null && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "換成桌面之後她出現");
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "換成桌面之後她照樣在");
             VrTestUtil.AssertXrNotStarted("切回桌面之後");
         }
 
         /// <summary>
-        /// 桌面（Boot）按 F12 切到 VR：桌面玩家刪掉、站在原本的位置、有暗角（預設素材）；VR 時她不在場，換地點之後也一樣。
-        /// 再按一次回到桌面：XR 關掉，她回來。
+        /// 桌面（Boot）按 F12 切到 VR：桌面玩家刪掉、站在原本的位置、有暗角（預設素材）；VR 時她照樣在場，換地點之後也在（月台上）。
+        /// 再按一次回到桌面：XR 關掉，她還在。
         /// </summary>
         [UnityTest]
-        public IEnumerator Boot_ToggleToVrAndBack_SheIsHiddenWhileInVr()
+        public IEnumerator Boot_ToggleToVrAndBack_SheStaysPresent()
         {
             var session = new FakeXrSession();
             yield return LoadBoot(session);
@@ -98,17 +100,18 @@ namespace Homebound.Tests.VR
             Assert.IsNull(root.Desktop);
             Assert.Less(VrTestUtil.Flat(rig.Body.position, before), 0.05f, "站在原本的位置");
             Assert.IsNotNull(rig.Vignette, "不是 VR 場景也有暗角（預設素材 VrDefaults）");
-            Assert.IsNull(CharacterActor.Find(CharacterIds.Heroine), "VR 模式她不在場（R13、R16 的 VR 處理還沒做）");
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "VR 模式她照樣在場（2026-12-06：R13、R16 的 VR 處理做好了）");
+            Assert.AreSame(rig.Camera.transform, CharacterActor.Find(CharacterIds.Heroine).Gaze.Viewer, "她的視線看頭盔的鏡頭");
 
             Assert.IsTrue(root.Locations.TryEnter(root.Content.FindLocation("station_platform"), LocationRoot.DefaultSpawnId, out why), why);
             yield return WaitForSwitch(root);
-            Assert.IsNull(CharacterActor.Find(CharacterIds.Heroine), "換地點之後她也不在場");
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "換地點之後她也在（月台上）");
 
             Assert.IsTrue(root.TryTogglePlayerMode(out why), why);
             yield return null;
             Assert.IsFalse(root.IsVr);
             Assert.AreEqual(1, session.StopCalls, "回到桌面：XR 關掉了");
-            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "回到桌面她回來了（月台上）");
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "回到桌面她還在（月台上）");
             VrTestUtil.AssertXrNotStarted("回到桌面之後");
         }
 
@@ -186,12 +189,13 @@ namespace Homebound.Tests.VR
             Assert.IsTrue(root.TryTogglePlayerMode(out string why), why);
             yield return null;
             Assert.IsTrue(root.IsVr);
-            Assert.IsNull(CharacterActor.Find(CharacterIds.Heroine), "VR 時她不在場");
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "VR 時她照樣在場");
+            Assert.AreSame(herSeat, heroine.Body.Seat, "VR 時她照樣坐在同一個位子");
 
             Assert.IsTrue(root.TryTogglePlayerMode(out why), why);
             yield return null;
             Assert.IsFalse(root.IsVr);
-            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "切回桌面她回來了");
+            Assert.IsNotNull(CharacterActor.Find(CharacterIds.Heroine), "切回桌面她還在");
             Assert.AreSame(herSeat, heroine.Body.Seat, "坐回同一個位子，沒有換位子");
             foreach (SeatSpot other in Object.FindObjectsByType<SeatSpot>())
             {

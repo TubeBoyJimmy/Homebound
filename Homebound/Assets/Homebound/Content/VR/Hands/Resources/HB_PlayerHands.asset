@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03ae98a3a8efc0243a4e9879176da768, type: 3}
+  m_Name: HB_PlayerHands
+  m_EditorClassIdentifier: Homebound.VR::Homebound.VR.VrHandAssets
+  leftHand: {fileID: 8022884324660867229, guid: 2076a5944c070d3418e441ab4c9e7b04, type: 3}
+  rightHand: {fileID: 7072782079210103930, guid: 0d58e2fd7c116ca45bcee6ec44c716ea, type: 3}
+  poses:
+  - {fileID: 11400000, guid: 160ae7f27d92ba640b85e56fb1cdb314, type: 2}
+  - {fileID: 11400000, guid: 70dfb6125dd6dc64d826b0c07320a5b8, type: 2}
+  - {fileID: 11400000, guid: 3cdc0feeb2865144580d06eafa34ff0f, type: 2}
+  - {fileID: 11400000, guid: e4d53fe446c0b354e9a5d13292569b88, type: 2}
+  - {fileID: 11400000, guid: 8c4cd5f46e988394aa1eadb69aa6c719, type: 2}
+  - {fileID: 11400000, guid: 65107d7f9d0cb74429aa9966a8f517c4, type: 2}
+  - {fileID: 11400000, guid: fe6ef7f749283714490ef00b72ebaaf5, type: 2}
