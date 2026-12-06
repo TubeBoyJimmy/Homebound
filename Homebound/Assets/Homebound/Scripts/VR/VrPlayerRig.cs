@@ -39,22 +39,7 @@ namespace Homebound.VR
         public const float SnapTurnDegrees = 30f;
         /// <summary>頭盔啟動之後，等多久還沒有畫面就在 Console 提醒（秒）。</summary>
         const float DisplayWarningSeconds = 10f;
-        /// <summary>頭盔啟動之後，等多久還沒有畫面、也沒有追蹤，就判定不能用、退回桌面（秒）。</summary>
-        public const float DefaultDisplayFallbackSeconds = 20f;
-        /// <summary>目前用的秒數（測試可以暫時改短；每次進 Play Mode 都會改回預設）。</summary>
-        public static float DisplayFallbackSeconds = DefaultDisplayFallbackSeconds;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics()
-        {
-            DisplayFallbackSeconds = DefaultDisplayFallbackSeconds;
-        }
-
-        /// <summary>
-        /// 建好之後才發現不能用（IPlayerRig）：XR 啟動了，但頭盔 <see cref="DisplayFallbackSeconds"/> 秒都沒有畫面、也沒有追蹤
-        /// （例如 SteamVR 開著但頭盔沒連上）。GameRoot 收到時改用桌面玩家，並刪掉這個 VR 玩家（XR 跟著關掉）。
-        /// </summary>
-        public event System.Action<string> Failed;
 
         GameRoot _root;
         InteractionRouter _router;
@@ -85,8 +70,6 @@ namespace Homebound.VR
         float _startTime;
         bool _displayLogged;
         bool _displayWarned;
-        bool _everTracked;
-        bool _failed;
 
         public Transform Body => _body;
         public Camera Camera => _camera;
@@ -252,6 +235,12 @@ namespace Homebound.VR
         void BuildVignette(VrSceneOptions options)
         {
             GameObject prefab = options != null ? options.TunnelingVignettePrefab : null;
+            // 不是 VR 場景（例如在通勤場景按 F12 切到 VR）：用預設的暗角
+            if (prefab == null)
+            {
+                VrDefaults defaults = VrDefaults.Load();
+                prefab = defaults != null ? defaults.TunnelingVignettePrefab : null;
+            }
             if (prefab == null)
             {
                 Debug.LogWarning("VR：場景沒有 VrSceneOptions 或沒有指定 TunnelingVignette，移動時不會有暗角、換地點也不會在頭盔裡淡出淡入");
@@ -407,18 +396,10 @@ namespace Homebound.VR
                 VrDiagnostics.LogStarted(_session.Name);
                 return;
             }
-            // 有畫面過或有追蹤過，就是頭盔在用：不會因為畫面的判斷不準而被踢回桌面
-            if (_displayLogged || _failed) return;
-            if (HeadTracked) _everTracked = true;
-            float waited = Time.realtimeSinceStartup - _startTime;
-            if (!_displayWarned && waited >= DisplayWarningSeconds)
-            {
-                _displayWarned = true;
-                Debug.LogWarning("[VR] 啟動 10 秒了，頭盔還沒有畫面：請確認 SteamVR 已經啟動、Steam Frame 已經透過 Steam Link 連上，而且 SteamVR 是預設的 OpenXR runtime");
-            }
-            if (_everTracked || waited < DisplayFallbackSeconds) return;
-            _failed = true;
-            Failed?.Invoke($"啟動 {DisplayFallbackSeconds:0.#} 秒了，頭盔還沒有畫面、也沒有追蹤（SteamVR 有沒有開？頭盔有沒有連上？）");
+            // 不會自動退回桌面（2026-12-06 你決定）：只提醒，要不要切回桌面由你按 F12
+            if (_displayLogged || _displayWarned || Time.realtimeSinceStartup - _startTime < DisplayWarningSeconds) return;
+            _displayWarned = true;
+            Debug.LogWarning("[VR] 啟動 10 秒了，頭盔還沒有畫面：請確認 SteamVR 已經啟動、Steam Frame 已經透過 Steam Link 連上，而且 SteamVR 是預設的 OpenXR runtime。按 F12 可以切回桌面");
         }
 
         void OnDeviceChange(InputDevice device, InputDeviceChange change)
@@ -437,8 +418,8 @@ namespace Homebound.VR
         void OnGUI()
         {
             // 桌面畫面上的提醒：頭盔還沒有畫面時，桌面視窗會是一個沒有追蹤的鏡頭
-            if (_session == null || !_session.ExpectsDisplay || _session.IsDisplayRunning || _failed) return;
-            GUI.Label(new Rect(20f, Screen.height - 40f, 900f, 30f), "VR：等待頭盔的畫面…");
+            if (_session == null || !_session.ExpectsDisplay || _session.IsDisplayRunning) return;
+            GUI.Label(new Rect(20f, Screen.height - 40f, 900f, 30f), "VR：等待頭盔的畫面…（按 F12 切回桌面）");
         }
 
         void OnDestroy()

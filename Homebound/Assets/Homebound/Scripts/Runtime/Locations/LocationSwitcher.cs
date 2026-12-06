@@ -92,10 +92,29 @@ namespace Homebound.Runtime.Locations
         /// </summary>
         public Func<LocationRoot, SeatSpot> HeroineSeat { get; set; }
 
+        /// <summary>
+        /// VR 模式時她一律不在場：R13 的不適反應（VR 的手和頭可以自由移動）和蹲低視角的 R16 檢查還沒做（DESIGN.md §5 M1b）。
+        /// 由 GameRoot 依玩家是桌面還是 VR 設定。
+        /// </summary>
+        public bool HideHeroine { get; set; }
+
+        Func<LocationRoot, bool> EffectiveHeroineFilter => HideHeroine ? (Func<LocationRoot, bool>)(_ => false) : HeroineFilter;
+
         /// <summary>依目前的條件重新決定她在不在目前的地點（例如通勤流程換了階段，或她的模型剛載入完成）。</summary>
         public void RefreshHeroine()
         {
-            PlaceHeroine(Current, HeroineFilter, HeroineSeat);
+            PlaceHeroine(Current, EffectiveHeroineFilter, HeroineSeat);
+        }
+
+        /// <summary>
+        /// 在同一個地點裡，她出現或消失之後（例如切換桌面／VR）：照換地點時的順序，先放她、再重新排乘客，
+        /// 乘客才不會站在她身上或坐她的位子。
+        /// </summary>
+        public void RefreshHeroineAndPassengers()
+        {
+            RefreshHeroine();
+            if (_passengers != null && _state != null && Current != null)
+                _passengers.Populate(Current, _passengers.TargetDensity, _state.Seed, PassengerSeedDay ?? _state.Clock.Day);
         }
 
         /// <summary>現在能不能換地點；不能時回傳原因。</summary>
@@ -157,7 +176,7 @@ namespace Homebound.Runtime.Locations
             if (_camera != null) _camera.backgroundColor = location.CameraBackground;
             LocationSpawnPoint spawn = location.FindSpawnOrDefault(spawnId);
             if (_player != null && spawn != null) _player.PlaceAt(spawn.Position, spawn.Facing);
-            PlaceHeroine(location, HeroineFilter, HeroineSeat);
+            PlaceHeroine(location, EffectiveHeroineFilter, HeroineSeat);
             if (_passengers != null && _state != null)
                 _passengers.Populate(location, _passengers.TargetDensity, _state.Seed, PassengerSeedDay ?? _state.Clock.Day);
             Publish(location);

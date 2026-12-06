@@ -22,6 +22,7 @@ namespace Homebound.Runtime.DebugTools
     /// F6 你坐著時讓座給她（正式的讓座按法還沒定，見 STATUS.md 待辦）。
     /// M5：F7 換乘客的人數（沒有乘客 → 人很少 → 有空位 → 擁擠），F8 換到下一個地點（內容清單的地點依序輪流），
     /// F9 開始通勤的一天，或跳到通勤的下一步；F11 開始這裡現在能發生的關係事件（月台巧遇、E4、E8，跳過機率）。
+    /// F12（GameRoot 處理，不是除錯面板）切換桌面／VR。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
@@ -170,7 +171,7 @@ namespace Homebound.Runtime.DebugTools
                 _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR");
             return _text.ToString();
         }
 

@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
@@ -34,13 +33,6 @@ namespace Homebound.Runtime.Player
         public void PlaceAt(Vector3 position, Quaternion facing)
         {
             transform.SetPositionAndRotation(position, facing);
-        }
-
-        /// <summary>桌面玩家建好就一定能用，不會發出（IPlayerRig）。</summary>
-        public event Action<string> Failed
-        {
-            add { }
-            remove { }
         }
         public bool IsSeated => _seat != null;
 
@@ -137,6 +129,15 @@ namespace Homebound.Runtime.Player
             if (!result.Accepted) return;
             if (result.Intent.Kind == IntentKind.Sit && result.Intent.Target is SeatSpot seat) SitOn(seat);
             else if (result.Intent.Kind == IntentKind.Stand) StandUp();
+        }
+
+        /// <summary>
+        /// 接手路由器已經記住的座位（從 VR 切回桌面時，VR 玩家坐著，桌面玩家就照樣坐在那個位子上）。
+        /// 只是讓這個玩家知道自己坐著；路由器的狀態不變。
+        /// </summary>
+        public void AdoptSeat(SeatSpot seat)
+        {
+            if (seat != null) SitOn(seat);
         }
 
         void SitOn(SeatSpot seat)

@@ -8,7 +8,7 @@ namespace Homebound.VR
 {
     /// <summary>
     /// VR 組件的入口（M1b）：載入時把「建立 VR 玩家」登記到 <see cref="PlayerRigFactory.CreateVr"/>。
-    /// GameRoot 只有在 VR 模式（VR 場景）才會呼叫它，桌面場景（Boot、Commute）完全不會碰到 XR。
+    /// GameRoot 只有在 VR 模式開機（VR 場景）或按 F12 切到 VR 時才會呼叫它；桌面場景（Boot、Commute）開機時完全不會碰到 XR。
     /// <para>
     /// XR 只在這裡啟動（專案的「開機自動啟動 XR」是關的）。沒有 OpenXR 執行環境、沒有頭盔、或啟動失敗時，
     /// 關乾淨並回傳 null，GameRoot 就會退回桌面。

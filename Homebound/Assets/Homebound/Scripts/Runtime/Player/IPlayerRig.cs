@@ -27,12 +27,6 @@ namespace Homebound.Runtime.Player
 
         /// <summary>換地點時把玩家放到出生點（VR 只轉水平方向，不動頭盔的實際高度和傾斜，§2.10）。</summary>
         void PlaceAt(Vector3 position, Quaternion facing);
-
-        /// <summary>
-        /// 玩家建好之後才發現不能用（例如 VR：XR 啟動了，但頭盔一直沒有畫面、也沒有追蹤）。參數是原因。
-        /// GameRoot 收到時改用桌面玩家，遊戲照樣能玩。桌面玩家不會發出。
-        /// </summary>
-        event Action<string> Failed;
     }
 
     /// <summary>

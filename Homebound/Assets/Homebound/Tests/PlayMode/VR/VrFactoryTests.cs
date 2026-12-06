@@ -85,53 +85,6 @@ namespace Homebound.Tests.VR
             Assert.IsNotNull(root.Locations.Current);
         }
 
-        /// <summary>
-        /// XR 啟動了，但頭盔一直沒有畫面、也沒有追蹤（例如 SteamVR 開著但頭盔沒連上）：過一段時間退回桌面，遊戲照樣能玩。
-        /// VR 玩家刪掉、XR 關掉；換地點放的是新的桌面玩家；她會出現（VR 模式原本不放她）。測試把等待時間改短。
-        /// </summary>
-        [UnityTest]
-        public IEnumerator VrScene_NoDisplayAndNoTracking_FallsBackToDesktop_AfterAWhile()
-        {
-            var session = new FakeXrSession { ExpectsDisplay = true };
-            VrPlayerRig.DisplayFallbackSeconds = 0.5f;
-            try
-            {
-                LogAssert.Expect(LogType.Warning, new Regex("VR 玩家不能用：.*改用桌面"));
-                yield return VrTestUtil.LoadVrScene(session);
-                GameRoot root = VrTestUtil.Root();
-                Assert.IsInstanceOf<VrPlayerRig>(root.Rig, "一開始是 VR 玩家");
-                Vector3 vrBody = root.Rig.Body.position;
-
-                float deadline = Time.realtimeSinceStartup + 5f;
-                while (!(root.Rig is FirstPersonController) && Time.realtimeSinceStartup < deadline) yield return null;
-                yield return null;
-                Assert.IsInstanceOf<FirstPersonController>(root.Rig, "一直沒有畫面、也沒有追蹤：改用桌面玩家");
-                Assert.IsNotNull(root.PlayerController);
-                Assert.IsNotNull(root.Desktop, "桌面的按鍵輸入建好了");
-                Assert.IsNull(Object.FindAnyObjectByType<VrPlayerRig>(), "VR 玩家刪掉了");
-                Assert.AreEqual(1, session.StopCalls, "VR 玩家刪掉時關掉了 XR");
-                Assert.Less(VrTestUtil.Flat(root.PlayerController.transform.position, vrBody), 0.01f, "站在原本的位置");
-                Assert.AreSame(root.Rig.Camera, Camera.main, "畫面用的是桌面玩家的鏡頭");
-
-                // 換地點放的是新的桌面玩家
-                Assert.IsTrue(root.Locations.TryEnter(root.Content.FindLocation("station_platform"), LocationRoot.DefaultSpawnId, out string why), why);
-                deadline = Time.realtimeSinceStartup + 10f;
-                yield return null;
-                while (root.Locations.IsTransitioning && Time.realtimeSinceStartup < deadline) yield return null;
-                LocationSpawnPoint start = root.Location.FindSpawnOrDefault(LocationRoot.DefaultSpawnId);
-                Assert.Less(VrTestUtil.Flat(root.PlayerController.transform.position, start.Position), 0.01f, "換地點時桌面玩家站到出生點");
-
-                // VR 模式原本不放她；換成桌面之後她會出現
-                deadline = Time.realtimeSinceStartup + 30f;
-                while (CharacterActor.FindIncludingInactive(CharacterIds.Heroine) == null && Time.realtimeSinceStartup < deadline) yield return null;
-                Assert.IsNotNull(CharacterActor.FindIncludingInactive(CharacterIds.Heroine), "換成桌面之後她會生成");
-            }
-            finally
-            {
-                VrPlayerRig.DisplayFallbackSeconds = VrPlayerRig.DefaultDisplayFallbackSeconds;
-            }
-        }
-
         [UnityTest]
         public IEnumerator VrScene_WithXrRunning_BuildsTheVrRig_AtTheStartSpawn_WithoutTheHeroine()
         {

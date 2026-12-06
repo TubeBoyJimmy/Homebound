@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 using Homebound.Core;
 using Homebound.Interaction;
@@ -10,6 +11,7 @@ using Homebound.Runtime.Content;
 using Homebound.Runtime.DebugTools;
 using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Events;
+using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Player;
@@ -145,7 +147,6 @@ namespace Homebound.Runtime
                 if (Rig == null) Debug.LogWarning("VR 模式：VR 組件沒有登記，或 VR 啟動失敗，改用桌面");
             }
             if (Rig == null) Rig = CreateDesktopPlayer();
-            Rig.Failed += OnRigFailed;
             Camera cam = Rig.Camera;
             cam.backgroundColor = Location.CameraBackground;
             LocationSpawnPoint start = Location.FindSpawnOrDefault(LocationRoot.DefaultSpawnId);
@@ -174,6 +175,7 @@ namespace Homebound.Runtime
             Overlay = gameObject.AddComponent<DebugOverlay>();
             Locations = gameObject.AddComponent<LocationSwitcher>();
             Locations.Init(State, Router, Rig, cam, Passengers, Events, content != null ? content.locations : null);
+            Locations.HideHeroine = PlayerController == null;
             Commute = gameObject.AddComponent<CommuteLoop>();
             Commute.Init(this);
             Locations.Adopt(_firstLocation);
@@ -185,31 +187,98 @@ namespace Homebound.Runtime
             if (startMode == GameStartMode.Commute) Commute.Begin();
         }
 
-        /// <summary>
-        /// VR 玩家建好之後才發現不能用（例如 XR 啟動了，但頭盔一直沒有畫面、也沒有追蹤）：改用桌面玩家，站在同一個位置，
-        /// 遊戲照樣能玩。舊的 VR 玩家刪掉時會自己關掉 XR。VR 模式原本不放她，換成桌面之後才生成。
-        /// </summary>
-        void OnRigFailed(string why)
+        // ---- 切換桌面／VR（2026-12-06 你決定：用按鍵切換，不用「幾秒沒有畫面就退回」的門檻）----
+
+        /// <summary>切換桌面和 VR 的按鍵。在 F 鍵列的最右邊，戴著頭盔也摸得到。</summary>
+        public const Key PlayerModeToggleKey = Key.F12;
+
+        /// <summary>現在是不是 VR 玩家。</summary>
+        public bool IsVr => Rig != null && PlayerController == null;
+
+        void Update()
         {
-            IPlayerRig failed = Rig;
-            if (failed == null || ReferenceEquals(failed, PlayerController)) return;
-            failed.Failed -= OnRigFailed;
-            Debug.LogWarning($"VR 玩家不能用：{why}；改用桌面");
-            Transform body = failed.Body;
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb[PlayerModeToggleKey].wasPressedThisFrame) TryTogglePlayerMode(out _);
+        }
+
+        /// <summary>
+        /// 桌面 ⇄ VR（F12）。VR → 桌面：只有正在換地點時不行（頭盔沒畫面時要能切回來）。
+        /// 桌面 → VR：事件進行中、坐著、手上拿著東西、正在換地點時不行，XR 啟動不了也不行；不行時回傳 false 和原因，畫面上也會提示。
+        /// </summary>
+        public bool TryTogglePlayerMode(out string why)
+        {
+            why = null;
+            if (Locations != null && Locations.IsTransitioning) why = "正在換地點";
+            else if (IsVr) SwitchToDesktop();
+            else TrySwitchToVr(out why);
+            if (why != null) Hint($"不能切換：{why}");
+            return why == null;
+        }
+
+        bool TrySwitchToVr(out string why)
+        {
+            why = null;
+            if (State.ActiveEvent != null) why = "事件進行中";
+            else if (Router.IsSeated) why = "坐著的時候不能切換，先站起來";
+            else if (Router.HeldIn(HandSide.Right) != null || Router.HeldIn(HandSide.Left) != null) why = "手上拿著東西";
+            else if (PlayerRigFactory.CreateVr == null) why = "VR 組件沒有載入";
+            if (why != null) return false;
+
+            Transform body = Rig.Body;
+            Vector3 position = body.position;
+            Quaternion facing = Quaternion.Euler(0f, body.eulerAngles.y, 0f);
+            IPlayerRig vr = PlayerRigFactory.CreateVr(this);
+            if (vr == null)
+            {
+                why = "VR 沒有啟動（原因見 Console）";
+                return false;
+            }
+            Destroy(PlayerController.gameObject); // 鏡頭、手、桌面按鍵一起刪掉
+            PlayerController = null;
+            Desktop = null;
+            AdoptRig(vr, position, facing);
+            Locations.HideHeroine = true;
+            Locations.RefreshHeroineAndPassengers();
+            Hint($"VR 模式：按 {PlayerModeToggleKey} 回到桌面");
+            return true;
+        }
+
+        void SwitchToDesktop()
+        {
+            // 手上的東西先放下：VR 的手刪掉時不會帶走它，路由器也不會以為你還拿著（不然換不了地點）
+            foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
+                if (Router.HeldIn(hand) != null) Router.Submit(Intent.Release(hand));
+            Transform body = Rig.Body;
             Vector3 position = body != null ? body.position : Vector3.zero;
             Quaternion facing = body != null ? Quaternion.Euler(0f, body.eulerAngles.y, 0f) : Quaternion.identity;
-            if (failed is Component component && component != null) Destroy(component.gameObject);
-
-            Rig = CreateDesktopPlayer();
-            Rig.Failed += OnRigFailed;
-            Rig.Camera.backgroundColor = Location.CameraBackground;
-            Rig.PlaceAt(position, facing);
-            if (Characters != null) Characters.viewer = Rig.Camera.transform;
-            if (Locations != null) Locations.ReplacePlayer(Rig, Rig.Camera);
+            if (Rig is Component vr && vr != null) Destroy(vr.gameObject); // VR 玩家刪掉時會關掉它啟動的 XR
+            AdoptRig(CreateDesktopPlayer(), position, facing);
+            // 坐著就照樣坐著（站不站得起來照平常的規則）
+            if (Router.CurrentSeat is SeatSpot seat) PlayerController.AdoptSeat(seat);
+            Locations.HideHeroine = false;
+            // VR 場景一開始沒有生成她；換成桌面之後才生成（載入完成時會自己放到正確的位置）
             if (CharacterActor.FindIncludingInactive(CharacterIds.Heroine) == null)
                 _ = SpawnHeroineAsync(LocationSwitcher.HeroineSpotFor(Location));
-            if (Dialogue != null && Dialogue.View != null)
-                Dialogue.View.ShowHint("頭盔一直沒有畫面，先改用桌面玩。接好頭盔之後，重新進 Play Mode。", 8f);
+            else Locations.RefreshHeroineAndPassengers();
+            Hint($"桌面模式：按 {PlayerModeToggleKey} 切到 VR");
+        }
+
+        /// <summary>換成新的玩家：站在原本的位置，鏡頭背景色、她的視線、換地點都改用新的玩家。</summary>
+        void AdoptRig(IPlayerRig rig, Vector3 position, Quaternion facing)
+        {
+            Rig = rig;
+            rig.Camera.backgroundColor = Location.CameraBackground;
+            rig.PlaceAt(position, facing);
+            if (Characters != null) Characters.viewer = rig.Camera.transform;
+            // 她生成時記下了當時的鏡頭（視線）：改成新的鏡頭，不然她會一直看著刪掉的鏡頭
+            foreach (CharacterGaze gaze in Resources.FindObjectsOfTypeAll<CharacterGaze>())
+                if (gaze != null && gaze.gameObject.scene.IsValid()) gaze.Viewer = rig.Camera.transform;
+            if (Locations != null) Locations.ReplacePlayer(rig, rig.Camera);
+        }
+
+        void Hint(string text)
+        {
+            if (Dialogue != null && Dialogue.View != null) Dialogue.View.ShowHint(text, 4f);
         }
 
         /// <summary>桌面的玩家：第一人稱鏡頭、桌面按鍵、手、走路與坐下（M1a）。</summary>
