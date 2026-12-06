@@ -59,7 +59,11 @@ namespace Homebound.Tests.EditMode
             ContentLibrary library = Library();
             Assert.IsNotNull(library.dialogue, "內容清單沒有指定對話專案");
             // 編譯失敗時專案裡沒有任何節點（看 Console 的 Yarn 錯誤）
-            CollectionAssert.IsSubsetOf(new[] { E1DroppedBadge.StartNode, E2GiveUpSeat.StartNode }, library.dialogue.NodeNames,
+            CollectionAssert.IsSubsetOf(new[]
+                {
+                    E1DroppedBadge.StartNode, E2GiveUpSeat.StartNode,
+                    E10PlatformMeet.Node, E4OvertimeMeet.Node, E8ExchangeContacts.Node,
+                }, library.dialogue.NodeNames,
                 "對話專案沒有編譯成功，或少了事件的開始節點");
         }
 

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b494feda9e2afd44ad8179fb7013b00, type: 3}
+  m_Name: E10_PlatformMeet
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Content.EventAsset
+  definition:
+    id: E10_platform_meet
+    characterId: heroine
+    locationIds:
+    - station_platform
+    periods: 
+    requiredPrivacy: 1
+    requiresCharacterPresent: 1
+    minimumStage: 0
+    maximumStage: 3
+    minimumFamiliarity: 0
+    minimumAffection: 0
+    minimumTrust: 0
+    requiredFlags: []
+    forbiddenFlags: []
+    chance: 0.5
+    cooldownDays: 1
+    oncePerSave: 0
+    priority: 5

@@ -58,6 +58,19 @@ namespace Homebound.Tests.PlayMode
             Assert.IsFalse(Root.Locations.IsTransitioning, "換地點應該在幾秒內完成");
         }
 
+        /// <summary>
+        /// 測試不看事件時：把進行中的事件收掉，等它的對話真的停下來（對話停了，通勤的時間才會繼續走）。
+        /// 沒有事件時什麼都不做。
+        /// </summary>
+        IEnumerator DismissEvent()
+        {
+            if (Root.Events.ActiveScript != null) Object.Destroy(Root.Events.ActiveScript.gameObject);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((Root.State.ActiveEvent != null || Root.Dialogue.IsRunning) && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsNull(Root.State.ActiveEvent, "事件收得掉");
+            Assert.IsFalse(Root.Dialogue.IsRunning, "事件收掉之後，它的對話也停了");
+        }
+
         /// <summary>對準出入口按 E（經過意圖路由器的「按壓」），然後等換地點。</summary>
         IEnumerator Press(string label)
         {
@@ -144,6 +157,7 @@ namespace Homebound.Tests.PlayMode
         {
             DepartureData hers = MoveToADaySheRides();
             Loop.Begin();
+            Loop.AutoEventsEnabled = false; // 這個測試只看她在哪裡，不讓事件跳出來
             Loop.StartDay(hers.id);
             yield return WaitForSwitch();
             Assert.IsTrue(Loop.Plan.HeroineRides);
@@ -151,10 +165,6 @@ namespace Homebound.Tests.PlayMode
             Loop.AdvanceMinutes(CommuteLoop.PlatformLeadMinutes + 1);
             yield return Press("上車");
             Assert.IsTrue(HeroinePresent, "車上也有她");
-            // 不讓 E1 跳出來干擾（這個測試只看她在哪裡）
-            Loop.AdvanceMinutes(1);
-            if (Root.State.ActiveEvent != null) Object.Destroy(Root.Events.ActiveScript.gameObject);
-            yield return null;
             Loop.AdvanceMinutes(120);
             yield return Press("下車");
             Assert.IsFalse(HeroinePresent, "下車之後各自回家");
@@ -169,16 +179,14 @@ namespace Homebound.Tests.PlayMode
         {
             int day = Root.State.Clock.Day;
             Loop.Begin();
+            Loop.AutoEventsEnabled = false; // 這個測試只看日期
             string last = Loop.Timetable.DeparturesIn(DeparturePeriod.LastTrain)[0].id;
             Loop.StartDay(last);
             yield return WaitForSwitch();
             Loop.AdvanceMinutes(CommuteLoop.PlatformLeadMinutes + 1);
             yield return Press("上車");
             Assert.AreEqual(PassengerDensity.Few, Root.Passengers.Density, "末班車人很少");
-            Loop.AdvanceMinutes(120);
-            if (Root.State.ActiveEvent != null) Object.Destroy(Root.Events.ActiveScript.gameObject);
-            yield return null;
-            Loop.AdvanceMinutes(120);
+            Loop.AdvanceMinutes(240);
             Assert.AreEqual(Loop.Plan.HomeStation, Loop.Station);
             Assert.AreEqual(day + 1, Root.State.Clock.Day, "到站時已經過了午夜");
             Assert.AreEqual(day, Loop.Plan.Day, "但今天還是出發那天");
@@ -203,21 +211,15 @@ namespace Homebound.Tests.PlayMode
         {
             DepartureData hers = MoveToADaySheRides();
             Loop.Begin();
+            Loop.AutoEventsEnabled = false;
             Loop.StartDay(hers.id);
             yield return WaitForSwitch();
             Loop.AdvanceMinutes(CommuteLoop.PlatformLeadMinutes + 1);
             yield return Press("上車");
-            for (int i = 0; i < 20 && !(Loop.AtStation && Loop.Station == Loop.Plan.HomeStation); i++)
-            {
-                if (Root.State.ActiveEvent != null) Object.Destroy(Root.Events.ActiveScript.gameObject);
-                yield return null;
-                Loop.AdvanceMinutes(60);
-            }
+            Loop.AdvanceMinutes(240);
             Assert.AreEqual(Loop.Plan.HomeStation, Loop.Station);
 
-            // 到站之後才開始 E1：員工證掉在地上，你撿起來。
-            // E1 的機率是 1，搭車途中第一段就已經發生過（而且整份存檔只發生一次），測試先清掉發生紀錄
-            Root.State.Events.RestoreHistory(new System.Collections.Generic.List<EventFireRecord>());
+            // 到站之後才開始 E1（除錯觸發）：員工證掉在地上，你撿起來。
             Assert.IsTrue(Root.Events.TryStartIgnoringChance(E1DroppedBadge.EventId, out string why), why);
             yield return null;
             var e1 = (E1DroppedBadge)Root.Events.ActiveScript;
@@ -245,6 +247,7 @@ namespace Homebound.Tests.PlayMode
         public IEnumerator Exits_CanBeAimedAt_EvenInACrowdedTrain()
         {
             Loop.Begin();
+            Loop.AutoEventsEnabled = false; // 這個測試只看出入口
             Loop.StartDay(Loop.Timetable.DeparturesIn(DeparturePeriod.OnTime)[0].id);
             yield return WaitForSwitch();
             Loop.AdvanceMinutes(CommuteLoop.PlatformLeadMinutes + 1);
@@ -252,12 +255,8 @@ namespace Homebound.Tests.PlayMode
             AssertAimable("上車");
             yield return Press("上車");
             Assert.AreEqual(PassengerDensity.Crowded, Root.Passengers.Density);
-            for (int i = 0; i < 20 && !(Loop.AtStation && Loop.Station == Loop.Plan.HomeStation); i++)
-            {
-                if (Root.State.ActiveEvent != null) Object.Destroy(Root.Events.ActiveScript.gameObject);
-                yield return null;
-                Loop.AdvanceMinutes(60);
-            }
+            Loop.AdvanceMinutes(240);
+            Assert.AreEqual(Loop.Plan.HomeStation, Loop.Station);
             yield return null;
             Assert.IsTrue(Loop.Exits.Any(e => e.InteractableName == "下車" && LocationAudit.CanAimAt(Root.Location.Walkable, e)),
                 "擁擠的車廂裡，至少有一道車門的「下車」對得到準心");
@@ -285,23 +284,26 @@ namespace Homebound.Tests.PlayMode
         }
 
         /// <summary>
-        /// 新遊戲第一次和她搭同一班，E1 一定會在擁擠的車廂裡發生：員工證對得到準心、撿得起來、還得了，
+        /// 和她搭同一班、擁擠的車廂裡發生 E1（E1 改成看機率之後，測試用除錯觸發開始）：員工證對得到準心、撿得起來、還得了，
         /// 對話走完之後電車繼續開，到得了住家站。
         /// </summary>
         [UnityTest]
-        public IEnumerator FirstSharedRide_E1InACrowdedCar_CanBeFinished_AndTheTrainGoesOn()
+        public IEnumerator SharedRide_E1InACrowdedCar_CanBeFinished_AndTheTrainGoesOn()
         {
             DepartureData hers = MoveToADaySheRides();
-            Root.State.Relationships.SetMood(CharacterIds.Heroine, Mood.Neutral);
             Loop.Begin();
+            Loop.AutoEventsEnabled = false;
             Loop.StartDay(hers.id);
             yield return WaitForSwitch();
+            Root.State.Relationships.SetMood(CharacterIds.Heroine, Mood.Neutral); // StartDay 會擲當天的心情，要在之後設
             Loop.AdvanceMinutes(CommuteLoop.PlatformLeadMinutes + 1);
             yield return Press("上車");
             Assert.AreEqual(PassengerDensity.Crowded, Root.Passengers.Density, "準時下班的電車很擠");
             Loop.AdvanceMinutes(1);
+            Assert.IsFalse(Loop.AtStation, "開車了，在兩站之間");
+            Assert.IsTrue(Root.Events.TryStartIgnoringChance(E1DroppedBadge.EventId, out string why), why);
             var e1 = Root.Events.ActiveScript as E1DroppedBadge;
-            Assert.IsNotNull(e1, "第一次和她搭同一班，第一段就發生 E1");
+            Assert.IsNotNull(e1, "E1 的事件腳本沒有建立");
             yield return null;
             yield return new WaitForFixedUpdate();
             Physics.SyncTransforms();
@@ -408,11 +410,14 @@ namespace Homebound.Tests.PlayMode
             {
                 for (int step = 0; step < 40 && Loop.Phase != CommutePhase.DaySummary; step++)
                 {
-                    if (Root.State.ActiveEvent != null) Object.Destroy(Root.Events.ActiveScript.gameObject);
+                    // 事件照機率自動發生：這個測試只看每一天走不走得完，發生了就收掉（它的對話也會停）
+                    yield return DismissEvent();
+                    CommutePhase phaseBefore = Loop.Phase;
                     Loop.SkipPhase();
                     yield return WaitForSwitch();
-                    if (Loop.Phase == CommutePhase.Elevator)
+                    if (phaseBefore == CommutePhase.Elevator)
                     {
+                        // 剛按了 5 樓：等電梯到
                         float deadline = Time.realtimeSinceStartup + 10f;
                         while (Loop.Phase != CommutePhase.Room && Time.realtimeSinceStartup < deadline) yield return null;
                         yield return WaitForSwitch();

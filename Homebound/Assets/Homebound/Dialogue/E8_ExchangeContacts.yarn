@@ -1,0 +1,84 @@
+// E8 交換聯絡方式（里程碑，DESIGN.md §2.7）：聊得來之後，一方提出、另一方決定 → 朋友。台詞是草稿，你可以全部改寫。
+// 她心情好時由她提出（offer）：你可以答應或婉拒，婉拒不扣分（R5、R6）。
+// 其他時候由你開口問（ask）：她壓力大時會說「下次吧」（R6），好好接受信任會增加（R10）；你也可以不問。
+// 她會不會提出，和她會不會答應你，是同一個判斷（DESIGN.md §2.6），所以「她提出」只放在她心情好的時候。
+// 交換之後的手機訊息還沒做。兩個檢查：沒有接觸、沒有旁觀者玩法。
+
+title: E8_Start
+---
+（電車晃了一下。她把手機收進包包，像是想到什麼似地看了你一眼。）
+<<if mood() == "Happy">>
+    <<jump E8_SheOffers>>
+<<else>>
+    <<jump E8_YouAsk>>
+<<endif>>
+===
+
+title: E8_SheOffers
+---
+她: 那個……我們每天都搭同一班車，卻連聯絡方式都沒有，好像有點奇怪。
+她: 要不要交換一下？有時候電車誤點，也可以互相說一聲。
+<<offer "exchange_contacts" "好啊，我也正想問。" "抱歉，我想再等等。">>
+<<if consent() == "accepted">>
+    <<jump E8_Exchanged>>
+<<elseif consent() == "declined">>
+    <<face Neutral>>
+    她: 啊……嗯，沒關係。是我太突然了。
+    <<face Happy>>
+    她: 那我們還是一樣，在車上見囉。
+<<else>>
+    <<jump E8_YouAsk>>
+<<endif>>
+===
+
+title: E8_YouAsk
+---
+-> 那個……要不要交換聯絡方式？電車誤點的時候也可以說一聲。 <<if can_ask("exchange_contacts")>>
+    <<ask "exchange_contacts">>
+    <<if consent() == "accepted">>
+        <<face Happy>>
+        她: 好啊。其實我也想過要問你。
+        <<jump E8_Exchanged>>
+    <<elseif consent() == "not_now">>
+        <<face Neutral>>
+        她: 抱歉……今天腦袋很亂，這種事想等心情好一點再說。下次好嗎？
+        <<jump E8_AfterRefusal>>
+    <<else>>
+        <<face Neutral>>
+        她: 嗯……我覺得再等等吧。我們再多聊聊看？
+        <<jump E8_AfterRefusal>>
+    <<endif>>
+-> （還是聊聊別的就好）
+    <<jump E8_SmallTalk>>
+===
+
+title: E8_AfterRefusal
+---
+-> 好，沒問題。
+    <<respect_refusal>>
+    她: ……謝謝你這麼說。
+-> （點點頭，不再提這件事）
+    <<respect_refusal>>
+===
+
+title: E8_Exchanged
+---
+（你們拿出手機，互相加了聯絡方式。）
+她: 好了。我的大頭貼是我家附近的貓，不是我養的喔。
+-> 很可愛啊。
+    她: 對吧？下次給你看更多張。
+-> 我的大頭貼就只是風景照。
+    她: 很像你會用的。
+<<relate 2 2 0 "交換了聯絡方式">>
+<<flag "contacts_exchanged">>
+===
+
+title: E8_SmallTalk
+---
+她: 車站旁邊新開了一家麵包店，你去過嗎？
+-> 還沒，好吃嗎？
+    她: 可頌很好吃。不過下班時間通常都賣完了。
+-> 去過，排隊的人好多。
+    她: 對吧，我也還沒買到過。
+<<relate 1 1 0 "在車上聊了幾句">>
+===

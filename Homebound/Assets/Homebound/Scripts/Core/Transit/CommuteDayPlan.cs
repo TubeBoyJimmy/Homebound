@@ -59,6 +59,9 @@ namespace Homebound.Core
             return (Day + minuteOfCommuteDay / GameClock.MinutesPerDay, minuteOfCommuteDay % GameClock.MinutesPerDay);
         }
 
+        /// <summary>出發的月台（等車時）的事件時段 id：同一天、同一班車才相同，和每一段的 id 不重複。</summary>
+        public string PlatformSlotId => $"d{Day}:{Departure.id}:platform";
+
         /// <summary>第 segment 段（第 segment 站到下一站之間）的事件時段 id：同一天、同一班車、同一段才相同。</summary>
         public string SegmentSlotId(int segment)
         {

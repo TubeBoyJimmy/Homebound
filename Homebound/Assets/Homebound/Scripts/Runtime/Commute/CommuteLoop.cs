@@ -36,13 +36,15 @@ namespace Homebound.Runtime.Commute
 
     /// <summary>
     /// 通勤的一天（M5 第二批，「各自回家」這條最基本的路線）：
-    /// 選下班時間 → 公司站月台 → 上車 → 搭乘（每站停車；兩站之間可能隨機發生 E1）→ 住家站下車 → 出站 → 街道 →
+    /// 選下班時間 → 公司站月台（她也搭這班時可能遇到她）→ 上車 → 搭乘（每站停車；兩站之間可能隨機發生事件）→ 住家站下車 → 出站 → 街道 →
     /// 公寓電梯（按 5 樓）→ 他的住處（睡覺）→ 當天總結、存檔 → 隔天。
     /// <list type="bullet">
     /// <item>「今天是哪一天」固定在出發那天（<see cref="CommuteDayPlan"/>）：末班車過了午夜，乘客、她的行程、事件都還是出發那天。</item>
     /// <item>她只在她今天搭的那一班出現（出發的月台、車廂）；下車後各自回家，Private 地點一律不在場。</item>
     /// <item>換地點的出入口都是按壓目標（<see cref="LocationExit"/>），經過意圖路由器；事件、對話進行中或手上拿著東西時不能換地點。
     /// 到了住家站如果事件還沒結束，電車就停在站上等，事件結束才下得了車。</item>
+    /// <item>事件照機率自動發生（<see cref="IsAutoEvent"/>）：月台擲一次（她站在月台上之後才擲），搭乘時每兩站之間擲一次；
+    /// 一趟車最多自動發生一個事件（月台那一次另外算）。</item>
     /// <item>存檔只在一天結束、沒有事件時存（<see cref="SaveSlot"/>）。</item>
     /// </list>
     /// 測試可以直接推進：<see cref="StartDay"/>、<see cref="AdvanceMinutes"/>、<see cref="SkipPhase"/>。
@@ -67,8 +69,17 @@ namespace Homebound.Runtime.Commute
         /// <summary>隔天從幾點開始（選下班時間的時候）。</summary>
         public const int NextDayStartMinute = 17 * 60 + 30;
 
-        /// <summary>通勤時自動挑選的事件：M5 第二批只有 E1。E2 怎麼觸發還沒決定（STATUS.md §9），維持除錯面板的 F6。</summary>
-        static readonly HashSet<string> AutoEvents = new HashSet<string> { E1DroppedBadge.EventId };
+        /// <summary>
+        /// 通勤時自動挑選的事件：E1、月台巧遇（E10）、加班巧遇（E4）、交換聯絡方式（E8）。地點、時段、階段由各事件的定義檔決定，
+        /// 這裡只決定「哪些事件可以自動發生」。E2 怎麼觸發還沒決定（STATUS.md §9），維持除錯面板的 F6。
+        /// </summary>
+        static readonly HashSet<string> AutoEvents = new HashSet<string>
+        {
+            E1DroppedBadge.EventId, E10PlatformMeet.EventId, E4OvertimeMeet.EventId, E8ExchangeContacts.EventId,
+        };
+
+        /// <summary>這個事件會不會在通勤時自動發生（<see cref="AutoEvents"/>）。</summary>
+        public static bool IsAutoEvent(string eventId) => AutoEvents.Contains(eventId);
 
         GameRoot _root;
         Timetable _timetable;
@@ -80,12 +91,16 @@ namespace Homebound.Runtime.Commute
         float _stopTimer;
         float _elevatorTimer;
         bool _segmentEventTried;
+        bool _platformEventTried;
+        bool _rideEventFired;
         bool _offeredContinue;
         int _summaryShownFrame = -1;
         WindowScenery _scenery;
         float _sceneryCruise = 18f;
 
         public CommutePhase Phase { get; private set; } = CommutePhase.Off;
+        /// <summary>事件會不會照機率自動發生。測試只看流程時關掉（不用靠骰子），除錯觸發不受影響。</summary>
+        public bool AutoEventsEnabled { get; set; } = true;
         public CommuteDayPlan Plan { get; private set; }
         /// <summary>出發那天的第幾分鐘（可能超過 1440）。</summary>
         public int CommuteMinute { get; private set; }
@@ -111,6 +126,10 @@ namespace Homebound.Runtime.Commute
                 if (content.heroineSchedule != null) _heroineSchedule = new CommuteSchedule(content.heroineSchedule.ToData(), _timetable);
             }
             root.Locations.Entered += OnEntered;
+            // 月台和車上的事件（包括除錯觸發）用出發那天和班次的時段
+            root.Events.CommuteDay = () => Plan != null && (Phase == CommutePhase.OriginPlatform || Phase == CommutePhase.Riding)
+                ? (Plan.Day, Plan.Period)
+                : ((int, DeparturePeriod)?)null;
         }
 
         // ---- 開始、選下班時間 ----
@@ -194,6 +213,8 @@ namespace Homebound.Runtime.Commute
             AtStation = false;
             TrainArrived = false;
             _segmentEventTried = false;
+            _platformEventTried = false;
+            _rideEventFired = false;
             _realSeconds = 0f;
             _root.Locations.PassengerSeedDay = Plan.Day;
             _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
@@ -217,6 +238,7 @@ namespace Homebound.Runtime.Commute
             switch (Phase)
             {
                 case CommutePhase.OriginPlatform:
+                    if (TryPlatformEvent()) break;
                     if (!TrainArrived && !Busy()) Tick(Plan.Departure.departureMinute);
                     if (!TrainArrived && CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
                     break;
@@ -269,16 +291,43 @@ namespace Homebound.Runtime.Commute
                 if (_stopTimer <= 0f) Depart();
                 return;
             }
-            if (!_segmentEventTried)
-            {
-                _segmentEventTried = true;
-                _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, id => AutoEvents.Contains(id), out string message);
-                LastMessage = message;
-                if (_root.State.ActiveEvent != null) return;
-            }
+            TrySegmentEvent();
+            if (_root.State.ActiveEvent != null) return;
             int next = Plan.ArrivalMinute(Station + 1);
             Tick(next);
             if (CommuteMinute >= next) ArriveAt(Station + 1);
+        }
+
+        // ---- 自動事件 ----
+
+        /// <summary>
+        /// 月台：她也在等同一班車時，擲一次月台的時段（例如月台巧遇）。要等換地點完成、她真的站在月台上才擲，
+        /// 不然這一天的機會會在她出現之前就用掉；電車進站後就不擲了。開始了事件時回傳 true（時間停住，事件結束才進站）。
+        /// </summary>
+        bool TryPlatformEvent()
+        {
+            if (_platformEventTried || TrainArrived) return false;
+            if (!AutoEventsEnabled || !Plan.HeroineRides)
+            {
+                _platformEventTried = true;
+                return false;
+            }
+            if (Busy() || CharacterActor.Find(CharacterIds.Heroine) == null) return false; // 還沒準備好：下一幀再試
+            _platformEventTried = true;
+            bool started = _root.Events.TrySelectAndStart(Plan.PlatformSlotId, Plan.Day, Plan.Period, IsAutoEvent, out string message);
+            LastMessage = message;
+            return started && _root.State.ActiveEvent != null;
+        }
+
+        /// <summary>搭乘：這一段（兩站之間）擲一次。這一趟已經自動發生過事件，就不再擲（一趟車最多一個）。</summary>
+        void TrySegmentEvent()
+        {
+            if (_segmentEventTried) return;
+            _segmentEventTried = true;
+            if (!AutoEventsEnabled || _rideEventFired) return;
+            if (_root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, IsAutoEvent, out string message))
+                _rideEventFired = true;
+            LastMessage = message;
         }
 
         // ---- 電車 ----
@@ -537,6 +586,7 @@ namespace Homebound.Runtime.Commute
             {
                 if (Phase == CommutePhase.OriginPlatform && !TrainArrived)
                 {
+                    if (TryPlatformEvent() || Busy()) return;
                     CommuteMinute++;
                     SetClock();
                     if (CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
@@ -549,13 +599,8 @@ namespace Homebound.Runtime.Commute
                         if (Station == Plan.HomeStation) return;
                         Depart();
                     }
-                    if (!_segmentEventTried)
-                    {
-                        _segmentEventTried = true;
-                        _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, id => AutoEvents.Contains(id), out string message);
-                        LastMessage = message;
-                        if (_root.State.ActiveEvent != null) return;
-                    }
+                    TrySegmentEvent();
+                    if (_root.State.ActiveEvent != null) return;
                     CommuteMinute++;
                     SetClock();
                     if (CommuteMinute >= Plan.ArrivalMinute(Station + 1)) ArriveAt(Station + 1);

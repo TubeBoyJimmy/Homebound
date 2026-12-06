@@ -1,0 +1,111 @@
+// E4 加班巧遇（DESIGN.md §2.7）：兩人都加班到很晚、搭同一班車，車廂比平常空。台詞是草稿，你可以全部改寫。
+// 認得臉 → 點頭，也可以打招呼（greet）；點頭之交 → 第一次真正聊開（talk，和月台巧遇是同一個請求）；之後 → 聊幾句。
+// 被拒絕時同一個事件裡不能再問（R7），好好接受信任會增加（R10）。
+// 階段 ≥ 4 的「一起在某站下車」還沒做（要等下車後的分支）。兩個檢查：沒有接觸、沒有旁觀者玩法。
+
+title: E4_Meet
+---
+（加班到這麼晚，車廂空了不少。她也在這班車上，看起來也是剛下班。）
+<<if stage() == 0>>
+    <<jump E4_Stranger>>
+<<elseif stage() == 1>>
+    <<jump E4_Acquaintance>>
+<<else>>
+    <<jump E4_Chat>>
+<<endif>>
+===
+
+title: E4_Stranger
+---
+（她注意到你，有點意外地點了一下頭。）
+-> 你也加班到這麼晚啊。 <<if can_ask("greet")>>
+    <<ask "greet">>
+    <<if consent() == "accepted">>
+        <<face Happy>>
+        她: 對啊……你也是？辛苦了。
+        她: 我常在早一點的車上看到你。
+        <<relate 2 1 0 "在加班的電車上打了招呼">>
+    <<else>>
+        <<jump E4_GreetRefused>>
+    <<endif>>
+-> （點頭回應）
+    <<relate 1 0 0 "加班的電車上互相點頭">>
+===
+
+title: E4_GreetRefused
+---
+<<face Neutral>>
+<<if mood() == "Stressed">>
+    她: ……嗯。抱歉，今天的事還沒消化完。
+<<else>>
+    她: ……嗯。抱歉，我現在累到不太想說話。
+<<endif>>
+-> 沒關係，好好休息。
+    <<respect_refusal>>
+-> （點點頭，不再打擾她）
+    <<respect_refusal>>
+===
+
+title: E4_Acquaintance
+---
+（她看到你，像是鬆了一口氣似地點點頭。）
+她: 你也這麼晚啊。
+-> 今天也加班？辛苦了。要不要聊聊，打發一下時間？ <<if can_ask("talk")>>
+    <<ask "talk">>
+    <<if consent() == "accepted">>
+        <<jump E4_FirstTalk>>
+    <<else>>
+        <<jump E4_TalkRefused>>
+    <<endif>>
+-> （點點頭，各自休息）
+    <<relate 1 0 0 "加班的電車上互相點頭">>
+===
+
+title: E4_FirstTalk
+---
+<<face Happy>>
+她: 好啊。說真的，這個時間一個人搭車，有點無聊。
+你: 你們公司常加班嗎？
+她: 月底比較多。這個月有個案子一直改，改到今天才交出去。
+-> 交出去了就好，辛苦了。
+    她: 謝謝。被人這樣說，好像真的沒那麼累了。
+-> 我也是，今天的會開到快九點。
+    她: 那我們今天都很努力呢。
+她: 說起來，我們每天搭同一班車，卻是第一次好好聊天。
+<<relate 3 2 0 "加班的電車上第一次聊開">>
+===
+
+title: E4_TalkRefused
+---
+<<face Neutral>>
+<<if mood() == "Stressed">>
+    她: 抱歉……今天的事還沒消化完，想一個人靜一靜。
+<<else>>
+    她: 抱歉，今天真的累壞了，想閉眼休息一下。
+<<endif>>
+-> 好，那你休息吧。
+    <<respect_refusal>>
+    她: 嗯，謝謝你。
+-> （點點頭，各自看窗外）
+    <<respect_refusal>>
+===
+
+title: E4_Chat
+---
+<<face Happy>>
+她: 又在這班車遇到你了。
+<<if mood() == "Happy">>
+    她: 今天的案子終於過了，雖然還是加班到這麼晚。
+<<elseif mood() == "Tired">>
+    她: 好睏……今天的會議開了一整天。
+<<elseif mood() == "Stressed">>
+    她: 今天又被改需求了……不說了，說了更累。
+<<else>>
+    她: 今天也辛苦了。
+<<endif>>
+-> 辛苦了。回去早點睡吧。
+    她: 嗯，你也是。
+-> 加班的晚上，車廂空空的也不錯。
+    她: 是啊，至少有位子坐。
+<<relate 2 1 0 "加班的電車上聊了幾句">>
+===

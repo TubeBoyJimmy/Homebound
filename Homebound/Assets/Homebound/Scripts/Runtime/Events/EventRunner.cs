@@ -12,7 +12,7 @@ namespace Homebound.Runtime.Events
 {
     /// <summary>
     /// 事件執行器：用事件導演判斷條件、建立事件（<see cref="GameState.BeginEvent"/>）、交給事件腳本，結束時收尾。
-    /// M4 只能從除錯面板觸發（跳過隨機，其他條件照樣要符合，DESIGN.md §4.4）；M5 的通勤循環會在站與站之間自動挑事件。
+    /// 除錯面板可以跳過隨機觸發（其他條件照樣要符合，DESIGN.md §4.4）；通勤循環在月台和站與站之間照機率自動挑事件。
     /// </summary>
     public sealed class EventRunner : MonoBehaviour
     {
@@ -31,6 +31,9 @@ namespace Homebound.Runtime.Events
         {
             { E1DroppedBadge.EventId, new ScriptEntry { Type = typeof(E1DroppedBadge) } },
             { E2GiveUpSeat.EventId, new ScriptEntry { Type = typeof(E2GiveUpSeat), WhyNotNow = E2GiveUpSeat.WhyNotNow } },
+            { E10PlatformMeet.EventId, new ScriptEntry { Type = typeof(E10PlatformMeet), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E4OvertimeMeet.EventId, new ScriptEntry { Type = typeof(E4OvertimeMeet), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E8ExchangeContacts.EventId, new ScriptEntry { Type = typeof(E8ExchangeContacts), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
         };
 
         GameState _state;
@@ -41,6 +44,13 @@ namespace Homebound.Runtime.Events
         public EventScript ActiveScript { get; private set; }
         /// <summary>最近一次嘗試開始事件的結果（除錯面板顯示）。</summary>
         public string LastMessage { get; private set; } = string.Empty;
+
+        /// <summary>
+        /// 通勤中（月台、車上）時，事件的「今天」和時段照出發的班次（末班車過了午夜也不變），不看時鐘。
+        /// 由通勤循環設定；沒有在通勤時回傳 null，改用時鐘（沙盒模式）。除錯觸發也照這個，所以 E4 這種限定時段的事件
+        /// 在加班的班次上按得出來。
+        /// </summary>
+        public Func<(int day, DeparturePeriod period)?> CommuteDay { get; set; }
 
         public void Init(GameState state, DialogueHost dialogue, InteractionRouter router)
         {
@@ -54,11 +64,14 @@ namespace Homebound.Runtime.Events
         /// <summary>現在的情境：時間、地點、她在不在。沒有任何手部或接觸的資料（R12）。</summary>
         public EventContext CurrentContext(string characterId)
         {
-            return BuildContext(characterId, "debug", _state.Clock.Day, PeriodOf(_state.Clock.MinuteOfDay));
+            (int day, DeparturePeriod period)? commute = CommuteDay?.Invoke();
+            return commute.HasValue
+                ? BuildContext(characterId, "debug", commute.Value.day, commute.Value.period)
+                : BuildContext(characterId, "debug", _state.Clock.Day, PeriodOf(_state.Clock.MinuteOfDay));
         }
 
         /// <summary>
-        /// 通勤時兩站之間：用事件導演的正式挑選（照機率），只考慮 allowed 接受的事件（M5 第二批只自動挑 E1）。
+        /// 通勤時（月台、兩站之間）：用事件導演的正式挑選（照機率），只考慮 allowed 接受的事件（通勤循環的自動事件清單）。
         /// day、period 是通勤固定的「出發那天」和時段（末班車過了午夜也不變）。回傳有沒有開始事件。
         /// </summary>
         public bool TrySelectAndStart(string slotId, int day, DeparturePeriod period, Func<string, bool> allowed, out string message)
@@ -104,15 +117,38 @@ namespace Homebound.Runtime.Events
             whyNot = Check(eventId, out EventDefinition definition, out ScriptEntry script);
             if (whyNot == null)
             {
-                definition = _state.Events.SelectIgnoringChance(CurrentContext(definition.characterId), eventId, out whyNot);
+                EventContext context = CurrentContext(definition.characterId);
+                definition = _state.Events.SelectIgnoringChance(context, eventId, out whyNot);
                 if (definition != null)
                 {
-                    StartEvent(definition, script.Type);
+                    StartEvent(definition, script.Type, context.Day);
                     LastMessage = $"開始事件 {eventId}";
                     return true;
                 }
             }
             LastMessage = $"不能開始 {eventId}：{whyNot}";
+            return false;
+        }
+
+        /// <summary>
+        /// 除錯面板 F11：eventIds 裡在這裡、現在能發生的事件，挑優先度最高的一個開始（跳過機率）。
+        /// 都不能開始時回傳 false，<see cref="LastMessage"/> 列出每個事件的原因。
+        /// </summary>
+        public bool TryStartAnyIgnoringChance(ICollection<string> eventIds)
+        {
+            if (_state == null || eventIds == null)
+            {
+                LastMessage = "遊戲狀態還沒建立";
+                return false;
+            }
+            var reasons = new List<string>();
+            foreach (EventDefinition e in _state.Events.Events) // 事件導演已經照優先度排好
+            {
+                if (!eventIds.Contains(e.id)) continue;
+                if (TryStartIgnoringChance(e.id, out string whyNot)) return true;
+                reasons.Add($"{e.id}：{whyNot}");
+            }
+            LastMessage = reasons.Count == 0 ? "內容清單裡沒有這些事件" : "都不能開始。" + string.Join("；", reasons);
             return false;
         }
 

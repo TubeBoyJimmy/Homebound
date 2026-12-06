@@ -21,7 +21,7 @@ namespace Homebound.Runtime.DebugTools
     /// M4：F4 開始 E1（跳過機率，其他條件照樣要符合），F5 換她今天的心情（測試「好」和「現在不要」兩條路），
     /// F6 你坐著時讓座給她（正式的讓座按法還沒定，見 STATUS.md 待辦）。
     /// M5：F7 換乘客的人數（沒有乘客 → 人很少 → 有空位 → 擁擠），F8 換到下一個地點（內容清單的地點依序輪流），
-    /// F9 開始通勤的一天，或跳到通勤的下一步。
+    /// F9 開始通勤的一天，或跳到通勤的下一步；F11 開始這裡現在能發生的關係事件（月台巧遇、E4、E8，跳過機率）。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
@@ -44,6 +44,12 @@ namespace Homebound.Runtime.DebugTools
         /// <summary>通勤的一天（M5 第二批，由 GameRoot 設定）。</summary>
         public Commute.CommuteLoop Commute { get; set; }
 
+        /// <summary>F11 會試的關係事件：在這裡、現在能發生的裡面，挑優先度最高的一個（E8 → 月台巧遇 → E4）。</summary>
+        static readonly string[] RelationshipEvents =
+        {
+            E10PlatformMeet.EventId, E4OvertimeMeet.EventId, E8ExchangeContacts.EventId,
+        };
+
         public void Init(GameState state, InteractionRouter router, EventRunner events = null)
         {
             _state = state;
@@ -64,6 +70,8 @@ namespace Homebound.Runtime.DebugTools
             if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
             if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
             if (kb.f9Key.wasPressedThisFrame && Commute != null) Commute.SkipPhase();
+            // F10 不用：Windows 會把 F10 當成「打開選單列」，焦點會跳離遊戲畫面
+            if (kb.f11Key.wasPressedThisFrame && _events != null) _events.TryStartAnyIgnoringChance(RelationshipEvents);
         }
 
         /// <summary>
@@ -162,7 +170,7 @@ namespace Homebound.Runtime.DebugTools
                 _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件");
             return _text.ToString();
         }
 

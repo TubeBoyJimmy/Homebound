@@ -16,9 +16,14 @@ MonoBehaviour:
   consentRequests:
   - {fileID: 11400000, guid: 45f7bd473e47efe458f16f81ad2d6309, type: 2}
   - {fileID: 11400000, guid: 43cd2255630c42545806523b90f34d4f, type: 2}
+  - {fileID: 11400000, guid: b1c006693896fdf4cba306242476c4ad, type: 2}
+  - {fileID: 11400000, guid: 06f4fa3275deb584c86f0d4595b71149, type: 2}
   events:
   - {fileID: 11400000, guid: 04d2a986c9adc1145aec073fc9489933, type: 2}
   - {fileID: 11400000, guid: c4743e53b4d1ef841ba42fbf895831e0, type: 2}
+  - {fileID: 11400000, guid: 57b139f03bd60614a9ade3641823b159, type: 2}
+  - {fileID: 11400000, guid: 90ec9f9fe6d1eda4090a0e4293fd44a3, type: 2}
+  - {fileID: 11400000, guid: ea6868f4a17147b4594b90576b0ee02c, type: 2}
   locations:
   - {fileID: 11400000, guid: fb0552e079276ab46b293756104f1d76, type: 2}
   - {fileID: 11400000, guid: 2a7aebbc1ffe44c4a9eda7d8ff433bbd, type: 2}

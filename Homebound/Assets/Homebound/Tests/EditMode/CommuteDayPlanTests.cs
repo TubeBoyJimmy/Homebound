@@ -67,6 +67,9 @@ namespace Homebound.Tests.EditMode
             var plan = new CommuteDayPlan(timetable, null, 1, 2, "a");
             var slots = new HashSet<string>();
             for (int s = 0; s < plan.StationCount - 1; s++) Assert.IsTrue(slots.Add(plan.SegmentSlotId(s)));
+            Assert.IsTrue(slots.Add(plan.PlatformSlotId), "月台的時段和每一段都不同");
+            Assert.AreNotEqual(plan.PlatformSlotId, new CommuteDayPlan(timetable, null, 1, 3, "a").PlatformSlotId, "月台：換一天不同");
+            Assert.AreNotEqual(plan.PlatformSlotId, new CommuteDayPlan(timetable, null, 1, 2, "b").PlatformSlotId, "月台：換一班不同");
             Assert.AreNotEqual(plan.SegmentSlotId(0), new CommuteDayPlan(timetable, null, 1, 3, "a").SegmentSlotId(0), "換一天不同");
             Assert.AreNotEqual(plan.SegmentSlotId(0), new CommuteDayPlan(timetable, null, 1, 2, "b").SegmentSlotId(0), "換一班不同");
             Assert.Throws<ArgumentOutOfRangeException>(() => plan.SegmentSlotId(plan.StationCount - 1));

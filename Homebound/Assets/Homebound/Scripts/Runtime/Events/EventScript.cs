@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using Homebound.Core;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.Dialogue;
 
 namespace Homebound.Runtime.Events
 {
@@ -42,6 +43,7 @@ namespace Homebound.Runtime.Events
         /// <summary>跑這個事件的一段對話，結束時完成（例外會記到 Console）。</summary>
         protected async Task RunDialogueAsync(string startNode)
         {
+            _dialogueRunning = true;
             try
             {
                 await Runner.Dialogue.RunAsync(Session, Character, startNode, OnDialogueAction);
@@ -50,7 +52,13 @@ namespace Homebound.Runtime.Events
             {
                 Debug.LogException(e);
             }
+            finally
+            {
+                _dialogueRunning = false;
+            }
         }
+
+        bool _dialogueRunning;
 
         /// <summary>結束事件：收尾、清掉這個事件的同意紀錄（R11）、移除事件腳本。</summary>
         protected void Finish()
@@ -68,9 +76,29 @@ namespace Homebound.Runtime.Events
             // 場景被卸載時（例如測試換場景）也要把事件結束掉
             if (IsFinished || Session == null) return;
             IsFinished = true;
+            StopOwnDialogue();
             OnFinish();
             Session.End();
             if (Runner != null) Runner.OnScriptFinished(this);
+        }
+
+        /// <summary>
+        /// 事件被提早移除時（測試收掉事件、換場景），它還在跑的對話也要停：不然對話框留在畫面上，
+        /// 通勤的時間一直停住，之後的對話指令還會碰到已經結束的事件。
+        /// </summary>
+        async void StopOwnDialogue()
+        {
+            if (!_dialogueRunning || Runner == null) return;
+            DialogueHost dialogue = Runner.Dialogue;
+            if (dialogue == null || !dialogue.isActiveAndEnabled) return;
+            try
+            {
+                await dialogue.StopAsync();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"事件 {Session.InstanceId} 被移除時，停止它的對話出錯：{e.Message}");
+            }
         }
     }
 }
