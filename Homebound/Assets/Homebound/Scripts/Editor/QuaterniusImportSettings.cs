@@ -9,10 +9,15 @@ namespace Homebound.Editor
     /// 另外把根節點的移動和旋轉烘進姿勢（Based Upon: Original），讓角色在原地播放，
     /// 坐下時臀部仍會跟著動畫往下降。
     /// 只套用在 <see cref="Folder"/> 底下的 FBX；每次匯入都重新套用，設定才能重現。
+    /// M5：網格開啟「可讀取」（Read/Write），背景乘客要在執行時把人偶依身體部位分區上色（PassengerLook）；
+    /// 這個人偶只有約 8 千個頂點，多佔的記憶體很少。
     /// </summary>
     public sealed class QuaterniusImportSettings : AssetPostprocessor
     {
         public const string Folder = "Assets/ThirdParty/Quaternius/";
+
+        /// <summary>設定有變動時加一，Unity 會重新匯入這個資料夾的 FBX。2：M5 開啟網格可讀取。</summary>
+        public override uint GetVersion() => 2;
 
         public static bool Applies(string assetPath)
         {
@@ -43,6 +48,7 @@ namespace Homebound.Editor
             importer.importCameras = false;
             importer.importLights = false;
             importer.importAnimation = true;
+            importer.isReadable = true;
         }
 
         // 片段清單要等讀完檔案才有，所以片段設定放在這裡，而不是 OnPreprocessModel。

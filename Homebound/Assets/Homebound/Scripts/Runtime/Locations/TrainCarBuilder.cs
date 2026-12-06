@@ -19,12 +19,21 @@ namespace Homebound.Runtime.Locations
         const float DoorLeafThickness = 0.03f;
         const float RailHangerSpacing = 2.4f;
 
-        public static GameObject Build(Vector3 origin, int seed = 20261205)
+        /// <summary>
+        /// 建出整節車廂。inDepot = true 時是停在機廠裡的同一節車廂（E5）：窗外換成不動的機廠夜景（<see cref="DepotScenery"/>），
+        /// 車內只剩夜間待機的微弱照明，門上螢幕關掉。
+        /// </summary>
+        public static GameObject Build(Vector3 origin, int seed = 20261205, bool inDepot = false)
         {
             var root = new GameObject("TrainCar");
             root.transform.position = origin;
             Transform t = root.transform;
             CarMaterials m = CarMaterials.Create(seed);
+            if (inDepot)
+            {
+                m.Led.SetColor("_EmissionColor", m.Led.GetColor("_EmissionColor") * 0.12f);
+                m.Screen.SetColor("_EmissionColor", Color.black);
+            }
 
             BuildFloor(Group(t, "Floor"), m);
             BuildSide(Group(t, "SideLeft"), m, -1);
@@ -34,9 +43,10 @@ namespace Homebound.Runtime.Locations
             BuildSeating(Group(t, "Seating"), m);
             BuildHandholds(Group(t, "Handholds"), m);
             BuildCeiling(Group(t, "Ceiling"), m);
-            WindowScenery.Build(t, seed);
+            if (inDepot) DepotScenery.Build(t, seed);
+            else WindowScenery.Build(t, seed);
             BuildProps(Group(t, "Props"), m);
-            CarLighting.Build(t);
+            CarLighting.Build(t, inDepot);
             return root;
         }
 

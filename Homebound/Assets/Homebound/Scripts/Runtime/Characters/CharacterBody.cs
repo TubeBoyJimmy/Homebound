@@ -32,7 +32,7 @@ namespace Homebound.Runtime.Characters
         const float KneeHintForward = 0.1f;
 
         Animator _animator;
-        CharacterPresence _presence;
+        KeepOutZone _presence;
         float _postureWeight;
         CapsuleCollider _aimCapsule;
         Vector3 _standingCapsuleCenter;
@@ -162,11 +162,13 @@ namespace Homebound.Runtime.Characters
         /// <summary>坐這個座位時，坐好的根節點位置和開始坐下（站在座位前方）的根節點位置。</summary>
         void ComputeSeatRoots(SeatSpot seat, Vector3 hips, out Vector3 seatedRoot, out Vector3 standRoot)
         {
+            // hips 是本地座標；角色有縮放（例如身高不同的背景乘客）時換算成公尺
+            Vector3 scale = transform.lossyScale;
             Quaternion rotation = Quaternion.LookRotation(seat.FacingDirection, Vector3.up);
-            Vector3 hipsOffset = rotation * new Vector3(hips.x, 0f, hips.z);
+            Vector3 hipsOffset = rotation * new Vector3(hips.x * scale.x, 0f, hips.z * scale.z);
             Vector3 center = seat.HipsPoint;
             // 身材比較矮、坐下時髖關節低於座面的角色，整個人抬高一點（腳會稍微離地）
-            float rootY = Mathf.Max(seat.SitPosition.y, seat.SurfaceHeight + HipsAboveSeat - hips.y);
+            float rootY = Mathf.Max(seat.SitPosition.y, seat.SurfaceHeight + HipsAboveSeat - hips.y * scale.y);
             seatedRoot = new Vector3(center.x - hipsOffset.x, rootY, center.z - hipsOffset.z);
             standRoot = seatedRoot + seat.FacingDirection * StandClearance;
             standRoot.y = seat.SitPosition.y;

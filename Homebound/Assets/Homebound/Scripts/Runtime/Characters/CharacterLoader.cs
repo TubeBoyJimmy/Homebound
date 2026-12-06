@@ -125,16 +125,21 @@ namespace Homebound.Runtime.Characters
 
         CharacterActor SpawnPlaceholder(CharacterDefinition definition, Vector3 localPosition, float yawDegrees)
         {
+            // 根物件在腳底（和真的模型一樣），換地點時直接放到出生點就站在地板上；
+            // 看得到的膠囊是子物件：寬 0.4、高 1.6 公尺，接近女主角的體型（Unity 預設的膠囊寬 1 公尺、高 2 公尺，在電梯裡會插進牆）
+            var root = new GameObject(definition.name + "（佔位）");
+            root.transform.SetParent(transform, false);
+            root.transform.localPosition = localPosition;
+            root.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
             var capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            capsule.name = definition.name + "（佔位）";
-            capsule.transform.SetParent(transform, false);
-            // 膠囊高 2 公尺、軸心在中間，往上抬 1 公尺才會站在地板上
-            capsule.transform.localPosition = localPosition + Vector3.up;
-            capsule.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
-            var presence = capsule.AddComponent<CharacterPresence>();
+            capsule.name = "Capsule";
+            capsule.transform.SetParent(root.transform, false);
+            capsule.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+            capsule.transform.localScale = new Vector3(0.4f, 0.8f, 0.4f);
+            var presence = root.AddComponent<CharacterPresence>();
             presence.Configure(definition.characterId, definition.keepOutRadius);
             presence.SetDisplayName(definition.displayName);
-            var actor = capsule.AddComponent<CharacterActor>();
+            var actor = root.AddComponent<CharacterActor>();
             actor.InitPlaceholder(definition);
             return actor;
         }

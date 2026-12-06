@@ -1,0 +1,58 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+using S = Homebound.Runtime.Locations.StationPlatformSpec;
+
+namespace Homebound.Runtime.Locations
+{
+    /// <summary>
+    /// 月台（地點 station_platform，Public、有乘客）：郊外車站的島式月台，晚上。全部在執行時用程式產生，尺寸見 <see cref="StationPlatformSpec"/>。
+    /// <list type="bullet">
+    /// <item>月台本體與軌道（<see cref="PlatformTrackside"/>）：白線、警示磚、乘車位置標記、兩條軌道、電車線、圍牆與廣告、號誌。</item>
+    /// <item>雨棚（<see cref="PlatformCanopy"/>）：H 型鋼柱、燈具、圖示標誌、發車資訊板、時鐘、廣播喇叭。</item>
+    /// <item>樓梯、手扶梯和車站大廳（<see cref="PlatformStairs"/>）；長椅、自動販賣機、垃圾桶（<see cref="PlatformFurniture"/>）。</item>
+    /// <item>遠方的夜景（<see cref="PlatformCity"/>）；燈光、霧、後製（<see cref="PlatformLighting"/>）。</item>
+    /// </list>
+    /// 出生點：<c>start</c>（樓梯口，面向月台）、<c>from_train</c>（2 號線的門前，背對軌道）、<c>heroine_wait</c>（1 號線排隊線、靠柱子）。
+    /// 乘客位置：6 個門位各兩人（排隊的第一個），加上樓梯井兩側牆邊各一人。
+    /// </summary>
+    public sealed class StationPlatformLocation : LocationBuilder
+    {
+        [SerializeField] int seed = 20261205;
+
+        /// <summary>上一次 <see cref="Build"/> 花的時間（毫秒，效能量測用）。</summary>
+        public double LastBuildMilliseconds { get; private set; }
+
+        public void Configure(int platformSeed)
+        {
+            seed = platformSeed;
+        }
+
+        public override void Build(LocationRoot root)
+        {
+            Stopwatch watch = Stopwatch.StartNew();
+            Transform t = root.transform;
+            PlatformMaterials m = PlatformMaterials.Create(seed);
+            var batch = new PlatformBatch();
+
+            PlatformTrackside.Build(batch, t, m);
+            PlatformCanopy.Build(batch, t, m);
+            PlatformStairs.Build(batch, t, m);
+            PlatformFurniture.Build(batch, t, m);
+            PlatformCity.Build(batch, m, seed);
+            var owned = new List<Object>();
+            batch.Flush(PlatformParts.Group(t, "Geometry"), owned);
+            owned.Add(PlatformLighting.Build(t));
+            root.gameObject.AddComponent<PlatformOwnedAssets>().Add(owned);
+
+            root.CameraBackground = PlatformLighting.NightSky;
+            root.SetWalkable(S.CreateWalkableArea());
+            root.AddSpawn(LocationRoot.DefaultSpawnId, S.StartPosition, S.StartYaw);
+            root.AddSpawn(S.FromTrainSpawnId, S.FromTrainPosition, S.FromTrainYaw);
+            root.AddSpawn(S.HeroineWaitSpawnId, S.HeroineWaitPosition, S.HeroineWaitYaw);
+            foreach ((Vector3 position, float yaw) in S.PassengerStandSpots())
+                root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
+            LastBuildMilliseconds = watch.Elapsed.TotalMilliseconds;
+        }
+    }
+}

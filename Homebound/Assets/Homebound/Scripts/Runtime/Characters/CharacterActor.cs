@@ -15,6 +15,8 @@ namespace Homebound.Runtime.Characters
     public sealed class CharacterActor : MonoBehaviour
     {
         static readonly List<CharacterActor> ActiveList = new List<CharacterActor>();
+        /// <summary>所有還沒刪掉的角色，包括暫時不在場（停用）的：換地點時，她不在新地點就先停用，之後再找回來。</summary>
+        static readonly List<CharacterActor> AllList = new List<CharacterActor>();
 
         public static IReadOnlyList<CharacterActor> Active => ActiveList;
 
@@ -23,6 +25,16 @@ namespace Homebound.Runtime.Characters
             foreach (CharacterActor actor in ActiveList)
             {
                 if (actor.CharacterId == characterId) return actor;
+            }
+            return null;
+        }
+
+        /// <summary>和 <see cref="Find"/> 一樣，但也找得到暫時停用（不在目前地點）的角色。</summary>
+        public static CharacterActor FindIncludingInactive(string characterId)
+        {
+            foreach (CharacterActor actor in AllList)
+            {
+                if (actor != null && actor.CharacterId == characterId) return actor;
             }
             return null;
         }
@@ -63,14 +75,25 @@ namespace Homebound.Runtime.Characters
             IsPlaceholder = true;
         }
 
+        void Awake()
+        {
+            if (!AllList.Contains(this)) AllList.Add(this);
+        }
+
         void OnEnable()
         {
             if (!ActiveList.Contains(this)) ActiveList.Add(this);
+            if (!AllList.Contains(this)) AllList.Add(this);
         }
 
         void OnDisable()
         {
             ActiveList.Remove(this);
+        }
+
+        void OnDestroy()
+        {
+            AllList.Remove(this);
         }
     }
 }

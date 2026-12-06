@@ -8,7 +8,7 @@ namespace Homebound.Runtime.Player
 {
     /// <summary>
     /// 第一人稱控制：身體負責左右轉，相機負責上下看。
-    /// 移動限制在車廂內，而且走不進角色周圍的範圍（R13，見 PlayerSpace）。
+    /// 移動限制在目前地點可以走的範圍內（LocationRoot），而且走不進角色周圍的範圍（R13，見 PlayerSpace）。
     /// 坐下、站起時，位置同樣經過範圍檢查（由座位在接受意圖前判斷）。
     /// </summary>
     public class FirstPersonController : MonoBehaviour
@@ -77,15 +77,15 @@ namespace Homebound.Runtime.Player
         }
 
         /// <summary>
-        /// 這一步實際能走到哪裡：先限制在車廂可以走的範圍內（走道與門區，見 TrainCarSpec），再確認沒有進入角色的範圍。
+        /// 這一步實際能走到哪裡：先限制在目前地點可以走的範圍內（車廂是走道與門區，見 TrainCarSpec），再確認沒有進入角色的範圍。
         /// 整步不行時，先試著沿角色範圍的邊緣滑過去（像在車廂裡側身繞過別人），
         /// 再試只沿 X 或只沿 Z 滑動；都不行就停在原地。
         /// 每個候選位置都是「先夾在可走範圍內、再檢查角色範圍」，所以不會被牆邊限制推回角色範圍裡。
         /// </summary>
         public static Vector3 ResolveMove(Vector3 from, Vector3 delta)
         {
-            Vector3 full = TrainCarSpec.ClampToWalkable(from, from + delta);
-            CharacterPresence blocker = PlayerSpace.FindBlocking(from, full);
+            Vector3 full = LocationRoot.CurrentWalkable.Clamp(from, from + delta);
+            KeepOutZone blocker = PlayerSpace.FindBlocking(from, full);
             if (blocker == null) return full;
 
             // 去掉「朝她走近」的分量，只保留沿著範圍邊緣的分量
@@ -97,24 +97,24 @@ namespace Homebound.Runtime.Player
                 float inward = Vector3.Dot(delta, outward);
                 if (inward < 0f)
                 {
-                    Vector3 slide = TrainCarSpec.ClampToWalkable(from, from + (delta - outward * inward));
+                    Vector3 slide = LocationRoot.CurrentWalkable.Clamp(from, from + (delta - outward * inward));
                     if (PlayerSpace.Allows(from, slide)) return slide;
                 }
             }
 
-            Vector3 alongX = TrainCarSpec.ClampToWalkable(from, new Vector3(from.x + delta.x, 0f, from.z));
+            Vector3 alongX = LocationRoot.CurrentWalkable.Clamp(from, new Vector3(from.x + delta.x, 0f, from.z));
             if (PlayerSpace.Allows(from, alongX)) return alongX;
 
-            Vector3 alongZ = TrainCarSpec.ClampToWalkable(from, new Vector3(from.x, 0f, from.z + delta.z));
+            Vector3 alongZ = LocationRoot.CurrentWalkable.Clamp(from, new Vector3(from.x, 0f, from.z + delta.z));
             if (PlayerSpace.Allows(from, alongZ)) return alongZ;
 
             return from;
         }
 
-        /// <summary>限制在車廂可以走的範圍內（車廂中心在原點；M5 改成地點場景後改用地點的邊界）。</summary>
+        /// <summary>限制在目前地點可以走的範圍內（<see cref="LocationRoot.CurrentWalkable"/>）。</summary>
         public static Vector3 ClampToCar(Vector3 position)
         {
-            return TrainCarSpec.ClampToWalkable(position);
+            return LocationRoot.CurrentWalkable.Clamp(position);
         }
 
         void OnIntentHandled(IntentResult result)

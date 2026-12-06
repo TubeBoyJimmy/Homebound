@@ -13,6 +13,12 @@ namespace Homebound.Runtime.Locations
         static Material _defaultMaterial;
         static Mesh _strapRing;
 
+        /// <summary>這個物件是不是這裡共用的網格或材質（所有車廂共用，刪掉一節車廂時不能一起刪）。</summary>
+        public static bool IsShared(Object o)
+        {
+            return o != null && (o == _cube || o == _cylinder || o == _defaultMaterial || o == _strapRing);
+        }
+
         public static Mesh Cube
         {
             get

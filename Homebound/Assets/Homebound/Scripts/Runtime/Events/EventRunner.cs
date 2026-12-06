@@ -5,6 +5,7 @@ using UnityEngine;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.Locations;
 using Homebound.Runtime.Dialogue;
 
 namespace Homebound.Runtime.Events
@@ -59,8 +60,9 @@ namespace Homebound.Runtime.Events
                 Day = _state.Clock.Day,
                 MinuteOfDay = _state.Clock.MinuteOfDay,
                 SlotId = "debug",
-                LocationId = TrainCarLocationId,
-                Privacy = LocationPrivacy.Public,
+                LocationId = LocationRoot.Current != null ? LocationRoot.Current.Id : TrainCarLocationId,
+                Privacy = LocationRoot.Current != null && LocationRoot.Current.Definition != null
+                    ? LocationRoot.Current.Definition.privacy : LocationPrivacy.Public,
                 Period = PeriodOf(_state.Clock.MinuteOfDay),
                 CharacterPresent = CharacterActor.Find(characterId) != null,
             };

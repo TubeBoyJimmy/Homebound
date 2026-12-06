@@ -48,6 +48,12 @@ namespace Homebound.Runtime.Interactables
                 reason = "R13：這個座位在角色的範圍內";
                 return false;
             }
+            // 座位前面站著人（例如扶吊環的乘客）：坐下之後會站不起來，所以不讓你坐
+            if (!PlayerSpace.IsFree(StandPosition))
+            {
+                reason = "前面有人站著";
+                return false;
+            }
             reason = null;
             return true;
         }

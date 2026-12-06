@@ -23,7 +23,14 @@ namespace Homebound.Runtime.Locations
         const float LightSpacing = 3.2f;
         const float LightRowX = 0.55f;
 
-        public static void Build(Transform root)
+        /// <summary>機廠的夜空：沒有城市光害那麼亮，偏藍。</summary>
+        public static readonly Color DepotSky = new Color(0.008f, 0.011f, 0.022f);
+
+        /// <summary>
+        /// depot = true：停在機廠裡（E5）。車內燈只剩夜間待機的微光；主要光源是窗外照明塔的冷白光，
+        /// 從左側的窗戶斜照進來（會在地板和座椅上投下窗框的影子）；環境光和霧都暗很多。
+        /// </summary>
+        public static void Build(Transform root, bool depot = false)
         {
             var group = new GameObject("Lighting").transform;
             group.SetParent(root, false);
@@ -38,8 +45,8 @@ namespace Homebound.Runtime.Locations
                     var light = go.AddComponent<Light>();
                     light.type = LightType.Point;
                     light.range = 3.4f;
-                    light.intensity = 0.9f;
-                    light.color = new Color(1f, 0.97f, 0.92f);
+                    light.intensity = depot ? 0.1f : 0.9f;
+                    light.color = depot ? new Color(1f, 0.9f, 0.78f) : new Color(1f, 0.97f, 0.92f);
                     light.shadows = LightShadows.None;
                 }
             }
@@ -48,14 +55,27 @@ namespace Homebound.Runtime.Locations
             RenderSettings.skybox = null;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = HorizonHaze;
-            RenderSettings.fogStartDistance = 40f;
-            RenderSettings.fogEndDistance = 650f;
+            RenderSettings.fogColor = depot ? new Color(0.02f, 0.024f, 0.035f) : HorizonHaze;
+            RenderSettings.fogStartDistance = depot ? 30f : 40f;
+            RenderSettings.fogEndDistance = depot ? 900f : 650f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.44f, 0.44f, 0.46f);
-            RenderSettings.ambientEquatorColor = new Color(0.36f, 0.36f, 0.37f);
-            RenderSettings.ambientGroundColor = new Color(0.22f, 0.22f, 0.23f);
+            RenderSettings.ambientSkyColor = depot ? new Color(0.13f, 0.14f, 0.17f) : new Color(0.44f, 0.44f, 0.46f);
+            RenderSettings.ambientEquatorColor = depot ? new Color(0.1f, 0.11f, 0.13f) : new Color(0.36f, 0.36f, 0.37f);
+            RenderSettings.ambientGroundColor = depot ? new Color(0.05f, 0.05f, 0.06f) : new Color(0.22f, 0.22f, 0.23f);
+
+            if (depot)
+            {
+                // 照明塔的光：從左側高處斜照進車窗
+                var flood = new GameObject("FloodlightThroughWindows");
+                flood.transform.SetParent(group, false);
+                flood.transform.rotation = Quaternion.LookRotation(new Vector3(1f, -0.55f, 0.15f).normalized, Vector3.up);
+                var light = flood.AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = 0.8f;
+                light.color = new Color(0.82f, 0.88f, 1f);
+                light.shadows = LightShadows.Soft;
+            }
 
             var probeGo = new GameObject("ReflectionProbe");
             probeGo.transform.SetParent(group, false);
@@ -71,7 +91,7 @@ namespace Homebound.Runtime.Locations
             probe.boxProjection = true;
             probe.resolution = 128;
             probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
-            probe.backgroundColor = NightSky;
+            probe.backgroundColor = depot ? DepotSky : NightSky;
             probe.RenderProbe();
 
             var volumeGo = new GameObject("PostProcess");

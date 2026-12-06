@@ -7,6 +7,7 @@ using UnityEngine.TestTools;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime;
+using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Characters;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
@@ -28,6 +29,8 @@ namespace Homebound.Tests.PlayMode
         [UnitySetUp]
         public IEnumerator LoadBoot()
         {
+            // M4 以前的測試假設車廂是空的（瞄準每個座位、走道通行）；有乘客的情況見 M5PassengerPlayTests
+            PassengerCrowd.DensityOverride = PassengerDensity.Empty;
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
             float deadline = Time.realtimeSinceStartup + 30f;
             while (CharacterActor.Find(CharacterIds.Heroine) == null && Time.realtimeSinceStartup < deadline)

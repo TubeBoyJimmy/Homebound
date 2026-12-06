@@ -1,0 +1,459 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Homebound.Runtime.Locations
+{
+    /// <summary>
+    /// 住家附近的街道（地點 <c>home_street</c>）的尺寸與配置。日本郊外常見的住宅區生活道路，虛構的地方：
+    /// 寬 4.8 公尺、沒有人行道（兩側畫白色外側線，線外是行人走的路側帶），兩側是水泥磚牆和兩層樓的獨棟住宅；
+    /// 車站那一端有一組自動販賣機，中段是一家沒有店名的便利商店和往西的岔路（T 字路口），另一端是住處的公寓。
+    /// 直路的兩端都轉彎（L 形），所以從路上看不到盡頭；可以走的範圍在轉彎前就結束。
+    /// 每個數字都註明來源；「推估」代表沒有查證的經驗值，「未查證」代表記得有規定但沒有核對原文。
+    /// 座標：地點建在原點，路面 y = 0；X 是路寬方向（+X 是往住處走時的右手邊），Z 沿著街道（+Z 往住處，-Z 往車站）。
+    /// </summary>
+    public static class HomeStreetSpec
+    {
+        // ---- 道路 ----
+
+        /// <summary>
+        /// 道路寬（兩側地界之間，含側溝）。日本建築基準法第 42 條：建築物要臨接寬 4 公尺以上的道路（未查證）；
+        /// 郊外住宅區的生活道路常見 4–6 公尺（推估），這裡取 4.8 公尺：兩台車會車時要放慢。
+        /// </summary>
+        public const float RoadWidth = 4.8f;
+        public const float RoadHalfWidth = RoadWidth / 2f;
+        /// <summary>側溝寬（U 形溝加水泥蓋，常見 300 型；推估）。側溝算在道路寬裡面，蓋子上可以走。</summary>
+        public const float DitchWidth = 0.30f;
+        /// <summary>側溝蓋一片的長度（推估 0.6 公尺）。</summary>
+        public const float DitchLidLength = 0.60f;
+        /// <summary>每隔幾片水泥蓋換成一片鋼製格柵（グレーチング，排水用；推估）。</summary>
+        public const int DitchGrateEvery = 12;
+        /// <summary>外側線寬 15 公分（日本關於道路標誌、劃線與路面標示的命令，未查證）。</summary>
+        public const float EdgeLineWidth = 0.15f;
+        /// <summary>外側線中心到地界的距離：線外是行人走的路側帶（推估 0.75 公尺）。</summary>
+        public const float EdgeLineFromBoundary = 0.75f;
+        /// <summary>外側線中心的 |x|。</summary>
+        public const float EdgeLineX = RoadHalfWidth - EdgeLineFromBoundary;
+        /// <summary>停止線寬（推估 0.3 公尺；岔路出口用，只有形狀、沒有「止まれ」字樣）。</summary>
+        public const float StopLineWidth = 0.30f;
+        /// <summary>人孔蓋直徑 600 公釐（日本下水道常見的規格；未查證）。</summary>
+        public const float ManholeDiameter = 0.60f;
+        /// <summary>人孔蓋的位置（路中央，下水道主管在路中間；推估）。</summary>
+        public static readonly float[] ManholeZ = { -40.5f, -19.0f, 3.0f, 24.5f, 41.0f };
+
+        /// <summary>直路兩端轉彎的地方：車站那一端在 z = -44 往西轉，住處那一端在 z = +44 往東轉（L 形）。</summary>
+        public const float BendInnerZ = 44f;
+        /// <summary>轉彎後那條路的外緣（再往外就是正對著直路的住宅，擋住視線）。</summary>
+        public const float BendOuterZ = BendInnerZ + RoadWidth;
+
+        // ---- 岔路（T 字路口，往西） ----
+
+        /// <summary>往西的岔路（寬 4 公尺，推估）：z 範圍。</summary>
+        public const float SideStreetZMin = 16f;
+        public const float SideStreetZMax = 20f;
+        public const float SideStreetCenterZ = (SideStreetZMin + SideStreetZMax) / 2f;
+        /// <summary>岔路出口停止線的 x（離主要道路的地界 0.6 公尺；推估）。</summary>
+        public const float StopLineX = -RoadHalfWidth - 0.6f;
+
+        // ---- 便利商店（虛構，沒有店名；只做外觀） ----
+
+        /// <summary>
+        /// 店面（建築）：寬 16 × 深 13 公尺、單層。郊外獨立店常見的大小（賣場約 40–60 坪；推估）。
+        /// 正面朝東（+X）對著街道，前面是停車場。
+        /// </summary>
+        public const float StoreFrontX = -10.4f;
+        public const float StoreBackX = -23.4f;
+        public const float StoreZMin = -5.0f;
+        public const float StoreZMax = 11.0f;
+        /// <summary>店面的高度（女兒牆頂端；推估）。</summary>
+        public const float StoreHeight = 4.9f;
+        /// <summary>店內天花板高度（推估 2.8 公尺）。</summary>
+        public const float StoreCeiling = 2.8f;
+        /// <summary>正面玻璃的下緣、上緣（推估）。</summary>
+        public const float StoreGlassBottom = 0.3f;
+        public const float StoreGlassTop = 2.7f;
+        /// <summary>招牌帶的下緣、上緣（推估）：整個正面一條會發光的帶子，只有抽象圖示、沒有店名。</summary>
+        public const float StoreSignBottom = 3.15f;
+        public const float StoreSignTop = 4.3f;
+        /// <summary>自動門：雙扇橫拉，開口 2.0 × 2.2 公尺（推估）。關著。</summary>
+        public const float StoreDoorZ = -2.2f;
+        public const float StoreDoorWidth = 2.0f;
+        public const float StoreDoorHeight = 2.2f;
+
+        /// <summary>停車場（含店前的水泥地）：z 範圍。北邊是一排矮樹籬，隔開岔路。</summary>
+        public const float LotZMin = -6.0f;
+        public const float LotZMax = 15.5f;
+        /// <summary>北邊樹籬花台的寬（z 方向；推估）。</summary>
+        public const float PlanterDepth = 0.5f;
+        /// <summary>店前的水泥地（店門口到停車格之間）深 2 公尺（推估）。</summary>
+        public const float ApronDepth = 2.0f;
+        public const float ApronOuterX = StoreFrontX + ApronDepth;
+        /// <summary>
+        /// 停車格：寬 2.5 × 深 5.0 公尺。日本駐車場法施行令第 11 條是寬 2.3、深 5.0 公尺以上（未查證），
+        /// 實務上常畫 2.5 × 5.0。車頭朝店（車輪擋在店那一端）。
+        /// </summary>
+        public const float StallWidth = 2.5f;
+        public const float StallDepth = 5.0f;
+        public const float StallInnerX = ApronOuterX;
+        public const float StallOuterX = StallInnerX + StallDepth;
+        /// <summary>停車格的分隔線（z），4 格。</summary>
+        public static readonly float[] StallEdgesZ = { 0.5f, 3.0f, 5.5f, 8.0f, 10.5f };
+        /// <summary>車輪擋（車止め）離停車格內端的距離（推估 0.8 公尺）。高度只有 0.12 公尺，可以跨過去。</summary>
+        public const float CarStopFromEnd = 0.8f;
+        /// <summary>停著一台車的停車格（第 3 格）。</summary>
+        public const int ParkedCarStall = 2;
+        /// <summary>
+        /// 輕自動車的外形：長 3.4 × 寬 1.48 公尺以下（日本輕自動車的規格，未查證），高 1.65 公尺（高頂款，推估）。
+        /// 沒有任何廠牌的標誌，車牌是空白的。
+        /// </summary>
+        public const float CarLength = 3.40f;
+        public const float CarWidth = 1.48f;
+        public const float CarHeight = 1.65f;
+        /// <summary>停著的車：車頭（-X 那一端）的 x，和車身中心的 z。</summary>
+        public static float ParkedCarFrontX => StallInnerX + 0.5f;
+        public static float ParkedCarCenterZ => (StallEdgesZ[ParkedCarStall] + StallEdgesZ[ParkedCarStall + 1]) / 2f;
+
+        /// <summary>資源回收箱（店門口左邊，靠著玻璃；推估 1.3 × 0.55 × 1.1 公尺）。</summary>
+        public static readonly Rect TrashStation = Rect.MinMaxRect(StoreFrontX, -4.85f, StoreFrontX + 0.55f, -3.55f);
+        /// <summary>自行車停放處（店的北側）：x、z 範圍（Rect 的 x、y 是世界的 x、z）。</summary>
+        public static readonly Rect BicycleParking = Rect.MinMaxRect(-10.2f, 12.0f, -6.0f, 15.2f);
+        /// <summary>路邊的立式招牌（ポールサイン）：柱子的位置與半徑。</summary>
+        public static readonly Vector3 PoleSign = new Vector3(-3.1f, 0f, 14.9f);
+        public const float PoleSignRadius = 0.15f;
+        public const float PoleSignHeight = 6.2f;
+
+        // ---- 自動販賣機（車站那一端，東側，關著的小店門前） ----
+
+        /// <summary>
+        /// 飲料自動販賣機：高 1.83 × 寬 1.0 × 深 0.75 公尺（日本常見的規格，未查證）。
+        /// 三台排成一列，正面朝西（-X）對著道路，正面在地界後面 5 公分。
+        /// </summary>
+        public const float VendingHeight = 1.83f;
+        public const float VendingWidth = 1.0f;
+        public const float VendingDepth = 0.75f;
+        public const float VendingFrontX = RoadHalfWidth + 0.05f;
+        public static readonly float[] VendingCentersZ = { -28.0f, -26.9f, -25.8f };
+        /// <summary>有按鈕（PressButton「自動販賣機」）的那一台：離車站最近的第 1 台。</summary>
+        public const int VendingButtonMachine = 0;
+        /// <summary>按鈕（選擇鈕那一排）的高度：樣品展示窗的正下方（推估）。</summary>
+        public const float VendingButtonHeight = 0.89f;
+        /// <summary>空罐回收箱（自動販賣機旁邊）。</summary>
+        public const float RecycleBinZ = -24.9f;
+        public const float RecycleBinWidth = 0.5f;
+
+        // ---- 電線桿、路燈、反射鏡 ----
+
+        /// <summary>
+        /// 電線桿（混凝土桿）：全長 14 公尺、埋入地下 1/6，地上約 11.7 公尺；頂端直徑 19 公分、每公尺粗 1/75
+        /// （日本配電用混凝土桿的常見規格，未查證）。立在東側路邊，緊貼著圍牆。
+        /// </summary>
+        public const float UtilityPoleHeight = 11.7f;
+        public const float UtilityPoleTopRadius = 0.095f;
+        public const float UtilityPoleBaseRadius = 0.175f;
+        public const float UtilityPoleX = RoadHalfWidth - UtilityPoleBaseRadius - 0.045f;
+        /// <summary>電線桿的 z（間距 25–28.5 公尺：住宅區配電線的跨距常見 30–40 公尺，這裡密一點，路燈才夠；推估）。</summary>
+        public static readonly float[] UtilityPoleZ = { -40.0f, -14.5f, 14.0f, 42.5f };
+        /// <summary>防犯燈（裝在電線桿上的 LED 路燈）的高度與伸向路中央的長度（推估 4.6 公尺、0.75 公尺）。</summary>
+        public const float StreetLampHeight = 4.6f;
+        public const float StreetLampReach = 0.75f;
+        /// <summary>
+        /// T 字路口的反射鏡（カーブミラー）：在岔路出口正對面的路邊，雙面圓鏡（直徑 0.8 公尺），鏡子中心高 3.0 公尺，
+        /// 柱子直徑 76.3 公釐、橘色（日本道路反射鏡常見的規格與顏色；未查證）。
+        /// </summary>
+        public static readonly Vector3 CurveMirror = new Vector3(2.28f, 0f, SideStreetCenterZ);
+        public const float CurveMirrorPoleRadius = 0.038f;
+        public const float CurveMirrorDiameter = 0.8f;
+        public const float CurveMirrorCenterHeight = 3.0f;
+
+        // ---- 住處的公寓（東側，住處那一端） ----
+
+        /// <summary>
+        /// 兩層樓、外廊式的小公寓（每層 4 戶、每戶寬 3.5 公尺）：建築的 x、z 範圍（推估）。
+        /// 外廊在臨路那一側（寬 1.2 公尺），鋼骨樓梯在車站那一端，沿著外廊的方向往上。
+        /// </summary>
+        public const float ApartmentFrontX = 6.0f;
+        public const float ApartmentBackX = 13.0f;
+        public const float ApartmentZMin = 26.5f;
+        public const float ApartmentZMax = 40.5f;
+        public const float ApartmentCorridorWidth = 1.2f;
+        /// <summary>樓梯最下面一階的 z（往 +Z 爬到二樓外廊的一端）。</summary>
+        public const float ApartmentStairBottomZ = 22.9f;
+        /// <summary>公寓入口（圍牆的開口）的 z 範圍。</summary>
+        public const float ApartmentGateZMin = 33.0f;
+        public const float ApartmentGateZMax = 35.0f;
+
+        // ---- 可以走的範圍 ----
+
+        /// <summary>玩家中心和牆、建築、圍籬至少保持的距離。</summary>
+        public const float WallMargin = 0.30f;
+        /// <summary>可以走的範圍的兩端（z）。再過去路還在，只是不能走；路在 ±44 轉彎。</summary>
+        public const float WalkZMin = -38.5f;
+        public const float WalkZMax = 38.5f;
+        /// <summary>主要道路上可以走的 |x|。</summary>
+        public const float MainWalkHalfWidth = RoadHalfWidth - WallMargin;
+        /// <summary>停車場可以走的範圍（店面前方 0.3 公尺、南邊的牆、北邊的花台各留 0.3 公尺）。</summary>
+        public const float LotWalkXMin = StoreFrontX + WallMargin;
+        public const float LotWalkZMin = LotZMin + WallMargin;
+        public const float LotWalkZMax = LotZMax - WallMargin;
+        /// <summary>岔路口可以走進去的深度：從主要道路的地界往西 3.1 公尺（停止線再過去一點）。</summary>
+        public const float SideWalkXMin = -RoadHalfWidth - 3.1f;
+        /// <summary>相鄰的長方形重疊這麼多，接縫不會卡住。</summary>
+        const float Overlap = 0.1f;
+
+        /// <summary>
+        /// 可以走的範圍：主要道路（可以走到兩端）、便利商店的停車場、岔路口，扣掉電線桿、反射鏡、立式招牌、
+        /// 資源回收箱、自行車、停著的車。每樣東西都留 <see cref="WallMargin"/>。
+        /// </summary>
+        public static RectWalkableArea CreateWalkable()
+        {
+            var area = new RectWalkableArea()
+                .AddArea(-MainWalkHalfWidth, MainWalkHalfWidth, WalkZMin, WalkZMax)
+                .AddArea(LotWalkXMin, -MainWalkHalfWidth + Overlap, LotWalkZMin, LotWalkZMax)
+                .AddArea(SideWalkXMin, -MainWalkHalfWidth + Overlap, SideStreetZMin + WallMargin, SideStreetZMax - WallMargin);
+
+            foreach (Rect r in Obstacles)
+                area.Block(r.xMin - WallMargin, r.xMax + WallMargin, r.yMin - WallMargin, r.yMax + WallMargin);
+            foreach (float z in UtilityPoleZ)
+                area.BlockCircle(new Vector3(UtilityPoleX, 0f, z), UtilityPoleBaseRadius + WallMargin);
+            area.BlockCircle(CurveMirror, CurveMirrorPoleRadius + WallMargin);
+            area.BlockCircle(PoleSign, PoleSignRadius + WallMargin);
+            return area;
+        }
+
+        /// <summary>停車場裡擋路的東西（不含邊距；x、y 是世界的 x、z）。</summary>
+        public static IEnumerable<Rect> Obstacles
+        {
+            get
+            {
+                yield return TrashStation;
+                yield return BicycleParking;
+                yield return ParkedCar;
+            }
+        }
+
+        /// <summary>停著的車佔的範圍（x、y 是世界的 x、z）。</summary>
+        public static Rect ParkedCar => Rect.MinMaxRect(ParkedCarFrontX, ParkedCarCenterZ - CarWidth / 2f,
+            ParkedCarFrontX + CarLength, ParkedCarCenterZ + CarWidth / 2f);
+
+        // ---- 出生點 ----
+
+        public const string StoreFrontSpawnId = "store_front";
+        public const string ApartmentEntranceSpawnId = "apartment_entrance";
+        public const string HeroineWalkSpawnId = "heroine_walk";
+
+        /// <summary><c>start</c>：從車站走過來的那一端，靠右（日本的道路交通法：沒有人行道時行人走右側，未查證），面向住處（+Z）。</summary>
+        public static readonly Vector3 StartSpot = new Vector3(1.0f, 0f, -37.0f);
+        public const float StartYaw = 0f;
+        /// <summary><c>store_front</c>：便利商店自動門前的水泥地，面向店門（-X）。</summary>
+        public static readonly Vector3 StoreFrontSpot = new Vector3(-8.7f, 0f, StoreDoorZ);
+        public const float StoreFrontYaw = -90f;
+        /// <summary><c>apartment_entrance</c>：公寓入口前的路上，面向街道往車站的方向（從公寓出來時站的位置）。</summary>
+        public static readonly Vector3 ApartmentEntranceSpot = new Vector3(1.5f, 0f, (ApartmentGateZMin + ApartmentGateZMax) / 2f);
+        public const float ApartmentEntranceYaw = 180f;
+        /// <summary>
+        /// <c>heroine_walk</c>：女主角在自動販賣機旁邊的路上（避開有按鈕那一台的正前方），面向從車站走來的玩家。
+        /// 她周圍 0.6 公尺玩家走不進去（R13），路上還留 2 公尺以上可以走。
+        /// </summary>
+        public static readonly Vector3 HeroineWalkSpot = new Vector3(0.9f, 0f, -23.2f);
+        public const float HeroineWalkYaw = 180f;
+
+        // ---- 乘客（路人）會站的位置 ----
+
+        /// <summary>路人周圍玩家走不進去的半徑（之後的乘客系統；約 0.35 公尺）。</summary>
+        public const float PassengerKeepOut = 0.35f;
+
+        /// <summary>路人站的位置（都是站姿）：自動販賣機前（第 3 台）、店門口的資源回收箱旁、自行車停放處。</summary>
+        public static readonly (Vector3 position, float yaw, string what)[] PassengerSpots =
+        {
+            (new Vector3(1.65f, 0f, VendingCentersZ[2]), 90f, "自動販賣機前"),
+            (new Vector3(-9.15f, 0f, -4.2f), 90f, "店門口"),
+            (new Vector3(-7.2f, 0f, BicycleParking.yMin - 0.65f), 0f, "自行車停放處"),
+        };
+
+        // ---- 測試用的路線（每一段都是直線） ----
+
+        /// <summary>start → store_front（從女主角和自動販賣機前的路人旁邊經過，在店前斜穿到店門口）。</summary>
+        public static readonly Vector3[] PathToStore =
+        {
+            StartSpot, new Vector3(0.0f, 0f, -30f), new Vector3(-0.3f, 0f, -20f), new Vector3(0.6f, 0f, -8f), new Vector3(-3.5f, 0f, -2.2f), StoreFrontSpot,
+        };
+
+        /// <summary>store_front → apartment_entrance（從停車場回到路上，經過 T 字路口，走到公寓門口）。</summary>
+        public static readonly Vector3[] PathToApartment =
+        {
+            StoreFrontSpot, new Vector3(-3.0f, 0f, 2.0f), new Vector3(-0.3f, 0f, 12f), new Vector3(0.0f, 0f, 30f), ApartmentEntranceSpot,
+        };
+
+        // ---- 預算 ----
+
+        /// <summary>即時燈光的上限（效能預算；路燈的光池、店面的燈光用真的燈，窗戶、招牌用發光材質）。</summary>
+        public const int MaxRealtimeLights = 16;
+
+        // ---- 道路與地塊（建造器和測試共用） ----
+
+        /// <summary>主要道路（含兩端轉彎處的方塊）：x、y 是世界的 x、z。</summary>
+        public static readonly Rect MainRoad = Rect.MinMaxRect(-RoadHalfWidth, -BendOuterZ, RoadHalfWidth, BendOuterZ);
+        /// <summary>車站那一端轉彎後往西的路、住處那一端轉彎後往東的路、往西的岔路（都畫到霧裡）。</summary>
+        public static readonly Rect StationBendRoad = Rect.MinMaxRect(-90f, -BendOuterZ, RoadHalfWidth, -BendInnerZ);
+        public static readonly Rect HomeBendRoad = Rect.MinMaxRect(-RoadHalfWidth, BendInnerZ, 90f, BendOuterZ);
+        public static readonly Rect SideStreet = Rect.MinMaxRect(-90f, SideStreetZMin, -RoadHalfWidth, SideStreetZMax);
+
+        public static IEnumerable<Rect> Roads
+        {
+            get
+            {
+                yield return MainRoad;
+                yield return StationBendRoad;
+                yield return HomeBendRoad;
+                yield return SideStreet;
+            }
+        }
+
+        public enum LotKind
+        {
+            /// <summary>兩層樓的獨棟住宅（臨路有水泥磚牆或樹籬，大門關著）。</summary>
+            House,
+            /// <summary>第二排的住宅：只看得到屋頂和二樓，簡化（沒有圍牆）。</summary>
+            BackHouse,
+            /// <summary>一樓是拉下鐵捲門的小店、二樓住人；店門前放自動販賣機。</summary>
+            Shop,
+            /// <summary>住處的公寓。</summary>
+            Apartment,
+            /// <summary>便利商店（地塊只用來檢查重疊，建築另外建）。</summary>
+            Store,
+        }
+
+        /// <summary>
+        /// 一塊地：臨路那一邊的中點、面向道路的方向、寬（沿著路）、深（往裡面）。
+        /// 地塊自己的座標：+Z 朝道路，地界在 z = 0，地塊在 z = -Depth 到 0 之間；+X 是面向道路時的右手邊。
+        /// </summary>
+        public readonly struct Lot
+        {
+            public readonly string Name;
+            public readonly LotKind Kind;
+            public readonly Vector3 FrontCenter;
+            public readonly float FacingYaw;
+            public readonly float Width;
+            public readonly float Depth;
+            /// <summary>左、右兩側要不要自己蓋界牆（相鄰的地塊只蓋一次）。</summary>
+            public readonly bool LeftWall;
+            public readonly bool RightWall;
+
+            public Lot(string name, LotKind kind, Vector3 frontCenter, float facingYaw, float width, float depth, bool leftWall = false, bool rightWall = true)
+            {
+                Name = name;
+                Kind = kind;
+                FrontCenter = frontCenter;
+                FacingYaw = facingYaw;
+                Width = width;
+                Depth = depth;
+                LeftWall = leftWall;
+                RightWall = rightWall;
+            }
+
+            public Quaternion Rotation => Quaternion.Euler(0f, FacingYaw, 0f);
+            public Matrix4x4 Frame => Matrix4x4.TRS(FrontCenter, Rotation, Vector3.one);
+
+            /// <summary>地塊在世界座標的範圍（x、y 是世界的 x、z）。</summary>
+            public Rect Footprint
+            {
+                get
+                {
+                    Matrix4x4 f = Frame;
+                    Vector3 a = f.MultiplyPoint3x4(new Vector3(-Width / 2f, 0f, 0f));
+                    Vector3 b = f.MultiplyPoint3x4(new Vector3(Width / 2f, 0f, -Depth));
+                    return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
+                }
+            }
+        }
+
+        const float FaceEast = 90f;
+        const float FaceWest = -90f;
+        const float FaceNorth = 0f;
+        const float FaceSouth = 180f;
+        const float WestDepth = 12f;
+        const float EastDepth = 12.5f;
+
+        static Lot West(string name, float zMin, float zMax, LotKind kind = LotKind.House, bool leftWall = false, bool rightWall = true) =>
+            new Lot(name, kind, new Vector3(-RoadHalfWidth, 0f, (zMin + zMax) / 2f), FaceEast, zMax - zMin, WestDepth, leftWall, rightWall);
+
+        static Lot East(string name, float zMin, float zMax, LotKind kind = LotKind.House, float depth = EastDepth, bool leftWall = false, bool rightWall = true) =>
+            new Lot(name, kind, new Vector3(RoadHalfWidth, 0f, (zMin + zMax) / 2f), FaceWest, zMax - zMin, depth, leftWall, rightWall);
+
+        /// <summary>地塊面向 -Z（臨路的那一邊在 z = frontZ）。</summary>
+        static Lot FacingSouth(string name, float frontZ, float xMin, float xMax, float depth, LotKind kind = LotKind.House, bool leftWall = false, bool rightWall = true) =>
+            new Lot(name, kind, new Vector3((xMin + xMax) / 2f, 0f, frontZ), FaceSouth, xMax - xMin, depth, leftWall, rightWall);
+
+        /// <summary>地塊面向 +Z（臨路的那一邊在 z = frontZ）。</summary>
+        static Lot FacingNorth(string name, float frontZ, float xMin, float xMax, float depth, LotKind kind = LotKind.House, bool leftWall = false, bool rightWall = true) =>
+            new Lot(name, kind, new Vector3((xMin + xMax) / 2f, 0f, frontZ), FaceNorth, xMax - xMin, depth, leftWall, rightWall);
+
+        /// <summary>
+        /// 所有地塊。西側（-X）由車站往住處：轉角的住宅、3 戶、便利商店、岔路、3 戶；
+        /// 東側（+X）：2 戶、小店（自動販賣機）、4 戶、公寓。兩端轉彎後、岔路兩側、第二排也都有住宅，擋住後面的空地。
+        /// 西側地塊面向 +X 時，地塊的「右手邊」是 -Z（車站那一側）；東側相反。
+        /// </summary>
+        public static readonly Lot[] Lots =
+        {
+            // 西側第一排（面向 +X）
+            West("W0", -BendInnerZ, -35.0f),
+            West("W2", -35.0f, -24.5f),
+            West("W3", -24.5f, -15.0f),
+            West("W4", -15.0f, LotZMin, leftWall: true),
+            new Lot("Store", LotKind.Store, new Vector3(-RoadHalfWidth, 0f, (LotZMin + SideStreetZMin) / 2f), FaceEast,
+                SideStreetZMin - LotZMin, -StoreBackX - RoadHalfWidth + 0.2f, false, false),
+            West("W5", SideStreetZMax, 30.5f, rightWall: true),
+            West("W6", 30.5f, 40.0f),
+            West("W7", 40.0f, BendOuterZ, leftWall: true),
+
+            // 東側第一排（面向 -X）
+            East("E1a", -BendOuterZ, -40.5f, leftWall: true),
+            East("E1b", -40.5f, -32.0f),
+            East("E2", -32.0f, -21.0f, LotKind.Shop),
+            East("E3", -21.0f, -10.5f),
+            East("E4", -10.5f, 0.0f),
+            East("E5", 0.0f, 11.0f),
+            East("E6", 11.0f, 22.5f),
+            East("E7", 22.5f, BendInnerZ, LotKind.Apartment, depth: 14f),
+
+            // 車站那一端：正對直路的住宅（面向 +Z），以及轉彎後那條路北側的住宅（面向 -Z）
+            FacingNorth("S1", -BendOuterZ, -8.6f, RoadHalfWidth, 11f),
+            FacingNorth("S2", -BendOuterZ, -19.6f, -8.6f, 11f),
+            FacingNorth("S3", -BendOuterZ, -30.6f, -19.6f, 11f, leftWall: true),
+            FacingSouth("NW1", -BendInnerZ, -25.0f, -14.4f, 9f, leftWall: true),
+            FacingSouth("NW2", -BendInnerZ, -35.5f, -25.0f, 9f),
+
+            // 住處那一端：正對直路的住宅（面向 -Z），以及轉彎後那條路南側的住宅（面向 +Z）
+            FacingSouth("N1", BendOuterZ, -RoadHalfWidth, 8.4f, 11f),
+            FacingSouth("N2", BendOuterZ, 8.4f, 19.4f, 11f),
+            FacingSouth("N3", BendOuterZ, 19.4f, 30.4f, 11f, leftWall: true),
+            FacingNorth("SE1", BendInnerZ, 16.4f, 27.4f, 10f, leftWall: true),
+
+            // 岔路兩側
+            FacingSouth("NS1", SideStreetZMax, -24.9f, -14.4f, 10.5f, leftWall: true),
+            FacingSouth("NS2", SideStreetZMax, -35.4f, -24.9f, 10.5f),
+            FacingSouth("NS3", SideStreetZMax, -46.0f, -35.4f, 10.5f),
+            FacingNorth("SS1", SideStreetZMin, -34.0f, -23.6f, 10f),
+            FacingNorth("SS2", SideStreetZMin, -44.5f, -34.0f, 10f, leftWall: true),
+
+            // 第二排（只看得到屋頂和二樓）
+            new Lot("W2b", LotKind.BackHouse, new Vector3(-14.4f, 0f, -29.75f), FaceEast, 10.5f, 11f),
+            new Lot("W3b", LotKind.BackHouse, new Vector3(-14.4f, 0f, -19.75f), FaceEast, 9.5f, 11f),
+            new Lot("W4b", LotKind.BackHouse, new Vector3(-14.4f, 0f, -10.5f), FaceEast, 9.0f, 11f),
+            new Lot("W6b", LotKind.BackHouse, new Vector3(-14.4f, 0f, 35.25f), FaceEast, 9.5f, 11f),
+            new Lot("E1bb", LotKind.BackHouse, new Vector3(14.9f, 0f, -36.25f), FaceWest, 8.5f, 11f),
+            new Lot("E2b", LotKind.BackHouse, new Vector3(14.9f, 0f, -26.5f), FaceWest, 11f, 11f),
+            new Lot("E3b", LotKind.BackHouse, new Vector3(14.9f, 0f, -15.75f), FaceWest, 10.5f, 11f),
+            new Lot("E4b", LotKind.BackHouse, new Vector3(14.9f, 0f, -5.25f), FaceWest, 10.5f, 11f),
+            new Lot("E5b", LotKind.BackHouse, new Vector3(14.9f, 0f, 5.5f), FaceWest, 11f, 11f),
+            new Lot("E6b", LotKind.BackHouse, new Vector3(14.9f, 0f, 16.75f), FaceWest, 11.5f, 11f),
+            new Lot("E7b", LotKind.BackHouse, new Vector3(16.4f, 0f, 29f), FaceWest, 9f, 10f),
+        };
+
+        public static Lot FindLot(string name)
+        {
+            foreach (Lot lot in Lots)
+                if (lot.Name == name) return lot;
+            throw new KeyNotFoundException(name);
+        }
+    }
+}

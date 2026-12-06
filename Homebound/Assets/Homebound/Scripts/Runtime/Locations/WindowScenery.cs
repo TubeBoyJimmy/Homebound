@@ -162,7 +162,7 @@ namespace Homebound.Runtime.Locations
 
         // ---- 材質與貼圖 ----
 
-        sealed class Materials
+        internal sealed class Materials
         {
             public Material Facade;
             public Material Aviation;
@@ -333,7 +333,7 @@ namespace Homebound.Runtime.Locations
         // ---- 合併網格 ----
 
         /// <summary>把很多個方塊合併成一個網格（UV 可以照公尺計算，讓貼圖比例正確）。</summary>
-        sealed class MeshBuilder
+        internal sealed class MeshBuilder
         {
             readonly List<Vector3> _vertices = new List<Vector3>();
             readonly List<Vector3> _normals = new List<Vector3>();

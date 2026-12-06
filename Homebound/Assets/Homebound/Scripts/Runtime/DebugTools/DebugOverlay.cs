@@ -9,6 +9,8 @@ using Homebound.Runtime.Characters;
 using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
+using Homebound.Runtime.Locations;
+using Homebound.Runtime.Passengers;
 
 namespace Homebound.Runtime.DebugTools
 {
@@ -18,6 +20,7 @@ namespace Homebound.Runtime.DebugTools
     /// 按 F1 開關；F2 換她的表情、F3 讓她坐下或站起來（只改外觀，不碰任何關係數值）。
     /// M4：F4 開始 E1（跳過機率，其他條件照樣要符合），F5 換她今天的心情（測試「好」和「現在不要」兩條路），
     /// F6 你坐著時讓座給她（正式的讓座按法還沒定，見 STATUS.md 待辦）。
+    /// M5：F7 換乘客的人數（沒有乘客 → 人很少 → 有空位 → 擁擠），F8 換到下一個地點（內容清單的地點依序輪流）。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
@@ -30,6 +33,12 @@ namespace Homebound.Runtime.DebugTools
         GUIStyle _style;
 
         public bool Visible { get; set; } = true;
+
+        /// <summary>背景乘客（M5，由 GameRoot 設定）。</summary>
+        public PassengerCrowd Passengers { get; set; }
+
+        /// <summary>換地點（M5，由 GameRoot 設定）。</summary>
+        public LocationSwitcher Locations { get; set; }
 
         public void Init(GameState state, InteractionRouter router, EventRunner events = null)
         {
@@ -48,6 +57,21 @@ namespace Homebound.Runtime.DebugTools
             if (kb.f4Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E1DroppedBadge.EventId, out _);
             if (kb.f5Key.wasPressedThisFrame && _state != null) CycleHeroineMood(_state);
             if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
+            if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
+            if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
+        }
+
+        /// <summary>
+        /// F7：乘客換下一種人數，重新安排乘客（除錯用；正式的「依時段決定人數」等時鐘開始走再做）。
+        /// 進行中的事件會用到座位（例如讓座）時不換，避免乘客坐到事件要用的座位。回傳新的人數。
+        /// </summary>
+        public static PassengerDensity? CyclePassengerDensity(PassengerCrowd crowd, GameState state)
+        {
+            if (crowd == null || crowd.Location == null) return null;
+            if (state.ActiveEvent != null) return crowd.Density;
+            var next = (PassengerDensity)(((int)crowd.TargetDensity + 1) % 4);
+            crowd.Populate(crowd.Location, next, state.Seed, state.Clock.Day);
+            return next;
         }
 
         static readonly Mood[] MoodOrder = { Mood.Neutral, Mood.Happy, Mood.Tired, Mood.Stressed };
@@ -116,8 +140,17 @@ namespace Homebound.Runtime.DebugTools
 
             AppendHeroineModel();
             AppendEvent();
+            if (Locations != null && Locations.Current != null)
+            {
+                LocationDefinition d = Locations.Current.Definition;
+                string where = d != null ? $"{d.displayName}（{d.id}，{d.privacy}）" : Locations.Current.Id;
+                _text.AppendLine($"地點：{where}" + (Locations.LastMessage.StartsWith("不能") ? "　" + Locations.LastMessage : ""));
+            }
+            if (Passengers != null)
+                _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
+                    (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點");
             return _text.ToString();
         }
 

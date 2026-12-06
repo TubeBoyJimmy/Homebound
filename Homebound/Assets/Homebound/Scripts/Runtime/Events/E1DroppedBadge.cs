@@ -90,7 +90,7 @@ namespace Homebound.Runtime.Events
         void DropNear(Transform heroine)
         {
             Vector3 spot = heroine.position + heroine.forward * 0.55f + heroine.right * 0.15f;
-            spot = TrainCarSpec.ClampToWalkable(spot);
+            spot = LocationRoot.CurrentWalkable.Clamp(spot);
             _badge.Detach();
             _badge.transform.SetPositionAndRotation(new Vector3(spot.x, 0.5f, spot.z), Quaternion.Euler(0f, 25f, 0f));
         }

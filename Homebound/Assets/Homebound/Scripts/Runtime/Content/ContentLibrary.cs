@@ -18,6 +18,20 @@ namespace Homebound.Runtime.Content
         public List<ConsentRequestAsset> consentRequests = new List<ConsentRequestAsset>();
         public List<EventAsset> events = new List<EventAsset>();
 
+        [Tooltip("地點定義檔（M5）。營運中的車廂是 train_car")]
+        public List<Locations.LocationDefinition> locations = new List<Locations.LocationDefinition>();
+
+        [Tooltip("背景乘客的模型（M5：Quaternius 動畫檔裡的人偶，CC0）。沒有指定時不會出現乘客")]
+        public GameObject passengerModel;
+
+        /// <summary>依 id 找地點定義檔；找不到回傳 null。</summary>
+        public Locations.LocationDefinition FindLocation(string id)
+        {
+            foreach (Locations.LocationDefinition location in locations)
+                if (location != null && location.id == id) return location;
+            return null;
+        }
+
         public List<ConsentRequestDefinition> ConsentDefinitions()
         {
             var list = new List<ConsentRequestDefinition>();

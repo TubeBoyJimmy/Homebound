@@ -15,8 +15,12 @@ namespace Homebound.Runtime.Player
         public static IInteractable FindTarget(Camera camera)
         {
             if (camera == null) return null;
-            var ray = new Ray(camera.transform.position, camera.transform.forward);
+            return FindTarget(new Ray(camera.transform.position, camera.transform.forward));
+        }
 
+        /// <summary>同上，但從任意一條視線找（地點檢查用：從走得到的位置看得到這個東西嗎）。</summary>
+        public static IInteractable FindTarget(Ray ray)
+        {
             if (Physics.Raycast(ray, out RaycastHit hit, Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 IInteractable exact = hit.collider.GetComponentInParent<IInteractable>();

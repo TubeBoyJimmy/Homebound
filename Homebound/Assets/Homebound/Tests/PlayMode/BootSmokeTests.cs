@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Homebound.Runtime;
+using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Characters;
 
 namespace Homebound.Tests.PlayMode
@@ -22,6 +23,8 @@ namespace Homebound.Tests.PlayMode
         [UnityTest]
         public IEnumerator Boot_BuildsTrainCarPlayerAndCharacter()
         {
+            // 開機時用預設的乘客人數（確認有乘客時也能正常開機）
+            PassengerCrowd.DensityOverride = null;
             yield return SceneManager.LoadSceneAsync(BootScene, LoadSceneMode.Single);
 
             CharacterPresence character = null;

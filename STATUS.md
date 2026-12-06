@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-06 深夜（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；M4 對話與互動已 commit（2026-12-06 早上你同意）；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-06 深夜（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；M4 對話與互動已 commit（2026-12-06 早上你同意）；M5 第一批（地點與乘客）已 commit（2026-12-06 你同意）；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -12,7 +12,7 @@
 | 題材 | DESIGN.md v1.0 草稿，尚未審閱。使用者 2026-12-05 授權先開始實作 |
 | 內容規則 | DESIGN.md §1（R1–R18），2026-12-05 全部確認 |
 | 專案位置 | 已改名：`e:\Dev\TestGame2\Homebound`（舊的 `ChikanTrain` 資料夾已不存在） |
-| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M2.5（已 commit，寫實度待你確認）→ M4 ✅ → M5 → M1b（VR）→ M6 → M7。M2.5 車廂外觀是 2026-12-06 你決定插在 M4 前面的 |
+| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M2.5（已 commit，寫實度待你確認）→ M4 ✅ → M5（第一批 ✅，其餘進行中）→ M1b（VR）→ M6 → M7。M2.5 車廂外觀是 2026-12-06 你決定插在 M4 前面的 |
 | M0 整理與改名 | ✅ 已 commit（`214d655`，分支 `homebound/m0-m3`） |
 | M3 規則核心 | ✅ 已 commit（`2535e04`，分支 `homebound/m0-m3`） |
 | M1a 桌面互動骨架 | ✅ 已 commit（`11cde5b`，分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
@@ -24,7 +24,8 @@
 | 女主角的檢查 | ✅ 完成。授權：模型檔和 VRoid Hub 頁面都允許性相關用途、改造、再配布，不需標示作者；遊戲執行時讀到的 meta 也是「允許、所有人可用」。外觀（R2）：主要模型是套裝、白襯衫、窄裙、包鞋的上班族，身高約 1.57 公尺，成人比例；作者介紹「普通のスーツ姿」，標籤「秘書」。7 個變體由使用者確認沒有學生制服（部分為裸露，Claude 不查閱） |
 | 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
-| 下一步 | 看 §9「待你決定」；試玩 E1（按 F4）和讓座（按 F6，見 §9）；同意的話 commit M4，之後開始 M5（通勤循環） |
+| M5 第一批：地點與乘客 | ✅ 已 commit。內容：<br>・地點的共用規格與共通檢查<br>・新地點 6 個：月台、住家附近的街道、公寓電梯（一般、受困）、他的住處、機廠車廂<br>・背景乘客（F7 換人數）<br>・換地點（F8）<br>3 個地點由幫手在專案副本裡同時搭（DESIGN.md §5 M5） |
+| 下一步 | 看 §9「待你決定」：下載 Quaternius Universal Base Characters（乘客外觀 B，你下載好之後把乘客、路人換掉）；之後做 M5 其餘部分（時鐘、班表、她的行程、到站與下車、E3–E9、當天總結與存檔） |
 
 ## 2. 驗證結果（2026-12-06）
 
@@ -44,8 +45,11 @@
 | Yarn Spinner 相容性（U5） | `dev.yarnspinner.unity` 3.3.2，從 GitHub tag `v3.3.2` 安裝（MIT；內附的 DLL 都是寬鬆授權，和專案既有的 DLL 沒有重複）。安裝、編譯、匯入、執行都正常，沒有跳出對話框；Console 0 錯誤 0 警告 | `package add` → `script recompile` → `console status` |
 | M4 截圖（對話框、E1 兩條路） | 實際 Game 視窗是 3840×1825（175% 縮放），截圖要用這個大小，對話框才會在畫面裡（預設 1280×720 只會截到左上角的 UI）。檔名都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m4\` 底下：`a1_badge_dropped.png`（員工證掉在腳邊、提示）、`a3_first_line_v2.png`（第一句；事件開頭的提示已經收掉）、`a4_options.png`（三個選項）、`a5_greet_accepted.png`（她答應打招呼）、`r1_not_now.png`（壓力大時說「現在不要」）、`r2_after_refusal_options.png`、`r3_options_without_greet.png`（被拒絕後打招呼不見了）；讓座：`e2_fix_1_waiting.png`（她答應後等你讓開）、`e2_fix_3_seated.png`（你讓開後她坐下） | `script run AgentScripts/E1Shots.cs` → `capture game_view --source camera --width 3840 --height 1825` |
 | 女主角模型的授權 | VRM 0.x「ユズキ」（Tovie）：性相關用途允許、所有人可用，沒有警告 | 除錯面板、`ModelLicenseReader` |
-| 實際按鍵手感 | 還沒試：需要你親自操作 | — |
+| 實際按鍵手感 | 2026-12-06 你試過 E1 和讓座，流程大致 OK。你的鍵盤沒有數字鍵盤；選項用上排的數字鍵 1–9 也可以（程式兩種都收），上排有沒有選到還待你確認 | 你親自操作 |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
+| M5 第一批的測試（2026-12-06，整合用副本 `E:\Dev\hb\m5`，沒有女主角模型） | 編譯 0 錯誤 0 警告。EditMode 198 個全部通過（比 M4 的 147 個多 51 個：地點規格 8、內容檢查 3、月台 12、街道 12、公寓 16）。PlayMode 96 個：82 通過、14 未執行（需要模型）、0 失敗，約 41 秒（比 M4 的 45 個多 51 個：地點規格 5、乘客 7、換地點 4、機廠車廂 2、月台 11、街道 8、公寓 14）。合併進主專案後，有女主角模型再跑一次：**EditMode 198/198、PlayMode 97/97 全部通過**（需要模型的 14 個也都通過：端莊模式、個人空間、讓座）；Console 0 錯誤 0 警告 | `test run`（背景 Unity；主專案） |
+| M5 效能（主專案，有女主角模型） | Game 視窗 3840×1825、MSAA 4x、開後製，`Time.smoothDeltaTime`：沒有乘客 2.42 ms（413 FPS）、有空位 39 人 2.89 ms（346 FPS）、擁擠 83 人 3.44 ms（291 FPS）。截圖：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\main_heroine_with_passengers.png`（真的女主角和乘客同框） | `AgentScripts/PerfProbe.cs` |
+| M5 截圖 | 都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\` 底下：<br>・乘客：`crowd_some_1_along.png`、`crowd_crowded_1_along.png`、`crowd_some_5_face.png`<br>・機廠車廂：`depot_1_left_window.png`、`depot_3_right_window.png`<br>・換地點走一趟：`tour_platform_crowded.png`（擁擠的月台）、`tour_street_crowded.png`<br>・幫手們的截圖：`platform\final_*.png`、`street\final_*.png`、`apartment\room_*.png`、`apartment\elev_*.png` | `capture game_view --source camera` |
 
 M2 量到的數字（女主角，模型本身的骨架）：
 
@@ -189,10 +193,15 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 ## 7. git 狀態
 
 - 目前分支：`homebound/m0-m3`。沒有 remote。
+- M5 第一批是在 4 份「專案副本」（git worktree）裡做的。副本都在 `E:\Dev\hb\`，各自是一個分支，沒有任何 commit：
+  - `m5`：整合用，分支 `homebound/m5`。
+  - `platform`、`street`、`apartment`：三個幫手用，分支 `homebound/m5-*`。
+- 2026-12-06 中午已合併進主專案（工作目錄，尚未 commit）；三個幫手的副本和分支已刪除。commit 之後，整合用的 `E:\Dev\hb\m5` 和分支 `homebound/m5` 也已刪除。
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| （M4 這一次） | `homebound/m0-m3` | M4 對話與互動：Yarn Spinner、對話橋接、U11、對話框、E1、E2 後半段、內容定義檔、測試、文件 |
+| （M5 第一批這一次） | `homebound/m0-m3` | M5 第一批：地點規格、6 個新地點、背景乘客、換地點、測試、文件。2026-12-06 你同意後 commit |
+| `f247d36` | `homebound/m0-m3` | M4 對話與互動：Yarn Spinner、對話橋接、U11、對話框、E1、E2 後半段、內容定義檔、測試、文件 |
 | `ca1cc6d` | `homebound/m0-m3` | M2.5 試玩回饋：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包、端莊模式改看大腿角度、臉部穿模修正、測試、文件 |
 | `ca3b3b6` | `homebound/m0-m3` | M2.5 車廂外觀 v1：車廂配置與建造器、材質與燈光、可走範圍、範圍形狀修正、通勤包、測試、文件 |
 | `99ddf7a`、`8c4f410` | `homebound/m0-m3` | 畫質：MSAA 4x、OnGUI 依 DPI 放大 |
@@ -231,25 +240,49 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 20. 對話中按 Esc 會解除游標鎖定，畫面中間會提示「點一下遊戲畫面開始操作」；點一下就能繼續用 E 和數字鍵。
 21. 同一時間只有一個事件：按 F4 開始 E1 之後要先把員工證還她（或重新進 Play Mode），F6 才開得了；E2 同一天只會發生一次，想再試一次要重新進 Play Mode。
 22. E1 的員工證她一收下就收進包包（不掛在手上，避免插進裙子）。
+23. （M5）乘客外觀是暫時的：Quaternius 人偶分區上色，加上頭髮和襯衫領子，臉沒有五官，近看像假人。你選了 B（Quaternius Universal Base Characters），等你下載後換掉（§9）。
+24. （M5）乘客只會坐和站，還沒有上下車、滑手機、打瞌睡、握吊環的手勢；站著的乘客手垂在身側。
+25. （M5）「有空位」時，街道只有 3 個路人位置、月台 14 個，按比例算出來，街道上可能一個人都沒有；擁擠時才會出現。正式的人數會依地點和時段調（DESIGN.md §6 U18）。
+26. （M5）F8 換地點和各地點的預覽場景：到 Private 地點（他的住處、受困電梯、機廠車廂）時她一律不在場，也不會發出「Private、兩人在場」的訊號。和她一起進 Private 地點，必須是事件在她明確同意之後的結果（R4、R17），之後做通勤循環時再接上（PlayMode 測試確認過）。
+27. （M5）月台、街道、公寓的材質都在執行時建立，打包前要處理 shader 變體（DESIGN.md §6 U19）。
+28. （M5）沒有模型時的佔位膠囊改成寬 0.4、高 1.6 公尺，根物件在腳底（原本 1 公尺寬、2 公尺高，在電梯裡會插進牆）。
+29. （M5）背景 Unity 的副作用（2026-12-06）：
+    - 第一個背景 Unity 是複製你專案的快取資料夾開的。那時它照快取裡記的程序編號，關掉了你 Unity 的「編譯輔助程式」（IL Post Processing runner）。你的 Unity 下次編譯時會自己重開一個，Unity 本身沒有受影響。之後複製快取時已排除這類檔案。
+    - 兩個幫手共用了一個截圖腳本，有一個幫手因此對另一個幫手的 Unity 下過幾次「移動玩家」的指令。最後的截圖都是在那之後拍的，不受影響；腳本已經各自分開。
 
-## 9. 待你決定（2026-12-06 深夜整理）
+## 9. 待你決定（2026-12-06 中午整理）
 
-你睡覺時我把 M4 做完了，下面這些我先用自己的判斷做了，都可以改：
+**這一輪（M5 第一批）**
 
-1. ~~要不要 commit M4~~：✅ 2026-12-06 早上你同意，已 commit（§7）。
-2. **U11 的做法（R6）**：我採用比較嚴格的版本——每個同意請求**至少要有一個她會說「現在不要」的心情**，而且不能每種心情都拒絕。只有數值門檻不算數，因為關係好到超過門檻後她就永遠答應。想放寬成「門檻或心情擇一」，只要改 `ConsentRequestDefinition.Validate` 一處。
-3. **E1、E2 的台詞**：都是草稿（`Assets/Homebound/Dialogue/` 底下的 `.yarn`），可以全部改寫。男主角的台詞很少、偏簡短，配合「通勤時冷淡、不發一語」的設定。
-4. **打招呼這個里程碑**：E1 裡你說「你好，我也常搭這班車。」就是在問她要不要互相打招呼（進入「點頭之交」）。她累或壓力大時會說「現在不要」，這時你可以好好接受（信任 +3）。
-5. **讓座**：
-   - 她答應後，會等你往旁邊讓開才坐下（你站起來的位置就是她開始坐下的地方；不讓開的話她就一直站著等，畫面會提示「往旁邊讓一點」）。
-   - 怎麼開口讓座還沒定（桌面要按哪個鍵、VR 要怎麼做），暫時用除錯面板的 **F6**。要改成「坐著時對準她按 E」的話，會改到「空手對著她按 E 不會有任何動作」這條規則，所以留給你決定。
-   - 她接不接受：我先訂成「累或壓力大時接受，其他心情說『下一站就到了』」。**要注意**：DESIGN 寫的觸發條件是「她看起來很累」，如果 M5 照這樣只在她累時觸發，她就一定會接受，「不要」那條路其實走不到（R6 的檢查抓不到這種情況）。要不要讓她有時候也婉拒（例如還不熟時），請你決定。
-   - 同一天只會發生一次（避免一直被婉拒、一直好好接受，信任一直加）。冷卻天數在 M5 調。
-   - 小瑕疵：她答應後，熟悉度 +2、好感 +3 是在對話裡就加上的；如果你接著又坐回原位，她就不坐了，但數值已經加了。M5 要不要改成「她真的坐下才加」，請你決定。
-   - 試玩方法：她一開始是站著的（按過 F3 讓她坐下的話，再按一次讓她站起來）→ 你走到離她 1 公尺以外的座位坐下（對準座位按 E）→ 按 F5 把她的心情換成「疲累」（除錯面板會顯示）→ 按 F6。心情是「普通」或「開心」時，她會婉拒。E2 同一天只會發生一次，想兩條路都試，中間要重新進 Play Mode。
-6. **對話框的樣子**：現在是暫時的樣式（畫面下方的深色框）。正式的字型和動畫在 M7；VR 的對話框在 M1b。
-7. **她的名字**：還沒定。提示上顯示定義檔的「女主角」，對話裡用「她」。
-8. **請實際按一次鍵**：自動測試和截圖都是直接送出動作，實際「按 E 繼續、按數字鍵選擇」還沒有自動測試。試玩 E1 時請確認：遞員工證的那一下 E 不會跳過第一句、對話中按 E 不會撿東西、數字鍵選得到選項。
-9. **E1 結束後她不會下車**：還沒有到站、走路的動作，所以她會留在原地；你不還員工證，事件也會一直等著。這些在 M5 的通勤循環一起做。
-10. **M2.5 的寫實度**：你上次說可以 commit，但沒有說寫實度確認了，所以我還是標成「已 commit，寫實度待你確認」。覺得可以的話告訴我一聲，我就把 M2.5 標成完成。
-11. **新裝的套件**：這一晚裝了 Yarn Spinner 3.3.2（`dev.yarnspinner.unity`，MIT 授權，從 GitHub 的 `v3.3.2` 固定版本安裝），改了 `Packages/manifest.json` 和 `packages-lock.json`，另外 `ProjectSettings/Packages/dev.yarnspinner/` 多了兩個設定檔。不想用的話：Window → Package Manager → Yarn Spinner → Remove（或刪掉 manifest.json 那一行），但 M4 的對話會跟著不能用。
+1. ~~要不要 commit M5 第一批~~：✅ 2026-12-06 你同意，已 commit（§7）。你放在 `docs/` 的字幕檔沒有一起 commit。
+2. **乘客外觀走 B**（你 2026-12-06 決定）：請把 Quaternius **Universal Base Characters** 免費版的壓縮檔放到 `E:\Dev\downloads\quaternius-ubc\`（官方頁面：https://quaternius.com/packs/universalbasecharacters.html）。我會：
+   - 先讀授權檔，確認是 CC0。
+   - 排除 Teen 體型（R3）。
+   - 照現在的方法上衣服的顏色，截圖給你看。
+3. **乘客人數**：開機先固定「有空位」，F7 可以換。正式的「尖峰擁擠、加班有空位、末班車人很少」等時鐘開始走再接上（DESIGN.md §6 U18）。
+4. **新地點的寫實度**：請看截圖。各地點的截圖都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m5\` 底下：
+   - 月台 `platform\final_*.png`（12 張）
+   - 街道 `street\final_*.png`（9 張）
+   - 公寓 `apartment\room_*.png`、`elev_*.png`、`elev_stuck_*.png`
+   - 車廂乘客 `crowd_*.png`、機廠車廂 `depot_*.png`
+5. **幫手們先自己決定、你可以改的地方**：
+   - **月台**：可走 80 公尺（4 節車廂的長度，改 `OpenCarCount` 就能加長）。可走範圍離邊緣 0.6 公尺，所以可以踩上警示磚走到車門前。完全沒有站名文字。
+   - **街道**：可走約 77 公尺（走完約 48 秒）。便利商店只有外觀、不能進去。遠處的房子是剪影。
+   - **公寓電梯**：1.40 × 1.35 公尺，其實是 11 人級。真正的 9 人級約 1.40 × 1.10，改一個數字就好。沒有鏡子、沒有監視器（R18）。
+   - **他的住處**：5 樓的 1K；書桌的椅子朝向房間，這樣站起來不會撞到桌子。
+   - **機廠車廂**：偏暗，是夜間機廠的氣氛，可以再調亮。
+6. **「同步搭場景」的成本**，給你以後判斷要不要再這樣做：
+   - 3 個幫手各做了 75～85 分鐘，加上評估影片的幫手，一共用了約 230 萬 tokens。
+   - 做的期間，4 個背景 Unity 一起用掉大約 14 GB 記憶體、約一半的 CPU（你截圖時 4 個加起來約 48%）。它們都設成「低於正常」的優先權，你自己的 Unity 會先拿到 CPU。現在只剩我整合用的那一個，跑完主專案的測試後就關掉。
+
+**M4 留下、還沒決定的**
+
+7. **U11 的做法（R6）**：每個同意請求至少要有一個她會說「現在不要」的心情，而且不能每種心情都拒絕。想放寬成「門檻或心情擇一」，只要改 `ConsentRequestDefinition.Validate` 一處。
+8. **E1、E2 的台詞**：都是草稿（`Assets/Homebound/Dialogue/` 的 `.yarn`），可以全部改寫。
+9. **讓座**：
+   - 怎麼開口：暫時用 F6。
+   - 「只在她累時觸發」會讓「不要」那條路走不到（R6），要不要讓她有時也婉拒？
+   - 熟悉度和好感要不要改成「她真的坐下才加」？
+10. **她的名字**：還沒定。
+11. **M2.5 的寫實度**：還沒確認。覺得可以就告訴我，我把 M2.5 標成完成。
+12. **上排數字鍵**：選對話選項時，上排的 1、2 有沒有選到？
