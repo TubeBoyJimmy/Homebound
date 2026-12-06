@@ -4,7 +4,7 @@ using S = Homebound.Runtime.Locations.StationPlatformSpec;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 雨棚：兩排 H 型鋼柱與門型橫樑（每 8 公尺一組）、桁條、浪板屋面、封簷板、三排 LED 燈具（發光材質），
+    /// 雨棚：兩排 H 型鋼柱與門型橫樑（每 8 公尺一組；樓梯井旁邊的兩組沒有柱子，橫樑架在樓梯井的牆上）、桁條、浪板屋面、封簷板、三排 LED 燈具（發光材質），
     /// 以及吊在橫樑下的東西：圖示標誌（出口、樓梯、廁所、往月台兩側）、發車資訊板、時鐘、中性的站名牌、廣播喇叭，
     /// 還有貼在樓梯井外牆的路線圖。柱子有碰撞體（只放在 Solids，不擋準心以外的東西）。
     /// </summary>
@@ -23,8 +23,8 @@ namespace Homebound.Runtime.Locations
             BuildWallItems(batch, m);
         }
 
-        /// <summary>這一組框架是不是在樓梯井的範圍裡（中間那段橫樑要斷開，柱子只留外側的斜撐）。</summary>
-        static bool InShaft(float z) => z > S.StairFootZ - 0.3f && z < S.ShaftEndZ + 0.3f;
+        /// <summary>這一組框架是不是在樓梯井的範圍裡（中間那段橫樑要斷開）。</summary>
+        static bool InShaft(float z) => S.FrameInShaft(z);
 
         // ---- 柱、橫樑 ----
 
@@ -32,19 +32,31 @@ namespace Homebound.Runtime.Locations
         {
             PlatformMesh steel = batch.Get("Canopy", m.Steel);
             float beamY = S.BeamBottomY + S.BeamDepth / 2f;
+            foreach (Vector3 column in S.ColumnPositions())
+            {
+                float x = column.x;
+                float z = column.z;
+                int s = x < 0f ? -1 : 1;
+                steel.AddHBeam(new Vector3(x, 0f, z), new Vector3(x, S.BeamBottomY, z), S.ColumnSize, S.ColumnSize, S.ColumnFlangeThickness, S.ColumnWebThickness, Vector3.right);
+                steel.AddBox(new Vector3(x, 0.012f, z), new Vector3(0.40f, 0.024f, 0.40f));
+                PlatformParts.Solid(solids, "Column", new Vector3(x, S.BeamBottomY / 2f, z), new Vector3(S.ColumnSize, S.BeamBottomY, S.ColumnSize));
+                // 斜撐：外側一定有；內側只有不在樓梯井旁邊的柱子才有
+                steel.AddBeam(new Vector3(x + s * S.ColumnSize / 2f, 2.75f, z), new Vector3(x + s * 0.95f, S.BeamBottomY + 0.02f, z), 0.09f, 0.09f, Vector3.forward);
+                if (!InShaft(z))
+                    steel.AddBeam(new Vector3(x - s * S.ColumnSize / 2f, 2.75f, z), new Vector3(x - s * 0.95f, S.BeamBottomY + 0.02f, z), 0.09f, 0.09f, Vector3.forward);
+            }
             for (int i = 0; i < S.FrameCount; i++)
             {
                 float z = S.FrameZ(i);
-                foreach (int s in Sides)
+                // 沒有柱子的框架（樓梯井旁邊）：橫樑架在樓梯井的牆上，下面一根斜撐撐到牆（和柱子外側的斜撐一樣）
+                if (!S.FrameHasColumns(i))
                 {
-                    float x = s * S.ColumnX;
-                    steel.AddHBeam(new Vector3(x, 0f, z), new Vector3(x, S.BeamBottomY, z), S.ColumnSize, S.ColumnSize, S.ColumnFlangeThickness, S.ColumnWebThickness, Vector3.right);
-                    steel.AddBox(new Vector3(x, 0.012f, z), new Vector3(0.40f, 0.024f, 0.40f));
-                    PlatformParts.Solid(solids, "Column", new Vector3(x, S.BeamBottomY / 2f, z), new Vector3(S.ColumnSize, S.BeamBottomY, S.ColumnSize));
-                    // 斜撐：外側一定有；內側只有不在樓梯井旁邊的柱子才有
-                    steel.AddBeam(new Vector3(x + s * S.ColumnSize / 2f, 2.75f, z), new Vector3(x + s * 0.95f, S.BeamBottomY + 0.02f, z), 0.09f, 0.09f, Vector3.forward);
-                    if (!InShaft(z))
-                        steel.AddBeam(new Vector3(x - s * S.ColumnSize / 2f, 2.75f, z), new Vector3(x - s * 0.95f, S.BeamBottomY + 0.02f, z), 0.09f, 0.09f, Vector3.forward);
+                    foreach (int s in Sides)
+                    {
+                        float wall = s * S.ShaftHalfWidth;
+                        steel.AddBox(new Vector3(wall + s * 0.01f, 2.75f, z), new Vector3(0.02f, 0.24f, 0.18f));
+                        steel.AddBeam(new Vector3(wall, 2.75f, z), new Vector3(wall + s * 0.825f, S.BeamBottomY + 0.02f, z), 0.09f, 0.09f, Vector3.forward);
+                    }
                 }
                 // 橫樑（H 型鋼，腹板垂直）：樓梯井那兩組在樓梯井的兩側斷開
                 if (InShaft(z))

@@ -5,8 +5,9 @@ using S = Homebound.Runtime.Locations.StationPlatformSpec;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 樓梯井：月台中央往 +Z 爬升的樓梯（兩段、中間一個平台）和往上的手扶梯（會動，見 <see cref="PlatformEscalator"/>），四周有牆、斜的天花板（LED 燈條），
-    /// 穿過雨棚之後接到跨在軌道上方的車站大廳（一個有窗帶的箱子）。從樓梯口往上看，盡頭是大廳明亮的室內。
+    /// 樓梯井：月台中央往 +Z 爬升的樓梯（兩段、中間一個平台），兩側各一台電扶梯（+X 上行、-X 下行；會動，見 <see cref="PlatformEscalator"/>），
+    /// 樓梯和電扶梯之間是隔牆，四周有牆、斜的天花板（LED 燈條），穿過雨棚之後接到跨在軌道上方的車站大廳（一個有窗帶的箱子）。
+    /// 從樓梯口往上看，盡頭是大廳明亮的室內。
     /// 玩家只能走到樓梯口（樓梯井整個從可走範圍扣掉，見 <see cref="StationPlatformSpec.ShaftBlock"/>）。
     /// </summary>
     public static class PlatformStairs
@@ -19,7 +20,7 @@ namespace Homebound.Runtime.Locations
             if (solids == null) solids = PlatformParts.Group(root, "Solids");
             BuildShaft(batch, solids, m);
             BuildStairs(batch, m);
-            PlatformEscalator.Build(batch, root, m);
+            foreach (S.EscalatorLane lane in S.Escalators) PlatformEscalator.Build(batch, root, m, lane);
             BuildConcourse(batch, m);
         }
 
@@ -49,11 +50,11 @@ namespace Homebound.Runtime.Locations
             wall.AddBox(new Vector3(0f, S.ConcourseBottomY / 2f, S.ShaftEndZ - 0.075f), new Vector3(S.ShaftHalfWidth * 2f, S.ConcourseBottomY, 0.15f), uv);
             PlatformParts.Solid(solids, "ShaftBackWall", new Vector3(0f, 1.5f, S.ShaftEndZ - 0.075f), new Vector3(S.ShaftHalfWidth * 2f, 3f, 0.15f));
 
-            // 斜的天花板（和樓梯平行，樓梯口淨高 2.5 公尺）和兩條 LED 燈條
+            // 斜的天花板（和樓梯平行，樓梯口淨高 2.5 公尺）和三條 LED 燈條（樓梯、兩台電扶梯的正上方）
             var a = new Vector3(0f, S.SoffitAtFoot + 0.03f, S.StairFootZ);
             var b = new Vector3(0f, S.SoffitY(S.ShaftEndZ) + 0.03f, S.ShaftEndZ);
             wall.AddBeam(a, b, S.ShaftInnerHalfWidth * 2f, 0.06f, Vector3.up, uv);
-            foreach (float x in new[] { S.StairCenterX, S.EscalatorCenterX })
+            foreach (float x in new[] { S.DownEscalatorCenterX, S.StairCenterX, S.UpEscalatorCenterX })
             {
                 var la = new Vector3(x, S.SoffitY(S.StairFootZ + 0.6f) - 0.012f, S.StairFootZ + 0.6f);
                 var lb = new Vector3(x, S.SoffitY(S.ShaftEndZ - 0.6f) - 0.012f, S.ShaftEndZ - 0.6f);
@@ -99,30 +100,34 @@ namespace Homebound.Runtime.Locations
                 nosing.AddBox(new Vector3(x, landingTop + 0.002f, landingZ0 + 0.025f), new Vector3(w, 0.004f, 0.05f), null, PlatformMesh.Faces.Top | PlatformMesh.Faces.Back);
             }
 
-            // 中間的隔牆（樓梯和手扶梯之間；頂端比踏面高 1 公尺），分成四段凸四邊形
+            // 樓梯兩側的隔牆（樓梯和兩台電扶梯之間；頂端比踏面高 1 公尺），每一道分成四段凸四邊形
             PlatformMesh divider = batch.Get("Stairs", m.ShaftWall);
             float flight2 = S.StairFootZ + S.FlightRun + S.LandingDepth;
             float topZ = S.StairFootZ + S.StairRun;
             float h = 1.0f;
             float level1 = S.RisersPerFlight * S.StairRiser;
-            var dividerOrigin = new Vector3(S.DividerCenterX, 0f, 0f);
             var dividerUv = new Vector2(1f / 1.2f, 1f / 1.2f);
-            foreach (List<Vector2> part in new[]
+            foreach (int s in Sides)
             {
-                Quad(S.StairFootZ, S.StairFootZ + S.FlightRun, S.StairRiser + h, level1 + h),
-                Quad(S.StairFootZ + S.FlightRun, flight2, level1 + h, level1 + h),
-                Quad(flight2, topZ, level1 + S.StairRiser + h, S.ConcourseFloorY + h),
-                Quad(topZ, S.ShaftEndZ - 0.15f, S.ConcourseFloorY + h, S.ConcourseFloorY + h),
-            })
-            {
-                divider.AddPrism(dividerOrigin, Vector3.forward, Vector3.up, part, S.DividerWidth, dividerUv);
+                var dividerOrigin = new Vector3(S.StairCenterX + s * S.DividerX, 0f, 0f);
+                foreach (List<Vector2> part in new[]
+                {
+                    Quad(S.StairFootZ, S.StairFootZ + S.FlightRun, S.StairRiser + h, level1 + h),
+                    Quad(S.StairFootZ + S.FlightRun, flight2, level1 + h, level1 + h),
+                    Quad(flight2, topZ, level1 + S.StairRiser + h, S.ConcourseFloorY + h),
+                    Quad(topZ, S.ShaftEndZ - 0.15f, S.ConcourseFloorY + h, S.ConcourseFloorY + h),
+                })
+                {
+                    divider.AddPrism(dividerOrigin, Vector3.forward, Vector3.up, part, S.DividerWidth, dividerUv);
+                }
             }
 
-            // 扶手：兩側各兩條（0.85、0.65 公尺），沿著踏面的前緣線，上下兩端水平延伸
+            // 扶手：兩側（隔牆上）各兩條（0.85、0.65 公尺），沿著踏面的前緣線，上下兩端水平延伸
             PlatformMesh rails = batch.Get("Stairs", m.Stainless);
-            foreach (float rx in new[] { -S.ShaftInnerHalfWidth + 0.06f, S.DividerCenterX - S.DividerWidth / 2f - 0.06f })
+            foreach (int s in Sides)
             {
-                float wallX = rx < S.StairCenterX ? -S.ShaftInnerHalfWidth : S.DividerCenterX - S.DividerWidth / 2f;
+                float wallX = S.StairCenterX + s * S.StairWidth / 2f;
+                float rx = wallX - s * 0.06f;
                 foreach (float height in new[] { 0.85f, 0.65f })
                 {
                     List<Vector3> path = HandrailPath(rx, height);

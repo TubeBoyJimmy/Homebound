@@ -6,12 +6,14 @@ using S = Homebound.Runtime.Locations.StationPlatformSpec;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 樓梯井裡往上的電扶梯，做成日本車站常見的樣子（不寫字、沒有廠商或業者的標誌）：
+    /// 樓梯井裡的電扶梯（上行、下行各一台，見 <see cref="StationPlatformSpec.Escalators"/>；兩台用同一份程式，只有位置和方向不同），
+    /// 做成日本車站常見的樣子（不寫字、沒有廠商或業者的標誌）：
     /// <list type="bullet">
     /// <item>會動的部分（<see cref="StationEscalator"/> 每幀移動）：一階一階的踏板（踏面有溝、前緣和兩側塗黃線，豎板有直溝），
     /// 黑色的扶手帶（C 形斷面、兩端繞成半圓，貼圖跟著踏板同速捲動）。</item>
     /// <item>不動的部分（合併進 "Stairs" 那一組）：上下兩端不鏽鋼的乘降板和黃色的梳齒板、兩側的裙板和防夾毛刷、
-    /// 內側蓋板、玻璃欄板（兩端是半圓）、扶手帶的入口護蓋、下端的紅色緊急停止按鈕。</item>
+    /// 內側蓋板、玻璃欄板（兩端是半圓）、扶手帶的入口護蓋、下端靠樓梯那一側的紅色緊急停止按鈕，
+    /// 以及樓梯口前地上的進入可否標示（上行：藍底白箭頭；下行：紅底白橫條。只有圖形）。</item>
     /// </list>
     /// 所有零件都沿同一條 <see cref="EscalatorPath"/>（踏板前緣走的路線）擺。沒有碰撞體：樓梯井整個不在可走範圍裡，玩家不搭。
     /// 這裡建的網格、扶手材質登記在電扶梯物件的 <see cref="PlatformOwnedAssets"/>，地點刪掉時一起釋放。
@@ -20,6 +22,10 @@ namespace Homebound.Runtime.Locations
     {
         static readonly int[] Sides = { -1, 1 };
         static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+
+        /// <summary>進入可否標示：直徑 0.6 公尺，貼在樓梯口外 0.45 公尺的地上（推估；國交省的旅客設施指引要上行、下行專用的電扶梯在上下兩端標示能不能進入，見 <see cref="PlatformTextures.EscalatorEntryMarks"/>）。</summary>
+        public const float EntryMarkSize = 0.6f;
+        public const float EntryMarkFromFoot = 0.45f;
 
         // 欄板的斷面：相對踏板前緣線（路線）的高度
         const float SkirtBottom = -0.25f;
@@ -42,19 +48,20 @@ namespace Homebound.Runtime.Locations
         const float HandrailHalfHeight = 0.019f;
         const int HandrailProfileSegments = 16;
 
-        public static StationEscalator Build(PlatformBatch batch, Transform root, PlatformMaterials m)
+        /// <summary>建一台電扶梯（lane：位置和方向）。回傳會動的那個元件。</summary>
+        public static StationEscalator Build(PlatformBatch batch, Transform root, PlatformMaterials m, S.EscalatorLane lane)
         {
             EscalatorPath path = S.CreateEscalatorPath();
-            BuildLandings(batch, m, path);
-            BuildBalustrades(batch, m, path);
-            return BuildMovingParts(root, m, path);
+            BuildLandings(batch, m, path, lane);
+            BuildBalustrades(batch, m, path, lane);
+            return BuildMovingParts(root, m, path, lane);
         }
 
-        // ---- 乘降板、梳齒板 ----
+        // ---- 乘降板、梳齒板、進入可否標示 ----
 
-        static void BuildLandings(PlatformBatch batch, PlatformMaterials m, EscalatorPath path)
+        static void BuildLandings(PlatformBatch batch, PlatformMaterials m, EscalatorPath path, S.EscalatorLane lane)
         {
-            float cx = S.EscalatorCenterX;
+            float cx = lane.CenterX;
             float width = S.EscalatorStepWidth;
             float t = S.EscalatorPlateThickness;
             float comb = S.EscalatorCombLength;
@@ -76,6 +83,11 @@ namespace Homebound.Runtime.Locations
             float highRoot = S.EscalatorUpperCombZ + comb;
             plate.AddBox(new Vector3(cx, path.HighY + t / 2f, (highRoot + zEnd) / 2f), new Vector3(width, t, zEnd - highRoot), plateUv, PlatformMesh.Faces.NoBottom);
             AddComb(combs, new Vector3(cx, path.HighY + t, highRoot), new Vector3(cx, path.HighY + 0.004f, S.EscalatorUpperCombZ), width);
+
+            // 樓梯口前地上的進入可否標示（貼圖的上方朝電扶梯）：上行的可以進入、下行的不能進入
+            int cell = lane.Direction == StationEscalator.Travel.Up ? 0 : 1;
+            batch.Get("Stairs", m.EscalatorEntry).AddQuad(new Vector3(cx, 0.003f, S.StairFootZ - EntryMarkFromFoot), Vector3.up, Vector3.forward,
+                new Vector2(EntryMarkSize, EntryMarkSize), new Rect(cell * 0.5f, 0f, 0.5f, 1f));
         }
 
         /// <summary>梳齒板：從根部（和乘降板同高）斜下到齒尖（貼著踏面）；貼圖的 v 從根部 0 到齒尖 1。</summary>
@@ -89,9 +101,9 @@ namespace Homebound.Runtime.Locations
 
         // ---- 欄板：裙板、毛刷、內側蓋板、玻璃、入口護蓋、緊急停止按鈕 ----
 
-        static void BuildBalustrades(PlatformBatch batch, PlatformMaterials m, EscalatorPath path)
+        static void BuildBalustrades(PlatformBatch batch, PlatformMaterials m, EscalatorPath path, S.EscalatorLane lane)
         {
-            float cx = S.EscalatorCenterX;
+            float cx = lane.CenterX;
             float half = S.EscalatorStepWidth / 2f;
             float z0 = S.StairFootZ + 0.01f;
             float zEnd = S.ShaftEndZ - 0.15f;
@@ -106,7 +118,7 @@ namespace Homebound.Runtime.Locations
             {
                 float skirtX = cx + s * (half + SkirtThickness / 2f);
                 float glassX = cx + s * (half + GlassInset);
-                float wallX = s < 0 ? S.DividerCenterX + S.DividerWidth / 2f : S.ShaftInnerHalfWidth;
+                float wallX = lane.WallFaceX(s);
                 float deckWidth = Mathf.Abs(wallX - skirtX);
                 float deckX = (wallX + skirtX) / 2f;
 
@@ -148,11 +160,11 @@ namespace Homebound.Runtime.Locations
                 rubber.AddBox(new Vector3(glassX, lowBottom + 0.03f, S.EscalatorLowerNewelZ + 0.05f), new Vector3(0.11f, 0.08f, 0.14f));
                 rubber.AddBox(new Vector3(glassX, highBottom + 0.03f, S.EscalatorUpperNewelZ - 0.05f), new Vector3(0.11f, 0.08f, 0.14f));
 
-                // 下端：內側蓋板底下的正面封板（不然看得到蓋板底下的空隙），-X 那一側的封板上有紅色的緊急停止按鈕
+                // 下端：內側蓋板底下的正面封板（不然看得到蓋板底下的空隙），靠樓梯那一側的封板上有紅色的緊急停止按鈕
                 float coverTop = path.LowY + DeckHeight - DeckThickness / 2f;
                 float skirtOuter = cx + s * (half + SkirtThickness);
                 stainless.AddBox(new Vector3((wallX + skirtOuter) / 2f, coverTop / 2f, S.StairFootZ + 0.02f), new Vector3(Mathf.Abs(wallX - skirtOuter), coverTop, 0.02f));
-                if (s < 0)
+                if (s == -lane.OuterSide)
                 {
                     var button = new Vector3((wallX + skirtOuter) / 2f, coverTop * 0.55f, S.StairFootZ + 0.01f);
                     batch.Get("Stairs", m.SteelDark).AddBox(button + new Vector3(0f, 0f, -0.002f), new Vector3(0.07f, 0.06f, 0.006f));
@@ -182,9 +194,9 @@ namespace Homebound.Runtime.Locations
 
         // ---- 會動的部分 ----
 
-        static StationEscalator BuildMovingParts(Transform root, PlatformMaterials m, EscalatorPath path)
+        static StationEscalator BuildMovingParts(Transform root, PlatformMaterials m, EscalatorPath path, S.EscalatorLane lane)
         {
-            var go = new GameObject("Escalator");
+            var go = new GameObject(lane.Name);
             go.transform.SetParent(root, false);
             var owned = new List<Object>();
 
@@ -207,12 +219,12 @@ namespace Homebound.Runtime.Locations
             }
 
             // 扶手帶：這台電扶梯自己的材質（要捲動貼圖；快取裡的範本不動）
-            var handrail = new Material(m.HandrailBelt) { name = "HandrailBelt (StationEscalator)" };
+            var handrail = new Material(m.HandrailBelt) { name = "HandrailBelt (" + lane.Name + ")" };
             handrail.SetTextureScale(BaseMapId, new Vector2(1f / S.EscalatorHandrailTextureLength, 1f));
             owned.Add(handrail);
             foreach (int s in Sides)
             {
-                float x = S.EscalatorCenterX + s * (S.EscalatorStepWidth / 2f + GlassInset);
+                float x = lane.CenterX + s * (S.EscalatorStepWidth / 2f + GlassInset);
                 Mesh belt = HandrailMesh(path, x, s < 0 ? "HandrailBelt_L" : "HandrailBelt_R");
                 owned.Add(belt);
                 var beltGo = new GameObject(belt.name);
@@ -225,7 +237,8 @@ namespace Homebound.Runtime.Locations
 
             go.AddComponent<PlatformOwnedAssets>().Add(owned);
             var escalator = go.AddComponent<StationEscalator>();
-            escalator.Configure(path, S.EscalatorCenterX, S.EscalatorStepPitch, S.EscalatorHiddenFrom(path), steps, renderers, handrail, S.EscalatorHandrailTextureLength);
+            escalator.Direction = lane.Direction;
+            escalator.Configure(path, lane.CenterX, S.EscalatorStepPitch, S.EscalatorHiddenFrom(path), steps, renderers, handrail, S.EscalatorHandrailTextureLength);
             return escalator;
         }
 

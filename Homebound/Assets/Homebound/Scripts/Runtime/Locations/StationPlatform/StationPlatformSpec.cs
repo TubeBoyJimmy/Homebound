@@ -76,7 +76,7 @@ namespace Homebound.Runtime.Locations
 
         // ---- 月台 ----
 
-        /// <summary>月台寬 10 公尺（推估：郊外島式月台常見 8–12 公尺；中央有樓梯時，兩側通道各留 2.7 公尺）。</summary>
+        /// <summary>月台寬 10 公尺（推估：郊外島式月台常見 8–12 公尺；中央的樓梯井（樓梯＋兩台電扶梯）兩側，通道各留 2.1 公尺）。</summary>
         public const float PlatformWidth = 10f;
         public const float PlatformHalfWidth = PlatformWidth / 2f;
         /// <summary>兩條軌道中心線的 |x|。</summary>
@@ -118,6 +118,24 @@ namespace Homebound.Runtime.Locations
         public const float QueueLineLength = 1.6f;
         /// <summary>排第一個的人站的位置離月台邊緣 1.35 公尺（警示磚內側再往內 25 公分）。</summary>
         public const float QueueHeadFromEdge = TactileFromEdge + TactileWidth + 0.25f;
+        /// <summary>排隊線（寬 5 公分）的起點：警示磚內側再往內 5 公分。</summary>
+        public const float QueueLineStartFromEdge = TactileFromEdge + TactileWidth + 0.05f;
+
+        /// <summary>樓梯口前面這麼遠以內也不畫長的排隊線：下行電扶梯、樓梯下來的人從這裡走出來（推估）。</summary>
+        public const float QueueClearInFrontOfShaft = 1.0f;
+
+        /// <summary>這一條排隊線（中心 z、寬 5 公分）是不是在樓梯井旁邊，或在樓梯口前 <see cref="QueueClearInFrontOfShaft"/> 以內。</summary>
+        public static bool QueueLineNearShaft(float lineZ) => lineZ + 0.025f > StairFootZ - QueueClearInFrontOfShaft && lineZ - 0.025f < ShaftEndZ;
+
+        /// <summary>
+        /// z 那一條排隊線靠月台內側那一端的 |x|：一般是起點往內 <see cref="QueueLineLength"/>；
+        /// 樓梯井旁邊和樓梯口前面的（2026-12-06 樓梯井加寬之後，原本的長度會畫進牆裡、擋在電扶梯的出口前）停在樓梯井外牆的延長線外 10 公分。
+        /// </summary>
+        public static float QueueLineInnerX(float lineZ)
+        {
+            float inner = PlatformHalfWidth - QueueLineStartFromEdge - QueueLineLength;
+            return QueueLineNearShaft(lineZ) ? Mathf.Max(inner, ShaftHalfWidth + 0.1f) : inner;
+        }
 
         /// <summary>第 k 節車廂（0 起算，從 -Z 端數）中心的 z：可走區段停 <see cref="OpenCarCount"/> 節，置中。</summary>
         public static float CarCenterZ(int car) => (car - (OpenCarCount - 1) / 2f) * CarPitch;
@@ -145,7 +163,7 @@ namespace Homebound.Runtime.Locations
         /// <summary>門型框架（柱＋橫樑）每 8 公尺一組（推估）。</summary>
         public const float FramePitch = 8f;
         public const int FrameCount = 10;
-        /// <summary>H 型鋼柱 250 × 250（推估），兩排，緊貼樓梯外牆那條線。</summary>
+        /// <summary>H 型鋼柱 250 × 250（推估），兩排（位置見 <see cref="ColumnX"/>）。</summary>
         public const float ColumnSize = 0.25f;
         public const float ColumnFlangeThickness = 0.014f;
         public const float ColumnWebThickness = 0.009f;
@@ -170,10 +188,33 @@ namespace Homebound.Runtime.Locations
         /// <summary>第 i 組框架的 z（-36、-28、…、36）。</summary>
         public static float FrameZ(int i) => (i - (FrameCount - 1) / 2f) * FramePitch;
 
-        /// <summary>柱子的 |x|：H 型鋼的外側翼板貼著樓梯外牆的延長線。</summary>
-        public const float ColumnX = ShaftHalfWidth + ColumnSize / 2f;
+        /// <summary>
+        /// 柱子的 |x| = 2.425 公尺（柱子離月台邊緣 2.45 公尺；國交省的解釋基準要 1 公尺以上，見 <see cref="MinColumnToEdge"/>）。
+        /// 原本是一台電扶梯時樓梯井外牆的延長線；2026-12-06 加了第二台電扶梯、樓梯井加寬之後，柱子留在原來的線上（推估：
+        /// 雨棚的柱子不必跟著樓梯井走），所以樓梯井旁邊那兩組框架沒有柱子，橫樑直接架在樓梯井的牆上（見 <see cref="FrameHasColumns"/>）。
+        /// </summary>
+        public const float ColumnX = 2.425f;
         /// <summary>柱子在可走範圍裡擋掉的圓：H 型鋼截面的半對角線再加 0.25 公尺（玩家身體）。</summary>
         public static float ColumnBlockRadius => ColumnSize / 2f * Mathf.Sqrt(2f) + WallMargin;
+
+        /// <summary>這一組框架在不在樓梯井旁邊（橫樑在樓梯井的兩側斷開，樓梯井上方沒有燈具、喇叭）。</summary>
+        public static bool FrameInShaft(float z) => z > StairFootZ - 0.3f && z < ShaftEndZ + 0.3f;
+
+        /// <summary>第 i 組框架有沒有柱子：柱子的位置會落在樓梯井裡的那幾組（樓梯井旁邊、而且樓梯井比柱子那條線寬）沒有，橫樑架在樓梯井的牆上。</summary>
+        public static bool FrameHasColumns(int i) => !(FrameInShaft(FrameZ(i)) && ColumnX - ColumnSize / 2f < ShaftHalfWidth);
+
+        /// <summary>所有柱子的中心（y = 0），由 -Z 到 +Z、每組先 -X 再 +X。雨棚、可走範圍和測試都用這一份。</summary>
+        public static List<Vector3> ColumnPositions()
+        {
+            var columns = new List<Vector3>();
+            for (int i = 0; i < FrameCount; i++)
+            {
+                if (!FrameHasColumns(i)) continue;
+                columns.Add(new Vector3(-ColumnX, 0f, FrameZ(i)));
+                columns.Add(new Vector3(ColumnX, 0f, FrameZ(i)));
+            }
+            return columns;
+        }
 
         // ---- 樓梯、手扶梯、車站大廳 ----
 
@@ -192,17 +233,71 @@ namespace Homebound.Runtime.Locations
         public const float FlightRun = (RisersPerFlight - 1) * StairTread;
         public const float StairRun = FlightCount * FlightRun + (FlightCount - 1) * LandingDepth;
 
-        /// <summary>樓梯井（樓梯＋手扶梯）：樓梯寬 2.45、中間的隔牆 0.15、手扶梯 1.7（S1000 型，推估），外牆厚 0.15。</summary>
-        public const float StairWidth = 2.45f;
+        /// <summary>
+        /// 樓梯井（2026-12-06 起：樓梯夾在兩台電扶梯中間）：-X 起依序是 外牆 0.15、下行電扶梯 1.7、隔牆 0.15、樓梯 1.8、隔牆 0.15、上行電扶梯 1.7、外牆 0.15，
+        /// 外寬 5.8 公尺，兩側到月台邊緣各 2.1 公尺（下限見 <see cref="MinShaftToEdge"/>、<see cref="DesignShaftToEdge"/>）。
+        /// 電扶梯 1.7 公尺（S1000 型，推估）。樓梯從原本的 2.45 公尺縮成 1.8 公尺，換出第二台電扶梯的位置：
+        /// 國交省「バリアフリー整備ガイドライン 旅客施設編」（令和 7 年 9 月）對樓梯的寬度：有效寬度 120 cm 以上是標準的做法，150 cm 以上比較理想；
+        /// 1.8 公尺也剛好放得下通勤流程在樓梯口放的「出站」（寬 1.8 公尺）。
+        /// </summary>
+        public const float StairWidth = 1.80f;
         public const float DividerWidth = 0.15f;
         public const float EscalatorWidth = 1.70f;
         public const float ShaftWallThickness = 0.15f;
-        public const float ShaftInnerHalfWidth = (StairWidth + DividerWidth + EscalatorWidth) / 2f;
+        public const int EscalatorCount = 2;
+        public const float ShaftInnerHalfWidth = StairWidth / 2f + DividerWidth + EscalatorWidth;
         public const float ShaftHalfWidth = ShaftInnerHalfWidth + ShaftWallThickness;
-        /// <summary>樓梯在 -X 那一側，手扶梯（往上）在 +X 那一側。</summary>
-        public const float StairCenterX = -ShaftInnerHalfWidth + StairWidth / 2f;
-        public const float DividerCenterX = -ShaftInnerHalfWidth + StairWidth + DividerWidth / 2f;
-        public const float EscalatorCenterX = ShaftInnerHalfWidth - EscalatorWidth / 2f;
+        /// <summary>樓梯在樓梯井的正中間（月台的中心線上）。</summary>
+        public const float StairCenterX = 0f;
+        /// <summary>樓梯兩側的隔牆（中心）的 |x|。</summary>
+        public const float DividerX = StairWidth / 2f + DividerWidth / 2f;
+        /// <summary>
+        /// 上行在 +X 側（原本那一台，位置往外移了 0.6 公尺）、下行在 -X 側（推估：哪一側上、哪一側下沒有規定，看大廳那一端的動線；
+        /// 照「靠左走」的話，從大廳下來的人走在他的左手邊 = +X 側，那就是反過來，要換只要對調這兩個值）。
+        /// </summary>
+        public const float UpEscalatorCenterX = ShaftInnerHalfWidth - EscalatorWidth / 2f;
+        public const float DownEscalatorCenterX = -UpEscalatorCenterX;
+
+        /// <summary>
+        /// 樓梯井外牆到月台邊緣的下限 1.5 公尺（國交省的解釋基準：照它做就視為符合技術基準省令）：國土交通省「鉄道に関する技術上の基準を定める省令等の解釈基準」Ⅳ-2（第 36 條，月台）的 (3)②：
+        /// 月台上的こ線橋口、地下道口、待合所等和月台邊緣的距離 1.5 m 以上（沒有月台門時）。同一條的 (2)①：島式月台的寬度中央部 3 m 以上。
+        /// </summary>
+        public const float MinShaftToEdge = 1.5f;
+        /// <summary>遊戲自己訂的下限 2.0 公尺（推估：解釋基準的 1.5 公尺再留 0.5 公尺。警示磚的內緣離邊緣 1.1 公尺，牆和警示磚之間至少還有 0.9 公尺可以走）。</summary>
+        public const float DesignShaftToEdge = 2.0f;
+        /// <summary>同一份解釋基準的 (3)①：月台上的柱類和月台邊緣的距離 1.0 m 以上。</summary>
+        public const float MinColumnToEdge = 1.0f;
+        /// <summary>樓梯井外牆到月台邊緣的距離（通道寬）。</summary>
+        public const float ShaftSidePassage = PlatformHalfWidth - ShaftHalfWidth;
+
+        /// <summary>樓梯井裡的一台電扶梯：中心 x 和運轉方向。外側（離中心線遠的那一側）是樓梯井的外牆，內側是樓梯旁的隔牆。</summary>
+        public readonly struct EscalatorLane
+        {
+            public readonly float CenterX;
+            public readonly StationEscalator.Travel Direction;
+
+            public EscalatorLane(float centerX, StationEscalator.Travel direction)
+            {
+                CenterX = centerX;
+                Direction = direction;
+            }
+
+            /// <summary>外牆在哪一側（+1 = +X）。</summary>
+            public int OuterSide => CenterX >= 0f ? 1 : -1;
+
+            /// <summary>side（±1）那一側的牆面 x：外側是樓梯井外牆的內面，內側是隔牆靠電扶梯的那一面。</summary>
+            public float WallFaceX(int side) => side == OuterSide ? OuterSide * ShaftInnerHalfWidth : CenterX - OuterSide * EscalatorWidth / 2f;
+
+            public string Name => Direction == StationEscalator.Travel.Up ? "EscalatorUp" : "EscalatorDown";
+        }
+
+        /// <summary>兩台電扶梯：上行（+X）、下行（-X）。</summary>
+        public static readonly EscalatorLane[] Escalators =
+        {
+            new EscalatorLane(UpEscalatorCenterX, StationEscalator.Travel.Up),
+            new EscalatorLane(DownEscalatorCenterX, StationEscalator.Travel.Down),
+        };
+
         /// <summary>樓梯井在月台上的長度（從樓梯口到後牆）：要放得下手扶梯上下兩端的平段。</summary>
         public const float ShaftLength = 15.5f;
         public const float ShaftEndZ = StairFootZ + ShaftLength;
@@ -443,7 +538,10 @@ namespace Homebound.Runtime.Locations
             (1, 0, 2), (1, 1, 0), (1, 3, 1),
         };
 
-        /// <summary>乘客站的位置與面向（yaw）：每個排隊門位兩人（兩列的第一個），加上樓梯井兩側牆邊各一人。</summary>
+        /// <summary>樓梯井兩側牆邊那兩個乘客離牆多遠：靠著牆站（身體約 0.2 公尺），旁邊的通道才留得下路給玩家走。</summary>
+        public const float WallLeanerOffset = 0.35f;
+
+        /// <summary>乘客站的位置與面向（yaw）：每個排隊門位兩人（兩列的第一個），加上樓梯井兩側牆邊各一人（靠著牆）。</summary>
         public static List<(Vector3 position, float yaw)> PassengerStandSpots()
         {
             var spots = new List<(Vector3, float)>();
@@ -456,7 +554,7 @@ namespace Homebound.Runtime.Locations
                 spots.Add((new Vector3(x, 0f, z + QueueLineOffset), yaw));
             }
             foreach (int side in new[] { -1, 1 })
-                spots.Add((new Vector3(side * (ShaftHalfWidth + 0.5f), 0f, StairFootZ + 3f), side < 0 ? -90f : 90f));
+                spots.Add((new Vector3(side * (ShaftHalfWidth + WallLeanerOffset), 0f, StairFootZ + 3f), side < 0 ? -90f : 90f));
             return spots;
         }
 
@@ -474,9 +572,7 @@ namespace Homebound.Runtime.Locations
             var area = new RectWalkableArea().AddArea(-WalkableHalfWidth, WalkableHalfWidth, -OpenHalfLength, OpenHalfLength);
             Rect shaft = ShaftBlock;
             area.Block(shaft.xMin, shaft.xMax, shaft.yMin, shaft.yMax);
-            for (int i = 0; i < FrameCount; i++)
-                foreach (int side in new[] { -1, 1 })
-                    area.BlockCircle(new Vector3(side * ColumnX, 0f, FrameZ(i)), ColumnBlockRadius);
+            foreach (Vector3 column in ColumnPositions()) area.BlockCircle(column, ColumnBlockRadius);
             foreach (BenchLayout bench in Benches) BlockWithMargin(area, bench.Footprint);
             foreach (FixtureLayout fixture in Fixtures()) BlockWithMargin(area, fixture.Footprint);
             return area;

@@ -487,6 +487,33 @@ namespace Homebound.Runtime.Locations
             return p.ToTexture("BoardingMarker");
         }
 
+        /// <summary>
+        /// 電扶梯的進入可否標示（貼在樓梯口前的地上；一張 = 兩格，各是一個直徑 0.6 公尺的圓）。
+        /// 國交省「バリアフリー整備ガイドライン 旅客施設編」（令和 7 年 9 月）：上行或下行專用的電扶梯，要在上下兩端的地上或乘口的柱子上標示能不能進入，
+        /// 配色要讓色覺異常的人也分得出來——所以除了顏色，形狀也不同：
+        /// 左格「可以進入」是藍底、白色的往前箭頭（箭頭朝貼圖的上方，也就是朝電扶梯）；右格「不能進入」是紅底、白色的橫條（像禁止進入的路標）。
+        /// 白色的外圈讓圓在灰色地板上清楚。不寫字（原本的標示常寫「のぼり」「進入禁止」，這裡只用圖形）。
+        /// </summary>
+        public static Texture2D EscalatorEntryMarks()
+        {
+            var p = new Painter(256, 128, new Color(0f, 0f, 0f, 0f));
+            var white = new Color(0.97f, 0.97f, 0.97f);
+            var blue = new Color(0.08f, 0.33f, 0.70f);
+            var red = new Color(0.82f, 0.09f, 0.08f);
+
+            var go = new Vector2(64f, 64f);
+            p.Circle(go, 60f, white);
+            p.Circle(go, 53f, blue);
+            p.Line(new Vector2(64f, 26f), new Vector2(64f, 70f), 18f, white);
+            p.Triangle(new Vector2(34f, 66f), new Vector2(94f, 66f), new Vector2(64f, 102f), white);
+
+            var stop = new Vector2(192f, 64f);
+            p.Circle(stop, 60f, white);
+            p.Circle(stop, 53f, red);
+            p.RoundRect(stop.x - 36f, stop.y - 10f, stop.x + 36f, stop.y + 10f, 3f, white);
+            return p.ToTexture("EscalatorEntryMarks");
+        }
+
         // ---- 標誌（圖示，不寫字） ----
 
         /// <summary>出口＋樓梯標誌（黃底黑圖示）：門框和往外的箭頭、樓梯、往前的箭頭。一張 = 1.6 × 0.4 公尺。</summary>

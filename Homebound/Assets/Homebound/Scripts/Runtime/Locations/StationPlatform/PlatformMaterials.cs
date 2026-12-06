@@ -47,6 +47,8 @@ namespace Homebound.Runtime.Locations
         public Material EscalatorComb;
         public Material EscalatorFloorPlate;
         public Material EscalatorStop;
+        /// <summary>樓梯口前地上的電扶梯進入可否標示（左半：可以進入；右半：不能進入）。</summary>
+        public Material EscalatorEntry;
         /// <summary>扶手帶的範本：每台電扶梯複製一份自己捲動（見 <see cref="StationEscalator"/>），這一份本身不拿來畫。</summary>
         public Material HandrailBelt;
         public Material Glass;
@@ -138,6 +140,7 @@ namespace Homebound.Runtime.Locations
                 EscalatorComb = Lit("EscalatorComb", Color.white, 0.4f, 0.2f, PlatformTextures.EscalatorComb()),
                 EscalatorFloorPlate = Lit("EscalatorFloorPlate", new Color(0.80f, 0.80f, 0.81f), 0.45f, 0.8f, PlatformTextures.EscalatorFloorPlate()),
                 EscalatorStop = Lit("EscalatorStop", new Color(0.80f, 0.06f, 0.05f), 0.6f),
+                EscalatorEntry = Cutout("EscalatorEntry", Color.white, 0.35f, PlatformTextures.EscalatorEntryMarks()),
                 HandrailBelt = Lit("HandrailBelt", Color.white, 0.42f, 0f, PlatformTextures.HandrailBelt()),
                 Glass = Transparent("Glass", new Color(0.55f, 0.65f, 0.65f, 0.18f), 0.9f),
                 ConcourseWall = Lit("ConcourseWall", new Color(0.16f, 0.17f, 0.18f), 0.35f, 0.2f, PlatformTextures.Panels()),

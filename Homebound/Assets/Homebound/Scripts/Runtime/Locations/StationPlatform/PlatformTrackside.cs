@@ -55,19 +55,18 @@ namespace Homebound.Runtime.Locations
                     new Vector2(s / S.TactileWidth, 1f / S.TactileWidth), PlatformMesh.Faces.Top | PlatformMesh.Faces.Right | PlatformMesh.Faces.Left);
             }
 
-            // 乘車位置：每道門前一塊標記牌和兩條排隊線（只在可走區段）
-            float lineInner = S.TactileFromEdge + S.TactileWidth;
+            // 乘車位置：每道門前一塊標記牌和兩條排隊線（只在可走區段；樓梯井旁邊和樓梯口前面的排隊線比較短，停在樓梯井外牆的延長線外）
             foreach (float z in S.BoardingDoorZs())
             {
                 foreach (int s in Sides)
                 {
-                    float markerX = s * (half - lineInner - 0.05f - 0.225f);
+                    float markerX = s * (half - S.QueueLineStartFromEdge - 0.225f);
                     batch.Get("Platform", m.Marker).AddQuad(new Vector3(markerX, 0.003f, z), Vector3.up, new Vector3(s, 0f, 0f), new Vector2(0.45f, 0.45f), new Rect(0f, 0f, 1f, 1f));
                     foreach (int side in Sides)
                     {
                         float lineZ = z + side * S.QueueLineOffset;
-                        float x0 = s * (half - lineInner - 0.05f);
-                        float x1 = s * (half - lineInner - 0.05f - S.QueueLineLength);
+                        float x0 = s * (half - S.QueueLineStartFromEdge);
+                        float x1 = s * S.QueueLineInnerX(lineZ);
                         batch.Get("Platform", m.Paint).AddBox(new Vector3((x0 + x1) / 2f, 0.0015f, lineZ), new Vector3(Mathf.Abs(x1 - x0), 0.001f, 0.05f), null, PlatformMesh.Faces.Top);
                         // 排隊線起點的小箭頭（往車門方向）
                         float tip = x0;

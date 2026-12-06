@@ -36,6 +36,12 @@ namespace Homebound.Runtime.Locations
         /// </summary>
         public static readonly float[] CanopyLightZs = { -32f, -19.2f, -6.4f, 9.6f, 22.4f, 35.2f };
 
+        /// <summary>
+        /// 雨棚燈的 |x|：在樓梯井旁邊的移到燈具那一排（3.55 公尺，離樓梯井外牆 0.65 公尺）。
+        /// 2026-12-06 樓梯井加寬成 5.8 公尺之後，3.3 公尺的燈離外牆只剩 0.4 公尺，牆上照出一大片白。
+        /// </summary>
+        public static float CanopyLightXAt(float z) => S.FrameInShaft(z) ? Mathf.Max(CanopyLightX, S.FixtureLineX) : CanopyLightX;
+
         /// <summary>建燈光、霧、反射探針和後製；回傳建出來的後製設定（地點刪掉時要一起刪）。</summary>
         public static VolumeProfile Build(Transform root)
         {
@@ -43,9 +49,9 @@ namespace Homebound.Runtime.Locations
 
             foreach (float z in CanopyLightZs)
                 foreach (int s in new[] { -1, 1 })
-                    SpotLightDown(group, "CanopyLight", new Vector3(s * CanopyLightX, CanopyLightY, z), 11f, 6.5f, new Color(1f, 0.97f, 0.92f));
-            // 樓梯井：樓梯口附近和中間的平台上方各一盞（樓梯井是有牆的室內，雨棚的燈照不進去）
-            PointLight(group, "StairLight", new Vector3(S.StairCenterX + 0.6f, 2.2f, S.StairFootZ + 2.0f), 6f, 1.8f, new Color(1f, 0.96f, 0.9f));
+                    SpotLightDown(group, "CanopyLight", new Vector3(s * CanopyLightXAt(z), CanopyLightY, z), 11f, 6.5f, new Color(1f, 0.97f, 0.92f));
+            // 樓梯井：樓梯口附近和中間的平台上方各一盞，都在中心線上（樓梯在中間、兩台電扶梯在兩側；樓梯井是有牆的室內，雨棚的燈照不進去）
+            PointLight(group, "StairLight", new Vector3(S.StairCenterX, 2.2f, S.StairFootZ + 2.0f), 6f, 1.8f, new Color(1f, 0.96f, 0.9f));
             PointLight(group, "StairLight", new Vector3(0f, S.SoffitY(S.StairFootZ + 7f) - 0.7f, S.StairFootZ + 7f), 9f, 3.0f, new Color(1f, 0.95f, 0.86f));
 
             var moonGo = new GameObject("MoonFill");

@@ -108,7 +108,7 @@ namespace Homebound.Tests.EditMode
             Assert.That(2f * S.StairRiser + S.StairTread, Is.InRange(0.60f, 0.65f), "2 × 級高 + 級深在舒適範圍");
             Assert.LessOrEqual(S.StairRun, S.ShaftLength, "樓梯放得進樓梯井");
             Assert.LessOrEqual(S.EscalatorLowerFlat + S.EscalatorRun + S.EscalatorUpperFlat, S.ShaftLength, "手扶梯放得進樓梯井");
-            Assert.AreEqual(S.StairWidth + S.DividerWidth + S.EscalatorWidth, S.ShaftInnerHalfWidth * 2f, 1e-4f);
+            Assert.AreEqual(S.StairWidth + 2f * (S.DividerWidth + S.EscalatorWidth), S.ShaftInnerHalfWidth * 2f, 1e-4f, "樓梯＋兩道隔牆＋兩台電扶梯 = 樓梯井內寬");
             Assert.AreEqual(0.16f, S.StairSurfaceY(S.StairFootZ + 0.01f), 1e-4f, "第一級");
             Assert.AreEqual(S.ConcourseFloorY, S.StairSurfaceY(S.StairFootZ + S.StairRun + 0.5f), 1e-4f, "樓梯頂端是大廳");
             for (float z = S.StairFootZ; z < S.StairFootZ + S.StairRun; z += 0.1f)
@@ -216,13 +216,13 @@ namespace Homebound.Tests.EditMode
                     renderers[i] = steps[i].gameObject.AddComponent<MeshRenderer>();
                 }
                 var escalator = go.AddComponent<StationEscalator>();
-                escalator.Configure(path, S.EscalatorCenterX, S.EscalatorStepPitch, S.EscalatorHiddenFrom(path), steps, renderers, null, S.EscalatorHandrailTextureLength);
+                escalator.Configure(path, S.UpEscalatorCenterX, S.EscalatorStepPitch, S.EscalatorHiddenFrom(path), steps, renderers, null, S.EscalatorHandrailTextureLength);
                 Assert.AreEqual(StationEscalator.Travel.Up, escalator.Direction, "預設是上行");
                 Assert.AreEqual(S.EscalatorSpeed, escalator.Speed, 1e-6f);
                 Assert.AreEqual(count * S.EscalatorStepPitch, escalator.LoopLength, 1e-4f);
                 for (int i = 0; i < count; i++)
                 {
-                    Assert.AreEqual(S.EscalatorCenterX, steps[i].localPosition.x, 1e-5f);
+                    Assert.AreEqual(S.UpEscalatorCenterX, steps[i].localPosition.x, 1e-5f);
                     Assert.AreEqual(escalator.IsStepShown(i), renderers[i].enabled, $"第 {i} 階的 renderer 要照看不看得到開關");
                 }
 
@@ -288,13 +288,8 @@ namespace Homebound.Tests.EditMode
             {
                 (S.XZRect(-S.ShaftHalfWidth, S.ShaftHalfWidth, S.StairFootZ, S.ShaftEndZ), "樓梯井"),
             };
-            for (int i = 0; i < S.FrameCount; i++)
-                foreach (int side in new[] { -1, 1 })
-                {
-                    float x = side * S.ColumnX;
-                    float z = S.FrameZ(i);
-                    rects.Add((S.XZRect(x - S.ColumnSize / 2f, x + S.ColumnSize / 2f, z - S.ColumnSize / 2f, z + S.ColumnSize / 2f), $"柱子 ({x}, {z})"));
-                }
+            foreach (Vector3 c in S.ColumnPositions())
+                rects.Add((S.XZRect(c.x - S.ColumnSize / 2f, c.x + S.ColumnSize / 2f, c.z - S.ColumnSize / 2f, c.z + S.ColumnSize / 2f), $"柱子 ({c.x}, {c.z})"));
             foreach (S.BenchLayout bench in S.Benches) rects.Add((bench.Footprint, $"長椅 z = {bench.CenterZ}"));
             foreach (S.FixtureLayout fixture in S.Fixtures()) rects.Add((fixture.Footprint, $"箱形家具 z = {fixture.CenterZ}"));
 
@@ -303,7 +298,7 @@ namespace Homebound.Tests.EditMode
                     Assert.IsFalse(Shrink(rects[i].rect).Overlaps(Shrink(rects[j].rect)), $"{rects[i].what} 和 {rects[j].what} 重疊");
 
             float columnOuter = S.ColumnX + S.ColumnSize / 2f;
-            Assert.GreaterOrEqual(S.PlatformHalfWidth - columnOuter, 1.0f, "柱子離月台邊緣 1 公尺以上");
+            Assert.GreaterOrEqual(S.PlatformHalfWidth - columnOuter, S.MinColumnToEdge, "柱子離月台邊緣 1 公尺以上（國交省解釋基準）");
             Assert.GreaterOrEqual(S.WalkableHalfWidth - (S.ShaftHalfWidth + S.WallMargin), 1.2f, "樓梯井旁邊的通道夠寬");
             foreach (S.BenchLayout bench in S.Benches)
                 Assert.LessOrEqual(Mathf.Max(Mathf.Abs(bench.Footprint.xMin), Mathf.Abs(bench.Footprint.xMax)), S.ColumnX - S.ColumnBlockRadius, "長椅在兩排柱子之間的中央帶");
@@ -312,6 +307,130 @@ namespace Homebound.Tests.EditMode
         }
 
         static Rect Shrink(Rect r) => Rect.MinMaxRect(r.xMin + 1e-3f, r.yMin + 1e-3f, r.xMax - 1e-3f, r.yMax - 1e-3f);
+
+        // ---- 樓梯井：樓梯夾在兩台電扶梯中間（2026-12-06 加第二台、下行） ----
+
+        /// <summary>通勤流程在樓梯口放的「出站」的寬度（CommuteLoop.OnEntered 的 AddExit，size.x）。</summary>
+        const float StationExitWidth = 1.8f;
+
+        [Test]
+        public void Shaft_DownEscalatorStairAndUpEscalator_FillTheShaftExactly_AndDoNotOverlap()
+        {
+            // -X 外牆的內面 → 下行電扶梯 → 隔牆 → 樓梯 → 隔牆 → 上行電扶梯 → +X 外牆的內面：一段接一段，沒有縫、不重疊
+            var parts = new List<(float x0, float x1, string what)>
+            {
+                (S.DownEscalatorCenterX - S.EscalatorWidth / 2f, S.DownEscalatorCenterX + S.EscalatorWidth / 2f, "下行電扶梯"),
+                (-S.DividerX - S.DividerWidth / 2f, -S.DividerX + S.DividerWidth / 2f, "-X 的隔牆"),
+                (S.StairCenterX - S.StairWidth / 2f, S.StairCenterX + S.StairWidth / 2f, "樓梯"),
+                (S.DividerX - S.DividerWidth / 2f, S.DividerX + S.DividerWidth / 2f, "+X 的隔牆"),
+                (S.UpEscalatorCenterX - S.EscalatorWidth / 2f, S.UpEscalatorCenterX + S.EscalatorWidth / 2f, "上行電扶梯"),
+            };
+            Assert.AreEqual(-S.ShaftInnerHalfWidth, parts[0].x0, 1e-4f, "下行電扶梯貼著 -X 的外牆");
+            for (int i = 1; i < parts.Count; i++)
+                Assert.AreEqual(parts[i - 1].x1, parts[i].x0, 1e-4f, $"{parts[i - 1].what} 和 {parts[i].what} 之間沒有縫、也不重疊");
+            Assert.AreEqual(S.ShaftInnerHalfWidth, parts[parts.Count - 1].x1, 1e-4f, "上行電扶梯貼著 +X 的外牆");
+            Assert.AreEqual(S.ShaftInnerHalfWidth + S.ShaftWallThickness, S.ShaftHalfWidth, 1e-4f);
+
+            // 兩台電扶梯：一台上行（+X）、一台下行（-X），中間隔著樓梯
+            Assert.AreEqual(S.EscalatorCount, S.Escalators.Length);
+            S.EscalatorLane up = S.Escalators.Single(l => l.Direction == StationEscalator.Travel.Up);
+            S.EscalatorLane down = S.Escalators.Single(l => l.Direction == StationEscalator.Travel.Down);
+            Assert.AreEqual(S.UpEscalatorCenterX, up.CenterX, 1e-4f);
+            Assert.AreEqual(S.DownEscalatorCenterX, down.CenterX, 1e-4f);
+            Assert.Greater(up.CenterX, 0f, "上行在 +X 側");
+            Assert.Less(down.CenterX, 0f, "下行在 -X 側");
+            Assert.AreNotEqual(up.Name, down.Name);
+            Assert.GreaterOrEqual(up.CenterX - down.CenterX - S.EscalatorWidth, S.StairWidth + 2f * S.DividerWidth - 1e-4f, "兩台電扶梯不重疊，中間是樓梯和兩道隔牆");
+            foreach (S.EscalatorLane lane in S.Escalators)
+            {
+                float a = lane.WallFaceX(-1), b = lane.WallFaceX(1);
+                Assert.AreEqual(S.EscalatorWidth, b - a, 1e-4f, $"{lane.Name}：兩側牆面之間就是電扶梯的寬度");
+                Assert.AreEqual(lane.CenterX, (a + b) / 2f, 1e-4f, $"{lane.Name} 在兩道牆的正中間");
+                Assert.AreEqual(lane.OuterSide * S.ShaftInnerHalfWidth, lane.WallFaceX(lane.OuterSide), 1e-4f, $"{lane.Name} 的外側是樓梯井的外牆");
+                Assert.AreEqual(S.DividerX + S.DividerWidth / 2f, Mathf.Abs(lane.WallFaceX(-lane.OuterSide)), 1e-4f, $"{lane.Name} 的內側是隔牆");
+                Assert.LessOrEqual(S.EscalatorStepWidth + 0.2f, b - a, $"{lane.Name}：踏板加兩側的裙板放得進去");
+            }
+
+            // 樓梯：國交省指引的有效寬度 120 cm 以上（標準），也放得下樓梯口的「出站」；start 在樓梯的中線上
+            Assert.GreaterOrEqual(S.StairWidth, 1.2f, "樓梯寬 1.2 公尺以上（國交省的旅客設施指引：標準的做法）");
+            Assert.GreaterOrEqual(S.StairWidth, StationExitWidth - 1e-4f, "「出站」（寬 1.8 公尺）放得進樓梯，不伸進電扶梯");
+            Assert.AreEqual(S.StairCenterX, S.StartPosition.x, 1e-4f);
+        }
+
+        [Test]
+        public void ShaftSidePassages_AreWiderThanTheLegalMinimum_AndNoColumnStandsInTheShaft()
+        {
+            // 通道：樓梯井外牆到月台邊緣（國交省解釋基準 1.5 公尺、遊戲 2.0 公尺），可以走的部分 1.2 公尺以上
+            Assert.AreEqual(S.PlatformHalfWidth - S.ShaftHalfWidth, S.ShaftSidePassage, 1e-4f);
+            Assert.GreaterOrEqual(S.ShaftSidePassage, S.MinShaftToEdge, "國交省解釋基準：月台上的こ線橋口等離月台邊緣 1.5 m 以上");
+            Assert.GreaterOrEqual(S.ShaftSidePassage, S.DesignShaftToEdge, "遊戲自己訂的下限 2.0 公尺");
+            Assert.GreaterOrEqual(S.ShaftSidePassage - (S.TactileFromEdge + S.TactileWidth), 0.9f, "牆和警示磚之間至少 0.9 公尺");
+            Assert.GreaterOrEqual(S.WalkableHalfWidth - (S.ShaftHalfWidth + S.WallMargin), 1.2f, "可以走的部分至少 1.2 公尺");
+
+            // 柱子：沒有一根在樓梯井裡；離月台邊緣 1.0 公尺以上；只有樓梯井旁邊那兩組框架沒有柱子
+            Rect shaft = S.XZRect(-S.ShaftHalfWidth, S.ShaftHalfWidth, S.StairFootZ, S.ShaftEndZ);
+            List<Vector3> columns = S.ColumnPositions();
+            foreach (Vector3 c in columns)
+            {
+                Rect column = S.XZRect(c.x - S.ColumnSize / 2f, c.x + S.ColumnSize / 2f, c.z - S.ColumnSize / 2f, c.z + S.ColumnSize / 2f);
+                Assert.IsFalse(Shrink(column).Overlaps(Shrink(shaft)), $"柱子 {c} 在樓梯井裡");
+                Assert.GreaterOrEqual(S.PlatformHalfWidth - (Mathf.Abs(c.x) + S.ColumnSize / 2f), S.MinColumnToEdge, $"柱子 {c} 離月台邊緣 1 公尺以上");
+            }
+            int[] withoutColumns = Enumerable.Range(0, S.FrameCount).Where(i => !S.FrameHasColumns(i)).ToArray();
+            CollectionAssert.AreEquivalent(new[] { -4f, 4f }, withoutColumns.Select(S.FrameZ).ToArray(), "只有樓梯井旁邊（z = -4、4）的框架沒有柱子");
+            Assert.AreEqual((S.FrameCount - withoutColumns.Length) * 2, columns.Count, "其他框架兩側各一根");
+            foreach (int i in withoutColumns) Assert.IsTrue(S.FrameInShaft(S.FrameZ(i)));
+        }
+
+        [Test]
+        public void WalkableArea_ExcludesTheWholeShaft_ButKeepsBothSidePassagesOpen()
+        {
+            RectWalkableArea area = S.CreateWalkableArea();
+            Rect block = S.ShaftBlock;
+            Assert.AreEqual(-S.ShaftHalfWidth - S.WallMargin, block.xMin, 1e-4f);
+            Assert.AreEqual(S.ShaftHalfWidth + S.WallMargin, block.xMax, 1e-4f);
+            for (float z = S.StairFootZ - S.WallMargin + 0.02f; z < S.ShaftEndZ + S.WallMargin; z += 0.25f)
+            {
+                // 樓梯井（含牆外的距離）整個不能走：下行電扶梯、樓梯、上行電扶梯都一樣
+                for (float x = block.xMin + 0.02f; x < block.xMax; x += 0.1f)
+                    Assert.IsFalse(area.Contains(new Vector3(x, 0f, z)), $"樓梯井的 ({x:F2}, {z:F2}) 不能走");
+                // 兩側的通道：從牆外的距離到月台邊緣的安全距離都可以走（樓梯井旁邊沒有柱子）
+                foreach (int side in new[] { -1, 1 })
+                    for (float x = block.xMax + 0.02f; x <= S.WalkableHalfWidth - 0.02f; x += 0.1f)
+                        Assert.IsTrue(area.Contains(new Vector3(side * x, 0f, z)), $"樓梯井旁邊的通道 ({side * x:F2}, {z:F2}) 要能走");
+            }
+            Assert.IsTrue(area.Contains(new Vector3(S.DownEscalatorCenterX, 0f, S.StairFootZ - 0.6f)), "下行電扶梯出來的地方（樓梯口外）可以走");
+            Assert.IsTrue(area.Contains(new Vector3(S.UpEscalatorCenterX, 0f, S.StairFootZ - 0.6f)), "上行電扶梯前面可以走");
+        }
+
+        [Test]
+        public void QueueLines_BesideTheShaftOrInFrontOfIt_StopShortOfTheShaftLine()
+        {
+            float start = S.PlatformHalfWidth - S.QueueLineStartFromEdge;
+            int clipped = 0;
+            foreach (float door in S.BoardingDoorZs())
+                foreach (int side in new[] { -1, 1 })
+                {
+                    float z = door + side * S.QueueLineOffset;
+                    float inner = S.QueueLineInnerX(z);
+                    // 樓梯井旁邊、樓梯口前 1 公尺以內的要變短；離得遠的不變（邊界附近 3 公分不判斷）
+                    bool clearlyNear = z > S.StairFootZ - S.QueueClearInFrontOfShaft + 0.03f && z < S.ShaftEndZ - 0.03f;
+                    bool clearlyFar = z < S.StairFootZ - S.QueueClearInFrontOfShaft - 0.03f || z > S.ShaftEndZ + 0.03f;
+                    if (clearlyNear) Assert.IsTrue(S.QueueLineNearShaft(z), $"z = {z:F2} 在樓梯井旁邊或樓梯口前面");
+                    if (clearlyFar) Assert.IsFalse(S.QueueLineNearShaft(z), $"z = {z:F2} 離樓梯井很遠");
+                    if (S.QueueLineNearShaft(z))
+                    {
+                        clipped++;
+                        Assert.GreaterOrEqual(inner, S.ShaftHalfWidth + 0.05f, $"z = {z:F2} 的排隊線不能畫進樓梯井的牆，也不能擋在電扶梯的出口前");
+                        Assert.GreaterOrEqual(start - inner, 0.5f, $"z = {z:F2} 的排隊線還有 0.5 公尺以上");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(S.QueueLineLength, start - inner, 1e-4f, $"z = {z:F2} 的排隊線長度不變");
+                    }
+                }
+            Assert.Greater(clipped, 0, "樓梯井旁邊有門位（排隊線要變短）");
+        }
 
         [Test]
         public void Spawns_AreWhereTheBriefSays()
@@ -333,10 +452,7 @@ namespace Homebound.Tests.EditMode
             Assert.GreaterOrEqual(Vector3.Distance(heroine, start), 1.5f, "heroine_wait 離 start 至少 1.5 公尺");
             Assert.GreaterOrEqual(Vector3.Distance(heroine, fromTrain), 1.5f, "heroine_wait 離 from_train 至少 1.5 公尺");
             Assert.IsTrue(S.BoardingDoorZs().Any(z => Mathf.Abs(Mathf.Abs(z - heroine.z) - S.QueueLineOffset) < 0.05f), "heroine_wait 在某個門位的排隊線上");
-            float nearestColumn = float.MaxValue;
-            for (int i = 0; i < S.FrameCount; i++)
-                foreach (int side in new[] { -1, 1 })
-                    nearestColumn = Mathf.Min(nearestColumn, Vector3.Distance(heroine, new Vector3(side * S.ColumnX, 0f, S.FrameZ(i))));
+            float nearestColumn = S.ColumnPositions().Min(c => Vector3.Distance(heroine, c));
             Assert.LessOrEqual(nearestColumn, 1.5f, "heroine_wait 靠著柱子");
             Vector3 heroineFacing = Quaternion.Euler(0f, S.HeroineWaitYaw, 0f) * Vector3.forward;
             Assert.Greater(heroineFacing.x * Mathf.Sign(heroine.x), 0.99f, "她面向軌道等車");
@@ -350,10 +466,10 @@ namespace Homebound.Tests.EditMode
             Assert.IsTrue(area.Contains(S.FromTrainPosition), "from_train");
             Assert.IsTrue(area.Contains(S.HeroineWaitPosition), "heroine_wait 在月台上");
             Assert.IsFalse(area.Contains(new Vector3(S.StairCenterX, 0f, S.StairFootZ + 0.2f)), "第一級樓梯不能走");
-            Assert.IsFalse(area.Contains(new Vector3(S.EscalatorCenterX, 0f, S.StairFootZ + 0.5f)), "手扶梯入口不能走");
-            for (int i = 0; i < S.FrameCount; i++)
-                foreach (int side in new[] { -1, 1 })
-                    Assert.IsFalse(area.Contains(new Vector3(side * S.ColumnX, 0f, S.FrameZ(i))), "柱子");
+            foreach (S.EscalatorLane lane in S.Escalators)
+                Assert.IsFalse(area.Contains(new Vector3(lane.CenterX, 0f, S.StairFootZ + 0.5f)), $"{lane.Name} 的下端不能走");
+            foreach (Vector3 column in S.ColumnPositions())
+                Assert.IsFalse(area.Contains(column), $"柱子 {column}");
             foreach (S.FixtureLayout fixture in S.Fixtures())
                 Assert.IsFalse(area.Contains(fixture.Center(0f)), $"z = {fixture.CenterZ} 的家具");
             foreach (S.BenchLayout bench in S.Benches)
