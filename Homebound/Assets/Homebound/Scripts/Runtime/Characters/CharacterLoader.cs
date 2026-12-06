@@ -110,6 +110,8 @@ namespace Homebound.Runtime.Characters
 
             var body = go.AddComponent<CharacterBody>();
             body.Init(animator);
+            // 虛化（VR 的鏡頭靠近到她身體裡時她淡出，見 CharacterFade）：要在裙襬封口之前，這時底下的 Renderer 都算模型本身
+            CharacterFade.Attach(go);
             // 裙襬封口（R16：VR 可以從低角度往上看；坐下、站起的途中也要遮住，見 SkirtHemCap）
             SkirtHemCap.TryAttach(go, body, animator);
             var face = go.AddComponent<CharacterFace>();
@@ -138,6 +140,8 @@ namespace Homebound.Runtime.Characters
             capsule.transform.SetParent(root.transform, false);
             capsule.transform.localPosition = new Vector3(0f, 0.8f, 0f);
             capsule.transform.localScale = new Vector3(0.4f, 0.8f, 0.4f);
+            // 膠囊不是 MToon：虛化只有「完全看不到」（見 CharacterFade）
+            CharacterFade.Attach(root);
             var presence = root.AddComponent<CharacterPresence>();
             presence.Configure(definition.characterId, definition.keepOutRadius);
             presence.SetDisplayName(definition.displayName);

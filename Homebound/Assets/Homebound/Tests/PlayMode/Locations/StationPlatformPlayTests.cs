@@ -18,7 +18,7 @@ namespace Homebound.Tests.PlayMode
     /// 月台（M5，地點 station_platform）建出來之後：通過地點的共通檢查；可走範圍離月台邊緣夠遠、不含樓梯井（樓梯＋兩台電扶梯）；
     /// 每個座位都能用；from_train 在月台邊緣附近；鋼軌在月台面下 1 公尺以下；自動販賣機的按鈕對得到準心；
     /// 從 start 一步一步走得到每個出生點，而且乘客和女主角站好位置之後也不會擋住通道；樓梯口的「出站」對得到準心。
-    /// 電扶梯（+X 上行、-X 下行）：踏板和扶手帶以每秒 0.5 公尺同方向移動（上行往上、下行往下；改方向時反過來），
+    /// 電扶梯（-X 上行、+X 下行，你 2026-12-06 決定照「靠左」）：踏板和扶手帶以每秒 0.5 公尺同方向移動（上行往上、下行往下；改方向時反過來），
     /// 繞回去的地方藏在乘降板底下，每幀不配置記憶體，網格和扶手材質跟著地點刪掉。
     /// </summary>
     public class StationPlatformPlayTests
@@ -259,7 +259,7 @@ namespace Homebound.Tests.PlayMode
 
         // ---- 手扶梯 ----
 
-        /// <summary>樓梯井裡的兩台電扶梯（+X 上行、-X 下行）。</summary>
+        /// <summary>樓梯井裡的兩台電扶梯（-X 上行、+X 下行）。</summary>
         StationEscalator[] AllEscalators()
         {
             StationEscalator[] all = _root.GetComponentsInChildren<StationEscalator>();
@@ -275,7 +275,7 @@ namespace Homebound.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator TwoEscalators_UpOnPlusXAndDownOnMinusX_EachWithItsOwnStepsAndHandrail()
+        public IEnumerator TwoEscalators_UpOnMinusXAndDownOnPlusX_EachWithItsOwnStepsAndHandrail()
         {
             yield return null;
             StationEscalator up = FindEscalator(StationEscalator.Travel.Up);
@@ -319,7 +319,7 @@ namespace Homebound.Tests.PlayMode
         {
             yield return null;
             StationEscalator escalator = FindEscalator(StationEscalator.Travel.Up);
-            Assert.AreEqual(StationEscalator.Travel.Up, escalator.Direction, "+X 那一台是上行");
+            Assert.AreEqual(StationEscalator.Travel.Up, escalator.Direction, "-X 那一台是上行");
             Assert.AreEqual(S.EscalatorSpeed, escalator.Speed, 1e-5f, "每分鐘 30 公尺");
             Assert.AreEqual(S.EscalatorStepCount(escalator.Path), escalator.StepCount);
             Assert.IsNotNull(escalator.HandrailMaterial, "扶手帶有自己的材質（要捲動）");
@@ -381,7 +381,7 @@ namespace Homebound.Tests.PlayMode
             Assert.Less(d1.y, d0.y, "下行：往下");
             Assert.Less(d1.z, d0.z, "下行：往樓梯口（-Z）");
             Assert.AreEqual(Mathf.Tan(S.EscalatorAngle * Mathf.Deg2Rad), (d1.y - d0.y) / (d1.z - d0.z), 1e-2f, "下行：沿 30 度的斜面");
-            Assert.AreEqual(S.DownEscalatorCenterX, d1.x, 1e-4f, "下行：在 -X 那一條，不會往旁邊偏");
+            Assert.AreEqual(S.DownEscalatorCenterX, d1.x, 1e-4f, "下行：在 +X 那一條，不會往旁邊偏");
             Assert.AreEqual(-expected, HandrailPatternMoved(down, downOffset0, down.HandrailOffset), 2e-3f, "下行：扶手帶和踏板同方向（往下）、同速度");
             Assert.AreEqual(down.HandrailOffset, down.HandrailMaterial.GetTextureOffset("_BaseMap").x, 1e-6f, "下行：材質上的貼圖位移有跟著更新");
 
@@ -389,7 +389,7 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(expected, (float)(up.Travelled - upTravelled0), 2e-3f, "上行：沿路線往前走");
             Assert.Greater(u1.y, u0.y, "上行：往上");
             Assert.Greater(u1.z, u0.z, "上行：往大廳（+Z）");
-            Assert.AreEqual(S.UpEscalatorCenterX, u1.x, 1e-4f, "上行：在 +X 那一條");
+            Assert.AreEqual(S.UpEscalatorCenterX, u1.x, 1e-4f, "上行：在 -X 那一條");
             Assert.AreEqual(expected, HandrailPatternMoved(up, upOffset0, up.HandrailOffset), 2e-3f, "上行：扶手帶往上");
         }
 

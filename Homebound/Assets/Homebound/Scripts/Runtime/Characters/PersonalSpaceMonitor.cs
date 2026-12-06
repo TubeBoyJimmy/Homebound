@@ -10,8 +10,8 @@ using Homebound.Runtime.Player;
 namespace Homebound.Runtime.Characters
 {
     /// <summary>
-    /// R13 的個人空間（M1b，DESIGN.md §1、§6 U10）：玩家的手或頭未經邀請進入她的個人空間時，她立刻皺眉、看你，
-    /// 站著時往後退開；信任下降（<see cref="ContentRules.TrustPenaltyForUninvitedContact"/>），留下一筆紀錄
+    /// R13 的個人空間（M1b，DESIGN.md §1、§6 U10）：玩家的手或頭未經邀請進入她的個人空間時，她立刻看你；
+    /// 站著時露出稍微困擾的表情、往後退開（表情是你 2026-12-06 加的），坐著時皺眉；信任下降（<see cref="ContentRules.TrustPenaltyForUninvitedContact"/>），留下一筆紀錄
     /// （<see cref="ChangeSource.BoundaryViolation"/>，只能讓數值下降，R12）。不看有沒有別人看到。
     /// <list type="bullet">
     /// <item>手：握把的中心或指尖碰到她的身體（離表面 <see cref="HandTouchMargin"/> 以內）停留 <see cref="HandDwellSeconds"/> 秒。
@@ -28,6 +28,8 @@ namespace Homebound.Runtime.Characters
     /// <item>同一次停留只算一次；兩次之間至少隔 <see cref="IncidentCooldown"/> 秒（頭和手同時進去只算一次）。</item>
     /// <item>退開：往「離開你的身體」的方向 <see cref="StepBackDistance"/> 公尺，避開牆（地點的可走範圍）、乘客和你；
     /// 離她被放好的位置累計不超過 <see cref="MaxDrift"/> 公尺，重複侵入不會把她推到車廂另一頭。坐著時只皺眉、看你（沒有挪位的動作）。</item>
+    /// <item>表情：站著是「稍微困擾」（難過的表情一半強度，<see cref="CharacterFace.SlightlyTroubledWeight"/>）；坐著是皺眉（生氣的表情）。
+    /// 維持 <see cref="FrownSeconds"/> 秒後換回原本的表情。</item>
     /// </list>
     /// 桌面玩家沒有自由移動的手、鏡頭高度固定而且走不進她的範圍，實際上只有 VR 會觸發。
     /// </summary>
@@ -88,6 +90,9 @@ namespace Homebound.Runtime.Characters
         Vector3 _anchor;
         bool _stepping;
         FaceExpression? _restoreExpression;
+        float _restoreWeight = 1f;
+        FaceExpression _reactionExpression;
+        float _reactionWeight;
         float _frownUntil;
 
         /// <summary>false：不自己讀玩家的位置（測試直接呼叫 <see cref="Evaluate"/>）。</summary>
@@ -100,7 +105,7 @@ namespace Homebound.Runtime.Characters
         public RelationshipDelta LastApplied { get; private set; }
         /// <summary>她最近一次退開的距離（公尺；沒有退開是 0）。</summary>
         public float LastStepDistance { get; private set; }
-        /// <summary>她的身體形狀（VR 的「頭在她身體裡就變黑」也用這個）。她不在場時是 null。</summary>
+        /// <summary>她的身體形狀（VR 的「頭在她身體裡她就虛化」也用同一套形狀）。她不在場時是 null。</summary>
         public CharacterBodyVolume Volume => _actor != null && _actor.isActiveAndEnabled ? _volume : null;
         /// <summary>侵入時（部位、實際扣掉的數值）。</summary>
         public event Action<ReachPart, RelationshipDelta> Intruded;
@@ -301,26 +306,41 @@ namespace Homebound.Runtime.Characters
             LastPart = part;
             LastApplied = applied;
             _cooldownUntil = now + IncidentCooldown;
-            bool stepped = React();
+            bool seated = IsSeatedPose();
+            bool stepped = React(seated);
             // 她退開的這段時間和之後一小段，是她在移動：不算
             if (stepped) _graceUntil = Mathf.Max(_graceUntil, now + StepBackSeconds + GraceSeconds);
-            Debug.Log($"[R13] {what}（未經邀請）：她{(stepped ? $"皺眉退開 {LastStepDistance:F2} m" : "皺眉")}，{applied}");
-            _root.ShowHint($"她皺起眉頭{(stepped ? "退開了" : "")}（{applied}）");
+            string reaction = seated ? "皺起眉頭" : stepped ? "有點困擾地退開了" : "有點困擾";
+            Debug.Log($"[R13] {what}（未經邀請）：她{reaction}{(stepped ? $"（{LastStepDistance:F2} m）" : "")}，{applied}");
+            _root.ShowHint($"她{reaction}（{applied}）");
             Intruded?.Invoke(part, applied);
         }
 
-        /// <summary>她的反應：皺眉、看你；站著時往後退開。回傳有沒有退開。</summary>
-        bool React()
+        /// <summary>她坐著（或正在坐下、站起）。</summary>
+        bool IsSeatedPose() => _actor.Body != null && (_actor.Body.IsSeated || _actor.Body.IsChangingPose);
+
+        /// <summary>
+        /// 她的反應：看你；坐著時皺眉；站著時「稍微困擾」的表情（<see cref="CharacterFace.SetSlightlyTroubled"/>，你 2026-12-06 決定）、往後退開。
+        /// 表情維持 <see cref="FrownSeconds"/> 秒後換回原本的（那段時間表情被別的東西換掉，例如對話，就不換回來）。回傳有沒有退開。
+        /// </summary>
+        bool React(bool seated)
         {
             if (_actor.Face != null)
             {
-                if (!_restoreExpression.HasValue) _restoreExpression = _actor.Face.Current;
-                _actor.Face.SetExpression(FaceExpression.Angry);
+                if (!_restoreExpression.HasValue)
+                {
+                    _restoreExpression = _actor.Face.Current;
+                    _restoreWeight = _actor.Face.CurrentWeight;
+                }
+                if (seated) _actor.Face.SetExpression(FaceExpression.Angry);
+                else _actor.Face.SetSlightlyTroubled();
+                _reactionExpression = _actor.Face.Current;
+                _reactionWeight = _actor.Face.CurrentWeight;
                 _frownUntil = Time.time + FrownSeconds;
             }
             if (_actor.Gaze != null) _actor.Gaze.LookAtViewer(LookSeconds);
             LastStepDistance = 0f;
-            if (_actor.Body == null || _actor.Body.IsSeated || _actor.Body.IsChangingPose || _stepping) return false;
+            if (_actor.Body == null || seated || _stepping) return false;
             if (!TryFindStep(out Vector3 destination)) return false;
             LastStepDistance = Flat(destination - _actor.transform.position);
             StartCoroutine(StepTo(destination));
@@ -383,7 +403,8 @@ namespace Homebound.Runtime.Characters
         void RestoreExpressionIfDue()
         {
             if (!_restoreExpression.HasValue || Time.time < _frownUntil) return;
-            if (_actor != null && _actor.Face != null && _actor.Face.Current == FaceExpression.Angry) _actor.Face.SetExpression(_restoreExpression.Value);
+            if (_actor != null && _actor.Face != null && _actor.Face.Current == _reactionExpression && Mathf.Approximately(_actor.Face.CurrentWeight, _reactionWeight))
+                _actor.Face.SetExpression(_restoreExpression.Value, _restoreWeight);
             _restoreExpression = null;
         }
 

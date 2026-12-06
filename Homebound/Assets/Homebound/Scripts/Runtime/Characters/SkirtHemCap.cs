@@ -16,7 +16,7 @@ namespace Homebound.Runtime.Characters
     /// <item>排在 UniVRM（執行順序 11000，套用姿勢和彈簧骨頭）之後算，才跟得上裙子的擺動。</item>
     /// <item>封口的邊緣（往內縮、往腰抬高的那一圈）再用一圈帶子接回真正的下襬，中間沒有縫（2026-12-06：只有內縮時，貼地往上看還漏 1–2 個像素）。</item>
     /// <item>掛在她身上（頂點用她的座標系）：她不在場（物件停用）時一起消失。端莊模式關掉時（你的 Private 地點）不顯示。</item>
-    /// <item>下襬的中心和平均半徑也給她的身體形狀用（<see cref="CharacterBodyVolume"/> 的裙子那一段：VR 的變黑保護、R13 碰到裙子）。</item>
+    /// <item>下襬的中心和平均半徑也給她的身體形狀用（<see cref="CharacterBodyVolume"/> 的裙子那一段：VR 的虛化保護、R13 碰到裙子）。</item>
     /// </list>
     /// 換模型時要重跑低角度檢查：找裙子用的是材質名稱（含 Bottoms 或 Skirt）。
     /// </summary>

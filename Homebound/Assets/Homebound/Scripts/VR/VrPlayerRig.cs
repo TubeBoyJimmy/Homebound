@@ -192,7 +192,7 @@ namespace Homebound.VR
             _wrist = VrWristPanel.Create(transform, _left.transform, this);
             _wrist.Visible = false;
             _menu = VrMenu.Create(transform, this);
-            // 頭盔進到她的身體裡面時整個變黑（R16 的低角度檢查，見 VrBodyClipGuard）
+            // 頭盔進到她的身體裡面、頭貼到她腿邊、趴在地上往上看時她虛化（R16 的低角度檢查；虛化==true，見 VrBodyClipGuard）
             gameObject.AddComponent<VrBodyClipGuard>().Init(this);
 
             _router.IntentHandled += OnIntentHandled;
@@ -502,7 +502,7 @@ namespace Homebound.VR
             Debug.Log($"[VR] 頭盔：{(tracked ? "恢復追蹤" : "追蹤中斷")}");
         }
 
-        /// <summary>頭盔整個變黑的保護（頭在她身體裡面時，見 <see cref="VrBodyClipGuard"/>）。</summary>
+        /// <summary>頭在她身體裡面時讓她虛化的保護（見 <see cref="VrBodyClipGuard"/>）。</summary>
         public VrBodyClipGuard BodyClipGuard => GetComponent<VrBodyClipGuard>();
 
         /// <summary>

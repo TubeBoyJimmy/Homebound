@@ -23,6 +23,11 @@ namespace Homebound.Runtime.Characters
     public sealed class CharacterFace : MonoBehaviour
     {
         public const float BlendSeconds = 0.2f;
+        /// <summary>
+        /// 「稍微困擾」：難過的表情（眉毛中間往上）只用一半的強度（你 2026-12-06：R13 站著時退開，加上稍微困擾的表情）。
+        /// 模型沒有難過的表情時，改用生氣的表情同樣一半的強度（見 <see cref="SetSlightlyTroubled"/>）。
+        /// </summary>
+        public const float SlightlyTroubledWeight = 0.5f;
 
         /// <summary>需要權重的表情（Neutral 是全部歸零，不需要）。</summary>
         static readonly FaceExpression[] Weighted =
@@ -50,6 +55,8 @@ namespace Homebound.Runtime.Characters
         Vrm10RuntimeExpression _expression;
 
         public FaceExpression Current { get; private set; } = FaceExpression.Neutral;
+        /// <summary>目前表情的強度（0–1；一般是 1）。</summary>
+        public float CurrentWeight { get; private set; } = 1f;
 
         public void Init(Vrm10Instance instance)
         {
@@ -66,7 +73,8 @@ namespace Homebound.Runtime.Characters
             return _supported.Contains(expression);
         }
 
-        public bool SetExpression(FaceExpression expression)
+        /// <summary>換成某個表情；weight 是強度（0–1，預設 1：完整的表情）。</summary>
+        public bool SetExpression(FaceExpression expression, float weight = 1f)
         {
             if (!Supports(expression))
             {
@@ -74,7 +82,15 @@ namespace Homebound.Runtime.Characters
                 return false;
             }
             Current = expression;
+            CurrentWeight = Mathf.Clamp01(weight);
             return true;
+        }
+
+        /// <summary>「稍微困擾」：難過的表情用 <see cref="SlightlyTroubledWeight"/> 的強度；模型沒有難過的表情時用生氣的表情。</summary>
+        public bool SetSlightlyTroubled()
+        {
+            FaceExpression expression = Supports(FaceExpression.Sad) ? FaceExpression.Sad : FaceExpression.Angry;
+            return SetExpression(expression, SlightlyTroubledWeight);
         }
 
         /// <summary>依 <see cref="CycleOrder"/> 換到下一個模型支援的表情，回傳換到的表情。</summary>
@@ -87,6 +103,7 @@ namespace Homebound.Runtime.Characters
                 if (Supports(next))
                 {
                     Current = next;
+                    CurrentWeight = 1f;
                     break;
                 }
             }
@@ -119,7 +136,7 @@ namespace Homebound.Runtime.Characters
             float step = Time.deltaTime / BlendSeconds;
             for (int i = 0; i < Weighted.Length; i++)
             {
-                float target = Weighted[i] == Current ? 1f : 0f;
+                float target = Weighted[i] == Current ? CurrentWeight : 0f;
                 _weights[i] = Mathf.MoveTowards(_weights[i], target, step);
                 _expression.SetWeight(KeyOf(Weighted[i]), _weights[i]);
             }

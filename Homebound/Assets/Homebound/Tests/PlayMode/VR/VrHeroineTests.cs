@@ -18,7 +18,7 @@ using Homebound.VR;
 namespace Homebound.Tests.VR
 {
     /// <summary>
-    /// 她出現在 VR 裡（2026-12-06）：視線看頭盔；手伸進她的身體 → R13（信任 −10、她退開）；頭盔進到她身體裡 → 整個變黑；
+    /// 她出現在 VR 裡（2026-12-06）：視線看頭盔；手伸進她的身體 → R13（信任 −10、她退開）；頭盔進到她身體裡 → 她虛化（原本是整個變黑）；
     /// E1 在 VR 從頭玩到尾：用手撿起員工證、把手伸向她遞過去（遞的時候手離她 10 公分，不算侵入）、選項、結束。
     /// 都用假的 XR，不會開 SteamVR。需要 StreamingAssets/Characters/Heroine.vrm。
     /// </summary>
@@ -168,29 +168,40 @@ namespace Homebound.Tests.VR
         }
 
         /// <summary>
-        /// 變黑保護（之後改成虛化，虛化==true）平常不會亂變黑：坐在她隔壁、站在 0.6 m 外、蹲在 0.9 m 外（頭高 0.7 m）都不會；
-        /// 頭貼著她的小腿、趴在她面前的地上會（2026-12-06 顧問提醒）。
+        /// 虛化的範圍（虛化==true，2026-12-06 原本是變黑）：頭貼著她的小腿、趴在她面前的地上、在她身體裡 → 完全看不到；
+        /// 平常的位置淡出一定是 0（只往外多淡出 10 cm，不影響原本看得到的地方）：站在 0.6 m 外、E1 對話的距離、
+        /// 蹲在 0.9 m 和 0.6 m 外（頭高 0.6–0.7 m）、坐在她隔壁、她對面的座位（2026-12-06 顧問提醒）。
         /// </summary>
         [UnityTest]
-        public IEnumerator BlackoutRule_OnlyForBodyLegsAndFloorPeeking()
+        public IEnumerator FadeRule_OnlyForBodyLegsAndFloorPeeking_ZeroAtNormalSpots()
         {
             yield return null;
             CharacterBodyVolume volume = _root.PersonalSpace.Volume;
             Assert.IsNotNull(volume);
+            volume.Refresh();
             Transform her = _heroine.transform;
             Vector3 fwd = her.forward;
             fwd.y = 0f;
             fwd.Normalize();
             Vector3 floor = her.position;
-            Assert.IsFalse(VrBodyClipGuard.ShouldBlack(volume, floor + fwd * 0.6f + Vector3.up * 1.6f), "站在 0.6 m 外：不會");
-            Assert.IsFalse(VrBodyClipGuard.ShouldBlack(volume, floor + fwd * 0.9f + Vector3.up * 0.7f), "蹲在 0.9 m 外、頭高 0.7 m（撿東西）：不會");
+            AssertNoFade(volume, floor + fwd * 0.6f + Vector3.up * 1.6f, "站在 0.6 m 外");
+            AssertNoFade(volume, floor + fwd * 0.9f + Vector3.up * 1.6f, "E1 對話的距離（0.9 m）");
+            AssertNoFade(volume, floor + fwd * 0.9f + Vector3.up * 0.7f, "蹲在 0.9 m 外、頭高 0.7 m（撿東西）");
+            AssertNoFade(volume, floor + fwd * 0.6f + Vector3.up * 0.6f, "蹲在 0.6 m 外、頭高 0.6 m");
             Animator a = _heroine.Body.Animator;
             Vector3 shin = (a.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position + a.GetBoneTransform(HumanBodyBones.LeftFoot).position) / 2f;
-            Assert.IsTrue(VrBodyClipGuard.ShouldBlack(volume, shin + fwd * 0.15f), "頭貼著她的小腿：會");
-            Assert.IsTrue(VrBodyClipGuard.ShouldBlack(volume, floor + fwd * 0.5f + Vector3.up * 0.1f), "趴在她面前的地上：會");
-            Assert.IsTrue(VrBodyClipGuard.ShouldBlack(volume, (a.GetBoneTransform(HumanBodyBones.Hips).position + a.GetBoneTransform(HumanBodyBones.Chest).position) / 2f), "在她身體裡：會");
+            Assert.IsTrue(VrBodyClipGuard.InsideZone(volume, shin + fwd * 0.15f), "頭貼著她的小腿：完全看不到");
+            Assert.IsTrue(VrBodyClipGuard.InsideZone(volume, floor + fwd * 0.5f + Vector3.up * 0.1f), "趴在她面前的地上：完全看不到");
+            Vector3 torso = (a.GetBoneTransform(HumanBodyBones.Hips).position + a.GetBoneTransform(HumanBodyBones.Chest).position) / 2f;
+            Assert.IsTrue(VrBodyClipGuard.InsideZone(volume, torso), "在她身體裡：完全看不到");
+            Assert.AreEqual(1f, VrBodyClipGuard.TargetFade(volume, torso));
+            // 胸口前面、剛好在範圍外面一點點：部分淡出（肚子前面不行：離大腿根部不到 30 cm，算「頭貼到她腿邊」）
+            Transform chestBone = a.GetBoneTransform(HumanBodyBones.UpperChest) ?? a.GetBoneTransform(HumanBodyBones.Chest);
+            float edge = VrBodyClipGuard.TargetFade(volume, chestBone.position + fwd * (CharacterBodyVolume.TorsoRadius + VrBodyClipGuard.Margin + VrBodyClipGuard.FadeRamp * 0.5f));
+            Assert.Greater(edge, 0f, "範圍外 5 cm：開始淡");
+            Assert.Less(edge, 1f, "範圍外 5 cm：還看得到一部分");
 
-            // 坐著：坐在她隔壁的頭不會
+            // 坐著：坐在她隔壁、她對面座位的頭都不淡
             SeatSpot[] seats = Object.FindObjectsByType<SeatSpot>();
             SeatSpot herSeat = seats.Where(s => !s.IsOccupied && seats.Any(o => o != s && IsBeside(s, o)))
                 .OrderBy(s => Vector3.Distance(s.SeatCenter, her.position)).FirstOrDefault();
@@ -200,9 +211,21 @@ namespace Homebound.Tests.VR
             yield return null;
             yield return null;
             volume = _root.PersonalSpace.Volume;
+            volume.Refresh();
             Transform head = a.GetBoneTransform(HumanBodyBones.Head);
-            Vector3 besideHead = new Vector3(beside.SeatCenter.x, head.position.y + 0.08f, beside.SeatCenter.z);
-            Assert.IsFalse(VrBodyClipGuard.ShouldBlack(volume, besideHead), "坐在她隔壁：不會");
+            float seatedHeadY = head.position.y + 0.08f;
+            Vector3 besideHead = new Vector3(beside.SeatCenter.x, seatedHeadY, beside.SeatCenter.z);
+            AssertNoFade(volume, besideHead, "坐在她隔壁");
+            SeatSpot opposite = seats.Where(o => Vector3.Dot(o.FacingDirection, herSeat.FacingDirection) < -0.9f)
+                .OrderBy(o => Vector3.Distance(o.SeatCenter, herSeat.SeatCenter)).FirstOrDefault();
+            if (opposite != null)
+                AssertNoFade(volume, new Vector3(opposite.SeatCenter.x, seatedHeadY, opposite.SeatCenter.z), "她對面的座位");
+        }
+
+        static void AssertNoFade(CharacterBodyVolume volume, Vector3 head, string where)
+        {
+            Assert.IsFalse(VrBodyClipGuard.InsideZone(volume, head), where + "：不在範圍裡");
+            Assert.AreEqual(0f, VrBodyClipGuard.TargetFade(volume, head), where + "：完全不淡");
         }
 
         static bool IsBeside(SeatSpot a, SeatSpot b)
@@ -213,23 +236,56 @@ namespace Homebound.Tests.VR
             return d.magnitude > 0.3f && d.magnitude < 0.65f && Mathf.Abs(Vector3.Dot(d.normalized, a.FacingDirection)) < 0.3f;
         }
 
-        /// <summary>頭盔走進她的身體：這一幀就整個變黑；離開就恢復。</summary>
+        /// <summary>
+        /// 頭盔走進她的身體：這一幀她就完全看不到（她底下所有的 Renderer 都不畫），頭盔的畫面照常（不再變黑）；
+        /// 離開後慢慢回來（<see cref="VrBodyClipGuard.ReappearSeconds"/>），中途是網點式的部分淡出。
+        /// </summary>
         [UnityTest]
-        public IEnumerator HeadInsideHerBody_BlacksOutTheHeadset_AndComesBack()
+        public IEnumerator HeadInsideHerBody_SheFadesOut_NotTheHeadset_AndComesBack()
         {
             VrBodyClipGuard guard = _rig.BodyClipGuard;
             Assert.IsNotNull(guard);
+            CharacterFade fade = _heroine.GetComponent<CharacterFade>();
+            Assert.IsNotNull(fade, "她載入時就掛了虛化");
+            Assert.IsTrue(fade.SupportsPartialFade, "她的材質都換成會淡出的版本");
             int mask = _rig.Camera.cullingMask;
-            Assert.IsFalse(guard.IsBlack);
+            CameraClearFlags flags = _rig.Camera.clearFlags;
+            Assert.IsFalse(guard.IsHidden);
             Head.position = TorsoMid();
             yield return null;
-            Assert.IsTrue(guard.IsBlack, "頭在她身體裡：變黑");
-            Assert.AreEqual(0, _rig.Camera.cullingMask, "鏡頭什麼都不畫");
-            Assert.AreEqual(Color.black, _rig.Camera.backgroundColor);
+            Assert.IsTrue(guard.IsHidden, "頭在她身體裡：她完全看不到");
+            Assert.IsTrue(fade.IsHidden);
+            Renderer[] renderers = _heroine.GetComponentsInChildren<Renderer>(true);
+            Assert.IsTrue(renderers.Length > 0);
+            Assert.IsTrue(renderers.All(r => r.forceRenderingOff), "她身上每一個東西都不畫（含裙襬封口）");
+            Assert.AreEqual(mask, _rig.Camera.cullingMask, "頭盔的畫面照常（不再變黑）");
+            Assert.AreEqual(flags, _rig.Camera.clearFlags);
+
             Head.position = TorsoMid() + _heroine.transform.forward * 1.2f + Vector3.up * 0.4f;
             yield return null;
-            Assert.IsFalse(guard.IsBlack, "離開：恢復");
-            Assert.AreEqual(mask, _rig.Camera.cullingMask);
+            Assert.Less(guard.CurrentFade, 1f, "離開：開始回來");
+            Assert.IsTrue(renderers.All(r => r == null || !r.forceRenderingOff), "部分淡出時照常畫（網點）");
+            yield return WaitSeconds(VrBodyClipGuard.ReappearSeconds + 0.2f);
+            Assert.AreEqual(0f, guard.CurrentFade, "完全回來");
+            Assert.AreEqual(0f, fade.Fade);
+            foreach (Material m in fade.ModelMaterials)
+                Assert.AreEqual(0f, m.GetFloat(CharacterFade.FadeId), m.name + "：淡出歸零");
+        }
+
+        /// <summary>她完全看不到的時候按 F12 換成桌面：VR 的保護不在了，她要馬上回來（不能一直看不到）。</summary>
+        [UnityTest]
+        public IEnumerator ToggleToDesktop_WhileSheIsHidden_SheComesBack()
+        {
+            Head.position = TorsoMid();
+            yield return null;
+            CharacterFade fade = _heroine.GetComponent<CharacterFade>();
+            Assert.IsTrue(fade.IsHidden, "頭在她身體裡：她完全看不到");
+            Assert.IsTrue(_root.TryTogglePlayerMode(out string why), why);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(_root.IsVr);
+            Assert.AreEqual(0f, fade.Fade, "換成桌面：她回來");
+            Assert.IsTrue(_heroine.GetComponentsInChildren<Renderer>(true).All(r => !r.forceRenderingOff), "每一個東西都照常畫");
         }
 
         /// <summary>
@@ -302,6 +358,22 @@ namespace Homebound.Tests.VR
             Assert.IsTrue(chose, "出現過選項");
             Assert.AreEqual(0, _root.PersonalSpace.IncidentCount, "整個 E1 沒有 R13 的侵入");
             VrTestUtil.AssertXrNotStarted("E1");
+        }
+    }
+
+    /// <summary>虛化的時間規則（不需要場景）：變淡馬上跟上（安全），恢復照 ReappearSeconds 慢慢來。</summary>
+    public class VrFadeTimingTests
+    {
+        [Test]
+        public void Smooth_FadesOutAtOnce_ComesBackOverTime()
+        {
+            Assert.AreEqual(1f, VrBodyClipGuard.Smooth(0f, 1f, 0f), "變淡：同一幀就到");
+            Assert.AreEqual(0.6f, VrBodyClipGuard.Smooth(0.2f, 0.6f, 0.001f), 1e-6f, "變淡：不等");
+            float half = VrBodyClipGuard.Smooth(1f, 0f, VrBodyClipGuard.ReappearSeconds / 2f);
+            Assert.AreEqual(0.5f, half, 1e-4f, "恢復：一半的時間回來一半");
+            Assert.AreEqual(0f, VrBodyClipGuard.Smooth(1f, 0f, VrBodyClipGuard.ReappearSeconds + 0.01f), "恢復：時間到就完全回來");
+            Assert.AreEqual(0.3f, VrBodyClipGuard.Smooth(1f, 0.3f, 10f), 1e-6f, "恢復：不會比目標更淡");
+            Assert.AreEqual(1f, VrBodyClipGuard.Smooth(1f, 0f, -1f), "時間倒退：不動");
         }
     }
 }

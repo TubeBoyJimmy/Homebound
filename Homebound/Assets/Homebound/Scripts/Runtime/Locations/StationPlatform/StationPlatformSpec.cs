@@ -234,7 +234,7 @@ namespace Homebound.Runtime.Locations
         public const float StairRun = FlightCount * FlightRun + (FlightCount - 1) * LandingDepth;
 
         /// <summary>
-        /// 樓梯井（2026-12-06 起：樓梯夾在兩台電扶梯中間）：-X 起依序是 外牆 0.15、下行電扶梯 1.7、隔牆 0.15、樓梯 1.8、隔牆 0.15、上行電扶梯 1.7、外牆 0.15，
+        /// 樓梯井（2026-12-06 起：樓梯夾在兩台電扶梯中間）：-X 起依序是 外牆 0.15、上行電扶梯 1.7、隔牆 0.15、樓梯 1.8、隔牆 0.15、下行電扶梯 1.7、外牆 0.15（2026-12-06 照「靠左」對調過），
         /// 外寬 5.8 公尺，兩側到月台邊緣各 2.1 公尺（下限見 <see cref="MinShaftToEdge"/>、<see cref="DesignShaftToEdge"/>）。
         /// 電扶梯 1.7 公尺（S1000 型，推估）。樓梯從原本的 2.45 公尺縮成 1.8 公尺，換出第二台電扶梯的位置：
         /// 國交省「バリアフリー整備ガイドライン 旅客施設編」（令和 7 年 9 月）對樓梯的寬度：有效寬度 120 cm 以上是標準的做法，150 cm 以上比較理想；
@@ -252,11 +252,12 @@ namespace Homebound.Runtime.Locations
         /// <summary>樓梯兩側的隔牆（中心）的 |x|。</summary>
         public const float DividerX = StairWidth / 2f + DividerWidth / 2f;
         /// <summary>
-        /// 上行在 +X 側（原本那一台，位置往外移了 0.6 公尺）、下行在 -X 側（推估：哪一側上、哪一側下沒有規定，看大廳那一端的動線；
-        /// 照「靠左走」的話，從大廳下來的人走在他的左手邊 = +X 側，那就是反過來，要換只要對調這兩個值）。
+        /// 下行在 +X 側、上行在 -X 側：你 2026-12-06 決定照「靠左走」——從大廳下來的人走在他的左手邊 = +X 側。
+        /// （哪一側上、哪一側下沒有規定，看大廳那一端的動線；幫手原本放的是上行 +X、下行 -X。）
+        /// 外牆、隔牆、緊急停止按鈕（靠樓梯那一側）、地上的進入標示都照每一台自己的位置和方向算，對調這兩個值就會跟著換。
         /// </summary>
-        public const float UpEscalatorCenterX = ShaftInnerHalfWidth - EscalatorWidth / 2f;
-        public const float DownEscalatorCenterX = -UpEscalatorCenterX;
+        public const float DownEscalatorCenterX = ShaftInnerHalfWidth - EscalatorWidth / 2f;
+        public const float UpEscalatorCenterX = -DownEscalatorCenterX;
 
         /// <summary>
         /// 樓梯井外牆到月台邊緣的下限 1.5 公尺（國交省的解釋基準：照它做就視為符合技術基準省令）：國土交通省「鉄道に関する技術上の基準を定める省令等の解釈基準」Ⅳ-2（第 36 條，月台）的 (3)②：
@@ -291,7 +292,7 @@ namespace Homebound.Runtime.Locations
             public string Name => Direction == StationEscalator.Travel.Up ? "EscalatorUp" : "EscalatorDown";
         }
 
-        /// <summary>兩台電扶梯：上行（+X）、下行（-X）。</summary>
+        /// <summary>兩台電扶梯：上行（-X）、下行（+X）。</summary>
         public static readonly EscalatorLane[] Escalators =
         {
             new EscalatorLane(UpEscalatorCenterX, StationEscalator.Travel.Up),

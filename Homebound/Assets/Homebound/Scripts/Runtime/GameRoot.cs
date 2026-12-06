@@ -161,7 +161,7 @@ namespace Homebound.Runtime
             Characters.seed = seed;
             // 她一定會生成（之後換到她在的地點時要用）；開機的地點是 Private 或沒有她的位置時，生成後就讓她不在場。
             // VR 也有她（2026-12-06）：R13 的個人空間（PersonalSpaceMonitor）、R16 的低角度檢查與裙襬封口（SkirtHemCap）、
-            // 頭在她身體裡就變黑（VR 的 VrBodyClipGuard）都做好了
+            // 頭在她身體裡她就虛化（VR 的 VrBodyClipGuard、CharacterFade）都做好了
             LocationSpawnPoint heroineSpot = LocationSwitcher.HeroineSpotFor(Location);
             _ = SpawnHeroineAsync(heroineSpot);
 

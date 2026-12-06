@@ -5,7 +5,7 @@ using S = Homebound.Runtime.Locations.StationPlatformSpec;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 樓梯井：月台中央往 +Z 爬升的樓梯（兩段、中間一個平台），兩側各一台電扶梯（+X 上行、-X 下行；會動，見 <see cref="PlatformEscalator"/>），
+    /// 樓梯井：月台中央往 +Z 爬升的樓梯（兩段、中間一個平台），兩側各一台電扶梯（-X 上行、+X 下行，照「靠左」；會動，見 <see cref="PlatformEscalator"/>），
     /// 樓梯和電扶梯之間是隔牆，四周有牆、斜的天花板（LED 燈條），穿過雨棚之後接到跨在軌道上方的車站大廳（一個有窗帶的箱子）。
     /// 從樓梯口往上看，盡頭是大廳明亮的室內。
     /// 玩家只能走到樓梯口（樓梯井整個從可走範圍扣掉，見 <see cref="StationPlatformSpec.ShaftBlock"/>）。

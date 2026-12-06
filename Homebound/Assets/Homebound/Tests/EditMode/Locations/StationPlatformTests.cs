@@ -314,33 +314,34 @@ namespace Homebound.Tests.EditMode
         const float StationExitWidth = 1.8f;
 
         [Test]
-        public void Shaft_DownEscalatorStairAndUpEscalator_FillTheShaftExactly_AndDoNotOverlap()
+        public void Shaft_UpEscalatorStairAndDownEscalator_FillTheShaftExactly_AndDoNotOverlap()
         {
-            // -X 外牆的內面 → 下行電扶梯 → 隔牆 → 樓梯 → 隔牆 → 上行電扶梯 → +X 外牆的內面：一段接一段，沒有縫、不重疊
+            // -X 外牆的內面 → 上行電扶梯 → 隔牆 → 樓梯 → 隔牆 → 下行電扶梯 → +X 外牆的內面：一段接一段，沒有縫、不重疊
+            // （你 2026-12-06 決定照「靠左走」：下行在 +X、上行在 -X）
             var parts = new List<(float x0, float x1, string what)>
             {
-                (S.DownEscalatorCenterX - S.EscalatorWidth / 2f, S.DownEscalatorCenterX + S.EscalatorWidth / 2f, "下行電扶梯"),
+                (S.UpEscalatorCenterX - S.EscalatorWidth / 2f, S.UpEscalatorCenterX + S.EscalatorWidth / 2f, "上行電扶梯"),
                 (-S.DividerX - S.DividerWidth / 2f, -S.DividerX + S.DividerWidth / 2f, "-X 的隔牆"),
                 (S.StairCenterX - S.StairWidth / 2f, S.StairCenterX + S.StairWidth / 2f, "樓梯"),
                 (S.DividerX - S.DividerWidth / 2f, S.DividerX + S.DividerWidth / 2f, "+X 的隔牆"),
-                (S.UpEscalatorCenterX - S.EscalatorWidth / 2f, S.UpEscalatorCenterX + S.EscalatorWidth / 2f, "上行電扶梯"),
+                (S.DownEscalatorCenterX - S.EscalatorWidth / 2f, S.DownEscalatorCenterX + S.EscalatorWidth / 2f, "下行電扶梯"),
             };
-            Assert.AreEqual(-S.ShaftInnerHalfWidth, parts[0].x0, 1e-4f, "下行電扶梯貼著 -X 的外牆");
+            Assert.AreEqual(-S.ShaftInnerHalfWidth, parts[0].x0, 1e-4f, "上行電扶梯貼著 -X 的外牆");
             for (int i = 1; i < parts.Count; i++)
                 Assert.AreEqual(parts[i - 1].x1, parts[i].x0, 1e-4f, $"{parts[i - 1].what} 和 {parts[i].what} 之間沒有縫、也不重疊");
-            Assert.AreEqual(S.ShaftInnerHalfWidth, parts[parts.Count - 1].x1, 1e-4f, "上行電扶梯貼著 +X 的外牆");
+            Assert.AreEqual(S.ShaftInnerHalfWidth, parts[parts.Count - 1].x1, 1e-4f, "下行電扶梯貼著 +X 的外牆");
             Assert.AreEqual(S.ShaftInnerHalfWidth + S.ShaftWallThickness, S.ShaftHalfWidth, 1e-4f);
 
-            // 兩台電扶梯：一台上行（+X）、一台下行（-X），中間隔著樓梯
+            // 兩台電扶梯：一台上行（-X）、一台下行（+X），中間隔著樓梯
             Assert.AreEqual(S.EscalatorCount, S.Escalators.Length);
             S.EscalatorLane up = S.Escalators.Single(l => l.Direction == StationEscalator.Travel.Up);
             S.EscalatorLane down = S.Escalators.Single(l => l.Direction == StationEscalator.Travel.Down);
             Assert.AreEqual(S.UpEscalatorCenterX, up.CenterX, 1e-4f);
             Assert.AreEqual(S.DownEscalatorCenterX, down.CenterX, 1e-4f);
-            Assert.Greater(up.CenterX, 0f, "上行在 +X 側");
-            Assert.Less(down.CenterX, 0f, "下行在 -X 側");
+            Assert.Less(up.CenterX, 0f, "上行在 -X 側（靠左走：從大廳下來的人走在他的左手邊 +X 側，所以下行在 +X）");
+            Assert.Greater(down.CenterX, 0f, "下行在 +X 側");
             Assert.AreNotEqual(up.Name, down.Name);
-            Assert.GreaterOrEqual(up.CenterX - down.CenterX - S.EscalatorWidth, S.StairWidth + 2f * S.DividerWidth - 1e-4f, "兩台電扶梯不重疊，中間是樓梯和兩道隔牆");
+            Assert.GreaterOrEqual(down.CenterX - up.CenterX - S.EscalatorWidth, S.StairWidth + 2f * S.DividerWidth - 1e-4f, "兩台電扶梯不重疊，中間是樓梯和兩道隔牆");
             foreach (S.EscalatorLane lane in S.Escalators)
             {
                 float a = lane.WallFaceX(-1), b = lane.WallFaceX(1);

@@ -112,11 +112,16 @@ namespace Homebound.Tests.PlayMode
             }
         }
 
-        /// <summary>手從 0.5 m 外伸過來碰到她的軀幹、停 0.3 秒：信任 −10、有一筆紀錄、皺眉，她往後退開。</summary>
+        /// <summary>
+        /// 手從 0.5 m 外伸過來碰到她的軀幹、停 0.3 秒：信任 −10、有一筆紀錄；站著的她露出稍微困擾的表情（你 2026-12-06 決定）、往後退開，
+        /// 幾秒後表情換回原本的。
+        /// </summary>
         [UnityTest]
-        public IEnumerator HandTouchingHer_DropsTrust_Records_Frowns_AndSheStepsBack()
+        public IEnumerator HandTouchingHer_DropsTrust_Records_LooksTroubled_AndSheStepsBack()
         {
             int trust = Trust;
+            FaceExpression faceBefore = _heroine.Face.Current;
+            float weightBefore = _heroine.Face.CurrentWeight;
             int changes = _root.State.Relationships.Changes.Count;
             Vector3 herBefore = _heroine.transform.position;
             float playerDistance = Flat(herBefore - _root.PlayerController.transform.position);
@@ -133,13 +138,21 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(changes + 1, _root.State.Relationships.Changes.Count, "留下一筆紀錄");
             Assert.AreEqual(ChangeSource.BoundaryViolation, last.Source, "紀錄的來源是未經邀請的接觸（R12：只能下降）");
             StringAssert.Contains("R13", last.Reason);
-            Assert.AreEqual(FaceExpression.Angry, _heroine.Face.Current, "她皺眉");
+            FaceExpression troubled = _heroine.Face.Supports(FaceExpression.Sad) ? FaceExpression.Sad : FaceExpression.Angry;
+            Assert.AreEqual(troubled, _heroine.Face.Current, "站著：稍微困擾（難過的表情）");
+            Assert.AreEqual(CharacterFace.SlightlyTroubledWeight, _heroine.Face.CurrentWeight, 1e-4f, "只用一半的強度（稍微）");
 
             yield return WaitSeconds(PersonalSpaceMonitor.StepBackSeconds + 0.2f);
             Vector3 herAfter = _heroine.transform.position;
             Assert.Greater(Flat(herAfter - herBefore), 0.25f, "她往後退開");
             Assert.Greater(Flat(herAfter - _root.PlayerController.transform.position), playerDistance, "是離開你的方向");
             Assert.Less(Flat(herAfter - herBefore), PersonalSpaceMonitor.MaxDrift + 1e-3f, "退開的距離有上限");
+
+            yield return WaitSeconds(0.3f);
+            Assert.AreEqual(CharacterFace.SlightlyTroubledWeight, _heroine.Face.WeightOf(troubled), 0.02f, "表情送給模型的強度是一半");
+            yield return WaitSeconds(PersonalSpaceMonitor.FrownSeconds);
+            Assert.AreEqual(faceBefore, _heroine.Face.Current, "幾秒後換回原本的表情");
+            Assert.AreEqual(weightBefore, _heroine.Face.CurrentWeight);
         }
 
         /// <summary>手只是靠近（離她的身體 6 公分）、停很久：不算。</summary>
@@ -305,7 +318,10 @@ namespace Homebound.Tests.PlayMode
             Move(ReachPart.RightHand, above, thigh, 0.4f);
             Hold(ReachPart.RightHand, thigh, 0.3f, tracked: thigh);
             Assert.AreEqual(1, _monitor.IncidentCount, "對照：手伸過去碰她的大腿，要算");
-            Assert.AreEqual(Vector3.zero, Vector3.zero);
+            Assert.AreEqual(FaceExpression.Angry, _heroine.Face.Current, "坐著：皺眉");
+            Assert.AreEqual(1f, _heroine.Face.CurrentWeight, "皺眉是完整的表情");
+            Assert.AreEqual(0f, _monitor.LastStepDistance, "坐著不退開");
+            Assert.IsTrue(_heroine.Body.IsSeated, "照樣坐著");
         }
 
         /// <summary>R16：她身上有裙襬封口；公共場合顯示，端莊模式關掉（你的 Private 地點）時不顯示。</summary>
