@@ -13,6 +13,7 @@ using Homebound.Runtime.Characters;
 using Homebound.Runtime.Commute;
 using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Events;
+using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Save;
@@ -23,7 +24,7 @@ namespace Homebound.Tests.PlayMode
     /// M5 關係的階梯：月台巧遇（E10）、E4 加班巧遇、E8 交換聯絡方式。
     /// 事件在通勤循環裡開始（除錯觸發 F11 用的同一個方法，跳過機率，其他條件照樣要符合）；
     /// 對話選項經過意圖路由器，里程碑經過同意閘門。
-    /// 另外測自動觸發的接線：月台擲骰、她不在的班次不擲、一趟車最多一個事件、事件被收掉時對話跟著停、
+    /// 另外測自動觸發的接線：月台擲骰、她不在的班次不擲、一趟車接連好幾個事件也收得掉、事件被收掉時對話跟著停、
     /// 除錯觸發照班次的時段（E4 只在加班的班次）。
     /// </summary>
     public class M5RelationshipLadderPlayTests
@@ -260,6 +261,29 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(seen.Any(l => l.Contains("累")), "她說了理由：" + string.Join("／", seen));
         }
 
+        /// <summary>
+        /// R10 的改寫（2026-12-06 你決定）：加班那天她很累。月台上打招呼被拒絕、好好接受 → 信任增加；
+        /// 車上 E4 又問一次 → 她說「剛才不是說過了嗎」，信任下降，好好接受也不加分（白目）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SameDay_AskingAgainAfterARefusal_IsTactless_TrustDrops()
+        {
+            yield return StartHerDay(NextDaySheRides(DeparturePeriod.Overtime), Mood.Tired);
+            StartRelationshipEvent(E10PlatformMeet.EventId);
+            var seen = new List<string>();
+            yield return PlayDialogue(seen, "（點頭）你好。", "沒關係，你好好休息。");
+            Assert.AreEqual(ContentRules.TrustBonusForRespectingRefusal, Her.trust, "今天第一次被拒絕：好好接受，信任增加");
+
+            yield return Board();
+            StartRelationshipEvent(E4OvertimeMeet.EventId);
+            seen.Clear();
+            yield return PlayDialogue(seen, "你也加班到這麼晚啊。", "沒關係，好好休息。");
+            Assert.IsTrue(seen.Any(l => l.Contains("說過")), "她說「剛才不是說過了嗎」：" + string.Join("／", seen));
+            Assert.AreEqual(ContentRules.TrustBonusForRespectingRefusal - ContentRules.TrustPenaltyForAskingAgainSameDay, Her.trust,
+                "同一天又問：信任下降，好好接受也不加分");
+            Assert.AreEqual(RelationshipStage.Recognized, Her.stage);
+        }
+
         /// <summary>E8：她心情好時由她提出，你可以婉拒（R5、R6），婉拒不扣分，階段不變；之後隔兩天才會再發生。</summary>
         [UnityTest]
         public IEnumerator E8_SheOffersWhenHappy_YouCanDecline_WithoutPenalty()
@@ -333,26 +357,46 @@ namespace Homebound.Tests.PlayMode
         }
 
         /// <summary>
-        /// 一趟車最多自動發生一個事件：加班的班次上 E4 和 E1 的機率都設成 1，第一段發生 E4（優先度比 E1 高），
-        /// 結束後一路開到住家站，E1 不會再跳出來。
+        /// 一趟車沒有事件數量的限制（2026-12-06 你決定），流程照樣收得掉：加班的班次、聊得來，四個自動事件的機率都設成 1。
+        /// 月台巧遇 → 第一段 E8（優先度最高）→ 第二段 E4 → 第三段 E1，每個只發生一次、每個都走得完，電車照樣開到住家站。
         /// </summary>
         [UnityTest]
-        public IEnumerator OneAutoEventPerRide_OvertimeMeetComesFirst()
+        public IEnumerator ManyEventsInOneTrip_EachHappensOnce_AndTheTrainStillReachesHome()
         {
-            Definition(E10PlatformMeet.EventId).chance = 0;
-            Definition(E4OvertimeMeet.EventId).chance = 1;
-            Definition(E1DroppedBadge.EventId).chance = 1;
+            foreach (string id in new[] { E10PlatformMeet.EventId, E8ExchangeContacts.EventId, E4OvertimeMeet.EventId, E1DroppedBadge.EventId })
+                Definition(id).chance = 1;
+            SetHer(RelationshipStage.Chatting, 10, 6);
             yield return StartHerDay(NextDaySheRides(DeparturePeriod.Overtime), Mood.Neutral, autoEvents: true);
+            var seen = new List<string>();
+
+            for (int i = 0; i < 10 && State.ActiveEvent == null; i++) yield return null;
+            Assert.AreEqual(E10PlatformMeet.EventId, State.ActiveEvent?.EventId, "月台：月台巧遇");
+            yield return PlayDialogue(seen, "辛苦了，回家好好休息。");
+
             yield return Board();
             Loop.AdvanceMinutes(1);
-            Assert.IsNotNull(State.ActiveEvent, "第一段就發生事件");
-            Assert.AreEqual(E4OvertimeMeet.EventId, State.ActiveEvent.EventId, "E4 的優先度比 E1 高");
-            yield return PlayDialogue(new List<string>(), "（點頭回應）");
+            Assert.AreEqual(E8ExchangeContacts.EventId, State.ActiveEvent?.EventId, "第一段：E8（優先度最高）");
+            yield return PlayDialogue(seen, "（還是聊聊別的就好）", "還沒，好吃嗎？");
+
+            Loop.AdvanceMinutes(60);
+            Assert.AreEqual(E4OvertimeMeet.EventId, State.ActiveEvent?.EventId, "下一段：E4（E8 已經發生過，冷卻中）");
+            yield return PlayDialogue(seen, "辛苦了。回去早點睡吧。");
+
+            Loop.AdvanceMinutes(60);
+            var e1 = Root.Events.ActiveScript as E1DroppedBadge;
+            Assert.IsNotNull(e1, "再下一段：E1");
+            Assert.IsTrue(Root.Router.Submit(Intent.Grab(HandSide.Right, e1.Badge)).Accepted);
+            Assert.IsTrue(Root.Router.Submit(Intent.Offer(HandSide.Right, CharacterActor.Find(Heroine).GetComponent<CharacterPresence>())).Accepted);
+            yield return PlayDialogue(seen, "不客氣。");
 
             Loop.AdvanceMinutes(240);
-            Assert.IsNull(State.ActiveEvent, "一趟車最多一個自動事件");
-            Assert.AreEqual(Loop.Plan.HomeStation, Loop.Station, "一路開到住家站");
-            CollectionAssert.AreEqual(new[] { E4OvertimeMeet.EventId }, State.Events.History.Select(r => r.eventId).ToArray());
+            Assert.IsNull(State.ActiveEvent, "其他事件都在冷卻中或只發生一次，不會再跳出來");
+            Assert.AreEqual(Loop.Plan.HomeStation, Loop.Station, "電車照樣開到住家站");
+            CollectionAssert.AreEquivalent(
+                new[] { E10PlatformMeet.EventId, E8ExchangeContacts.EventId, E4OvertimeMeet.EventId, E1DroppedBadge.EventId },
+                State.Events.History.Select(r => r.eventId).ToArray(), "每個事件只發生一次");
+            yield return Press("下車");
+            Assert.AreEqual(CommutePhase.HomePlatform, Loop.Phase, "下得了車");
         }
 
         /// <summary>除錯觸發照班次的時段：沙盒（18:40）不能開始 E4；加班的班次上可以。</summary>
@@ -423,6 +467,108 @@ namespace Homebound.Tests.PlayMode
             Assert.IsNotNull(CharacterActor.Find(Heroine), "沙盒的月台上有她");
             StartRelationshipEvent(E10PlatformMeet.EventId);
             yield return PlayDialogue(new List<string>(), "（移開視線，看看電車什麼時候來）");
+        }
+
+        // ---- 坐在她旁邊（2026-12-06 你提出；U16 改成開放）----
+
+        /// <summary>她旁邊的座位：同一排、左右緊鄰。</summary>
+        static List<SeatSpot> SeatsBeside(SeatSpot herSeat)
+        {
+            var list = new List<SeatSpot>();
+            foreach (SeatSpot s in Object.FindObjectsByType<SeatSpot>())
+            {
+                if (s == herSeat || Vector3.Dot(s.FacingDirection, herSeat.FacingDirection) < 0.9f) continue;
+                Vector3 d = s.SeatCenter - herSeat.SeatCenter;
+                d.y = 0f;
+                if (d.magnitude > 0.3f && d.magnitude < 0.65f && Mathf.Abs(Vector3.Dot(d.normalized, herSeat.FacingDirection)) < 0.3f) list.Add(s);
+            }
+            return list;
+        }
+
+        CharacterActor RequireHeroineModel()
+        {
+            CharacterActor heroine = CharacterActor.Find(Heroine);
+            if (heroine == null || heroine.Body == null) Assert.Inconclusive("需要女主角模型（膠囊佔位不能坐）");
+            return heroine;
+        }
+
+        /// <summary>
+        /// 加班的電車比較空：她坐著，左右兩邊的座位都空著（乘客在她周圍留空）。兩邊都從走道對得到準心、坐得下去、站得起來，
+        /// 都經過意圖路由器。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EmptierTrain_SheSits_AndYouCanSitOnEitherSideOfHer()
+        {
+            yield return StartHerDay(NextDaySheRides(DeparturePeriod.Overtime), Mood.Neutral);
+            CharacterActor heroine = RequireHeroineModel();
+            yield return Board();
+            Assert.IsTrue(heroine.Body.IsSeated, "加班的電車比較空：她坐著");
+            List<SeatSpot> beside = SeatsBeside(heroine.Body.Seat);
+            Assert.AreEqual(2, beside.Count, "她左右都有座位");
+            foreach (SeatSpot seat in beside)
+            {
+                Assert.IsFalse(seat.IsOccupied, "乘客不會坐在她旁邊");
+                yield return new WaitForFixedUpdate();
+                Physics.SyncTransforms();
+                Assert.IsTrue(LocationAudit.CanAimAt(Root.Location.Walkable, seat), "從走道對得到她旁邊的座位");
+                IntentResult sit = Root.Router.Submit(Intent.Sit(seat));
+                Assert.IsTrue(sit.Accepted, "坐她旁邊：" + sit);
+                Assert.IsTrue(Root.Router.IsSeated);
+                yield return null;
+                IntentResult stand = Root.Router.Submit(Intent.Stand());
+                Assert.IsTrue(stand.Accepted, "坐她旁邊之後站得起來：" + stand);
+                yield return null;
+            }
+        }
+
+        /// <summary>末班車也比較空：她坐著，兩邊的座位空著（預設存檔第一次遇到空車是第 3 天的末班車）。</summary>
+        [UnityTest]
+        public IEnumerator LastTrain_SheSitsToo_WithBothSeatsBesideHerFree()
+        {
+            yield return StartHerDay(NextDaySheRides(DeparturePeriod.LastTrain), Mood.Neutral);
+            CharacterActor heroine = RequireHeroineModel();
+            yield return Board();
+            Assert.IsTrue(heroine.Body.IsSeated, "末班車上她坐著");
+            List<SeatSpot> beside = SeatsBeside(heroine.Body.Seat);
+            Assert.AreEqual(2, beside.Count);
+            Assert.IsTrue(beside.All(s => !s.IsOccupied), "她兩邊的座位空著");
+        }
+
+        /// <summary>準時下班的尖峰：她站著（和以前一樣）。</summary>
+        [UnityTest]
+        public IEnumerator CrowdedTrain_SheStands()
+        {
+            yield return StartHerDay(NextDaySheRides(DeparturePeriod.OnTime), Mood.Neutral);
+            CharacterActor heroine = RequireHeroineModel();
+            yield return Board();
+            Assert.IsFalse(heroine.Body.IsSeated, "擁擠的電車上她站著");
+        }
+
+        /// <summary>
+        /// 她坐著時 E1 照樣走得完：員工證掉在她前面，對得到準心、撿得起來、還得了。你坐在她旁邊時，讓座（E2）不會開始，因為她已經坐著。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SeatedHer_E1StillWorks_AndE2DoesNotStart()
+        {
+            yield return StartHerDay(NextDaySheRides(DeparturePeriod.Overtime), Mood.Neutral);
+            CharacterActor heroine = RequireHeroineModel();
+            yield return Board();
+            Assert.IsTrue(heroine.Body.IsSeated);
+            Loop.AdvanceMinutes(1);
+            Assert.IsTrue(Root.Events.TryStartIgnoringChance(E1DroppedBadge.EventId, out string why), why);
+            var e1 = (E1DroppedBadge)Root.Events.ActiveScript;
+            yield return null;
+            yield return new WaitForFixedUpdate();
+            Physics.SyncTransforms();
+            Assert.IsTrue(LocationAudit.CanAimAt(Root.Location.Walkable, e1.Badge), "她坐著時，掉在她前面的員工證也對得到準心");
+            Assert.IsTrue(Root.Router.Submit(Intent.Grab(HandSide.Right, e1.Badge)).Accepted);
+            Assert.IsTrue(Root.Router.Submit(Intent.Offer(HandSide.Right, heroine.GetComponent<CharacterPresence>())).Accepted, "還給坐著的她");
+            yield return PlayDialogue(new List<string>(), "不客氣。");
+
+            SeatSpot beside = SeatsBeside(heroine.Body.Seat).First();
+            Assert.IsTrue(Root.Router.Submit(Intent.Sit(beside)).Accepted);
+            Assert.IsFalse(Root.Events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out why), "她已經坐著，不會讓座");
+            StringAssert.Contains("已經坐著", why);
         }
 
         /// <summary>只有對話的事件被提早收掉（例如換場景）：它的對話跟著停，對話框清掉，通勤的時間繼續走。</summary>

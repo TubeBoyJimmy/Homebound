@@ -28,6 +28,12 @@ namespace Homebound.Core
         /// <summary>R10：她拒絕後玩家好好接受時，增加的信任。</summary>
         public const int TrustBonusForRespectingRefusal = 3;
 
+        /// <summary>
+        /// R10（2026-12-06 你改寫）：同一天又問一次她已經拒絕過的事、又被拒絕時，信任下降的量（白目）。
+        /// 這一次好好接受也不加分。
+        /// </summary>
+        public const int TrustPenaltyForAskingAgainSameDay = 3;
+
         /// <summary>R13：未經邀請進入女主角個人空間時，信任下降的量（M1b 的個人空間系統使用，跟 VR 的手一起做）。</summary>
         public const int TrustPenaltyForUninvitedContact = 10;
 

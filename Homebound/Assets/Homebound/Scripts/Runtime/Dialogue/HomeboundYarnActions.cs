@@ -72,6 +72,13 @@ namespace Homebound.Runtime.Dialogue
         [YarnFunction("stage")]
         public static int Stage() => DialogueBridge.Current?.Stage ?? 0;
 
+        /// <summary>
+        /// <c>asked_again()</c>：剛才她的拒絕，是不是同一天第二次被問同一件事（白目：信任已經下降，好好接受也不加分）。
+        /// 用來讓她說「今天不是說過了嗎」。
+        /// </summary>
+        [YarnFunction("asked_again")]
+        public static bool AskedAgain() => DialogueBridge.Current != null && DialogueBridge.Current.AskedAgain;
+
         /// <summary><c>has_flag("e1_badge_returned")</c>：有沒有這個旗標。</summary>
         [YarnFunction("has_flag")]
         public static bool HasFlag(string name) => DialogueBridge.Current != null && DialogueBridge.Current.HasFlag(name);

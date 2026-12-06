@@ -6,6 +6,7 @@ using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
 using Homebound.Runtime.Events;
+using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Player;
 
@@ -85,10 +86,16 @@ namespace Homebound.Runtime.Locations
             Entered?.Invoke(location);
         }
 
+        /// <summary>
+        /// 她在這個地點要不要坐下、坐哪個位子（例如通勤時比較空的電車上她會坐著，你可以選擇坐她旁邊）；
+        /// 回傳 null 就站在 <c>heroine_*</c> 出生點。由通勤流程設定。
+        /// </summary>
+        public Func<LocationRoot, SeatSpot> HeroineSeat { get; set; }
+
         /// <summary>依目前的條件重新決定她在不在目前的地點（例如通勤流程換了階段，或她的模型剛載入完成）。</summary>
         public void RefreshHeroine()
         {
-            PlaceHeroine(Current, HeroineFilter);
+            PlaceHeroine(Current, HeroineFilter, HeroineSeat);
         }
 
         /// <summary>現在能不能換地點；不能時回傳原因。</summary>
@@ -150,7 +157,7 @@ namespace Homebound.Runtime.Locations
             if (_camera != null) _camera.backgroundColor = location.CameraBackground;
             LocationSpawnPoint spawn = location.FindSpawnOrDefault(spawnId);
             if (_player != null && spawn != null) _player.PlaceAt(spawn.Position, spawn.Facing);
-            PlaceHeroine(location, HeroineFilter);
+            PlaceHeroine(location, HeroineFilter, HeroineSeat);
             if (_passengers != null && _state != null)
                 _passengers.Populate(location, _passengers.TargetDensity, _state.Seed, PassengerSeedDay ?? _state.Clock.Day);
             Publish(location);
@@ -162,10 +169,11 @@ namespace Homebound.Runtime.Locations
         }
 
         /// <summary>
-        /// 女主角站到這個地點的 <c>heroine_*</c> 出生點；沒有就讓她不在場。
+        /// 女主角站到這個地點的 <c>heroine_*</c> 出生點；沒有就讓她不在場。seatFor 給了座位時，她直接坐在那個位子上（一出場就坐著）。
         /// 她的模型載入要幾秒，載入完成時如果玩家已經換了地點，GameRoot 也會呼叫這裡把她放到正確的地方。
         /// </summary>
-        public static void PlaceHeroine(LocationRoot location, Func<LocationRoot, bool> filter = null)
+        public static void PlaceHeroine(LocationRoot location, Func<LocationRoot, bool> filter = null,
+            Func<LocationRoot, SeatSpot> seatFor = null)
         {
             CharacterActor heroine = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
             if (heroine == null || location == null) return;
@@ -176,6 +184,13 @@ namespace Homebound.Runtime.Locations
                 return;
             }
             heroine.gameObject.SetActive(true);
+            // 沒有模型（膠囊佔位）時不能坐，照樣站著
+            SeatSpot seat = heroine.Body != null && seatFor != null ? seatFor(location) : null;
+            if (seat != null)
+            {
+                if (heroine.Body.Seat != seat) heroine.Body.SitOn(seat, animate: false);
+                return;
+            }
             if (heroine.Body != null && heroine.Body.IsSeated) heroine.Body.StandUp(animate: false);
             heroine.transform.SetPositionAndRotation(spot.Position, spot.Facing);
         }

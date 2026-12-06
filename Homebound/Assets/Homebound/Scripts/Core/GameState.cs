@@ -20,6 +20,8 @@ namespace Homebound.Core
         public EventDirector Events { get; }
         /// <summary>正在進行的事件（同一時間只有一個）；沒有時是 null。</summary>
         public EventSession ActiveEvent { get; private set; }
+        /// <summary>她今天拒絕過哪些事（R10：同一天又問一次算白目）。不存檔。</summary>
+        public SameDayRefusals Refusals { get; } = new SameDayRefusals();
 
         public GameState(int seed, IEnumerable<EventDefinition> events, IEnumerable<ConsentRequestDefinition> consentRequests = null)
         {
@@ -44,7 +46,7 @@ namespace Homebound.Core
             int firedDay = day ?? Clock.Day;
             Events.MarkFired(definition, firedDay);
             string instanceId = $"{definition.id}@d{firedDay}#{++_eventSequence}";
-            ActiveEvent = new EventSession(this, definition.id, instanceId, definition.characterId, OnEventEnded);
+            ActiveEvent = new EventSession(this, definition.id, instanceId, definition.characterId, firedDay, OnEventEnded);
             return ActiveEvent;
         }
 

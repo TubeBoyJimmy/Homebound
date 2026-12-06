@@ -152,9 +152,11 @@ namespace Homebound.Tests.EditMode
             Assert.AreEqual(ConsentOutcome.AlreadyDeclined, session.Ask("greet").Outcome, "心情變好也不能再問（R7）");
             Assert.AreEqual(RelationshipStage.Recognized, _state.Relationships.StageOf(Heroine));
 
-            // 最近一次結果是「已經被拒絕過」，不是新的拒絕，所以不加分；要對她的拒絕本身表示接受
+            // 最近一次結果是「已經被拒絕過」，不是新的拒絕，所以不加分；要對她的拒絕本身表示接受。
+            // 隔天的新事件裡再問一次（同一天再問算白目，見下面的測試）
             EventSession next = null;
             session.End();
+            _state.Clock.Set(1, _state.Clock.MinuteOfDay);
             _state.Relationships.SetMood(Heroine, Mood.Tired);
             next = _state.BeginEvent(new EventDefinition { id = "other" });
             next.Ask("greet");
@@ -162,6 +164,85 @@ namespace Homebound.Tests.EditMode
             Assert.IsTrue(next.RespectLastRefusal());
             Assert.IsFalse(next.RespectLastRefusal(), "同一次拒絕只加一次");
             Assert.AreEqual(before + ContentRules.TrustBonusForRespectingRefusal, _state.Relationships.Get(Heroine).trust);
+        }
+
+        // ---- R10 的改寫（2026-12-06 你決定）：同一天又問一次她已經拒絕過的事，算白目 ----
+
+        /// <summary>今天第一次被拒絕：好好接受加信任。同一天又在另一個事件問同一件事、又被拒絕：信任下降，好好接受也不加分。</summary>
+        [Test]
+        public void SameDay_AskingAgainAfterARefusal_CostsTrust_AndRespectGivesNothing()
+        {
+            _state.Relationships.SetMood(Heroine, Mood.Tired);
+            EventSession first = _state.BeginEvent(E1());
+            Assert.AreEqual(ConsentOutcome.NotNow, first.Ask("greet").Outcome);
+            Assert.IsFalse(first.LastRefusalWasRepeat, "今天第一次被拒絕");
+            Assert.IsTrue(first.RespectLastRefusal());
+            first.End();
+            int afterFirst = _state.Relationships.Get(Heroine).trust;
+            Assert.AreEqual(ContentRules.TrustBonusForRespectingRefusal, afterFirst);
+
+            EventSession second = _state.BeginEvent(new EventDefinition { id = "platform" });
+            Assert.IsTrue(second.CanAsk("greet"), "另一個事件裡選項照樣會出現（R7 只限同一個事件）");
+            Assert.AreEqual(ConsentOutcome.NotNow, second.Ask("greet").Outcome, "她的回答不因為被問第二次而改變（R9）");
+            Assert.IsTrue(second.LastRefusalWasRepeat, "同一天第二次");
+            Assert.AreEqual(afterFirst - ContentRules.TrustPenaltyForAskingAgainSameDay, _state.Relationships.Get(Heroine).trust,
+                "被拒絕的那一刻信任下降（白目）");
+            Assert.IsFalse(second.RespectLastRefusal(), "這次好好接受也不加分");
+            Assert.AreEqual(afterFirst - ContentRules.TrustPenaltyForAskingAgainSameDay, _state.Relationships.Get(Heroine).trust);
+            StringAssert.Contains("同一天又問", _state.Relationships.Changes.Last(c => c.Applied.Trust < 0).Reason);
+        }
+
+        /// <summary>隔天再問：又是「今天第一次」，好好接受照樣加信任。</summary>
+        [Test]
+        public void NextDay_TheFirstRefusalIsNormalAgain()
+        {
+            _state.Relationships.SetMood(Heroine, Mood.Stressed);
+            EventSession first = _state.BeginEvent(E1(), day: 0);
+            first.Ask("greet");
+            first.RespectLastRefusal();
+            first.End();
+
+            EventSession nextDay = _state.BeginEvent(new EventDefinition { id = "platform" }, day: 1);
+            Assert.AreEqual(ConsentOutcome.NotNow, nextDay.Ask("greet").Outcome);
+            Assert.IsFalse(nextDay.LastRefusalWasRepeat);
+            Assert.IsTrue(nextDay.RespectLastRefusal());
+            Assert.AreEqual(2 * ContentRules.TrustBonusForRespectingRefusal, _state.Relationships.Get(Heroine).trust);
+        }
+
+        /// <summary>「同一天」看事件的日子，不看時鐘：末班車過了午夜，時鐘已經是隔天，但還是出發那天。</summary>
+        [Test]
+        public void SameDay_IsTheEventsDay_NotTheClock()
+        {
+            _state.Relationships.SetMood(Heroine, Mood.Tired);
+            _state.Clock.Set(5, 10);
+            EventSession platform = _state.BeginEvent(E1(), day: 4);
+            Assert.AreEqual(4, platform.Day);
+            platform.Ask("greet");
+            platform.End();
+
+            EventSession train = _state.BeginEvent(new EventDefinition { id = "train" }, day: 4);
+            train.Ask("greet");
+            Assert.IsTrue(train.LastRefusalWasRepeat, "末班車上（時鐘已經過午夜）還是出發那天：第二次");
+            train.End();
+
+            EventSession tomorrow = _state.BeginEvent(new EventDefinition { id = "tomorrow" }, day: 5);
+            tomorrow.Ask("greet");
+            Assert.IsFalse(tomorrow.LastRefusalWasRepeat, "隔天（第 5 天）的通勤又是第一次");
+        }
+
+        /// <summary>同一天被拒絕的是另一件事：不算白目。</summary>
+        [Test]
+        public void SameDay_ADifferentRequest_IsNotARepeat()
+        {
+            _state.Relationships.SetMood(Heroine, Mood.Tired);
+            EventSession first = _state.BeginEvent(E1());
+            first.Ask("greet");
+            first.End();
+
+            EventSession second = _state.BeginEvent(new EventDefinition { id = "other" });
+            Assert.IsTrue(second.Ask("hold_hands").IsRefusalByCharacter, "還不到時候");
+            Assert.IsFalse(second.LastRefusalWasRepeat, "被拒絕的是另一件事");
+            Assert.IsTrue(second.RespectLastRefusal());
         }
 
         [Test]

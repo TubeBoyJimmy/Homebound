@@ -43,8 +43,8 @@ namespace Homebound.Runtime.Commute
     /// <item>她只在她今天搭的那一班出現（出發的月台、車廂）；下車後各自回家，Private 地點一律不在場。</item>
     /// <item>換地點的出入口都是按壓目標（<see cref="LocationExit"/>），經過意圖路由器；事件、對話進行中或手上拿著東西時不能換地點。
     /// 到了住家站如果事件還沒結束，電車就停在站上等，事件結束才下得了車。</item>
-    /// <item>事件照機率自動發生（<see cref="IsAutoEvent"/>）：月台擲一次（她站在月台上之後才擲），搭乘時每兩站之間擲一次；
-    /// 一趟車最多自動發生一個事件（月台那一次另外算）。</item>
+    /// <item>事件照機率自動發生（<see cref="IsAutoEvent"/>）：月台擲一次（她站在月台上之後才擲），搭乘時每兩站之間擲一次。
+    /// 一趟車可以接連發生好幾個事件，每個事件照自己的冷卻（2026-12-06 你決定先不限制）。</item>
     /// <item>存檔只在一天結束、沒有事件時存（<see cref="SaveSlot"/>）。</item>
     /// </list>
     /// 測試可以直接推進：<see cref="StartDay"/>、<see cref="AdvanceMinutes"/>、<see cref="SkipPhase"/>。
@@ -92,7 +92,6 @@ namespace Homebound.Runtime.Commute
         float _elevatorTimer;
         bool _segmentEventTried;
         bool _platformEventTried;
-        bool _rideEventFired;
         bool _offeredContinue;
         int _summaryShownFrame = -1;
         WindowScenery _scenery;
@@ -143,6 +142,7 @@ namespace Homebound.Runtime.Commute
                 return;
             }
             _root.Locations.HeroineFilter = HeroineAllowedIn;
+            _root.Locations.HeroineSeat = HeroineSeatFor;
             EnterChooseDeparture();
         }
 
@@ -214,7 +214,6 @@ namespace Homebound.Runtime.Commute
             TrainArrived = false;
             _segmentEventTried = false;
             _platformEventTried = false;
-            _rideEventFired = false;
             _realSeconds = 0f;
             _root.Locations.PassengerSeedDay = Plan.Day;
             _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
@@ -319,14 +318,13 @@ namespace Homebound.Runtime.Commute
             return started && _root.State.ActiveEvent != null;
         }
 
-        /// <summary>搭乘：這一段（兩站之間）擲一次。這一趟已經自動發生過事件，就不再擲（一趟車最多一個）。</summary>
+        /// <summary>搭乘：這一段（兩站之間）擲一次。前面的段已經發生過事件也照樣擲，每個事件照自己的冷卻。</summary>
         void TrySegmentEvent()
         {
             if (_segmentEventTried) return;
             _segmentEventTried = true;
-            if (!AutoEventsEnabled || _rideEventFired) return;
-            if (_root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, IsAutoEvent, out string message))
-                _rideEventFired = true;
+            if (!AutoEventsEnabled) return;
+            _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, IsAutoEvent, out string message);
             LastMessage = message;
         }
 
@@ -630,6 +628,42 @@ namespace Homebound.Runtime.Commute
                 case CommutePhase.Room: Sleep(); break;
                 case CommutePhase.DaySummary: ContinueToNextDay(); break;
             }
+        }
+
+        /// <summary>
+        /// 車上她坐不坐（2026-12-06：比較空的電車上她會坐著，你可以選擇坐她旁邊）：加班、末班車坐著，準時下班的尖峰站著。
+        /// 位子用存檔種子＋那天決定（同一天每次都一樣），只挑左右兩邊都還有座位的位子，所以兩邊都可以坐她旁邊；
+        /// 乘客之後才排，會在她周圍留空（PassengerCrowd）。
+        /// </summary>
+        SeatSpot HeroineSeatFor(LocationRoot location)
+        {
+            if (Plan == null || location == null || location.Definition == null || location.Definition.id != CarId) return null;
+            if (DensityFor(Plan.Period) == PassengerDensity.Crowded) return null;
+            // 她已經坐在這節車廂的某個位子上（例如切換桌面／VR 之後重新放她）：維持原來的位子，不換位子
+            CharacterActor heroine = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
+            SeatSpot current = heroine != null && heroine.Body != null ? heroine.Body.Seat : null;
+            if (current != null && current.transform.IsChildOf(location.transform)) return current;
+            SeatSpot[] seats = location.GetComponentsInChildren<SeatSpot>();
+            var candidates = new List<SeatSpot>();
+            foreach (SeatSpot seat in seats)
+                if (!seat.IsOccupied && NeighbourSeats(seat, seats) >= 2) candidates.Add(seat);
+            if (candidates.Count == 0) return null;
+            var rng = DeterministicRandom.For(_root.State.Seed, Plan.Day, "heroine_seat");
+            return candidates[rng.NextInt(0, candidates.Count)];
+        }
+
+        /// <summary>同一排、緊鄰的座位有幾個（左右各算一個）。</summary>
+        static int NeighbourSeats(SeatSpot seat, SeatSpot[] all)
+        {
+            int count = 0;
+            foreach (SeatSpot other in all)
+            {
+                if (other == seat || Vector3.Dot(other.FacingDirection, seat.FacingDirection) < 0.9f) continue;
+                Vector3 d = other.SeatCenter - seat.SeatCenter;
+                d.y = 0f;
+                if (d.magnitude > 0.3f && d.magnitude < 0.65f && Mathf.Abs(Vector3.Dot(d.normalized, seat.FacingDirection)) < 0.3f) count++;
+            }
+            return count;
         }
 
         /// <summary>

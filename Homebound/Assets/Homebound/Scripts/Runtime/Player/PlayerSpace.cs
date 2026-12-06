@@ -41,6 +41,10 @@ namespace Homebound.Runtime.Player
         }
 
         /// <summary>這個位置是否在所有角色的個人空間外（選座位用：她旁邊的座位不能坐）。</summary>
+        /// <remarks>
+        /// 選座位已經不看這個（她旁邊的座位可以坐，U16）。之後做 R13 的不適反應（M1b，VR 的手和頭）時用：
+        /// 坐在她隔壁座位的距離要排除，不能算侵入。
+        /// </remarks>
         public static bool IsOutsidePersonalSpace(Vector3 position)
         {
             foreach (CharacterPresence c in CharacterPresence.Active)

@@ -104,6 +104,9 @@ namespace Homebound.Runtime.Dialogue
 
         public bool HasFlag(string name) => _session.HasFlag(name);
 
+        /// <summary>剛才她的拒絕，是不是同一天第二次被問同一件事（白目，R10 的改寫）。</summary>
+        public bool AskedAgain => _session.LastRefusalWasRepeat;
+
         public string Mood => _session.Mood.ToString();
 
         public int Stage => (int)_session.Stage;

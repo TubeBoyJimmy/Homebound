@@ -6,7 +6,9 @@ namespace Homebound.Runtime.Interactables
 {
     /// <summary>
     /// 長椅上的一個座位（座墊方塊）。物件的 forward 朝向走道。
-    /// 玩家坐下、站起前都會確認位置不在角色的範圍內（R13）；角色坐下時也會佔用座位（CharacterBody）。
+    /// 玩家坐下、站起前都會確認位置不在角色的走路範圍內（R13）；角色坐下時也會佔用座位（CharacterBody）。
+    /// 她坐著時，她旁邊的座位可以坐（2026-12-06 你決定，DESIGN.md §6 U16）：坐在隔壁座位本來就是電車上的正常距離，
+    /// 不算侵入個人空間；走路照樣不能走進她坐著的身體（臀部到膝蓋）。
     /// </summary>
     public class SeatSpot : MonoBehaviour, ISeat
     {
@@ -43,7 +45,7 @@ namespace Homebound.Runtime.Interactables
                 reason = "座位有人";
                 return false;
             }
-            if (!PlayerSpace.IsFree(SitPosition) || !PlayerSpace.IsOutsidePersonalSpace(SitPosition))
+            if (!PlayerSpace.IsFree(SitPosition))
             {
                 reason = "R13：這個座位在角色的範圍內";
                 return false;

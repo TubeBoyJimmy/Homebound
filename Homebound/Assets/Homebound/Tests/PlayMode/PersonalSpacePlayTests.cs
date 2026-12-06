@@ -130,26 +130,34 @@ namespace Homebound.Tests.PlayMode
             Assert.Greater(passed, 0.5f, "應該順著她膝蓋前面繞過去，而不是被卡住");
         }
 
+        /// <summary>
+        /// 她坐著時，她旁邊的座位可以坐（2026-12-06 你決定，U16）：坐在隔壁座位是電車上的正常距離。
+        /// 她自己的位子不能坐；走路照樣不能走進她坐著的身體（見上面的測試）。
+        /// </summary>
         [UnityTest]
-        public IEnumerator SeatedHer_TheSeatRightBesideHerCannotBeTaken()
+        public IEnumerator SeatedHer_TheSeatRightBesideHerCanBeTaken_HerOwnSeatCannot()
         {
             RequireModel();
             yield return SeatHer();
             SeatSpot herSeat = _heroine.Body.Seat;
             Vector3 along = Vector3.Cross(Vector3.up, herSeat.FacingDirection).normalized;
 
-            // 在她旁邊（一般座位寬 0.46 公尺）和稍遠處各放一個測試用座位
-            SeatSpot beside = MakeSeat(herSeat, along * 0.46f);
+            // 在她兩邊（一般座位寬 0.46 公尺）和稍遠處各放一個測試用座位
+            SeatSpot left = MakeSeat(herSeat, -along * 0.46f);
+            SeatSpot right = MakeSeat(herSeat, along * 0.46f);
             SeatSpot farther = MakeSeat(herSeat, along * 1.4f);
             try
             {
-                Assert.IsFalse(beside.CanSit(out string reason), "她旁邊的座位不能坐（個人空間）");
-                StringAssert.Contains("R13", reason);
+                Assert.IsTrue(left.CanSit(out string leftReason), "她旁邊的座位可以坐：" + leftReason);
+                Assert.IsTrue(right.CanSit(out string rightReason), "她另一邊的座位也可以坐：" + rightReason);
                 Assert.IsTrue(farther.CanSit(out string farReason), "隔一段距離的座位可以坐：" + farReason);
+                Assert.IsFalse(herSeat.CanSit(out string ownReason), "她自己的位子不能坐");
+                StringAssert.Contains("有人", ownReason);
             }
             finally
             {
-                Object.Destroy(beside.gameObject);
+                Object.Destroy(left.gameObject);
+                Object.Destroy(right.gameObject);
                 Object.Destroy(farther.gameObject);
             }
         }
