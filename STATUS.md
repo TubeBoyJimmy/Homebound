@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-06（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
+> 更新：2026-12-06 深夜（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；M4 對話與互動已 commit（2026-12-06 早上你同意）；里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
 ---
@@ -12,27 +12,28 @@
 | 題材 | DESIGN.md v1.0 草稿，尚未審閱。使用者 2026-12-05 授權先開始實作 |
 | 內容規則 | DESIGN.md §1（R1–R18），2026-12-05 全部確認 |
 | 專案位置 | 已改名：`e:\Dev\TestGame2\Homebound`（舊的 `ChikanTrain` 資料夾已不存在） |
-| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M2.5（做完，寫實度待確認）→ M4 → M5 → M1b（VR）→ M6 → M7。M2.5 車廂外觀是 2026-12-06 你決定插在 M4 前面的 |
+| 里程碑順序 | 桌面先行（2026-12-05 依使用者偏好調整）：M0 ✅ → M3 ✅ → M1a ✅ → M2 ✅ → M2.5（已 commit，寫實度待你確認）→ M4 ✅ → M5 → M1b（VR）→ M6 → M7。M2.5 車廂外觀是 2026-12-06 你決定插在 M4 前面的 |
 | M0 整理與改名 | ✅ 已 commit（`214d655`，分支 `homebound/m0-m3`） |
 | M3 規則核心 | ✅ 已 commit（`2535e04`，分支 `homebound/m0-m3`） |
 | M1a 桌面互動骨架 | ✅ 已 commit（`11cde5b`，分支 `homebound/m0-m3`）：意圖層、桌面按鍵、R13 的桌面守則、`GameRoot` 接上 `GameState`、除錯面板 v1 |
 | M2 角色工作鏈 | ✅ 已 commit（`31cc992`）：角色定義檔與 R1 驗證器、授權檢查、Quaternius 人形動畫（站、坐、坐下、站起）、坐姿併腿（R16）、視線、眨眼、表情、車廂燈光。載入快取移到 M5（DESIGN.md §5 M2） |
 | 畫質修正 | ✅ 已 commit（`8c4f410`、`99ddf7a`）：PC 開 MSAA 4x、OnGUI 文字依 DPI 放大 |
 | M2.5 車廂外觀 v1 | ✅ v1 已 commit（`ca3b3b6`）：照日本通勤電車尺寸重做車廂（長椅、擋板、扶桿、吊環、行李架、窗戶與夜景、4 門、門上螢幕、天花板）、程式產生的材質、燈光與後製、依配置計算的可走範圍；修正「她坐下後像空氣牆」；她坐著時靠背靠；公共場合的端莊模式（通勤包、兩腿之間的深色布料，R16）；反射探針。依你的試玩回饋再改（已 commit）：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包；端莊模式改看「大腿抬多高」（修正坐下途中有一幀看得到下襬裡面、包包浮在胸前）；臉部穿模修正（你確認穿模時她是坐著的，和重現的情況相同）（DESIGN.md §5 M2.5） |
+| M4 對話與互動 | ✅ 已 commit：裝好並驗證 Yarn Spinner 3.3.2；對話與規則核心的橋接（`EventSession`、`DialogueBridge`）；每個同意請求一定可能得到「不要」（U11）；桌面對話框（E 繼續、數字鍵選擇）；遞東西給她、拿著東西不會插進她的模型（U10）；E1 掉落的員工證從頭到尾可以玩（F4）；讓座的後半段（F6）；內容定義檔與檢查測試（DESIGN.md §5 M4） |
 | 女主角模型 | 使用者 2026-12-05 選定 `模型/女/主要/2290888234298164700.vrm`（ユズキ，作者 Tovie），複製為 `StreamingAssets/Characters/Heroine.vrm`（被 git 忽略）。定義檔 `Assets/Homebound/Characters/Heroine.asset`（24 歲），由 Boot 場景的 `GameRoot` 直接引用 |
 | 女主角的檢查 | ✅ 完成。授權：模型檔和 VRoid Hub 頁面都允許性相關用途、改造、再配布，不需標示作者；遊戲執行時讀到的 meta 也是「允許、所有人可用」。外觀（R2）：主要模型是套裝、白襯衫、窄裙、包鞋的上班族，身高約 1.57 公尺，成人比例；作者介紹「普通のスーツ姿」，標籤「秘書」。7 個變體由使用者確認沒有學生制服（部分為裸露，Claude 不查閱） |
 | 人形動畫 | ✅ Quaternius Universal Animation Library Standard（CC0 1.0），使用者 2026-12-05 同意。放在 `Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/`（FBX 約 23.8 MB＋License.txt），會進版本控制 |
 | M1b VR 導入 | 排在 M5 之後；需要你安裝 SteamVR、配對 Steam Frame |
-| 下一步 | 你看截圖或試玩，確認車廂的寫實度；之後開始 M4（先驗證 Yarn Spinner 的相容性） |
+| 下一步 | 看 §9「待你決定」；試玩 E1（按 F4）和讓座（按 F6，見 §9）；同意的話 commit M4，之後開始 M5（通勤循環） |
 
 ## 2. 驗證結果（2026-12-06）
 
 | 項目 | 結果 | 怎麼驗證 |
 |---|---|---|
 | 編譯 | 成功；0 個錯誤、0 個警告 | `script recompile` → `console status` |
-| EditMode 測試 | 128 個全部通過（M3 70 個＋M1a 30 個＋M2 20 個＋M2.5 車廂配置 8 個） | `test run --mode editor` |
-| PlayMode 測試 | 31 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 10 個＋範圍 4 個＋車廂 7 個），約 68 秒，載入真的女主角模型（2026-12-06 M2.5 回饋修改後）。端莊模式的 2 個新測試，故意把判斷改回 `Update` 時都會失敗（確認抓得到） | `test run --mode playmode --async-tests true` → `test status` |
-| 沒有模型檔時的 PlayMode 測試 | 2026-12-06 實測：31 個裡 20 個通過、11 個未執行（Inconclusive：需要模型的 M2 測試 8 個、範圍測試 3 個）、0 個失敗。測完已把模型檔原樣放回（GUID 不變），再跑一次需要模型的測試確認能載入 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
+| EditMode 測試 | 147 個全部通過（M3 70 個＋M1a 30 個＋M2 20 個＋M2.5 車廂配置 8 個＋M4 19 個：同意請求檢查、事件流程、內容與對話腳本檢查） | `test run --mode editor` |
+| PlayMode 測試 | 45 個全部通過（開機冒煙 1 個＋M1a 9 個＋M2 10 個＋範圍 4 個＋車廂 7 個＋M4 14 個：E1 四個、E2 四個、她的邀請三個、手會收回一個、對話不會卡住兩個），約 75 秒，載入真的女主角模型。故意改壞確認抓得到：端莊模式的判斷改回 `Update`、`can_ask` 永遠回答「可以」，相關測試都會失敗 | `test run --mode playmode --async-tests true` → `test status` |
+| 沒有模型檔時的 PlayMode 測試 | 2026-12-06 實測（M4 之後）：45 個裡 31 個通過、14 個未執行（Inconclusive：需要模型的 M2 測試 8 個、範圍測試 3 個、E2 讓座 3 個）、0 個失敗；E1 用膠囊佔位也能從頭玩到尾。測完已把模型檔原樣放回（GUID 不變），再跑一次需要模型的測試確認能載入 | 暫時把 `Heroine.vrm` 和 `.meta` 移到 `AgentScripts/aside/` 再跑 |
 | 進 Play Mode 前的 R1 攔截 | 實測：放一個沒填年齡的暫時定義檔，`editor.playmode start` 後 Play Mode 維持停止，Console 出現「沒有填年齡（R1）」；暫時檔已刪除 | `editor.playmode start` → `editor status` |
 | 重建角色 Animator | 第二次執行建立器：GUID 不變、6 個狀態、10 條轉換、女主角定義檔仍然引用同一個 Animator，檔案裡沒有殘留的舊物件 | `CharacterAnimatorBuilder.Build()` |
 | 實際進入 Play Mode | 站姿、坐姿（膝蓋併攏）、看回來、開心／驚訝／難過三種表情都截圖確認；臉部亮度正常；除錯面板顯示模型與授權資訊 | `editor.playmode start` → `capture game_view --source camera` |
@@ -40,6 +41,8 @@
 | M2.5 效能 | 2203×1046、MSAA 4x、開後製：每幀約 2.7 ms（約 368 FPS）；加上 3D 街景後約 2.5 ms（約 396 FPS） | `Time.smoothDeltaTime` |
 | M2.5 回饋修改的截圖 | 窗外街景：站在走道看側窗、坐著看對面、車門窗、整體；新的托特包：正面、側面、從對面座位。檔名都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\` 底下：`view4_side.png`、`view4_seated_across.png`、`view4_near_window.png`、`view4_overview.png`、`bag3_front.png`、`bag3_side.png`、`bag3_opposite.png`。臉部穿模修正前後（同一個角度）：`face_cull_before_a.png`、`face_cull_after_a.png`、`face_cull_before_b.png`、`face_cull_after_b.png` | `capture game_view --source camera` |
 | 端莊模式的逐幀檢查 | 坐下、站起的途中從 4 個位置拍，深色布料暫時改成亮綠色，才看得出它在哪裡：`rule\sheet_opp.png`（對面座位）、`rule\sheet_side.png`（走道側面）、`rule\sheet_close.png`（最近的站位往下看）、`rule\sheet_real_vs_green.png`（綠色和實際顏色對照），都在上面那個 `shots\` 資料夾裡。照最後規則拍的 88 張，大腿附近的紅色像素全部是 0 | `script run` 凍結動畫 → `capture game_view` → 程式數像素 |
+| Yarn Spinner 相容性（U5） | `dev.yarnspinner.unity` 3.3.2，從 GitHub tag `v3.3.2` 安裝（MIT；內附的 DLL 都是寬鬆授權，和專案既有的 DLL 沒有重複）。安裝、編譯、匯入、執行都正常，沒有跳出對話框；Console 0 錯誤 0 警告 | `package add` → `script recompile` → `console status` |
+| M4 截圖（對話框、E1 兩條路） | 實際 Game 視窗是 3840×1825（175% 縮放），截圖要用這個大小，對話框才會在畫面裡（預設 1280×720 只會截到左上角的 UI）。檔名都在 `C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\m4\` 底下：`a1_badge_dropped.png`（員工證掉在腳邊、提示）、`a3_first_line_v2.png`（第一句；事件開頭的提示已經收掉）、`a4_options.png`（三個選項）、`a5_greet_accepted.png`（她答應打招呼）、`r1_not_now.png`（壓力大時說「現在不要」）、`r2_after_refusal_options.png`、`r3_options_without_greet.png`（被拒絕後打招呼不見了）；讓座：`e2_fix_1_waiting.png`（她答應後等你讓開）、`e2_fix_3_seated.png`（你讓開後她坐下） | `script run AgentScripts/E1Shots.cs` → `capture game_view --source camera --width 3840 --height 1825` |
 | 女主角模型的授權 | VRM 0.x「ユズキ」（Tovie）：性相關用途允許、所有人可用，沒有警告 | 除錯面板、`ModelLicenseReader` |
 | 實際按鍵手感 | 還沒試：需要你親自操作 | — |
 | 舊名稱殘留 | `Assets`、`ProjectSettings`、`Packages` 內搜尋 `suspicion\|OnCaught\|WitnessPatrol\|AddSatisfaction\|Chikan`，沒有結果 | `grep` |
@@ -62,6 +65,8 @@ e:\Dev\TestGame2\
       ├─ Homebound\
       │  ├─ Scenes\Boot.unity           唯一的場景：一個掛著 GameRoot 的物件（引用女主角定義檔）
       │  ├─ Characters\Heroine.asset    女主角定義檔（M2）
+      │  ├─ Content\                    M4：ContentLibrary（內容清單）、ConsentRequests\（greet、take_seat）、Events\（E1、E2）
+      │  ├─ Dialogue\                   M4：Homebound.yarnproject（對話專案）、E1_DroppedBadge.yarn、E2_GiveUpSeat.yarn
       │  ├─ Animation\Character.controller  角色共用的 Animator（M2，由 Editor 的建立器產生）
       │  ├─ Scripts\Core\               Homebound.Core：純 C#，不依賴 UnityEngine
       │  │  ├─ ContentRules.cs          R1、R8、R10、R13、R17、R18 的數值與檢查（每個數值只有一行）
@@ -69,8 +74,8 @@ e:\Dev\TestGame2\
       │  │  ├─ World\ModelLicense.cs    模型授權資料與檢查（M2）
       │  │  ├─ Common\ Time\ Transit\ Signals\
       │  │  ├─ Relationships\           RelationshipService：對外只給複本
-      │  │  ├─ Consent\                 ConsentGate、ConsentDecision（R4–R11）
-      │  │  ├─ Events\                  EventDirector：沒有接觸觸發（R12）
+      │  │  ├─ Consent\                 ConsentGate、ConsentDecision（R4–R11）、ConsentCatalog（M4：同意請求清單）
+      │  │  ├─ Events\                  EventDirector：沒有接觸觸發（R12）；EventSession（M4：進行中的事件）
       │  │  └─ Save\                    SaveData、SaveMigrator、ISaveSerializer
       │  ├─ Scripts\Interaction\        Homebound.Interaction：意圖層（純 C#，不引用 Unity、Input System、XRI）
       │  ├─ Scripts\Runtime\            Homebound.Runtime：Unity 執行層
@@ -80,7 +85,10 @@ e:\Dev\TestGame2\
       │  │  ├─ Characters\              M2：定義檔、載入器、CharacterActor（總入口）、Body（站／坐）、
       │  │  │                           Face（表情）、Blink（眨眼）、Gaze（視線）、授權讀取、CharacterPresence
       │  │  ├─ Locations\               車廂（M2.5）：TrainCarSpec 尺寸與配置、TrainCarBuilder 零件、CarMaterials 材質與貼圖、CarLighting 燈光與後製
-      │  │  ├─ DebugTools\              除錯面板（F1；F2 表情、F3 坐下／站起）
+      │  │  ├─ Dialogue\                M4：DialogueHost（Yarn）、DialogueBridge（腳本能做的事）、DialogueView（對話框）、HomeboundYarnActions
+      │  │  ├─ Events\                  M4：EventRunner、EventScript、E1DroppedBadge、E2GiveUpSeat
+      │  │  ├─ Content\                 M4：ContentLibrary、ConsentRequestAsset、EventAsset
+      │  │  ├─ DebugTools\              除錯面板（F1；F2 表情、F3 坐下／站起、F4 E1、F5 心情、F6 讓座）
       │  │  └─ Save\JsonSaveSerializer.cs
       │  ├─ Scripts\Editor\             Homebound.Editor（M2）：R1 驗證器（進 Play Mode 前、打包前）、
       │  │                              Quaternius 匯入設定、角色 Animator 建立器（選單 Homebound → 重建角色 Animator）
@@ -184,7 +192,8 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| （M2.5 試玩回饋那一筆，在 `ca3b3b6` 之後） | `homebound/m0-m3` | M2.5 試玩回饋：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包、端莊模式改看大腿角度、臉部穿模修正、測試、文件 |
+| （M4 這一次） | `homebound/m0-m3` | M4 對話與互動：Yarn Spinner、對話橋接、U11、對話框、E1、E2 後半段、內容定義檔、測試、文件 |
+| `ca1cc6d` | `homebound/m0-m3` | M2.5 試玩回饋：3D 窗外街景、眼睛高度 1.5 m、女性小型托特包、端莊模式改看大腿角度、臉部穿模修正、測試、文件 |
 | `ca3b3b6` | `homebound/m0-m3` | M2.5 車廂外觀 v1：車廂配置與建造器、材質與燈光、可走範圍、範圍形狀修正、通勤包、測試、文件 |
 | `99ddf7a`、`8c4f410` | `homebound/m0-m3` | 畫質：MSAA 4x、OnGUI 依 DPI 放大 |
 | `31cc992` | `homebound/m0-m3` | M2 角色工作鏈：程式、測試、Quaternius 動畫（約 23.8 MB）、Animator、女主角定義檔、Boot 場景引用、文件 |
@@ -195,17 +204,17 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 | `73debd6` | `master` | 舊題材 Phase 3（`master` 目前停在這裡） |
 
 - 要把這些 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
-- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位，需要模型的 11 個 PlayMode 測試會標成「未執行」（Inconclusive，2026-12-06 實測）。
+- 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位，需要模型的 14 個 PlayMode 測試會標成「未執行」（Inconclusive，2026-12-06 實測）。
 - Quaternius 的動畫是 CC0，會進版本控制，所以重新取出專案不用再下載。
 
 ## 8. 已知事項
 
-1. 女主角目前只有站著和坐著兩種狀態；走路、轉身、讓座的動作還沒做（M4、M5）。F3 讓她坐下時，她會瞬間移到座位前方再播坐下動畫（沒有走過去）。
+1. 女主角目前只有站著和坐著兩種狀態；走路、轉身、下車還沒做（M5）。F3 讓她坐下、E2 讓座時，她會瞬間移到座位前方再播坐下動畫（沒有走過去）。E1 結束後她還站在原地（還沒有到站、下車）。
 2. 遊戲內時鐘固定在第 0 天 18:40，M5 才開始走。
 3. 車廂邊界還假設車廂在原點，M5 改成地點場景時處理。
 4. 玩家沒有碰撞體：可以穿過扶桿和長椅，只有牆邊和角色範圍會擋住。
-5. 對角色的「遞東西」路徑已經寫好，但角色還不接收物品，要到 M4 的事件才會用到。
-6. 桌面的手部錨點在鏡頭前約 0.5 公尺。拿著東西停在她範圍邊界（0.6 公尺）時，物品會伸進她的模型，M4 做遞東西時一併調整（§6 U10）。
+5. 遞東西給她：只有進行中的事件在等那樣東西時她才會收（M4 只有 E1 的員工證）；其他時候準心下方會說「女主角現在不需要這個」。提示上她叫「女主角」（定義檔的顯示名稱），對話裡叫「她」，名字還沒定。
+6. 桌面拿著東西時，手前面有東西就會往鏡頭收回（M4，§6 U10，有測試）。站在她範圍邊界面對她時，手在畫面右下方本來就碰不到她（量過）；VR 的手在 M1b 另外處理。
 7. R1 的三道關卡都呼叫同一個檢查（`CharacterDefinition.Validate`），檢查本身和「生成前擋下」都有自動測試。「進 Play Mode 前取消」2026-12-06 手動實測過，但沒有自動測試（它會擋住測試自己進 Play Mode）；「打包前讓打包失敗」還沒驗證（專案還沒有打包流程，M7）。
 8. VRM 載入快取延到 M5（DESIGN.md §5）。
 9. Quaternius 的其他片段（例如聊天動作）還沒逐一做 R16 的截圖檢查；用到之前要先檢查（DESIGN.md §6 U12）。
@@ -216,4 +225,31 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 14. 她只有坐著時才拿著通勤包（大腿抬到 60 度以上才出現在大腿上）；坐下、站起的途中，包包會直接出現、消失；站著時拿包的動作之後再做。端莊模式的深色布料是簡化做法：坐下、站起的途中（各約 0.2 秒），從側面或正上方看會從裙子邊緣露出一小角，但顏色和裙子幾乎一樣深，截圖上看不出來。換成裙長不同的模型時，要重新逐幀截圖檢查，可以調 `CharacterBody.ModestyThighAngle`（DESIGN.md §5 M2.5）。
 15. 車廂材質在執行時用程式建立，打包前要處理 shader 變體（DESIGN.md §6 U14）。
 16. 她旁邊的座位不能坐（個人空間 0.6 m）：2026-12-06 你決定先維持（DESIGN.md §6 U16）。
-17. 如果你站在她正前方，按 F3 讓她站起來，她會站到離你很近的位置（她站起來時不會檢查你在哪裡）。你往後退就能離開，不會卡住；正式的「她起身、要你讓路」之後跟走路動作一起做（M4、M5）。
+17. 如果你站在她正前方，按 F3 讓她站起來，她會站到離你很近的位置（她站起來時不會檢查你在哪裡）。你往後退就能離開，不會卡住；正式的「她起身、要你讓路」之後跟走路動作一起做（M5）。
+18. 對話框是用 IMGUI 畫的暫時樣式（直接用系統字型顯示中文）。截圖要用 Game 視窗的實際大小（現在是 3840×1825），預設的 1280×720 只截得到左上角的 UI。
+19. 對話腳本用的函式（例如 `can_ask`）要先有宣告檔才能匯入：`ProjectSettings/Packages/dev.yarnspinner/Homebound.Runtime.generated.ysls.json`，由程式編譯時自動產生，會進版本控制。如果新增或改名函式後匯入 .yarn 出現「no declaration found」，在 Unity 裡對 `Homebound.yarnproject` 按右鍵 → Reimport。
+20. 對話中按 Esc 會解除游標鎖定，畫面中間會提示「點一下遊戲畫面開始操作」；點一下就能繼續用 E 和數字鍵。
+21. 同一時間只有一個事件：按 F4 開始 E1 之後要先把員工證還她（或重新進 Play Mode），F6 才開得了；E2 同一天只會發生一次，想再試一次要重新進 Play Mode。
+22. E1 的員工證她一收下就收進包包（不掛在手上，避免插進裙子）。
+
+## 9. 待你決定（2026-12-06 深夜整理）
+
+你睡覺時我把 M4 做完了，下面這些我先用自己的判斷做了，都可以改：
+
+1. ~~要不要 commit M4~~：✅ 2026-12-06 早上你同意，已 commit（§7）。
+2. **U11 的做法（R6）**：我採用比較嚴格的版本——每個同意請求**至少要有一個她會說「現在不要」的心情**，而且不能每種心情都拒絕。只有數值門檻不算數，因為關係好到超過門檻後她就永遠答應。想放寬成「門檻或心情擇一」，只要改 `ConsentRequestDefinition.Validate` 一處。
+3. **E1、E2 的台詞**：都是草稿（`Assets/Homebound/Dialogue/` 底下的 `.yarn`），可以全部改寫。男主角的台詞很少、偏簡短，配合「通勤時冷淡、不發一語」的設定。
+4. **打招呼這個里程碑**：E1 裡你說「你好，我也常搭這班車。」就是在問她要不要互相打招呼（進入「點頭之交」）。她累或壓力大時會說「現在不要」，這時你可以好好接受（信任 +3）。
+5. **讓座**：
+   - 她答應後，會等你往旁邊讓開才坐下（你站起來的位置就是她開始坐下的地方；不讓開的話她就一直站著等，畫面會提示「往旁邊讓一點」）。
+   - 怎麼開口讓座還沒定（桌面要按哪個鍵、VR 要怎麼做），暫時用除錯面板的 **F6**。要改成「坐著時對準她按 E」的話，會改到「空手對著她按 E 不會有任何動作」這條規則，所以留給你決定。
+   - 她接不接受：我先訂成「累或壓力大時接受，其他心情說『下一站就到了』」。**要注意**：DESIGN 寫的觸發條件是「她看起來很累」，如果 M5 照這樣只在她累時觸發，她就一定會接受，「不要」那條路其實走不到（R6 的檢查抓不到這種情況）。要不要讓她有時候也婉拒（例如還不熟時），請你決定。
+   - 同一天只會發生一次（避免一直被婉拒、一直好好接受，信任一直加）。冷卻天數在 M5 調。
+   - 小瑕疵：她答應後，熟悉度 +2、好感 +3 是在對話裡就加上的；如果你接著又坐回原位，她就不坐了，但數值已經加了。M5 要不要改成「她真的坐下才加」，請你決定。
+   - 試玩方法：她一開始是站著的（按過 F3 讓她坐下的話，再按一次讓她站起來）→ 你走到離她 1 公尺以外的座位坐下（對準座位按 E）→ 按 F5 把她的心情換成「疲累」（除錯面板會顯示）→ 按 F6。心情是「普通」或「開心」時，她會婉拒。E2 同一天只會發生一次，想兩條路都試，中間要重新進 Play Mode。
+6. **對話框的樣子**：現在是暫時的樣式（畫面下方的深色框）。正式的字型和動畫在 M7；VR 的對話框在 M1b。
+7. **她的名字**：還沒定。提示上顯示定義檔的「女主角」，對話裡用「她」。
+8. **請實際按一次鍵**：自動測試和截圖都是直接送出動作，實際「按 E 繼續、按數字鍵選擇」還沒有自動測試。試玩 E1 時請確認：遞員工證的那一下 E 不會跳過第一句、對話中按 E 不會撿東西、數字鍵選得到選項。
+9. **E1 結束後她不會下車**：還沒有到站、走路的動作，所以她會留在原地；你不還員工證，事件也會一直等著。這些在 M5 的通勤循環一起做。
+10. **M2.5 的寫實度**：你上次說可以 commit，但沒有說寫實度確認了，所以我還是標成「已 commit，寫實度待你確認」。覺得可以的話告訴我一聲，我就把 M2.5 標成完成。
+11. **新裝的套件**：這一晚裝了 Yarn Spinner 3.3.2（`dev.yarnspinner.unity`，MIT 授權，從 GitHub 的 `v3.3.2` 固定版本安裝），改了 `Packages/manifest.json` 和 `packages-lock.json`，另外 `ProjectSettings/Packages/dev.yarnspinner/` 多了兩個設定檔。不想用的話：Window → Package Manager → Yarn Spinner → Remove（或刪掉 manifest.json 那一行），但 M4 的對話會跟著不能用。

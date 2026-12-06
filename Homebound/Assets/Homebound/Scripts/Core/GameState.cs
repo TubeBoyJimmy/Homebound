@@ -4,26 +4,51 @@ using System.Collections.Generic;
 namespace Homebound.Core
 {
     /// <summary>
-    /// 遊戲狀態的總入口：持有時間、訊號、關係、同意閘門、事件導演，並負責存檔與讀檔。
+    /// 遊戲狀態的總入口：持有時間、訊號、關係、同意閘門、同意請求清單、事件導演，並負責存檔與讀檔。
     /// Runtime 的 GameRoot 會建立一個，再把它交給各個系統。
     /// </summary>
     public sealed class GameState
     {
+        int _eventSequence;
+
         public int Seed { get; }
         public GameClock Clock { get; }
         public Signals Signals { get; }
         public RelationshipService Relationships { get; }
         public ConsentGate Consent { get; }
+        public ConsentCatalog ConsentRequests { get; }
         public EventDirector Events { get; }
+        /// <summary>正在進行的事件（同一時間只有一個）；沒有時是 null。</summary>
+        public EventSession ActiveEvent { get; private set; }
 
-        public GameState(int seed, IEnumerable<EventDefinition> events)
+        public GameState(int seed, IEnumerable<EventDefinition> events, IEnumerable<ConsentRequestDefinition> consentRequests = null)
         {
             Seed = seed;
             Clock = new GameClock();
             Signals = new Signals();
             Relationships = new RelationshipService(Signals);
             Consent = new ConsentGate(Relationships, Signals);
+            ConsentRequests = new ConsentCatalog(consentRequests);
             Events = new EventDirector(events, Relationships);
+        }
+
+        /// <summary>
+        /// 開始一個事件：記下發生紀錄（冷卻、只發生一次），建立這一次的事件 id。
+        /// 條件要先用 <see cref="EventDirector"/> 判斷過；同一時間只能有一個事件。
+        /// </summary>
+        public EventSession BeginEvent(EventDefinition definition)
+        {
+            if (definition == null) throw new ArgumentNullException(nameof(definition));
+            if (ActiveEvent != null) throw new InvalidOperationException($"事件 {ActiveEvent.InstanceId} 還沒結束。");
+            Events.MarkFired(definition, Clock.Day);
+            string instanceId = $"{definition.id}@d{Clock.Day}#{++_eventSequence}";
+            ActiveEvent = new EventSession(this, definition.id, instanceId, definition.characterId, OnEventEnded);
+            return ActiveEvent;
+        }
+
+        void OnEventEnded(EventSession session)
+        {
+            if (ActiveEvent == session) ActiveEvent = null;
         }
 
         public SaveData Capture()
@@ -38,10 +63,11 @@ namespace Homebound.Core
             };
         }
 
-        public static GameState Restore(SaveData data, IEnumerable<EventDefinition> events)
+        public static GameState Restore(SaveData data, IEnumerable<EventDefinition> events,
+            IEnumerable<ConsentRequestDefinition> consentRequests = null)
         {
             data = SaveMigrator.Upgrade(data ?? throw new ArgumentNullException(nameof(data)));
-            var state = new GameState(data.seed, events);
+            var state = new GameState(data.seed, events, consentRequests);
             state.Clock.Set(data.day, data.minuteOfDay);
             state.Relationships.Restore(data.relationships);
             state.Events.RestoreHistory(data.firedEvents);

@@ -133,13 +133,7 @@ namespace Homebound.Runtime.Characters
 
             Vector3 hips = MeasureSeatedHips();
             Quaternion rotation = Quaternion.LookRotation(seat.FacingDirection, Vector3.up);
-            Vector3 hipsOffset = rotation * new Vector3(hips.x, 0f, hips.z);
-            Vector3 center = seat.HipsPoint;
-            // 身材比較矮、坐下時髖關節低於座面的角色，整個人抬高一點（腳會稍微離地）
-            float rootY = Mathf.Max(seat.SitPosition.y, seat.SurfaceHeight + HipsAboveSeat - hips.y);
-            _seatedRoot = new Vector3(center.x - hipsOffset.x, rootY, center.z - hipsOffset.z);
-            _standRoot = _seatedRoot + seat.FacingDirection * StandClearance;
-            _standRoot.y = seat.SitPosition.y;
+            ComputeSeatRoots(seat, hips, out _seatedRoot, out _standRoot);
             _hasSeatRoots = true;
             transform.SetPositionAndRotation(animate ? _standRoot : _seatedRoot, rotation);
 
@@ -152,6 +146,30 @@ namespace Homebound.Runtime.Characters
             SetAimCapsule(seated: true, hips);
             // 坐著時，玩家可以從走道經過她面前，但不能走進臀部到膝蓋這一段（R13）
             if (_presence != null) _presence.SetSeatedShape(hips, _seatedKnees);
+        }
+
+        /// <summary>
+        /// 坐這個座位時，她「開始坐下」的位置（座位前方，見 <see cref="StandClearance"/>）。
+        /// 事件要讓她坐下之前，可以先確認玩家沒有站在這裡（例如讓座時等你讓開）。
+        /// </summary>
+        public Vector3 SitStartPosition(SeatSpot seat)
+        {
+            if (seat == null) throw new ArgumentNullException(nameof(seat));
+            ComputeSeatRoots(seat, MeasureSeatedHips(), out _, out Vector3 standRoot);
+            return standRoot;
+        }
+
+        /// <summary>坐這個座位時，坐好的根節點位置和開始坐下（站在座位前方）的根節點位置。</summary>
+        void ComputeSeatRoots(SeatSpot seat, Vector3 hips, out Vector3 seatedRoot, out Vector3 standRoot)
+        {
+            Quaternion rotation = Quaternion.LookRotation(seat.FacingDirection, Vector3.up);
+            Vector3 hipsOffset = rotation * new Vector3(hips.x, 0f, hips.z);
+            Vector3 center = seat.HipsPoint;
+            // 身材比較矮、坐下時髖關節低於座面的角色，整個人抬高一點（腳會稍微離地）
+            float rootY = Mathf.Max(seat.SitPosition.y, seat.SurfaceHeight + HipsAboveSeat - hips.y);
+            seatedRoot = new Vector3(center.x - hipsOffset.x, rootY, center.z - hipsOffset.z);
+            standRoot = seatedRoot + seat.FacingDirection * StandClearance;
+            standRoot.y = seat.SitPosition.y;
         }
 
         /// <summary>站起來，停在原地（座位前方）。animate = false 時直接變成站姿。</summary>

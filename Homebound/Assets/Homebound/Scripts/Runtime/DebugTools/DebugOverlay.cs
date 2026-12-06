@@ -6,6 +6,8 @@ using UnityEngine.InputSystem;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.Dialogue;
+using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.DebugTools
@@ -14,6 +16,8 @@ namespace Homebound.Runtime.DebugTools
     /// 除錯面板：遊戲內時間、女主角的關係數值、最近的同意紀錄、手上拿的東西、最近一次動作，
     /// 以及女主角模型的狀態（授權、表情、視線、坐或站）。
     /// 按 F1 開關；F2 換她的表情、F3 讓她坐下或站起來（只改外觀，不碰任何關係數值）。
+    /// M4：F4 開始 E1（跳過機率，其他條件照樣要符合），F5 換她今天的心情（測試「好」和「現在不要」兩條路），
+    /// F6 你坐著時讓座給她（正式的讓座按法還沒定，見 STATUS.md 待辦）。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
@@ -22,14 +26,16 @@ namespace Homebound.Runtime.DebugTools
         readonly StringBuilder _text = new StringBuilder();
         GameState _state;
         InteractionRouter _router;
+        EventRunner _events;
         GUIStyle _style;
 
         public bool Visible { get; set; } = true;
 
-        public void Init(GameState state, InteractionRouter router)
+        public void Init(GameState state, InteractionRouter router, EventRunner events = null)
         {
             _state = state;
             _router = router;
+            _events = events;
         }
 
         void Update()
@@ -39,6 +45,20 @@ namespace Homebound.Runtime.DebugTools
             if (kb.f1Key.wasPressedThisFrame) Visible = !Visible;
             if (kb.f2Key.wasPressedThisFrame) CycleHeroineExpression();
             if (kb.f3Key.wasPressedThisFrame) ToggleHeroineSeated();
+            if (kb.f4Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E1DroppedBadge.EventId, out _);
+            if (kb.f5Key.wasPressedThisFrame && _state != null) CycleHeroineMood(_state);
+            if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
+        }
+
+        static readonly Mood[] MoodOrder = { Mood.Neutral, Mood.Happy, Mood.Tired, Mood.Stressed };
+
+        /// <summary>F5：女主角換下一種心情（除錯用；正式的每日心情在 M5 決定）。回傳新的心情。</summary>
+        public static Mood CycleHeroineMood(GameState state)
+        {
+            Mood current = state.Relationships.Get(CharacterIds.Heroine).mood;
+            Mood next = MoodOrder[(System.Array.IndexOf(MoodOrder, current) + 1) % MoodOrder.Length];
+            state.Relationships.SetMood(CharacterIds.Heroine, next);
+            return next;
         }
 
         /// <summary>F2：女主角換下一個表情（只換模型支援的）。</summary>
@@ -95,8 +115,9 @@ namespace Homebound.Runtime.DebugTools
             }
 
             AppendHeroineModel();
+            AppendEvent();
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座");
             return _text.ToString();
         }
 
@@ -119,6 +140,15 @@ namespace Homebound.Runtime.DebugTools
                 + (license != null ? $"、使用者 {license.allowedUsers}" : ""));
             foreach (string warning in heroine.LicenseWarnings) _text.AppendLine("授權警告：" + warning);
             _text.AppendLine($"女主角動作：{(heroine.Body.IsSeated ? "坐著" : "站著")}　表情 {ExpressionName(heroine.Face.Current)}　視線 {GazeName(heroine.Gaze.State)}");
+        }
+
+        void AppendEvent()
+        {
+            if (_events == null) return;
+            EventSession active = _state.ActiveEvent;
+            string dialogue = DialogueBridge.Current != null ? "（對話中）" : string.Empty;
+            _text.AppendLine(active != null ? $"事件：{active.InstanceId}{dialogue}" : "事件：（無）");
+            if (_events.LastMessage.Length > 0) _text.AppendLine("除錯：" + _events.LastMessage);
         }
 
         static string ExpressionName(FaceExpression expression)

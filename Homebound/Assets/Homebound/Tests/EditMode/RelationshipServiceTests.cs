@@ -29,6 +29,7 @@ namespace Homebound.Tests.EditMode
                 minimumAffection = minimumAffection,
                 isMilestone = true,
                 milestoneStage = to,
+                declineMoods = { Mood.Stressed },
             };
         }
 
@@ -109,7 +110,7 @@ namespace Homebound.Tests.EditMode
         [Test]
         public void R4_NonMilestoneConsent_CannotAdvance()
         {
-            var plain = new ConsentRequestDefinition { id = "wave_back" };
+            var plain = new ConsentRequestDefinition { id = "wave_back", declineMoods = { Mood.Stressed } };
             ConsentResolution r = _state.Consent.PlayerAsks("evt", plain, Heroine, Awake, Awake);
             Assert.AreEqual(ConsentOutcome.Accepted, r.Outcome);
             Assert.Throws<InvalidOperationException>(() => Rel.AdvanceStage(r));

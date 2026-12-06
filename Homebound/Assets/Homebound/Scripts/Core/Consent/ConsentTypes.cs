@@ -30,6 +30,8 @@ namespace Homebound.Core
     [Serializable]
     public sealed class ConsentRequestDefinition
     {
+        static readonly List<Mood> AllMoods = new List<Mood>((Mood[])Enum.GetValues(typeof(Mood)));
+
         public string id;
 
         /// <summary>關係到這個階段，玩家才能開口問（UI 才會顯示這個選項）。</summary>
@@ -40,7 +42,10 @@ namespace Homebound.Core
         public int minimumAffection;
         public int minimumTrust;
 
-        /// <summary>她當天心情是這些時，會回答「現在不要」。</summary>
+        /// <summary>
+        /// 她當天心情是這些時，會回答「現在不要」。至少要有一個，但不能是全部的心情（見 <see cref="Validate"/>）：
+        /// 這樣不論關係多好，她都可能說「不要」（R6，DESIGN.md §6 U11）。
+        /// </summary>
         public List<Mood> declineMoods = new List<Mood>();
 
         /// <summary>里程碑請求：答應後，關係階段前進到 milestoneStage（DESIGN.md §2.5）。</summary>
@@ -56,6 +61,11 @@ namespace Homebound.Core
             if (minimumAffection < 0 || minimumTrust < 0) problems.Add($"{id}：數值門檻不能是負的");
             if (isMilestone && milestoneStage == RelationshipStage.Recognized)
                 problems.Add($"{id}：里程碑必須指定要前進到的階段");
+            // R6（U11）：只靠數值門檻不夠，關係好到超過門檻後她就永遠答應；所以至少要有一個會說「現在不要」的心情
+            if (declineMoods == null || declineMoods.Count == 0)
+                problems.Add($"{id}：至少要有一個她會說「現在不要」的心情（R6：同意一定可能得到「不要」）");
+            else if (AllMoods.TrueForAll(declineMoods.Contains))
+                problems.Add($"{id}：每一種心情都會拒絕，她永遠不會答應");
             return problems;
         }
     }

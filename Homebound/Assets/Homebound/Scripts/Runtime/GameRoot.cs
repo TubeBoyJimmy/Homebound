@@ -4,7 +4,10 @@ using UnityEngine.Rendering.Universal;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.Content;
 using Homebound.Runtime.DebugTools;
+using Homebound.Runtime.Dialogue;
+using Homebound.Runtime.Events;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Player;
 
@@ -14,6 +17,7 @@ namespace Homebound.Runtime
     /// 組合根（DESIGN.md §4.4）：Boot 場景裡唯一的物件，開機時組裝整個遊戲。
     /// M1a：建立 GameState（M3 的規則服務）與意圖路由器，組出車廂、桌面玩家和除錯面板。
     /// M2：依角色定義檔生成女主角（模型、動畫、視線、表情）。
+    /// M4：讀內容清單（同意請求、事件、對話專案），建立對話系統和事件執行器。
     /// </summary>
     public class GameRoot : MonoBehaviour
     {
@@ -34,16 +38,27 @@ namespace Homebound.Runtime
 
         public CharacterDefinition HeroineDefinition => heroineDefinition;
 
+        /// <summary>內容清單（Assets/Homebound/Content/ContentLibrary.asset），在 Boot 場景裡指定；理由同上。</summary>
+        [SerializeField] ContentLibrary content;
+
+        public ContentLibrary Content => content;
+
         public GameState State { get; private set; }
         public InteractionRouter Router { get; private set; }
         public FirstPersonController PlayerController { get; private set; }
         public DesktopInput Desktop { get; private set; }
         public DebugOverlay Overlay { get; private set; }
         public CharacterLoader Characters { get; private set; }
+        public DialogueHost Dialogue { get; private set; }
+        public EventRunner Events { get; private set; }
 
         void Awake()
         {
-            State = new GameState(seed, Array.Empty<EventDefinition>());
+            // 同意請求不合格（例如她永遠會答應，R6）時這裡就會丟出例外，不會帶著錯的資料開始遊戲
+            State = content != null
+                ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions())
+                : new GameState(seed, Array.Empty<EventDefinition>());
+            if (content == null) Debug.LogWarning("GameRoot 沒有指定內容清單，沒有事件和對話");
             State.Clock.Set(0, StartMinute);
             Router = new InteractionRouter();
         }
@@ -58,6 +73,11 @@ namespace Homebound.Runtime
             Desktop = playerGo.AddComponent<DesktopInput>();
             Desktop.Init(cam, Router);
 
+            var dialogueGo = new GameObject("Dialogue");
+            Dialogue = dialogueGo.AddComponent<DialogueHost>();
+            Dialogue.Init(content != null ? content.dialogue : null);
+            Desktop.Dialogue = Dialogue.View;
+
             GameObject car = TrainCarBuilder.Build(Vector3.zero);
 
             var characters = new GameObject("Characters");
@@ -71,8 +91,11 @@ namespace Homebound.Runtime
             PlayerController = playerGo.AddComponent<FirstPersonController>();
             PlayerController.Init(cam, Desktop, Router);
 
+            Events = gameObject.AddComponent<EventRunner>();
+            Events.Init(State, Dialogue, Router);
+
             Overlay = gameObject.AddComponent<DebugOverlay>();
-            Overlay.Init(State, Router);
+            Overlay.Init(State, Router, Events);
         }
 
         /// <summary>低強度的方向光補光；車廂的主要照明是 TrainCarBuilder 的天花板燈。</summary>

@@ -64,7 +64,15 @@ namespace Homebound.Runtime.Player
         {
             string text = string.Empty;
             Intent? primary = ResolvePrimary(aimed, state);
-            if (primary.HasValue) text = "[E] " + primary.Value;
+            if (primary.HasValue)
+            {
+                // 對方現在不收這個東西時，直接說原因，不顯示按了也沒用的「[E] 遞給」
+                if (primary.Value.Kind == IntentKind.Offer && aimed is IOfferRecipient recipient
+                    && !recipient.CanReceive(state.HeldIn(Hand), out string reason))
+                    text = reason;
+                else
+                    text = "[E] " + primary.Value;
+            }
             if (state.HeldIn(Hand) != null) text += (text.Length > 0 ? "    " : string.Empty) + "[F] 放開";
             return text;
         }

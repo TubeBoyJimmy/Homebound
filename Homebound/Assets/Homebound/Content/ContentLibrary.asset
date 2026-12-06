@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d75cd52141702624b9f7f4aa186d849e, type: 3}
+  m_Name: ContentLibrary
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Content.ContentLibrary
+  dialogue: {fileID: 7545569452688597077, guid: 3623890667c1941449e0ed5eb412dfb1, type: 3}
+  consentRequests:
+  - {fileID: 11400000, guid: 45f7bd473e47efe458f16f81ad2d6309, type: 2}
+  - {fileID: 11400000, guid: 43cd2255630c42545806523b90f34d4f, type: 2}
+  events:
+  - {fileID: 11400000, guid: 04d2a986c9adc1145aec073fc9489933, type: 2}
+  - {fileID: 11400000, guid: c4743e53b4d1ef841ba42fbf895831e0, type: 2}

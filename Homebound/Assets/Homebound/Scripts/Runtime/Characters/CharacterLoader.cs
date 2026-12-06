@@ -105,6 +105,7 @@ namespace Homebound.Runtime.Characters
 
             var presence = go.AddComponent<CharacterPresence>();
             presence.Configure(definition.characterId, definition.keepOutRadius);
+            presence.SetDisplayName(definition.displayName);
             presence.EnsureAimCollider();
 
             var body = go.AddComponent<CharacterBody>();
@@ -130,7 +131,9 @@ namespace Homebound.Runtime.Characters
             // 膠囊高 2 公尺、軸心在中間，往上抬 1 公尺才會站在地板上
             capsule.transform.localPosition = localPosition + Vector3.up;
             capsule.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
-            capsule.AddComponent<CharacterPresence>().Configure(definition.characterId, definition.keepOutRadius);
+            var presence = capsule.AddComponent<CharacterPresence>();
+            presence.Configure(definition.characterId, definition.keepOutRadius);
+            presence.SetDisplayName(definition.displayName);
             var actor = capsule.AddComponent<CharacterActor>();
             actor.InitPlaceholder(definition);
             return actor;

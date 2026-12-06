@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Yarn.Unity;
+using Homebound.Core;
+
+namespace Homebound.Runtime.Content
+{
+    /// <summary>
+    /// 遊戲內容的總清單（DESIGN.md §4.5）：對話專案、同意請求、事件。
+    /// 由 Boot 場景的 GameRoot 直接引用（只用 Resources.Load 的話，場景載入時會被 Unity 清掉）。
+    /// 你的內容層可以另外做一份清單，或把自己的請求和事件加進來。
+    /// </summary>
+    [CreateAssetMenu(menuName = "Homebound/內容清單", fileName = "ContentLibrary")]
+    public sealed class ContentLibrary : ScriptableObject
+    {
+        [Tooltip("對話腳本編譯成的 Yarn 專案（Assets/Homebound/Dialogue/Homebound.yarnproject）")]
+        public YarnProject dialogue;
+        public List<ConsentRequestAsset> consentRequests = new List<ConsentRequestAsset>();
+        public List<EventAsset> events = new List<EventAsset>();
+
+        public List<ConsentRequestDefinition> ConsentDefinitions()
+        {
+            var list = new List<ConsentRequestDefinition>();
+            foreach (ConsentRequestAsset asset in consentRequests)
+                if (asset != null) list.Add(asset.ToDefinition());
+            return list;
+        }
+
+        public List<EventDefinition> EventDefinitions()
+        {
+            var list = new List<EventDefinition>();
+            foreach (EventAsset asset in events)
+                if (asset != null) list.Add(asset.ToDefinition());
+            return list;
+        }
+    }
+}

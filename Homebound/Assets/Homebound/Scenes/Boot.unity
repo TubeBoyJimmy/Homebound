@@ -165,6 +165,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.GameRoot
   seed: 20261205
   heroineDefinition: {fileID: 11400000, guid: 93ab343184d4d894997fc38ad4c29436, type: 2}
+  content: {fileID: 11400000, guid: bcfe896ee09885c40a1551d2f9f767ec, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

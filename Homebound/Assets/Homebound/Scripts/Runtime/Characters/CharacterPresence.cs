@@ -5,8 +5,16 @@ using Homebound.Interaction;
 
 namespace Homebound.Runtime.Characters
 {
+    /// <summary>角色願意收下哪些東西、收下之後做什麼（由事件提供，見 <see cref="CharacterPresence.Receiver"/>）。</summary>
+    public interface IItemReceiver
+    {
+        bool Accepts(IGrabbable item, out string reason);
+        void OnReceived(IGrabbable item);
+    }
+
     /// <summary>
     /// 角色在場景裡的存在：準心對得到她，但路由器只讓白名單裡的動作通過（R13）；
+    /// 遞東西是白名單裡的動作，她收不收由進行中的事件決定（<see cref="Receiver"/>）；
     /// 同時定義玩家不能進入的範圍（見 Player.PlayerSpace）。範圍有兩種：
     /// - 走路範圍：玩家走路時不能進入。站著時是以她為中心的圓；
     ///   坐著時是「臀部到膝蓋」這段線往外擴 <see cref="SeatedWalkRadius"/>（像一顆膠囊），
@@ -14,7 +22,7 @@ namespace Homebound.Runtime.Characters
     /// - 個人空間：判斷玩家能不能坐在附近。中心是她的身體（坐著時是臀部），半徑是定義檔的值；
     ///   所以她旁邊的座位不能坐（2026-12-06 維持 M1a 的規則；要不要開放是內容規則的決定）。
     /// </summary>
-    public class CharacterPresence : MonoBehaviour, ICharacterTarget
+    public class CharacterPresence : MonoBehaviour, ICharacterTarget, IOfferRecipient
     {
         /// <summary>預設範圍半徑（公尺），從角色的中心線算起。</summary>
         public const float DefaultKeepOutRadius = 0.6f;
@@ -38,7 +46,39 @@ namespace Homebound.Runtime.Characters
         public static IReadOnlyList<CharacterPresence> Active => ActiveList;
 
         public string CharacterId => characterId;
-        public string InteractableName => characterId;
+
+        /// <summary>畫面提示上的稱呼。名字還沒定（DESIGN.md §2.2），女主角暫時叫「她」。</summary>
+        public string InteractableName => !string.IsNullOrEmpty(_displayName) ? _displayName
+            : characterId == CharacterIds.Heroine ? "她" : characterId;
+
+        string _displayName = string.Empty;
+
+        /// <summary>
+        /// 現在願意收下什麼東西：由進行中的事件設定（例如 E1 等你把員工證還她）。
+        /// 沒有設定時，她不收任何東西；遞東西本身也不會改變任何數值（R12、R13）。
+        /// </summary>
+        public IItemReceiver Receiver { get; set; }
+
+        public void SetDisplayName(string displayName)
+        {
+            _displayName = displayName ?? string.Empty;
+        }
+
+        public bool CanReceive(IGrabbable item, out string reason)
+        {
+            if (Receiver == null)
+            {
+                reason = $"{InteractableName}現在不需要這個";
+                return false;
+            }
+            return Receiver.Accepts(item, out reason);
+        }
+
+        public void Receive(IGrabbable item)
+        {
+            IItemReceiver receiver = Receiver;
+            receiver?.OnReceived(item);
+        }
 
         /// <summary>走路範圍的半徑（公尺）：站著是定義檔的值，坐著是 <see cref="SeatedWalkRadius"/>。</summary>
         public float KeepOutRadius => _seated ? SeatedWalkRadius : keepOutRadius;

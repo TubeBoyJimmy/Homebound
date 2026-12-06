@@ -15,12 +15,15 @@ namespace Homebound.Tests.EditMode
             while (state.Relationships.StageOf(characterId) < target)
             {
                 RelationshipStage current = state.Relationships.StageOf(characterId);
+                // R6：每個請求都要有會說「現在不要」的心情；選一個和她現在心情不同的，準備步驟才會被接受
+                Mood mood = state.Relationships.Get(characterId).mood;
                 var milestone = new ConsentRequestDefinition
                 {
                     id = "test_milestone_" + (current + 1),
                     minimumStage = current,
                     isMilestone = true,
                     milestoneStage = current + 1,
+                    declineMoods = { mood == Mood.Stressed ? Mood.Tired : Mood.Stressed },
                 };
                 ConsentResolution r = state.Consent.PlayerAsks("test_setup_" + step++, milestone, characterId, Awake, Awake);
                 Assert.AreEqual(ConsentOutcome.Accepted, r.Outcome, "測試準備：里程碑應該被接受");

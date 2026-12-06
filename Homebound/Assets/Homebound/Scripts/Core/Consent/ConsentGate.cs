@@ -7,7 +7,8 @@ namespace Homebound.Core
     /// 同意閘門（DESIGN.md §2.6，R4–R11）。同意結果只能由這裡產生。這個類別負責：
     /// <list type="bullet">
     /// <item>R5：她提出的邀請要等玩家回答；玩家的詢問由她回答。</item>
-    /// <item>R6：兩邊都可能得到「不要」（她會不會拒絕，要看請求有沒有設門檻或拒絕心情，見 DESIGN.md §6 U11）。</item>
+    /// <item>R6：兩邊都可能得到「不要」。每個請求至少要有一個她會說「現在不要」的心情，不合格的請求一律丟出例外（DESIGN.md §6 U11）；
+    /// 玩家回答她的邀請時，「婉拒」永遠是選項之一（見 Runtime 的對話橋接）。</item>
     /// <item>R7：被拒絕後，同一個事件裡不能再問同一件事。</item>
     /// <item>R8：有人睡著（或喝醉）時閘門關閉。</item>
     /// <item>R9：她的回答只看關係與心情（見 <see cref="ConsentDecision"/>）。</item>
@@ -41,14 +42,23 @@ namespace Homebound.Core
 
         /// <summary>
         /// 玩家現在能不能提出這個請求（UI 用來決定要不要顯示選項）：
-        /// 閘門沒關、這個事件裡還沒被拒絕過、關係到了可以開口的階段。
+        /// 閘門沒關、這個事件裡還沒被拒絕過、關係到了可以開口的階段；
+        /// 里程碑請求還要剛好是「下一個」階段（已經走過的里程碑不會再出現，太遠的也還不能問）。
         /// </summary>
         public bool CanAsk(string eventInstanceId, ConsentRequestDefinition request, string characterId,
             ParticipantCondition player, ParticipantCondition character)
         {
             RequireArguments(eventInstanceId, request, characterId);
             if (Precheck(eventInstanceId, request.id, player, character).HasValue) return false;
-            return _relationships.Live(characterId).stage >= request.askMinimumStage;
+            RelationshipState relationship = _relationships.Live(characterId);
+            if (!IsNextMilestoneOrNotMilestone(request, relationship.stage)) return false;
+            return relationship.stage >= request.askMinimumStage;
+        }
+
+        /// <summary>里程碑請求只在「目前階段的下一階」時有意義；不是里程碑的請求一律成立。</summary>
+        public static bool IsNextMilestoneOrNotMilestone(ConsentRequestDefinition request, RelationshipStage current)
+        {
+            return !request.isMilestone || (int)request.milestoneStage == (int)current + 1;
         }
 
         /// <summary>玩家詢問她；她依關係與心情回答，可能是「不要」（R6）。</summary>
@@ -70,7 +80,9 @@ namespace Homebound.Core
         {
             RequireArguments(eventInstanceId, request, characterId);
             if (Precheck(eventInstanceId, request.id, player, character).HasValue) return null;
-            if (!ConsentDecision.WouldOffer(request, _relationships.Live(characterId))) return null;
+            RelationshipState relationship = _relationships.Live(characterId);
+            if (!IsNextMilestoneOrNotMilestone(request, relationship.stage)) return null;
+            if (!ConsentDecision.WouldOffer(request, relationship)) return null;
             return new ConsentOffer(eventInstanceId, characterId, request);
         }
 
@@ -163,6 +175,9 @@ namespace Homebound.Core
             if (string.IsNullOrEmpty(request.id)) throw new ArgumentException("同意請求沒有 id", nameof(request));
             if (string.IsNullOrEmpty(characterId) || characterId == CharacterIds.Player)
                 throw new ArgumentException("必須指定玩家以外的角色", nameof(characterId));
+            // R6（U11）：不合格的請求（例如她永遠會答應）不能拿來問，在這裡就擋下
+            List<string> problems = request.Validate();
+            if (problems.Count > 0) throw new ArgumentException("同意請求不合格：" + string.Join("；", problems), nameof(request));
         }
     }
 }

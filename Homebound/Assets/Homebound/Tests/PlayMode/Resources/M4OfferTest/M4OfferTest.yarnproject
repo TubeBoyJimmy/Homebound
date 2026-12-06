@@ -1,0 +1,15 @@
+{
+  "projectFileVersion": 5,
+  "sourceFiles": [
+    "**/*.yarn"
+  ],
+  "excludeFiles": [],
+  "localisation": {},
+  "baseLanguage": "zh-TW",
+  "compilerOptions": {
+    "diagnosticsSeverity": {}
+  },
+  "definitions": [
+    "${workspaceRoot}/ProjectSettings/Packages/dev.yarnspinner/**/*.ysls.json"
+  ]
+}

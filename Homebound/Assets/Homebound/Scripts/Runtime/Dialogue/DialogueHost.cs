@@ -1,0 +1,92 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+using Yarn.Unity;
+using Homebound.Core;
+using Homebound.Runtime.Characters;
+
+namespace Homebound.Runtime.Dialogue
+{
+    /// <summary>
+    /// 對話系統的入口：建立 Yarn 的 DialogueRunner 和桌面對話框，替事件跑一段對話。
+    /// 對話期間，Yarn 的指令透過 <see cref="DialogueBridge.Current"/> 找到這個事件。
+    /// 不使用 Yarn 內建的對話框（它用 TextMeshPro，預設字型沒有中文）。
+    /// </summary>
+    public sealed class DialogueHost : MonoBehaviour
+    {
+        /// <summary>對話腳本的語言，和 Assets/Homebound/Dialogue/Homebound.yarnproject 的 baseLanguage 相同。</summary>
+        public const string ScriptLanguage = "zh-TW";
+
+        DialogueRunner _runner;
+        CancellationTokenSource _stop;
+
+        public DialogueView View { get; private set; }
+        public YarnProject Project { get; private set; }
+        public bool HasProject => _runner != null;
+        public bool IsRunning => _runner != null && _runner.IsDialogueRunning;
+
+        public void Init(YarnProject project)
+        {
+            View = gameObject.AddComponent<DialogueView>();
+            Project = project;
+            if (project == null)
+            {
+                Debug.LogWarning("沒有指定對話專案（ContentLibrary.dialogue），事件的對話不會出現");
+                return;
+            }
+            _runner = gameObject.AddComponent<DialogueRunner>();
+            _runner.SetProject(project);
+            _runner.AddPresenter(View);
+            if (_runner.LineProvider is BuiltinLocalisedLineProvider builtin)
+            {
+                builtin.LocaleCode = ScriptLanguage;
+                builtin.AssetLocaleCode = ScriptLanguage;
+            }
+        }
+
+        /// <summary>
+        /// 替事件跑一段對話，對話結束（或被停止）才完成。同一時間只能有一段對話。
+        /// eventActions：事件自己的動作（腳本裡的 <c>&lt;&lt;event 名稱&gt;&gt;</c>）。
+        /// </summary>
+        public async Task RunAsync(EventSession session, CharacterActor character, string startNode,
+            Func<string, bool> eventActions = null)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            if (_runner == null) throw new InvalidOperationException("沒有對話專案，不能開始對話");
+            if (DialogueBridge.Current != null) throw new InvalidOperationException("已經有一段對話在進行");
+            if (!Project.NodeNames.Contains(startNode)) throw new ArgumentException($"對話專案裡沒有節點 {startNode}", nameof(startNode));
+
+            _stop = new CancellationTokenSource();
+            var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token);
+            DialogueBridge.Current = bridge;
+            try
+            {
+                await _runner.RunDialogue(startNode);
+            }
+            finally
+            {
+                // 對話結束或被停掉：還在等的選擇（例如她的邀請）一律取消，不會把下一次選擇當成這次的回答
+                _stop.Cancel();
+                _stop.Dispose();
+                _stop = null;
+                if (DialogueBridge.Current == bridge) DialogueBridge.Current = null;
+                // 指令丟出例外時 Yarn 不一定會通知對話結束；這裡一律把對話框清掉，玩家才不會卡在對話中
+                View.ResetAfterDialogue();
+            }
+        }
+
+        /// <summary>中途停止對話（例如事件被取消）。還在等的選擇會跟著取消。</summary>
+        public async Task StopAsync()
+        {
+            _stop?.Cancel();
+            if (_runner != null && _runner.IsDialogueRunning) await _runner.Stop();
+        }
+
+        void OnDestroy()
+        {
+            if (DialogueBridge.Current != null && _runner != null) DialogueBridge.Current = null;
+        }
+    }
+}

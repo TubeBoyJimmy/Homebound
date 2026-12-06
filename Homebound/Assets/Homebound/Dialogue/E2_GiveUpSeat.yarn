@@ -1,0 +1,21 @@
+// E2 讓座（DESIGN.md §2.7）：你坐著、她站著，你把座位讓給她。台詞是草稿，你可以全部改寫。
+// 她接不接受是同意事件（請求 take_seat）：她累或壓力大時接受，其他時候說「下一站就到了」（R6）。
+// 被婉拒後好好接受，信任增加（R10）。兩個檢查：沒有接觸、沒有旁觀者玩法。
+
+title: E2_OfferSeat
+---
+你: 這裡給你坐吧。
+<<ask "take_seat">>
+<<if consent() == "accepted">>
+    <<face Happy>>
+    她: 咦……可以嗎？謝謝，我今天真的有點累。
+    <<event take_seat>>
+    <<relate 2 3 0 "讓座給她">>
+<<else>>
+    她: 沒關係，我下一站就到了。謝謝你。
+    -> 好，那你站穩喔。
+        <<respect_refusal>>
+    -> （點點頭）
+        <<respect_refusal>>
+<<endif>>
+===

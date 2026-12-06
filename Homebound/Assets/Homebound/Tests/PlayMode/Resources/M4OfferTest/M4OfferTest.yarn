@@ -1,0 +1,28 @@
+// 測試用（PlayMode）：她主動提出邀請，玩家用選項回答。「婉拒」由程式提供，腳本拿不掉（R5、R6）。
+
+title: Test_Offer
+---
+<<offer "test_walk_together" "好啊，一起走吧。" "今天先不要。">>
+<<if consent() == "accepted">>
+    她: 那我們走吧。
+<<elseif consent() == "declined">>
+    她: 好，那下次吧。
+<<else>>
+    她: （她這次沒有提出）
+<<endif>>
+===
+
+// 所有選項都不能選時，對話不能卡在空的選單
+title: Test_NoSelectableOptions
+---
+-> 這個選項不會出現。 <<if has_flag("never_set")>>
+-> 這個也不會。 <<if has_flag("never_set_either")>>
+她: 選項都不能選，所以直接略過。
+===
+
+// 指令出錯（找不到同意請求）時，對話框要清掉，玩家不能卡在對話中
+title: Test_CommandError
+---
+<<ask "no_such_request">>
+她: 這句不會出現。
+===
