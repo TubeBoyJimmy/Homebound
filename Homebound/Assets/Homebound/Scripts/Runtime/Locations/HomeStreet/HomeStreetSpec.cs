@@ -35,6 +35,20 @@ namespace Homebound.Runtime.Locations
         public const float EdgeLineX = RoadHalfWidth - EdgeLineFromBoundary;
         /// <summary>停止線寬（推估 0.3 公尺；岔路出口用，只有形狀、沒有「止まれ」字樣）。</summary>
         public const float StopLineWidth = 0.30f;
+        /// <summary>
+        /// 路側帶的綠色鋪面（通學路常見的「グリーンベルト」，推估）：外側線的外緣到側溝之間，兩側從 z = -43 到 43，
+        /// 岔路口、消防栓和閥蓋的地方斷開。只有顏色，沒有文字。
+        /// </summary>
+        public const float GreenStripInnerX = EdgeLineX + EdgeLineWidth / 2f;
+        public const float GreenStripOuterX = RoadHalfWidth - DitchWidth;
+        public const float GreenStripEndZ = 43f;
+        /// <summary>
+        /// 岔路的「前方優先道路」標示：兩個細長的倒三角形（從岔路開過來的人看，寬的那一邊在前面、尖端朝自己；只有形狀，推估的大小）。
+        /// x 是底邊（靠路口）和尖端的位置。
+        /// </summary>
+        public const float PriorityMarkBaseX = -9.9f;
+        public const float PriorityMarkTipX = -13.5f;
+        public static readonly float[] PriorityMarkCentersZ = { 17.2f, 18.8f };
         /// <summary>人孔蓋直徑 600 公釐（日本下水道常見的規格；未查證）。</summary>
         public const float ManholeDiameter = 0.60f;
         /// <summary>人孔蓋的位置（路中央，下水道主管在路中間；推估）。</summary>
@@ -102,15 +116,38 @@ namespace Homebound.Runtime.Locations
         /// <summary>停著一台車的停車格（第 3 格）。</summary>
         public const int ParkedCarStall = 2;
         /// <summary>
-        /// 輕自動車的外形：長 3.4 × 寬 1.48 公尺以下（日本輕自動車的規格，未查證），高 1.65 公尺（高頂款，推估）。
-        /// 沒有任何廠牌的標誌，車牌是空白的。
+        /// 第 3 格那台輕自動車佔的範圍：長 3.4 × 寬 1.48 公尺以下（日本輕自動車的規格，未查證），高 1.75 公尺（高頂款，推估）。
+        /// 車子本身見 <see cref="HomeStreetCars"/>（<see cref="HomeStreetCarKind.KeiWagon"/>）；沒有任何廠牌的標誌，車牌是空白的。
         /// </summary>
         public const float CarLength = 3.40f;
         public const float CarWidth = 1.48f;
-        public const float CarHeight = 1.65f;
-        /// <summary>停著的車：車頭（-X 那一端）的 x，和車身中心的 z。</summary>
-        public static float ParkedCarFrontX => StallInnerX + 0.5f;
+        public const float CarHeight = 1.75f;
+        /// <summary>停著的車：車頭（-X 那一端）的 x，和車身中心的 z。前輪碰到車輪擋（車輪擋寬 0.15 公尺）。</summary>
+        public static float ParkedCarFrontX => FrontXAtCarStop(HomeStreetCarKind.KeiWagon);
+
+        /// <summary>車頭朝店停進停車格、前輪碰到車輪擋時，車頭的 x。</summary>
+        public static float FrontXAtCarStop(HomeStreetCarKind kind)
+        {
+            HomeStreetCarShape shape = HomeStreetCarShape.For(kind);
+            return StallInnerX + CarStopFromEnd + 0.075f + shape.WheelRadius + 0.01f - shape.FrontOverhang;
+        }
         public static float ParkedCarCenterZ => (StallEdgesZ[ParkedCarStall] + StallEdgesZ[ParkedCarStall + 1]) / 2f;
+        /// <summary>
+        /// 第 4 格也停一台（小型車，車頭朝店）。第 1 格是從店門口走回路上的路線，一直空著。
+        /// </summary>
+        public const int SecondCarStall = 3;
+        public const HomeStreetCarKind SecondCarKind = HomeStreetCarKind.Compact;
+        public static float SecondCarCenterZ => (StallEdgesZ[SecondCarStall] + StallEdgesZ[SecondCarStall + 1]) / 2f;
+
+        /// <summary>
+        /// 主要道路兩旁一定看得到的車：這兩戶的車位一定停著車，種類固定（加上便利商店的輕自動車、小型車，四種都看得到）。
+        /// 其他人家的車位有沒有車、停什麼車由種子決定。
+        /// </summary>
+        public static readonly (string lot, HomeStreetCarKind kind)[] FeaturedCars =
+        {
+            ("E4", HomeStreetCarKind.Minivan),
+            ("W5", HomeStreetCarKind.Sedan),
+        };
 
         /// <summary>資源回收箱（店門口左邊，靠著玻璃；推估 1.3 × 0.55 × 1.1 公尺）。</summary>
         public static readonly Rect TrashStation = Rect.MinMaxRect(StoreFrontX, -4.85f, StoreFrontX + 0.55f, -3.55f);
@@ -227,12 +264,28 @@ namespace Homebound.Runtime.Locations
                 yield return TrashStation;
                 yield return BicycleParking;
                 yield return ParkedCar;
+                yield return SecondCar;
             }
         }
 
-        /// <summary>停著的車佔的範圍（x、y 是世界的 x、z）。</summary>
-        public static Rect ParkedCar => Rect.MinMaxRect(ParkedCarFrontX, ParkedCarCenterZ - CarWidth / 2f,
-            ParkedCarFrontX + CarLength, ParkedCarCenterZ + CarWidth / 2f);
+        /// <summary>後照鏡伸出車身側面的距離（<see cref="HomeStreetCars"/> 的車都是 0.16 公尺以內）。</summary>
+        public const float MirrorReach = 0.16f;
+
+        /// <summary>停著的車佔的範圍（含後照鏡；x、y 是世界的 x、z）。</summary>
+        public static Rect ParkedCar => Rect.MinMaxRect(ParkedCarFrontX, ParkedCarCenterZ - CarWidth / 2f - MirrorReach,
+            ParkedCarFrontX + CarLength, ParkedCarCenterZ + CarWidth / 2f + MirrorReach);
+
+        /// <summary>第 4 格那台車佔的範圍（含後照鏡；x、y 是世界的 x、z）。</summary>
+        public static Rect SecondCar
+        {
+            get
+            {
+                HomeStreetCarShape shape = HomeStreetCarShape.For(SecondCarKind);
+                float halfWidth = shape.Width / 2f + MirrorReach;
+                float front = FrontXAtCarStop(SecondCarKind);
+                return Rect.MinMaxRect(front, SecondCarCenterZ - halfWidth, front + shape.Length, SecondCarCenterZ + halfWidth);
+            }
+        }
 
         // ---- 出生點 ----
 
@@ -287,6 +340,15 @@ namespace Homebound.Runtime.Locations
 
         /// <summary>即時燈光的上限（效能預算；路燈的光池、店面的燈光用真的燈，窗戶、招牌用發光材質）。</summary>
         public const int MaxRealtimeLights = 16;
+        /// <summary>
+        /// 合併網格（HomeStreet/Static）的數量上限：同材質、同區塊的東西合併成一個，這個數字大約就是繪製次數（不含陰影）。
+        /// 加車子和街道小物之前是 270 個左右；新的東西大多用調色盤材質，不同顏色也合併在一起。
+        /// </summary>
+        public const int MaxStaticRenderers = 300;
+        /// <summary>合併網格的三角形上限（加車子和街道小物之前約 9.7 萬）。</summary>
+        public const int MaxStaticTriangles = 200000;
+        /// <summary>沒有碰撞體的街道小物（盆栽、錶、牌子……）和可走範圍至少保持的距離（玩家身體的半徑，推估）。</summary>
+        public const float ItemClearance = 0.15f;
 
         // ---- 道路與地塊（建造器和測試共用） ----
 
@@ -320,7 +382,34 @@ namespace Homebound.Runtime.Locations
             Apartment,
             /// <summary>便利商店（地塊只用來檢查重疊，建築另外建）。</summary>
             Store,
+            /// <summary>月租停車場（住宅區很常見的小停車場：一排車位，車子倒車停進去、車頭朝路）。</summary>
+            Parking,
         }
+
+        /// <summary>
+        /// 月租停車場（W3 那塊地）：沿著路一排 3 格（每格寬 2.5、深 5.0 公尺，同停車格），後面是水泥磚牆。
+        /// 車子倒車停進去，後輪碰到車輪擋（短的車停得比較裡面）；中間那一格空著。招牌沒有字。
+        /// </summary>
+        public const string ParkingLotName = "W3";
+        public const float ParkingStallWidth = 2.5f;
+        public const float ParkingStallDepth = 5.0f;
+        /// <summary>月租停車場後面那道牆（地塊座標的 z，地界在 0、往裡面是負的）和車輪擋的位置。</summary>
+        public const float ParkingBackZ = -ParkingStallDepth - 0.9f;
+        public const float ParkingCarStopZ = ParkingBackZ + 0.75f;
+
+        /// <summary>倒車停進月租停車場、後輪碰到車輪擋（寬 0.15 公尺）時，車頭的位置（地塊座標的 z）。</summary>
+        public static float ParkingCarFrontZ(HomeStreetCarKind kind)
+        {
+            HomeStreetCarShape shape = HomeStreetCarShape.For(kind);
+            return ParkingCarStopZ + 0.075f + 0.01f + shape.WheelRadius + shape.WheelBase + shape.FrontOverhang;
+        }
+
+        /// <summary>月租停車場的車（由住處那一端數過來第 1、3 格；第 2 格空著）。</summary>
+        public static readonly (int stall, HomeStreetCarKind kind, HomeStreetCarPaint paint)[] ParkingCars =
+        {
+            (0, HomeStreetCarKind.Minivan, HomeStreetCarPaint.Black),
+            (2, HomeStreetCarKind.KeiWagon, HomeStreetCarPaint.Cream),
+        };
 
         /// <summary>
         /// 一塊地：臨路那一邊的中點、面向道路的方向、寬（沿著路）、深（往裡面）。
@@ -397,7 +486,7 @@ namespace Homebound.Runtime.Locations
             // 西側第一排（面向 +X）
             West("W0", -BendInnerZ, -35.0f),
             West("W2", -35.0f, -24.5f),
-            West("W3", -24.5f, -15.0f),
+            West("W3", -24.5f, -15.0f, LotKind.Parking),
             West("W4", -15.0f, LotZMin, leftWall: true),
             new Lot("Store", LotKind.Store, new Vector3(-RoadHalfWidth, 0f, (LotZMin + SideStreetZMin) / 2f), FaceEast,
                 SideStreetZMin - LotZMin, -StoreBackX - RoadHalfWidth + 0.2f, false, false),

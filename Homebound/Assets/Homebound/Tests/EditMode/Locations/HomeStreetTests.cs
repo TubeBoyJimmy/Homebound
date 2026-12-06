@@ -200,6 +200,203 @@ namespace Homebound.Tests.EditMode
             }
         }
 
+        // ---- 車子 ----
+
+        [Test]
+        public void CarKinds_FitTheirJapaneseSizeClasses_WithPlausibleWheelsAndBlankPlates()
+        {
+            foreach (HomeStreetCarKind kind in System.Enum.GetValues(typeof(HomeStreetCarKind)))
+            {
+                HomeStreetCarShape s = HomeStreetCarShape.For(kind);
+                string what = kind.ToString();
+                Vector3 size = new Vector3(s.Width, s.Height, s.Length);
+                if (kind == HomeStreetCarKind.KeiWagon)
+                {
+                    Assert.LessOrEqual(s.Length, HomeStreetCars.KeiLimit.z, what + "：輕自動車長 3.4 公尺以下");
+                    Assert.LessOrEqual(s.Width, HomeStreetCars.KeiLimit.x, what + "：輕自動車寬 1.48 公尺以下");
+                    Assert.LessOrEqual(s.Height, HomeStreetCars.KeiLimit.y);
+                    Assert.IsTrue(s.KeiPlate, "輕自動車是黃色車牌");
+                    Assert.LessOrEqual(s.Length, HomeStreetSpec.CarLength, "便利商店那台輕自動車放得進規格的範圍");
+                    Assert.LessOrEqual(s.Width, HomeStreetSpec.CarWidth);
+                }
+                else
+                {
+                    Assert.IsFalse(s.KeiPlate, what + "：不是輕自動車，白色車牌");
+                    Assert.That(s.Length, Is.InRange(3.6f, 4.9f), what);
+                    if (kind != HomeStreetCarKind.Sedan)
+                    {
+                        Assert.LessOrEqual(s.Length, HomeStreetCars.SmallLimit.z, what + "：5 ナンバー的長度");
+                        Assert.LessOrEqual(s.Width, HomeStreetCars.SmallLimit.x, what + "：5 ナンバー的寬度");
+                    }
+                    else Assert.LessOrEqual(s.Width, 1.85f, "轎車放得進 2.8 公尺寬的車位（含後照鏡）");
+                }
+                Assert.That(s.Height, Is.InRange(1.4f, 1.95f), what + " 的高度 " + size);
+                Assert.That(s.WheelRadius, Is.InRange(0.27f, 0.36f), what + "：14–17 吋的輪胎");
+                Assert.That(s.RimRadius, Is.InRange(0.16f, s.WheelRadius - 0.07f), what + "：輪圈比輪胎小、胎壁夠厚");
+                Assert.That(s.Clearance, Is.InRange(0.12f, 0.2f), what + " 的離地高度");
+                Assert.Less(s.WheelBase, s.Length - 0.6f, what + "：前後懸都要有");
+                Assert.Greater(s.FrontOverhang, s.WheelRadius + 0.1f, what + "：前輪不能超出車頭");
+                Assert.Greater(s.Length - s.FrontOverhang - s.WheelBase, s.WheelRadius + 0.1f, what + "：後輪不能超出車尾");
+                Assert.Greater(s.GlassFrontZ, s.RoofFrontZ, what + "：擋風玻璃下緣在車頂前緣前面");
+                Assert.Greater(s.RoofFrontZ, s.RoofRearZ);
+                Assert.Greater(s.RoofRearZ, s.GlassRearZ);
+                CollectionAssert.IsNotEmpty(s.Paints, what + " 有顏色可以挑");
+                CollectionAssert.DoesNotContain(s.Paints, HomeStreetCarPaint.GlossBlack, "亮黑是飾板用的，不是車漆");
+            }
+        }
+
+        [Test]
+        public void ParkedCars_AllFourKindsHaveAFixedSpot_AlongTheWalkingRoute()
+        {
+            var kinds = new HashSet<HomeStreetCarKind> { HomeStreetCarKind.KeiWagon, HomeStreetSpec.SecondCarKind };
+            foreach ((string lot, HomeStreetCarKind kind) in HomeStreetSpec.FeaturedCars)
+            {
+                kinds.Add(kind);
+                HomeStreetSpec.Lot l = HomeStreetSpec.FindLot(lot);
+                Assert.AreEqual(HomeStreetSpec.LotKind.House, l.Kind, lot + " 是獨棟住宅");
+                Assert.GreaterOrEqual(l.Width, 9.4f, lot + " 夠寬，有車位");
+                Assert.AreEqual(HomeStreetSpec.RoadHalfWidth, Mathf.Abs(l.FrontCenter.x), 1e-4f, lot + " 臨主要道路");
+                Assert.That(l.FrontCenter.z, Is.InRange(HomeStreetSpec.WalkZMin, HomeStreetSpec.WalkZMax), lot + " 在走得到的那一段");
+            }
+            Assert.AreEqual(System.Enum.GetValues(typeof(HomeStreetCarKind)).Length, kinds.Count, "四種車都有固定的位置");
+        }
+
+        [Test]
+        public void StoreLot_BothCarsTouchTheirCarStops_AndStayInTheirStalls()
+        {
+            float[] edges = HomeStreetSpec.StallEdgesZ;
+            float stopFar = HomeStreetSpec.StallInnerX + HomeStreetSpec.CarStopFromEnd + 0.075f;
+            foreach ((HomeStreetCarKind kind, Rect rect, int stall) in new[]
+                     {
+                         (HomeStreetCarKind.KeiWagon, HomeStreetSpec.ParkedCar, HomeStreetSpec.ParkedCarStall),
+                         (HomeStreetSpec.SecondCarKind, HomeStreetSpec.SecondCar, HomeStreetSpec.SecondCarStall),
+                     })
+            {
+                HomeStreetCarShape s = HomeStreetCarShape.For(kind);
+                float front = HomeStreetSpec.FrontXAtCarStop(kind);
+                float tireFront = front + s.FrontOverhang - s.WheelRadius;
+                Assert.AreEqual(stopFar, tireFront, 0.02f, kind + "：前輪剛好碰到車輪擋");
+                Assert.GreaterOrEqual(rect.xMin, HomeStreetSpec.StallInnerX, kind + " 在停車格裡");
+                Assert.LessOrEqual(rect.xMax, HomeStreetSpec.StallOuterX, kind + " 的車尾沒有超出停車格");
+                Assert.LessOrEqual(front + s.Length, rect.xMax + 1e-3f, kind + "：擋路的範圍蓋住整台車");
+                Assert.GreaterOrEqual(rect.yMin, edges[stall], kind + " 在自己的格子裡");
+                Assert.LessOrEqual(rect.yMax, edges[stall + 1]);
+                CollectionAssert.Contains(HomeStreetSpec.Obstacles, rect, kind + " 從可走範圍扣掉了");
+            }
+            Assert.AreNotEqual(0, HomeStreetSpec.SecondCarStall, "第 1 格是從店門口走回路上的路線，要空著");
+        }
+
+        [Test]
+        public void MonthlyParkingLot_FitsThreeStalls_AndItsCarsBackUpToTheWheelStops()
+        {
+            HomeStreetSpec.Lot lot = HomeStreetSpec.FindLot(HomeStreetSpec.ParkingLotName);
+            Assert.AreEqual(HomeStreetSpec.LotKind.Parking, lot.Kind);
+            Assert.AreEqual(HomeStreetSpec.RoadHalfWidth, Mathf.Abs(lot.FrontCenter.x), 1e-4f, "臨主要道路");
+            Assert.GreaterOrEqual(lot.Width, 3f * HomeStreetSpec.ParkingStallWidth + 1f, "三格加兩邊的空間");
+            Assert.Greater(lot.Depth, -HomeStreetSpec.ParkingBackZ + 0.2f, "後面的牆在地塊裡");
+            var stalls = new HashSet<int>();
+            foreach ((int stall, HomeStreetCarKind kind, HomeStreetCarPaint paint) in HomeStreetSpec.ParkingCars)
+            {
+                Assert.That(stall, Is.InRange(0, 2));
+                Assert.IsTrue(stalls.Add(stall), "一格只停一台");
+                HomeStreetCarShape s = HomeStreetCarShape.For(kind);
+                CollectionAssert.Contains(s.Paints, paint, kind + " 常見的顏色");
+                float front = HomeStreetSpec.ParkingCarFrontZ(kind);
+                Assert.LessOrEqual(front, -0.6f, kind + "：車頭在地界後面（不會伸到路上）");
+                Assert.GreaterOrEqual(front - s.Length, HomeStreetSpec.ParkingBackZ + 0.1f, kind + "：車尾沒有撞到後面的牆");
+                float rearTire = front - s.FrontOverhang - s.WheelBase - s.WheelRadius;
+                Assert.AreEqual(HomeStreetSpec.ParkingCarStopZ + 0.075f, rearTire, 0.02f, kind + "：後輪碰到車輪擋");
+                Assert.LessOrEqual(s.Width + 2f * HomeStreetSpec.MirrorReach, HomeStreetSpec.ParkingStallWidth, kind + " 停得進一格（含後照鏡）");
+            }
+            Assert.Less(stalls.Count, 3, "留一格空著");
+        }
+
+        // ---- 路面標線 ----
+
+        [Test]
+        public void RoadMarkings_GreenStripsSitBetweenTheEdgeLineAndTheDitch_AndTheTrianglesAreOnTheSideStreet()
+        {
+            Assert.AreEqual(HomeStreetSpec.EdgeLineX + HomeStreetSpec.EdgeLineWidth / 2f, HomeStreetSpec.GreenStripInnerX, 1e-4f, "綠色鋪面從外側線的外緣開始");
+            Assert.AreEqual(HomeStreetSpec.RoadHalfWidth - HomeStreetSpec.DitchWidth, HomeStreetSpec.GreenStripOuterX, 1e-4f, "到側溝為止");
+            Assert.Less(HomeStreetSpec.GreenStripEndZ, HomeStreetSpec.BendInnerZ, "在轉彎前結束");
+            foreach (float z in HomeStreetSpec.PriorityMarkCentersZ)
+                Assert.That(z, Is.InRange(HomeStreetSpec.SideStreetZMin + 0.6f, HomeStreetSpec.SideStreetZMax - 0.6f), "倒三角形在岔路上");
+            Assert.Less(HomeStreetSpec.PriorityMarkTipX, HomeStreetSpec.PriorityMarkBaseX, "尖端朝從岔路開過來的人（-X），寬的那一邊靠路口");
+            Assert.Less(HomeStreetSpec.PriorityMarkBaseX, HomeStreetSpec.StopLineX, "在停止線前面");
+        }
+
+        // ---- 車子的網格（只建一台車，不建整條街） ----
+
+        [Test]
+        public void EveryCarKind_BuildsAMeshOfTheRightSize_WithOutwardNormals_WithinTheTriangleBudget()
+        {
+            var generated = new List<Object>();
+            var root = new GameObject("【自動測試】車子");
+            try
+            {
+                HomeStreetMaterials m = HomeStreetMaterials.Create(1, generated);
+                foreach (HomeStreetCarKind kind in System.Enum.GetValues(typeof(HomeStreetCarKind)))
+                {
+                    var group = new GameObject(kind.ToString());
+                    group.transform.SetParent(root.transform, false);
+                    var c = new HomeStreetContext(group.transform, m, 1, generated);
+                    HomeStreetCarShape s = HomeStreetCarShape.For(kind);
+                    HomeStreetCars.Park(c, Matrix4x4.identity, Vector3.zero, 0f, kind, s.Paints[0], "Car_Test");
+                    c.FlushMeshes();
+                    CollectionAssert.IsNotEmpty(c.Items, "車子登記了");
+                    Assert.IsTrue(c.Items[0].Solid, "停著的車是實心的");
+                    Assert.IsNotNull(group.GetComponentInChildren<BoxCollider>(), "車子有碰撞體");
+
+                    var body = new Bounds();
+                    bool first = true;
+                    int triangles = 0;
+                    float tireBottom = float.MaxValue;
+                    foreach (MeshFilter f in group.GetComponentsInChildren<MeshFilter>())
+                    {
+                        Mesh mesh = f.sharedMesh;
+                        Material material = f.GetComponent<MeshRenderer>().sharedMaterial;
+                        if (material == m.ContactShadow) continue; // 地上那一塊陰影比車大一點
+                        triangles += mesh.triangles.Length / 3;
+                        Vector3[] vertices = mesh.vertices;
+                        Vector3[] normals = mesh.normals;
+                        for (int i = 0; i < normals.Length; i++)
+                        {
+                            Assert.AreEqual(1f, normals[i].magnitude, 0.01f, $"{kind} 的 {mesh.name} 有不是單位長度的法線");
+                            if (first)
+                            {
+                                body = new Bounds(vertices[i], Vector3.zero);
+                                first = false;
+                            }
+                            else body.Encapsulate(vertices[i]);
+                        }
+                        if (material == m.Rubber)
+                            foreach (Vector3 v in vertices) tireBottom = Mathf.Min(tireBottom, v.y);
+                        if (material == m.CarSolid.Material || material == m.CarMetallic.Material)
+                        {
+                            // 車身的法線大多朝外（背向車子中心）；門把、後照鏡朝車身的那一面例外
+                            int outward = 0;
+                            var center = new Vector3(0f, s.Height * 0.45f, 0f);
+                            for (int i = 0; i < vertices.Length; i++)
+                                if (Vector3.Dot(normals[i], vertices[i] - center) > 0f) outward++;
+                            Assert.Greater(outward, vertices.Length * 0.9f, $"{kind} 的車身有很多法線朝內（面翻了？）");
+                        }
+                    }
+                    Assert.AreEqual(0f, tireBottom, 0.01f, kind + "：輪胎著地");
+                    Assert.AreEqual(s.Height, body.max.y, 0.04f, kind + " 的高度（含天線）");
+                    Assert.AreEqual(s.Length, body.size.z, 0.05f, kind + " 的長度（含車牌）");
+                    Assert.That(body.size.x, Is.InRange(s.Width, s.Width + 0.34f), kind + " 的寬度（含後照鏡）");
+                    Assert.AreEqual(0f, body.center.x, 0.01f, kind + " 左右對稱");
+                    Assert.Less(triangles, 9000, kind + " 的三角形太多");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                foreach (Object o in generated)
+                    if (o != null) Object.DestroyImmediate(o);
+            }
+        }
+
         // ---- 小工具 ----
 
         static IEnumerable<Vector3> Spawns()

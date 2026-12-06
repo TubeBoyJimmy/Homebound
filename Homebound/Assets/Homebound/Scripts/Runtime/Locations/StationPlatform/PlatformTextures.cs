@@ -343,18 +343,127 @@ namespace Homebound.Runtime.Locations
             return p.ToTexture("Panels", TextureWrapMode.Repeat);
         }
 
-        /// <summary>手扶梯的踏板（一張 = 一階）：沿前進方向的細溝，前緣和兩側有黃色的警示線。</summary>
+        // ---- 手扶梯 ----
+
+        /// <summary>手扶梯踏板、梳齒板的溝距：寬 256 像素（= 1 公尺）裡每 4 像素一條溝（約 1.6 公分；真的約 0.85 公分，太細畫不出來）。</summary>
+        public const int EscalatorGroovePitch = 4;
+
+        /// <summary>
+        /// 手扶梯的踏板（一張 = 一階，上下兩半）：上半是踏面（u 沿寬度；v 從前緣 0.5 到後緣 1.0），下半是豎板（v 從下緣 0 到上緣 0.5）。
+        /// 踏面有沿前進方向的溝，前緣和兩側塗黃色的警示線（日本的電扶梯踏板常見的黃色注意標識，見 StationPlatformSpec.EscalatorSpeed 的來源；溝裡還是暗的）；
+        /// 豎板是直立的溝，不塗黃色。不寫字、沒有廠商標誌。
+        /// </summary>
         public static Texture2D EscalatorStep()
         {
-            const int w = 128;
-            const int h = 64;
-            var p = new Painter(w, h, new Color(0.62f, 0.62f, 0.63f));
-            for (int x = 3; x < w; x += 4) p.Rect(x, 0f, x + 1.5f, h, new Color(0.28f, 0.28f, 0.3f));
-            var yellow = new Color(0.95f, 0.78f, 0.12f);
-            p.Rect(0f, h - 7f, w, h, yellow);
-            p.Rect(0f, 0f, 6f, h, yellow);
-            p.Rect(w - 6f, 0f, w, h, yellow);
+            const int size = 256;
+            const int half = size / 2;
+            const int sideLine = 10;   // 兩側的黃線約 4 公分
+            const int noseLine = 14;   // 前緣的黃線約 4.4 公分（踏面 0.4 公尺 = 128 像素）
+            var cleat = new Color(0.56f, 0.57f, 0.58f);
+            var riser = new Color(0.56f, 0.57f, 0.58f);
+            var yellow = new Color(0.98f, 0.76f, 0.08f);
+            var p = new Painter(size, size, Color.black);
+            p.Each((x, y, _) =>
+            {
+                float groove = Groove(x);
+                float wear = 0.94f + Hash(x, y, 51) * 0.06f;
+                if (y >= half)
+                {
+                    int v = y - half;
+                    bool painted = x < sideLine || x >= size - sideLine || v < noseLine;
+                    Color top = painted ? yellow : cleat;
+                    Color c = Color.Lerp(top * wear, top * 0.28f, groove);
+                    if (v < 2) c *= 0.8f; // 前緣的倒角
+                    c.a = 1f;
+                    return c;
+                }
+                Color r = Color.Lerp(riser * wear, riser * 0.3f, groove);
+                if (y >= half - 3) r *= 0.75f; // 豎板上緣（踏面的陰影）
+                r.a = 1f;
+                return r;
+            });
             return p.ToTexture("EscalatorStep");
+        }
+
+        /// <summary>溝的深淺（0 = 齒的頂面，1 = 溝底）：每 <see cref="EscalatorGroovePitch"/> 像素一條，溝寬約 1.5 像素，邊緣柔和（縮圖時不會閃）。</summary>
+        static float Groove(int x)
+        {
+            float t = (x + 0.5f) % EscalatorGroovePitch - EscalatorGroovePitch / 2f;
+            return Mathf.Clamp01(1.25f - Mathf.Abs(t) * 1.2f);
+        }
+
+        /// <summary>
+        /// 梳齒板（一張 = 1 公尺寬的一片）：v 從根部 0 到齒尖 1。黃色（日本的電扶梯常見的黃色梳齒板，見 StationPlatformSpec.EscalatorSpeed 的來源），
+        /// 齒和踏面的溝對齊（齒插在溝裡），齒和齒之間是暗的縫。
+        /// </summary>
+        public static Texture2D EscalatorComb()
+        {
+            const int w = 256;
+            const int h = 32;
+            var yellow = new Color(0.96f, 0.74f, 0.08f);
+            var gap = new Color(0.05f, 0.05f, 0.05f);
+            var p = new Painter(w, h, yellow);
+            p.Each((x, y, _) =>
+            {
+                float v = (y + 0.5f) / h;
+                if (y < 2) return yellow * 0.55f; // 和乘降板的接縫
+                if (v < 0.4f) return yellow * (0.93f + Hash(x, y, 61) * 0.07f);
+                // 齒：中心和踏面的溝中心同一個位置（Groove 的 t = 0），寬約 2 像素，齒尖是圓的
+                float t = Mathf.Abs((x + 0.5f) % EscalatorGroovePitch - EscalatorGroovePitch / 2f);
+                float across = Mathf.Clamp01(1.6f - t);
+                float tipV = 0.97f - 0.04f * t * t;
+                float along = Mathf.Clamp01((tipV - v) * h + 0.5f);
+                Color c = Color.Lerp(gap, yellow * 0.95f, Mathf.Min(across, along));
+                c.a = 1f;
+                return c;
+            });
+            return p.ToTexture("EscalatorComb");
+        }
+
+        /// <summary>乘降板（不鏽鋼，一張 = 0.5 × 0.5 公尺）：沿前進方向的防滑凸條（亮的凸條、旁邊一條暗的影子）。</summary>
+        public static Texture2D EscalatorFloorPlate()
+        {
+            const int size = 128;
+            var p = new Painter(size, size, Color.white);
+            p.Each((x, y, _) =>
+            {
+                int k = x % 6;
+                float v = k == 0 || k == 1 ? 0.95f : k == 2 ? 0.55f : 0.76f;
+                v *= 0.96f + ValueNoise(x / 16f, y / 16f, size / 16, 71) * 0.04f;
+                return new Color(v, v, v, 1f);
+            });
+            return p.ToTexture("EscalatorFloorPlate", TextureWrapMode.Repeat);
+        }
+
+        /// <summary>
+        /// 扶手帶（黑色橡膠）：u 沿帶子方向（一張 = <see cref="StationPlatformSpec.EscalatorHandrailTextureLength"/> 公尺），v 繞斷面一圈（0.5 是頂面）。
+        /// 淡淡的磨痕和一條接頭的痕跡：遠看是一條黑色的扶手，近看看得出在動。不印字、不放廣告。
+        /// </summary>
+        public static Texture2D HandrailBelt()
+        {
+            const int w = 256;
+            const int h = 32;
+            var p = new Painter(w, h, Color.black);
+            p.Each((x, y, _) =>
+            {
+                float v = 0.065f + (ValueNoise(x / 8f, y / 4f, w / 8, 81) - 0.5f) * 0.025f;
+                return new Color(v, v, v * 1.05f, 1f);
+            });
+            // 磨痕：沿帶子方向的短線，大多在頂面附近
+            for (int i = 0; i < 24; i++)
+            {
+                float x0 = Hash(i, 0, 82) * w;
+                float length = 4f + Hash(i, 1, 82) * 18f;
+                float y0 = h * (0.3f + Hash(i, 2, 82) * 0.4f);
+                float shade = 0.11f + Hash(i, 3, 82) * 0.06f;
+                var c = new Color(shade, shade, shade * 1.05f, 0.8f);
+                float thickness = 0.6f + Hash(i, 4, 82) * 0.8f;
+                p.Rect(x0, y0, x0 + length, y0 + thickness, c);
+                if (x0 + length > w) p.Rect(x0 - w, y0, x0 + length - w, y0 + thickness, c); // 接回來（貼圖會重複）
+            }
+            // 接頭：橫過帶子的一條稍亮的線
+            p.Rect(120f, 0f, 122.5f, h, new Color(0.2f, 0.2f, 0.205f));
+            return p.ToTexture("HandrailBelt", TextureWrapMode.Repeat);
         }
 
         // ---- 地上的乘車位置標記 ----

@@ -373,6 +373,113 @@ namespace Homebound.Runtime.Locations
             }
         }
 
+        // ---- 曲面（車身、輪胎）：點陣＋平滑法線，每一格可以分給不同的材質 ----
+
+        /// <summary>
+        /// 把曲面 <paramref name="surface"/> 裡 include(row, col) 為 true 的格子加進來（null = 全部）。
+        /// 法線用曲面整張一起算好的（見 <see cref="HomeStreetSurface.ComputeNormals"/>），所以分給不同材質的格子之間明暗是連續的；
+        /// 同一個網格裡相鄰的格子共用頂點。uv 是所有頂點共用的貼圖座標（例如調色盤的一格）。
+        /// 每一格的兩個三角形依法線決定繞行方向（從法線那一側看是順時針），面積是零的格子略過。
+        /// </summary>
+        public void AddSurface(HomeStreetSurface surface, Vector2 uv, System.Func<int, int, bool> include = null)
+        {
+            int rows = surface.Rows, cols = surface.Cols;
+            var map = new int[rows * cols];
+            for (int i = 0; i < map.Length; i++) map[i] = -1;
+            int Vertex(int r, int c)
+            {
+                int k = r * cols + c;
+                if (map[k] >= 0) return map[k];
+                map[k] = _vertices.Count;
+                _vertices.Add(surface.Positions[k]);
+                _normals.Add(surface.Normals[k]);
+                _uv.Add(uv);
+                return map[k];
+            }
+
+            int rowCells = surface.WrapRows ? rows : rows - 1;
+            int colCells = surface.WrapCols ? cols : cols - 1;
+            for (int r = 0; r < rowCells; r++)
+            {
+                int r1 = (r + 1) % rows;
+                for (int c = 0; c < colCells; c++)
+                {
+                    if (include != null && !include(r, c)) continue;
+                    int c1 = (c + 1) % cols;
+                    Vector3 p00 = surface[r, c], p10 = surface[r1, c], p11 = surface[r1, c1], p01 = surface[r, c1];
+                    Vector3 face = Vector3.Cross(p10 - p00, p11 - p00) + Vector3.Cross(p11 - p00, p01 - p00);
+                    if (face.sqrMagnitude < 1e-14f) continue;
+                    Vector3 n = surface.Normal(r, c) + surface.Normal(r1, c) + surface.Normal(r1, c1) + surface.Normal(r, c1);
+                    int a = Vertex(r, c), b = Vertex(r1, c), d = Vertex(r1, c1), e = Vertex(r, c1);
+                    if (Vector3.Dot(face, n) >= 0f)
+                    {
+                        _triangles.Add(a); _triangles.Add(b); _triangles.Add(d);
+                        _triangles.Add(a); _triangles.Add(d); _triangles.Add(e);
+                    }
+                    else
+                    {
+                        _triangles.Add(a); _triangles.Add(d); _triangles.Add(b);
+                        _triangles.Add(a); _triangles.Add(e); _triangles.Add(d);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 平面的扇形（車頭、車尾的端面）：points 是一圈在同一個平面上的凸多邊形的點（順序不拘），normal 是朝外的方向。
+        /// 從中心點連到每一條邊；uv 是所有頂點共用的貼圖座標。
+        /// </summary>
+        public void AddFan(IReadOnlyList<Vector3> points, Vector3 normal, Vector2 uv)
+        {
+            if (points.Count < 3) return;
+            normal.Normalize();
+            Vector3 center = Vector3.zero;
+            foreach (Vector3 p in points) center += p;
+            center /= points.Count;
+            int start = _vertices.Count;
+            _vertices.Add(center);
+            _normals.Add(normal);
+            _uv.Add(uv);
+            foreach (Vector3 p in points)
+            {
+                _vertices.Add(p);
+                _normals.Add(normal);
+                _uv.Add(uv);
+            }
+            for (int i = 0; i < points.Count; i++)
+            {
+                int a = start + 1 + i, b = start + 1 + (i + 1) % points.Count;
+                Vector3 face = Vector3.Cross(_vertices[a] - center, _vertices[b] - center);
+                if (face.sqrMagnitude < 1e-14f) continue;
+                // 從法線那一側看是順時針
+                if (Vector3.Dot(face, normal) >= 0f)
+                {
+                    _triangles.Add(start); _triangles.Add(a); _triangles.Add(b);
+                }
+                else
+                {
+                    _triangles.Add(start); _triangles.Add(b); _triangles.Add(a);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 方塊，所有頂點用同一個貼圖座標（調色盤的一格）：frame 裡的中心和大小。和 <see cref="AddBox(Matrix4x4, Vector3, Vector3, bool)"/> 一樣，
+        /// 只是貼圖座標固定。
+        /// </summary>
+        public void AddBoxUv(Matrix4x4 frame, Vector3 center, Vector3 size, Vector2 uv, bool bottom = true)
+        {
+            int start = _uv.Count;
+            AddBox(frame, center, size, bottom);
+            for (int i = start; i < _uv.Count; i++) _uv[i] = uv;
+        }
+
+        /// <summary>把從 start 開始加的頂點的貼圖座標都設成 uv（給調色盤材質用）。</summary>
+        public void SetUvFrom(int start, Vector2 uv)
+        {
+            for (int i = start; i < _uv.Count; i++) _uv[i] = uv;
+        }
+
         // ---- 輸出 ----
 
         public Mesh Build(string name)

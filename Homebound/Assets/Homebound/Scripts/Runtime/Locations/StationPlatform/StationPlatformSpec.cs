@@ -212,6 +212,68 @@ namespace Homebound.Runtime.Locations
         public const float EscalatorUpperFlat = 2.0f;
         /// <summary>手扶梯傾斜段的水平長度。</summary>
         public static float EscalatorRun => ConcourseFloorY / Mathf.Tan(EscalatorAngle * Mathf.Deg2Rad);
+
+        // ---- 手扶梯會動的部分（StationEscalator、PlatformEscalator） ----
+
+        /// <summary>
+        /// 速度：每秒 0.5 公尺 = 每分鐘 30 公尺。來源：東京都的電扶梯安全協議會資料
+        /// （https://www.shouhiseikatu.metro.tokyo.lg.jp/anzen/kyougikai/r7/documents/r7kyogikai-1_handout-01-2.pdf），
+        /// 定格速度以 30 m/分 為主流；同一份資料也列出黃色注意標識、黃色梳齒板等安全措施。只看過搜尋摘要，沒有讀原文。
+        /// 踏板和扶手帶同速。
+        /// </summary>
+        public const float EscalatorSpeed = 0.5f;
+        /// <summary>踏板寬 1.0 公尺（S1000 型）、深 0.40 公尺，沿路線的節距也是 0.40 公尺：水平段上一階接一階，沒有縫（推估：常見的 400 mm 級踏板）。</summary>
+        public const float EscalatorStepWidth = 1.0f;
+        public const float EscalatorStepDepth = 0.40f;
+        public const float EscalatorStepPitch = 0.40f;
+        /// <summary>踏板兩側和裙板之間的縫：每邊 2 公釐（推估）。</summary>
+        public const float EscalatorStepSideGap = 0.002f;
+        /// <summary>
+        /// 豎板高 0.21 公尺：斜段上相鄰兩階的高低差是 節距 × sin 30° = 0.20 公尺，多 1 公分伸到下一階的踏面底下（不會露出縫）。
+        /// 斜段上相鄰兩階的水平距離是 0.346 公尺，比踏面深度短：每階踏面後緣約 5 公分藏在上一階的豎板後面。
+        /// </summary>
+        public const float EscalatorRiserHeight = 0.21f;
+        /// <summary>水平段的踏面比地面高 1.2 公分：月台地板是一整塊（沒有挖電扶梯的坑），踏板放在上面才不會和地板重疊閃爍。</summary>
+        public const float EscalatorTreadLift = 0.012f;
+        /// <summary>乘降板厚 1.8 公分（蓋在踏板上面）；梳齒板沿前進方向長 9 公分，從乘降板斜下到踏面（推估）。</summary>
+        public const float EscalatorPlateThickness = 0.018f;
+        public const float EscalatorCombLength = 0.09f;
+        /// <summary>
+        /// 梳齒板的齒尖（踏板從這裡鑽出來、鑽進去）：下端在樓梯口往內 0.75 公尺，上端在後牆前 0.55 公尺（推估）。
+        /// 兩端的乘降板都比一階踏板深，繞回去的那一段整個藏在板子底下。
+        /// </summary>
+        public const float EscalatorLowerCombZ = StairFootZ + 0.75f;
+        public const float EscalatorUpperCombZ = ShaftEndZ - 0.15f - 0.55f;
+        /// <summary>
+        /// 水平段和斜段之間的過渡圓弧：下端半徑 1.2 公尺、上端 1.8 公尺（推估：歐洲規範 EN 115 對 0.5 m/s 的電扶梯要求至少 1 公尺，未查原文）。
+        /// 踏板在圓弧上慢慢從平的變成階梯。
+        /// </summary>
+        public const float EscalatorLowerTransitionRadius = 1.2f;
+        public const float EscalatorUpperTransitionRadius = 1.8f;
+        /// <summary>扶手帶中心線比踏板前緣線高 0.98 公尺（推估：常見 0.9–1.1 公尺）；兩端繞成半徑 0.42 公尺的半圓，回到欄板底部。</summary>
+        public const float EscalatorHandrailHeight = 0.98f;
+        public const float EscalatorNewelRadius = 0.42f;
+        /// <summary>扶手兩端半圓的圓心：下端在樓梯口往內 0.45 公尺（比梳齒板多伸出 0.72 公尺），上端在後牆前 0.45 公尺（推估）。</summary>
+        public const float EscalatorLowerNewelZ = StairFootZ + 0.45f;
+        public const float EscalatorUpperNewelZ = ShaftEndZ - 0.15f - 0.45f;
+        /// <summary>扶手帶貼圖沿帶子方向一格 2 公尺（淡淡的磨痕，看得出在動）。</summary>
+        public const float EscalatorHandrailTextureLength = 2.0f;
+
+        /// <summary>
+        /// 踏板前緣走的路線：水平段的高度是地面再高 <see cref="EscalatorTreadLift"/>，轉折點和傾斜段沿用上面的手扶梯尺寸。
+        /// s = 0 時那一階剛好整個藏在下端的乘降板底下（前緣在梳齒板齒尖往回一階深）。
+        /// </summary>
+        public static EscalatorPath CreateEscalatorPath()
+        {
+            return new EscalatorPath(EscalatorLowerCombZ - EscalatorStepDepth, EscalatorTreadLift, ConcourseFloorY + EscalatorTreadLift,
+                StairFootZ + EscalatorLowerFlat, EscalatorAngle, EscalatorLowerTransitionRadius, EscalatorUpperTransitionRadius);
+        }
+
+        /// <summary>前緣走到這裡（上端梳齒板的齒尖）之後，整階都在上端的乘降板底下，可以藏起來。</summary>
+        public static float EscalatorHiddenFrom(EscalatorPath path) => path.DistanceAt(EscalatorUpperCombZ);
+
+        /// <summary>踏板數：繞一圈的長度（踏板數 × 節距）至少要到上端梳齒板，多出來的不到一階藏在上端的乘降板底下。</summary>
+        public static int EscalatorStepCount(EscalatorPath path) => Mathf.CeilToInt(EscalatorHiddenFrom(path) / EscalatorStepPitch - 1e-4f);
         /// <summary>樓梯口的淨高 2.5 公尺；樓梯井的天花板（斜的）從這裡平行往上到大廳地板上方 2.5 公尺。</summary>
         public const float SoffitAtFoot = 2.5f;
         public const float SoffitSlope = ConcourseFloorY / StairRun;

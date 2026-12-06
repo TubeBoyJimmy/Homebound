@@ -5,6 +5,23 @@ using UnityEngine.Rendering.Universal;
 
 namespace Homebound.Runtime.Locations
 {
+    /// <summary>建造時記下的一樣東西（車子、腳踏車、盆栽、錶……）：名稱、世界座標的範圍、有沒有碰撞體（實心）。</summary>
+    public readonly struct HomeStreetItem
+    {
+        public readonly string Name;
+        public readonly Bounds Bounds;
+        public readonly bool Solid;
+
+        public HomeStreetItem(string name, Bounds bounds, bool solid)
+        {
+            Name = name;
+            Bounds = bounds;
+            Solid = solid;
+        }
+
+        public override string ToString() => $"{Name} {Bounds.center:F2} 大小 {Bounds.size:F2}";
+    }
+
     /// <summary>
     /// 建造街道時各部分共用的東西：根物件、材質、合併網格（依材質和區塊）、碰撞體、燈光。
     /// 碰撞體放在獨立的空物件上（沒有網格），只給準心和「可走範圍有沒有穿過實心的東西」的檢查用；
@@ -30,6 +47,17 @@ namespace Homebound.Runtime.Locations
 
         /// <summary>各戶玄關門燈前面一點的位置（地塊名稱 → 世界座標），給少數幾戶加真的燈用。</summary>
         public readonly Dictionary<string, Vector3> PorchLamps = new Dictionary<string, Vector3>();
+
+        /// <summary>
+        /// 這次加的車子和街道小物（名稱、世界座標的範圍、有沒有碰撞體）：測試用來確認車子是實心的、小物不擋路。
+        /// 合併網格看不出個別的東西，所以建的時候記下來。
+        /// </summary>
+        public readonly List<HomeStreetItem> Items = new List<HomeStreetItem>();
+
+        public void Record(string name, Bounds bounds, bool solid)
+        {
+            Items.Add(new HomeStreetItem(name, bounds, solid));
+        }
 
         public HomeStreetContext(Transform root, HomeStreetMaterials materials, int seed, List<Object> generated)
         {

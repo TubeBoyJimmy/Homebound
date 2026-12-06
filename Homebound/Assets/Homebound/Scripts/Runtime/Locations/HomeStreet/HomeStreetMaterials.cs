@@ -96,17 +96,22 @@ namespace Homebound.Runtime.Locations
         public Material NoParkingSign;
         public Material CageGreen;
 
-        // 自行車、車子
+        // 自行車、車子（車漆、燈殼、車牌用調色盤：不同顏色的車合併成同一個網格）
         public Material[] BikeFrames;
         public Material Rubber;
         public Material Chrome;
-        public Material CarPaint;
-        public Material[] CarPaints;
+        public HomeStreetPalette CarSolid;
+        public HomeStreetPalette CarMetallic;
+        public HomeStreetPalette CarLens;
         public Material CarGlass;
         public Material CarTrim;
-        public Material CarHeadlight;
-        public Material CarTaillight;
-        public Material Plate;
+        public Material ContactShadow;
+
+        // 街道小物（錶、信箱、名牌、車牌、標誌……用調色盤）、路側帶的綠色鋪面、大谷石的牆、庭園燈
+        public HomeStreetPalette Props;
+        public Material GreenPaint;
+        public Material OyaStone;
+        public Material GardenLight;
 
         // 遠景
         public Material FarFacade;
@@ -273,22 +278,24 @@ namespace Homebound.Runtime.Locations
                 m.Lit("BikeCream", new Color(0.82f, 0.79f, 0.70f), 0.5f, 0.2f),
                 m.Lit("BikeWine", new Color(0.32f, 0.08f, 0.10f), 0.5f, 0.3f),
             };
-            m.Rubber = m.Lit("Rubber", new Color(0.03f, 0.03f, 0.03f), 0.25f);
+            m.Rubber = m.Lit("Rubber", new Color(0.035f, 0.035f, 0.037f), 0.3f);
             m.Chrome = m.Lit("Chrome", new Color(0.78f, 0.79f, 0.80f), 0.8f, 1f);
-            // 車身：珍珠白、銀、深灰、深藍（常見的顏色，不模仿任何車款）
-            m.CarPaints = new[]
-            {
-                m.Lit("CarPearl", new Color(0.82f, 0.82f, 0.80f), 0.78f, 0.15f),
-                m.Lit("CarSilver", new Color(0.55f, 0.56f, 0.58f), 0.75f, 0.6f),
-                m.Lit("CarGraphite", new Color(0.16f, 0.16f, 0.17f), 0.75f, 0.4f),
-                m.Lit("CarNavy", new Color(0.08f, 0.11f, 0.20f), 0.75f, 0.4f),
-            };
-            m.CarPaint = m.CarPaints[0];
-            m.CarGlass = m.Lit("CarGlass", new Color(0.03f, 0.035f, 0.04f), 0.92f);
-            m.CarTrim = m.Lit("CarTrim", new Color(0.04f, 0.04f, 0.045f), 0.35f);
-            m.CarHeadlight = m.Lit("CarHeadlight", new Color(0.75f, 0.77f, 0.80f), 0.92f, 0.5f);
-            m.CarTaillight = m.Lit("CarTaillight", new Color(0.35f, 0.03f, 0.03f), 0.85f);
-            m.Plate = m.Lit("Plate", new Color(0.80f, 0.80f, 0.76f), 0.4f);
+            // 車漆：素色、金屬漆兩個調色盤（常見的顏色，不模仿任何車款）；燈殼（熄著，只有反光）
+            m.CarSolid = m.Palette("CarPaintSolid", HomeStreetPalette.CarPaintColors, 0.86f, 0.05f);
+            m.CarMetallic = m.Palette("CarPaintMetallic", HomeStreetPalette.CarPaintColors, 0.8f, 0.6f);
+            m.CarLens = m.Palette("CarLens", HomeStreetPalette.LensColors, 0.95f, 0.2f);
+            m.CarGlass = m.Lit("CarGlass", new Color(0.016f, 0.02f, 0.024f), 0.96f);
+            m.CarTrim = m.Lit("CarTrim", new Color(0.035f, 0.035f, 0.04f), 0.4f);
+            m.ContactShadow = m.ShadowBlob("ContactShadow", m.Track(ShadowBlobTexture()));
+
+            // ---- 街道小物 ----
+            m.Props = m.Palette("Props", HomeStreetPalette.PropColors, 0.32f, 0f);
+            // 路側帶的綠色鋪面（通學路常見；只有顏色，沒有文字）
+            m.GreenPaint = m.Lit("GreenPaint", new Color(0.17f, 0.36f, 0.22f), 0.32f, 0f, paint, 1f);
+            // 大谷石的圍牆（偏黃的灰色石材，一塊比水泥磚大）
+            m.OyaStone = m.Lit("OyaStone", new Color(0.62f, 0.60f, 0.50f), 0.06f, 0f, block, 3.2f);
+            // 太陽能庭園燈（白色 LED，很小，不是燈光）
+            m.GardenLight = m.Emissive("GardenLight", new Color(0.86f, 0.93f, 1f), 2.2f);
 
             // ---- 遠景的中高層住宅：外牆很暗，窗戶的燈是發光貼圖 ----
             m.FarFacade = m.EmissiveMap("FarFacade", farAlbedo, farLight, 1.0f, 0.2f, 1f / 24f, new Color(0.10f, 0.10f, 0.11f));
@@ -298,6 +305,9 @@ namespace Homebound.Runtime.Locations
                          m.Paint, m.HydrantPaint, m.DitchShadow, m.Manhole, m.Grate, m.AsphaltPatch, m.Windows, m.PorchLight,
                          m.CorridorLight, m.StoreCeilingLight, m.SignBand, m.SignIcon, m.VendingDisplay, m.VendingHeader,
                          m.LampEmitter, m.Wire, m.StoreGlass, m.ShelterRoof, m.Mat, m.FridgeGlow, m.Gravel,
+                         m.ContactShadow, m.GreenPaint, m.GardenLight,
+                         // 車燈、黑色飾條、輪胎、街道小物：很小，影子和車身、牆的影子疊在一起看不出來，不投影可以省下每盞投影燈重畫一次的三角形
+                         m.CarLens.Material, m.CarTrim, m.Rubber, m.Props.Material,
                      })
                 m.NoShadow.Add(noShadow);
             return m;
@@ -366,6 +376,26 @@ namespace Homebound.Runtime.Locations
             m.SetFloat("_ZWrite", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.renderQueue = (int)RenderQueue.Transparent;
+            return m;
+        }
+
+        /// <summary>調色盤材質（見 <see cref="HomeStreetPalette"/>）：底色是白的，顏色全部來自貼圖。</summary>
+        HomeStreetPalette Palette(string name, Color[] colors, float smoothness, float metallic)
+        {
+            Texture2D texture = Track(HomeStreetPalette.CreateTexture(name, colors));
+            return new HomeStreetPalette(Lit(name, Color.white, smoothness, metallic, texture, 1f), texture);
+        }
+
+        /// <summary>車底下的接觸陰影：透明的黑色，透明度來自貼圖（中間濃、邊緣漸淡），不反光。</summary>
+        Material ShadowBlob(string name, Texture2D texture)
+        {
+            Material m = Transparent(name, new Color(0f, 0f, 0f, 0.55f), 0f);
+            m.SetFloat("_BlendModePreserveSpecular", 0f);
+            m.SetFloat("_Blend", 0f);
+            m.SetTexture("_BaseMap", texture);
+            m.SetTextureScale("_BaseMap", Vector2.one);
+            m.SetFloat("_ReceiveShadows", 0f);
+            m.EnableKeyword("_RECEIVE_SHADOWS_OFF");
             return m;
         }
 
@@ -466,6 +496,24 @@ namespace Homebound.Runtime.Locations
                     for (int dx = 0; dx < r; dx++)
                         p[Mod(cy + dy, size) * size + Mod(cx + dx, size)] = Gray(val);
             }
+            return Finish(tex, p);
+        }
+
+        /// <summary>接觸陰影（貼圖的 0–1 對到車底那一塊）：白色、透明度中間 1、四邊往外漸淡到 0（圓角長方形）。</summary>
+        static Texture2D ShadowBlobTexture()
+        {
+            const int size = 64;
+            Texture2D tex = NewTexture("ContactShadow", size, size, clamp: true);
+            var p = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
+                    float du = Mathf.Max(Mathf.Abs(u) - 0.4f, 0f) / 0.6f, dv = Mathf.Max(Mathf.Abs(v) - 0.55f, 0f) / 0.45f;
+                    float a = Mathf.Clamp01(1f - Mathf.Sqrt(du * du + dv * dv));
+                    a = a * a * (3f - 2f * a);
+                    p[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
             return Finish(tex, p);
         }
 

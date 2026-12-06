@@ -10,9 +10,10 @@ namespace Homebound.Runtime.Locations
     /// <item>電線桿（混凝土桿，往上變細）：橫擔與礙子、低壓線的橫擔、電信電纜的吊架、腳踏釘、部分有柱上變壓器；
     /// 架空線（高壓 3 條、低壓 2 條、電信 2 條，中間往下垂），以及拉到各戶屋簷下的引込線。</item>
     /// <item>LED 防犯燈：裝在電線桿上、伸向路中央，地上一圈光池（真的聚光燈，會投影）。</item>
-    /// <item>T 字路口的反射鏡：橘色柱子、雙面圓鏡。</item>
+    /// <item>T 字路口的反射鏡：橘色柱子、雙面圓鏡；路口前的黃色菱形警告標誌（只有圖形）。</item>
+    /// <item>電線桿上沒有字的牌子：號碼牌、住址牌、纏繞的廣告（只有色塊）；轉角的兩根拉支線（下段套著黃色護套）。</item>
     /// <item>自動販賣機 3 台（白、銀、炭灰，沒有品牌）和空罐回收箱；第 1 台的選擇鈕是 <see cref="PressButton"/>「自動販賣機」。</item>
-    /// <item>自行車（菜籃車）、輕自動車（沒有標誌、空白車牌）的形狀，給停車場、車棚、各戶的車位用。</item>
+    /// <item>自行車（菜籃車）的形狀，給停車場、車棚、各戶的院子用（車子見 <see cref="HomeStreetCars"/>）。</item>
     /// </list>
     /// </summary>
     public static class HomeStreetProps
@@ -66,6 +67,130 @@ namespace Homebound.Runtime.Locations
             c.Mesh(m.MetalDark, center).AddBox(center + new Vector3(0f, 0f, 0.06f), new Vector3(0.06f, 0.18f, 0.1f));
         }
 
+        // ---- 電線桿上的牌子、支線、警告標誌 ----
+
+        static Vector2 Uv(HomeStreetColor color) => HomeStreetPalette.Uv((int)color);
+
+        /// <summary>電線桿在高度 y 的半徑（往上變細）。</summary>
+        static float PoleRadius(float y) =>
+            Mathf.Lerp(HomeStreetSpec.UtilityPoleBaseRadius, HomeStreetSpec.UtilityPoleTopRadius, y / HomeStreetSpec.UtilityPoleHeight);
+
+        /// <summary>貼在電線桿朝 toward 那一面的平板（中心高度 y、寬、高），調色盤的顏色。</summary>
+        static void PolePlate(HomeStreetContext c, Pole p, Vector3 toward, float y, float width, float height, float outset, HomeStreetColor color)
+        {
+            Vector3 center = p.Base + Vector3.up * y + toward * (PoleRadius(y) + outset);
+            Matrix4x4 f = Matrix4x4.TRS(center, Quaternion.LookRotation(toward, Vector3.up), Vector3.one);
+            c.Mesh(c.M.Props.Material, center).AddBoxUv(f, Vector3.zero, new Vector3(width, height, 0.01f), Uv(color));
+        }
+
+        /// <summary>電線桿的號碼牌：白底、細黑框的小牌子（沒有字），高約 2.4 公尺，朝路。</summary>
+        static void NumberPlate(HomeStreetContext c, Pole p, Vector3 toward, int index)
+        {
+            float y = 2.35f + (index % 2) * 0.1f;
+            PolePlate(c, p, toward, y, 0.17f, 0.31f, 0.005f, HomeStreetColor.SignBlack);
+            PolePlate(c, p, toward, y, 0.15f, 0.29f, 0.012f, HomeStreetColor.SignWhite);
+            PolePlate(c, p, toward, y + 0.1f, 0.11f, 0.03f, 0.018f, HomeStreetColor.SignBlue);
+            c.Record("PoleNumberPlate", new Bounds(p.Base + Vector3.up * y + toward * (PoleRadius(y) + 0.01f), new Vector3(0.2f, 0.32f, 0.2f)), solid: false);
+        }
+
+        /// <summary>住址牌：藍底、白框的橫長牌子（沒有字），高約 2.8 公尺。</summary>
+        static void AddressPlate(HomeStreetContext c, Pole p, Vector3 toward)
+        {
+            PolePlate(c, p, toward, 2.85f, 0.33f, 0.13f, 0.005f, HomeStreetColor.SignWhite);
+            PolePlate(c, p, toward, 2.85f, 0.31f, 0.11f, 0.012f, HomeStreetColor.SignBlue);
+            c.Record("PoleAddressPlate", new Bounds(p.Base + Vector3.up * 2.85f + toward * (PoleRadius(2.85f) + 0.01f), new Vector3(0.34f, 0.14f, 0.34f)), solid: false);
+        }
+
+        /// <summary>
+        /// 纏在電線桿上的廣告（巻付広告）：高 1.7–3.2 公尺，包住朝路的那半圈。上下兩條色帶、中間一塊色塊，沒有文字和圖案。
+        /// </summary>
+        static void WrapAd(HomeStreetContext c, Pole p, Vector3 toward, int index)
+        {
+            HomeStreetColor background = index % 2 == 0 ? HomeStreetColor.AdCream : HomeStreetColor.SignYellow;
+            HomeStreetColor band = index % 2 == 0 ? HomeStreetColor.AdGreen : HomeStreetColor.AdNavy;
+            HomeStreetColor block = index % 2 == 0 ? HomeStreetColor.AdOrange : HomeStreetColor.AdRed;
+            const float y0 = 1.7f, y1 = 3.2f;
+            WrapBand(c, p, toward, y0, y0 + 0.14f, 100f, 0.006f, band);
+            WrapBand(c, p, toward, y0 + 0.14f, y1 - 0.34f, 100f, 0.006f, background);
+            WrapBand(c, p, toward, y1 - 0.34f, y1, 100f, 0.006f, band);
+            WrapBand(c, p, toward, y0 + 0.45f, y0 + 0.85f, 45f, 0.009f, block);
+            float r = PoleRadius(y0) + 0.01f;
+            c.Record("PoleWrapAd", new Bounds(p.Base + Vector3.up * (y0 + y1) / 2f, new Vector3(2f * r, y1 - y0, 2f * r)), solid: false);
+        }
+
+        /// <summary>包住電線桿的一圈（以 toward 為中心、左右各 halfAngle 度），從 y0 到 y1。</summary>
+        static void WrapBand(HomeStreetContext c, Pole p, Vector3 toward, float y0, float y1, float halfAngle, float outset, HomeStreetColor color)
+        {
+            const int segments = 10;
+            var surface = new HomeStreetSurface(segments + 1, 2, false, false);
+            Vector3 side = Vector3.Cross(Vector3.up, toward);
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = Mathf.Lerp(-halfAngle, halfAngle, (float)i / segments) * Mathf.Deg2Rad;
+                Vector3 dir = toward * Mathf.Cos(a) + side * Mathf.Sin(a);
+                surface[i, 0] = p.Base + Vector3.up * y0 + dir * (PoleRadius(y0) + outset);
+                surface[i, 1] = p.Base + Vector3.up * y1 + dir * (PoleRadius(y1) + outset);
+            }
+            surface.ComputeNormals(segments / 2, 0, toward);
+            surface.EmitTo(c.Mesh(c.M.Props.Material, p.Base + Vector3.up * y0), Uv(color));
+        }
+
+        /// <summary>
+        /// 支線：從電線桿 8.6 公尺高的地方斜拉到院子裡的地錨（地界後面），下段 1.8 公尺套著黃色的護套（支線ガード）。
+        /// </summary>
+        static void GuyWire(HomeStreetContext c, Pole p, Vector3 anchor)
+        {
+            Vector3 top = p.Base + Vector3.up * 8.6f;
+            c.Mesh(c.M.Wire, top).AddCylinder(anchor, top, 0.009f, 0.009f, 5, false, false);
+            float t = 1.8f / 8.6f;
+            Vector3 guardTop = Vector3.Lerp(anchor, top, t);
+            HomeStreetMeshBuilder mesh = c.Mesh(c.M.Props.Material, anchor);
+            int start = mesh.VertexCount;
+            mesh.AddCylinder(anchor + Vector3.up * 0.02f, guardTop, 0.035f, 0.035f, 10, true, true);
+            mesh.SetUvFrom(start, Uv(HomeStreetColor.GuardYellow));
+            // 兩圈黑色的反光條
+            foreach (float k in new[] { 0.55f, 0.8f })
+            {
+                Vector3 a = Vector3.Lerp(anchor, guardTop, k), b = Vector3.Lerp(anchor, guardTop, k + 0.06f);
+                start = mesh.VertexCount;
+                mesh.AddCylinder(a, b, 0.037f, 0.037f, 10, false, false);
+                mesh.SetUvFrom(start, Uv(HomeStreetColor.SignBlack));
+            }
+            start = mesh.VertexCount;
+            mesh.AddCylinder(anchor + Vector3.down * 0.05f, anchor + Vector3.up * 0.04f, 0.07f, 0.07f, 10);
+            mesh.SetUvFrom(start, Uv(HomeStreetColor.Concrete));
+            var bounds = new Bounds(anchor, Vector3.zero);
+            bounds.Encapsulate(guardTop + new Vector3(0.05f, 0f, 0.05f));
+            bounds.Encapsulate(guardTop - new Vector3(0.05f, 0f, 0.05f));
+            c.Record("GuyWireGuard", bounds, solid: false);
+        }
+
+        /// <summary>
+        /// T 字路口的警告標誌（黃色菱形、黑框，裡面是「左邊有岔路」的符號：一條直線往左分出一條），綁在電線桿上、朝車站方向（只有圖形）。
+        /// 下緣在 2.55 公尺，比人高。
+        /// </summary>
+        static void TJunctionSign(HomeStreetContext c, Pole p)
+        {
+            const float side = 0.6f;
+            float half = side * 0.7071f;
+            var center = new Vector3(p.Base.x - 0.1f, 2.55f + half, p.Base.z - HomeStreetSpec.UtilityPoleBaseRadius - 0.07f);
+            // 從車站那一側（-Z）看過來：最前面是符號，然後是黃底、黑框、背面的灰色鐵板
+            Matrix4x4 plate = Matrix4x4.TRS(center, Quaternion.Euler(0f, 0f, 45f), Vector3.one);
+            HomeStreetMeshBuilder mesh = c.Mesh(c.M.Props.Material, center);
+            mesh.AddBoxUv(plate, new Vector3(0f, 0f, -0.008f), new Vector3(side - 0.03f, side - 0.03f, 0.004f), Uv(HomeStreetColor.SignYellow));
+            mesh.AddBoxUv(plate, new Vector3(0f, 0f, -0.004f), new Vector3(side + 0.03f, side + 0.03f, 0.006f), Uv(HomeStreetColor.SignBlack));
+            mesh.AddBoxUv(plate, new Vector3(0f, 0f, 0.004f), new Vector3(side + 0.02f, side + 0.02f, 0.008f), Uv(HomeStreetColor.MeterGray));
+            // 符號（不跟著菱形轉 45 度）：直線，左邊（-X，岔路那一側）分出一條
+            Matrix4x4 face = Matrix4x4.Translate(center);
+            mesh.AddBoxUv(face, new Vector3(0.02f, -0.01f, -0.012f), new Vector3(0.065f, 0.44f, 0.006f), Uv(HomeStreetColor.SignBlack));
+            mesh.AddBoxUv(face, new Vector3(-0.09f, 0.03f, -0.012f), new Vector3(0.19f, 0.065f, 0.006f), Uv(HomeStreetColor.SignBlack));
+            // 支架（兩道箍）
+            foreach (float y in new[] { center.y - 0.2f, center.y + 0.2f })
+                c.Mesh(c.M.MetalDark, center).AddBox(new Vector3(p.Base.x - 0.05f, y, p.Base.z - HomeStreetSpec.UtilityPoleBaseRadius * 0.5f - 0.03f),
+                    new Vector3(0.05f, 0.04f, HomeStreetSpec.UtilityPoleBaseRadius + 0.08f));
+            c.Record("TJunctionSign", new Bounds(center, new Vector3(2f * half + 0.05f, 2f * half + 0.05f, 0.2f)), solid: false);
+        }
+
         // ---- 電線桿與架空線 ----
 
         sealed class Pole
@@ -96,6 +221,20 @@ namespace Homebound.Runtime.Locations
                 for (int i = 1; i < line.Count; i++) PoleBody(c, line[i], transformer: i == 1 && line == side);
 
             NoParkingSign(c, main[2]);
+            TJunctionSign(c, main[1]);
+
+            // 電線桿上的牌子（都沒有字）：每根都有號碼牌；兩根纏著廣告、兩根有住址牌；轉角的兩根拉支線
+            for (int i = 0; i < main.Count; i++)
+            {
+                NumberPlate(c, main[i], Vector3.left, i);
+                if (i == 1 || i == 2) WrapAd(c, main[i], Vector3.left, i);
+                if (i == 0 || i == 3) AddressPlate(c, main[i], Vector3.left);
+            }
+            NumberPlate(c, side[1], Vector3.back, 7);
+            NumberPlate(c, station[1], Vector3.forward, 8);
+            NumberPlate(c, home[1], Vector3.back, 9);
+            GuyWire(c, main[0], new Vector3(3.4f, 0f, -43.2f));
+            GuyWire(c, main[3], new Vector3(3.5f, 0f, 40.2f));
 
             // 防犯燈：主要道路的 4 根、岔路的第一根（真的燈）；兩端轉彎後的第一根只有發光的燈罩
             for (int i = 0; i < main.Count; i++)
@@ -321,7 +460,7 @@ namespace Homebound.Runtime.Locations
             c.Mesh(material, at).AddFacingQuad(f, center + Vector3.forward * 0.003f, width, height, uv);
         }
 
-        // ---- 自行車、車子 ----
+        // ---- 自行車 ----
 
         /// <summary>
         /// 一台菜籃車（ママチャリ）：輪子直徑約 66 公分（26 吋）、軸距 1.08 公尺（推估），低跨點車架、前籃、後架、鞍座。
@@ -373,74 +512,6 @@ namespace Homebound.Runtime.Locations
             chrome.AddBox(basket, new Vector3(0f, 0f, -0.125f), new Vector3(0.36f, 0.24f, 0.01f));
             // 側柱腳架
             chrome.AddCylinder(P(0.03f, 0.3f, -0.2f), P(0.16f, 0.0f, -0.3f), 0.008f, 0.008f, 4);
-        }
-
-        /// <summary>
-        /// 一台輕自動車（高頂的箱型車；長 3.4 × 寬 1.48 × 高 1.65 公尺）：車身、深色玻璃的車廂、車頂、前後保險桿、頭燈、尾燈、
-        /// 空白的車牌，沒有任何廠牌標誌。frame 裡的 localCenter 是車子中心的地面，yaw 是車頭的方向（0 = frame 的 +Z）。
-        /// 有一個碰撞體（停著的車是實心的）。
-        /// </summary>
-        public static void Car(HomeStreetContext c, Matrix4x4 frame, Vector3 localCenter, float yaw, Material paint, string name)
-        {
-            HomeStreetMaterials m = c.M;
-            Matrix4x4 f = frame * Matrix4x4.TRS(localCenter, Quaternion.Euler(0f, yaw, 0f), Vector3.one);
-            Vector3 at = f.MultiplyPoint3x4(Vector3.zero);
-            float L = HomeStreetSpec.CarLength / 2f, W = HomeStreetSpec.CarWidth / 2f, H = HomeStreetSpec.CarHeight;
-            HomeStreetMeshBuilder body = c.Mesh(paint, at);
-            HomeStreetMeshBuilder trim = c.Mesh(m.CarTrim, at);
-            HomeStreetMeshBuilder glass = c.Mesh(m.CarGlass, at);
-            // 輪子
-            foreach (float x in new[] { -W + 0.1f, W - 0.1f })
-                foreach (float z in new[] { -L + 0.55f, L - 0.6f })
-                {
-                    Vector3 wc = f.MultiplyPoint3x4(new Vector3(x, 0.28f, z));
-                    Vector3 axle = f.MultiplyVector(Vector3.right) * 0.085f;
-                    c.Mesh(m.Rubber, at).AddCylinder(wc - axle, wc + axle, 0.28f, 0.28f, 16, true, true);
-                    c.Mesh(m.Chrome, at).AddDisc(wc + axle * Mathf.Sign(x) * 1.02f, axle * Mathf.Sign(x), 0.16f, 12);
-                }
-            // 車身下半部（輪拱上方）、引擎蓋
-            body.AddBox(f, new Vector3(0f, 0.6f, -0.08f), new Vector3(2f * W, 0.62f, 2f * L - 0.16f), bottom: true);
-            Hexa(body, f, new[]
-            {
-                new Vector3(-W, 0.3f, L - 0.5f), new Vector3(W, 0.3f, L - 0.5f), new Vector3(W, 0.3f, L), new Vector3(-W, 0.3f, L),
-                new Vector3(-W, 0.95f, L - 0.5f), new Vector3(W, 0.95f, L - 0.5f), new Vector3(W - 0.06f, 0.82f, L), new Vector3(-W + 0.06f, 0.82f, L),
-            });
-            // 車廂：深色玻璃（擋風玻璃斜的），上面是車頂
-            Hexa(glass, f, new[]
-            {
-                new Vector3(-W + 0.03f, 0.91f, -L + 0.06f), new Vector3(W - 0.03f, 0.91f, -L + 0.06f), new Vector3(W - 0.03f, 0.91f, L - 0.48f), new Vector3(-W + 0.03f, 0.91f, L - 0.48f),
-                new Vector3(-W + 0.07f, H - 0.06f, -L + 0.12f), new Vector3(W - 0.07f, H - 0.06f, -L + 0.12f), new Vector3(W - 0.07f, H - 0.06f, L - 1.15f), new Vector3(-W + 0.07f, H - 0.06f, L - 1.15f),
-            });
-            body.AddBox(f, new Vector3(0f, H - 0.03f, -0.52f), new Vector3(2f * W - 0.12f, 0.06f, 2f * L - 1.35f));
-            // 車門的柱子（B 柱、C 柱）和車窗下緣的飾條
-            foreach (float x in new[] { -W + 0.05f, W - 0.05f })
-            {
-                body.AddBox(f, new Vector3(x, 1.28f, -0.25f), new Vector3(0.06f, 0.72f, 0.12f));
-                body.AddBox(f, new Vector3(x, 1.28f, -L + 0.2f), new Vector3(0.06f, 0.72f, 0.2f));
-                trim.AddBox(f, new Vector3(x * 1.01f, 0.93f, -0.3f), new Vector3(0.02f, 0.03f, 2f * L - 1.0f));
-            }
-            // 保險桿、頭燈、尾燈、車牌（空白）
-            trim.AddBox(f, new Vector3(0f, 0.38f, L - 0.04f), new Vector3(2f * W, 0.2f, 0.1f));
-            trim.AddBox(f, new Vector3(0f, 0.38f, -L + 0.04f), new Vector3(2f * W, 0.2f, 0.1f));
-            foreach (float x in new[] { -W + 0.22f, W - 0.22f })
-            {
-                c.Mesh(m.CarHeadlight, at).AddBox(f, new Vector3(x, 0.76f, L - 0.02f), new Vector3(0.32f, 0.14f, 0.06f));
-                c.Mesh(m.CarTaillight, at).AddBox(f, new Vector3(x * 1.08f, 1.0f, -L + 0.01f), new Vector3(0.12f, 0.4f, 0.04f));
-            }
-            trim.AddBox(f, new Vector3(0f, 0.63f, L - 0.03f), new Vector3(0.62f, 0.1f, 0.06f)); // 水箱護罩
-            c.Mesh(m.Plate, at).AddBox(f, new Vector3(0f, 0.52f, L + 0.005f), new Vector3(0.33f, 0.165f, 0.02f));
-            c.Mesh(m.Plate, at).AddBox(f, new Vector3(0f, 0.62f, -L - 0.005f), new Vector3(0.33f, 0.165f, 0.02f));
-            // 後照鏡
-            foreach (float x in new[] { -W - 0.06f, W + 0.06f })
-                trim.AddBox(f, new Vector3(x, 1.05f, L - 0.62f), new Vector3(0.1f, 0.12f, 0.06f));
-            c.BoxCollider(name, f, new Vector3(0f, H / 2f, 0f), new Vector3(2f * W, H, 2f * L));
-        }
-
-        static void Hexa(HomeStreetMeshBuilder mesh, Matrix4x4 frame, Vector3[] local)
-        {
-            var world = new Vector3[8];
-            for (int i = 0; i < 8; i++) world[i] = frame.MultiplyPoint3x4(local[i]);
-            mesh.AddHexahedron(world);
         }
     }
 }

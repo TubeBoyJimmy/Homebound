@@ -5,7 +5,8 @@ namespace Homebound.Runtime.Locations
 {
     /// <summary>
     /// 道路：地面、柏油路面（主要道路、兩端轉彎後的路、往西的岔路、便利商店的停車場）、側溝（水泥蓋，每隔幾片一片鋼格柵）、
-    /// 白色外側線（轉角處跟著轉）、岔路出口的停止線（只有形狀，沒有「止まれ」字樣）、人孔蓋、消防栓的蓋子（黃色框）、補過的柏油。
+    /// 白色外側線（轉角處跟著轉）、路側帶的綠色鋪面、岔路出口的停止線和「前方優先道路」的倒三角形（只有形狀，沒有「止まれ」字樣）、
+    /// 人孔蓋、消防栓的蓋子（黃色框）、方形的蓋子和格柵、補過的柏油。
     /// 路面 y = 0；標線、人孔蓋只高出 3–4 公釐。地面的碰撞體頂端在 y = 0。
     /// </summary>
     public static class HomeStreetRoad
@@ -72,9 +73,29 @@ namespace Homebound.Runtime.Locations
             foreach (float z in HomeStreetSpec.ManholeZ) Manhole(c, new Vector3(0.15f, 0f, z));
             Manhole(c, new Vector3(-30f, 0f, HomeStreetSpec.SideStreetCenterZ));
             HydrantCover(c, new Vector3(-1.95f, 0f, -17.5f));
-            ValveCover(c, new Vector3(1.9f, 0f, -33.2f));
-            ValveCover(c, new Vector3(-1.85f, 0f, 9.6f));
-            ValveCover(c, new Vector3(1.95f, 0f, 27.3f));
+            foreach (Vector3 valve in Valves) ValveCover(c, valve);
+            // 方形的蓋子：自來水、瓦斯的小蓋、電信的手孔、路邊的集水井格柵
+            SquareCover(c, new Vector3(-0.9f, 0f, -28.0f), 0.3f, 0.3f, m.MetalDark);
+            SquareCover(c, new Vector3(1.2f, 0f, 5.5f), 0.35f, 0.35f, m.MetalDark);
+            SquareCover(c, new Vector3(-1.3f, 0f, 31.2f), 0.3f, 0.45f, m.MetalDark);
+            SquareCover(c, new Vector3(0.8f, 0f, -3.0f), 0.45f, 0.9f, m.MetalDark);
+            SquareCover(c, new Vector3(-30.6f, 0f, HomeStreetSpec.SideStreetZMin + 0.45f), 0.5f, 0.4f, m.Grate);
+
+            // ---- 路側帶的綠色鋪面（外側線外面到側溝之間），岔路口、消防栓、閥蓋的地方斷開 ----
+            float g0 = HomeStreetSpec.GreenStripInnerX, g1 = HomeStreetSpec.GreenStripOuterX, end = HomeStreetSpec.GreenStripEndZ;
+            GreenStrip(c, g0, g1, -end, end);
+            GreenStrip(c, -g1, -g0, -end, HomeStreetSpec.SideStreetZMin - 0.3f);
+            GreenStrip(c, -g1, -g0, HomeStreetSpec.SideStreetZMax + 0.3f, end);
+
+            // ---- 岔路的「前方優先道路」標示（兩個倒三角形，只有形狀） ----
+            foreach (float zc in HomeStreetSpec.PriorityMarkCentersZ)
+            {
+                float bx = HomeStreetSpec.PriorityMarkBaseX, tx = HomeStreetSpec.PriorityMarkTipX;
+                var a = new Vector3(bx, LineHeight, zc - 0.5f);
+                var b = new Vector3(bx, LineHeight, zc + 0.5f);
+                var tip = new Vector3(tx, LineHeight, zc);
+                c.Mesh(m.Paint, tip).AddTriangle(a, tip, b);
+            }
 
             // ---- 補過的柏油（深色的長方形，避開標線） ----
             var random = new System.Random(c.Seed + 101);
@@ -87,6 +108,48 @@ namespace Homebound.Runtime.Locations
                 float jitter = (float)random.NextDouble() * 0.2f;
                 c.Mesh(m.AsphaltPatch, new Vector3(x, 0f, z)).AddBoxMinMax(x - w / 2f, x + w / 2f, 0f, 0.0015f + jitter * 0.001f, z - l / 2f, z + l / 2f, bottom: false);
             }
+        }
+
+        /// <summary>主要道路上的閥蓋（自來水、瓦斯）。</summary>
+        static readonly Vector3[] Valves = { new Vector3(1.9f, 0f, -33.2f), new Vector3(-1.85f, 0f, 9.6f), new Vector3(1.95f, 0f, 27.3f) };
+        /// <summary>消防栓的蓋子。</summary>
+        static readonly Vector3 Hydrant = new Vector3(-1.95f, 0f, -17.5f);
+
+        /// <summary>
+        /// 一段綠色鋪面（x 從 xMin 到 xMax、z 從 zFrom 到 zTo）：比外側線低一點（0.0025 公尺），路面上的蓋子（消防栓、閥蓋）前後斷開，
+        /// 長的分段跟著區塊。
+        /// </summary>
+        static void GreenStrip(HomeStreetContext c, float xMin, float xMax, float zFrom, float zTo)
+        {
+            var cuts = new List<(float a, float b)>();
+            foreach (Vector3 v in Valves)
+                if (v.x + 0.15f > xMin && v.x - 0.15f < xMax) cuts.Add((v.z - 0.22f, v.z + 0.22f));
+            if (Hydrant.x + 0.35f > xMin && Hydrant.x - 0.35f < xMax) cuts.Add((Hydrant.z - 0.42f, Hydrant.z + 0.42f));
+            cuts.Sort((p, q) => p.a.CompareTo(q.a));
+            var pieces = new List<(float a, float b)>();
+            float cursor = zFrom;
+            foreach ((float a, float b) in cuts)
+            {
+                if (b < zFrom || a > zTo) continue;
+                if (a > cursor) pieces.Add((cursor, a));
+                cursor = Mathf.Max(cursor, b);
+            }
+            if (zTo > cursor) pieces.Add((cursor, zTo));
+            const float piece = 20f;
+            foreach ((float a, float b) in pieces)
+                for (float z = a; z < b - 1e-3f; z += piece)
+                {
+                    float z1 = Mathf.Min(z + piece, b);
+                    c.Mesh(c.M.GreenPaint, new Vector3(xMin, 0f, (z + z1) / 2f)).AddBoxMinMax(xMin, xMax, 0f, 0.0025f, z, z1, bottom: false);
+                }
+        }
+
+        /// <summary>方形的蓋子：2 公分的水泥框、鐵蓋（或格柵），比路面高 3 公釐。</summary>
+        static void SquareCover(HomeStreetContext c, Vector3 at, float sizeX, float sizeZ, Material lid)
+        {
+            c.Mesh(c.M.Concrete, at).AddBoxMinMax(at.x - sizeX / 2f - 0.03f, at.x + sizeX / 2f + 0.03f, -0.02f, 0.002f,
+                at.z - sizeZ / 2f - 0.03f, at.z + sizeZ / 2f + 0.03f, bottom: false);
+            c.Mesh(lid, at).AddBoxMinMax(at.x - sizeX / 2f, at.x + sizeX / 2f, -0.02f, 0.003f, at.z - sizeZ / 2f, at.z + sizeZ / 2f, bottom: false);
         }
 
         static void Asphalt(HomeStreetContext c, float xMin, float xMax, float zMin, float zMax)

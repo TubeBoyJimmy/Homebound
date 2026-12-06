@@ -8,7 +8,9 @@ namespace Homebound.Runtime.Locations
     /// <list type="bullet">
     /// <item>獨棟住宅：兩層樓（基礎 0.45 公尺、每層 2.85 公尺，推估），外牆板或塗牆，切妻（山牆朝側面或朝路）或寄棟屋頂，
     /// 斜率 4.5 寸（約 24 度），屋簷出挑 0.5 公尺。正面有玄關（雨遮、門燈）、窗戶，二樓有時是陽台（曬衣桿）。
-    /// 臨路是水泥磚牆（或矮牆加鋁格柵、或樹籬），大門關著；有車位的人家用伸縮門擋住車位，有的停著車、有的有車棚。</item>
+    /// 臨路是水泥磚牆（或大谷石、矮牆加鋁格柵、或樹籬），大門關著；有車位的人家用伸縮門擋住車位（有車的人家多半把門收到一邊），
+    /// 有的停著車（<see cref="HomeStreetCars"/>）、有的有車棚。院子和外牆上的小物（名牌、信箱、錶、冷氣、盆栽、腳踏車……）見 <see cref="HomeStreetYard"/>。</item>
+    /// <item>月租停車場（W3）：一排三格，停著兩台車，招牌沒有字。</item>
     /// <item>第二排的住宅：只看得到屋頂和二樓，簡化。</item>
     /// <item>關著鐵捲門的小店（自動販賣機放在它門前）、住處的公寓（外廊、鋼骨樓梯、車棚、信箱）。</item>
     /// <item>遠景的中高層住宅（窗戶有的亮著），融進夜霧裡。</item>
@@ -56,6 +58,9 @@ namespace Homebound.Runtime.Locations
                     case HomeStreetSpec.LotKind.Apartment:
                         ApartmentLot(c, lot, random);
                         break;
+                    case HomeStreetSpec.LotKind.Parking:
+                        ParkingLot(c, lot);
+                        break;
                 }
             }
             DistantBlocks(c);
@@ -72,7 +77,7 @@ namespace Homebound.Runtime.Locations
 
         // ---- 在某塊地的座標裡畫東西 ----
 
-        readonly struct LotDraw
+        internal readonly struct LotDraw
         {
             public readonly HomeStreetContext C;
             public readonly Matrix4x4 F;
@@ -127,10 +132,15 @@ namespace Homebound.Runtime.Locations
             var d = new LotDraw(c, lot.Frame);
             HomeStreetMaterials m = c.M;
             float half = lot.Width / 2f;
+            // 院子裡的小物（信箱、錶、腳踏車……）用另一個亂數：r 的順序不變，房子的配置就和以前一樣
+            var detail = new System.Random(c.Seed * 41 + StableHash(lot.Name) + 99);
+            var layout = new HomeStreetYard.HouseLayout { Lot = lot, Half = half };
 
             // 配置：車位（一側）、房子、玄關和大門
             const float carportWidth = 2.8f;
             bool carport = lot.Width >= 9.4f && r.NextDouble() < 0.6;
+            HomeStreetCarKind? featured = FeaturedCar(lot.Name);
+            if (featured.HasValue && lot.Width >= 9.4f) carport = true;
             bool carportRight = r.NextDouble() < 0.5;
             float cp0 = carportRight ? half - 0.25f - carportWidth : -half + 0.25f;
             float cp1 = cp0 + carportWidth;
@@ -150,23 +160,30 @@ namespace Homebound.Runtime.Locations
             int wallStyle = r.Next(10);
             wallStyle = wallStyle < 5 ? 0 : (wallStyle < 7 ? 1 : (wallStyle < 9 ? 2 : 3));
             float wallHeight = wallStyle == 0 ? (r.NextDouble() < 0.5 ? 1.2f : 1.4f) : (wallStyle == 1 ? 1.2f : 0f);
+            // 灰色水泥磚牆的人家，有一些是大谷石的牆（比較舊的房子常見）
+            if (wallStyle == 0 && detail.NextDouble() < 0.25) wallStyle = 4;
 
             var openings = new List<(float a, float b)> { (doorX - 0.72f, doorX + 0.72f) };
             if (carport) openings.Add((cp0, cp1));
             openings.Sort((p, q) => p.a.CompareTo(q.a));
             RoadWall(d, lot.Name, -half, half, openings, wallStyle, wallHeight, r);
             Gate(d, lot.Name, doorX, r.NextDouble() < 0.6, r);
-            if (carport) CarportGate(d, lot.Name, cp0, cp1, r);
             SideWalls(d, lot, wallStyle == 3 ? 3 : 0);
 
             // 院子：車位的水泥地、大門到玄關的步道、灌木、庭木
             if (carport)
             {
                 d.Box(m.Concrete, cp0, cp1, 0f, 0.015f, z0, -0.13f, bottom: false);
-                if (r.NextDouble() < 0.6)
-                    HomeStreetProps.Car(c, lot.Frame, new Vector3((cp0 + cp1) / 2f, 0f, -0.9f - HomeStreetSpec.CarLength / 2f), 0f,
-                        m.CarPaints[r.Next(m.CarPaints.Length)], "Car_" + lot.Name);
+                bool hasCar = r.NextDouble() < 0.6;
+                if (hasCar) r.Next(4); // 以前在這裡抽車漆：保留這一次，後面的配置（屋頂、窗戶……）才和以前一樣
+                hasCar |= featured.HasValue;
+                if (hasCar) CarportCar(c, lot, (cp0 + cp1) / 2f, featured);
+                // 伸縮門：有車的人家大多收到一邊（晚上停好車常常沒拉上），沒車的多半拉上
+                bool gateOpen = featured.HasValue || detail.NextDouble() < (hasCar ? 0.6 : 0.45);
+                if (gateOpen) CarportGateFolded(d, lot.Name, cp0, cp1, carportRight);
+                else CarportGate(d, lot.Name, cp0, cp1, r);
                 if (r.NextDouble() < 0.5) CarportRoof(d, cp0, cp1, z0 + 0.6f, carportRight);
+                layout.HasCar = hasCar;
             }
             d.Box(m.Concrete, doorX - 0.55f, doorX + 0.55f, 0f, 0.02f, z1 + 1.0f, -0.25f, bottom: false);
             d.Box(m.Concrete, doorX - 0.75f, doorX + 0.75f, 0f, 0.2f, z1, z1 + 1.0f, bottom: false);
@@ -180,8 +197,13 @@ namespace Homebound.Runtime.Locations
                 float sz = Range(r, z1 + radius + 0.2f, -0.55f - radius);
                 if (sz > -0.55f - radius) continue;
                 Shrub(d, new Vector3(sx, 0f, sz), radius, r);
+                layout.Occupied.Add((new Vector2(sx, sz), radius + 0.1f));
             }
-            if (r.NextDouble() < 0.35) GardenTree(d, new Vector3(doorRight ? x0 + 0.3f : x1 - 0.3f, 0f, z1 + 1.2f), r);
+            if (r.NextDouble() < 0.35)
+            {
+                GardenTree(d, new Vector3(doorRight ? x0 + 0.3f : x1 - 0.3f, 0f, z1 + 1.2f), r);
+                layout.Occupied.Add((new Vector2(doorRight ? x0 + 0.3f : x1 - 0.3f, z1 + 1.0f), 0.8f));
+            }
             // 玄關旁的盆栽（0–2 盆）
             int pots = r.Next(3);
             for (int i = 0; i < pots; i++)
@@ -189,6 +211,7 @@ namespace Homebound.Runtime.Locations
                 float px = doorX + (doorRight ? -1.0f - i * 0.45f : 1.0f + i * 0.45f);
                 if (px < x0 + 0.2f || px > x1 - 0.2f) continue;
                 PottedPlant(d, new Vector3(px, 0f, z1 + 0.35f), r);
+                layout.Occupied.Add((new Vector2(px, z1 + 0.35f), 0.3f));
             }
 
             // 房子
@@ -213,7 +236,7 @@ namespace Homebound.Runtime.Locations
 
             float spanA = doorRight ? x0 + 0.45f : doorX + 0.8f;
             float spanB = doorRight ? doorX - 0.8f : x1 - 0.45f;
-            WindowRow(d, r, spanA, spanB, z1, r.NextDouble() < 0.45 ? 0.55f : 1.3f, r.NextDouble() < 0.45 ? 2.0f : 1.17f, trim);
+            WindowRow(d, r, spanA, spanB, z1, r.NextDouble() < 0.45 ? 0.55f : 1.3f, r.NextDouble() < 0.45 ? 2.0f : 1.17f, trim, layout.FrontWindows);
             float upperY = FoundationHeight + StoryHeight + 0.75f;
             if (x1 - x0 >= 6.4f && r.NextDouble() < 0.45)
             {
@@ -221,15 +244,71 @@ namespace Homebound.Runtime.Locations
                 bool balconyLeft = r.NextDouble() < 0.5;
                 float bx0 = balconyLeft ? x0 + 0.3f : x1 - 0.3f - bw;
                 Balcony(d, r, bx0, bx0 + bw, z1, wall, trim);
-                if (balconyLeft) WindowRow(d, r, bx0 + bw + 0.4f, x1 - 0.4f, z1, upperY, 1.17f, trim);
-                else WindowRow(d, r, x0 + 0.4f, bx0 - 0.4f, z1, upperY, 1.17f, trim);
+                layout.FrontWindows.Add(Rect.MinMaxRect(bx0 - 0.1f, FoundationHeight + StoryHeight - 0.3f, bx0 + bw + 0.1f, FoundationHeight + StoryHeight + 2.4f));
+                if (balconyLeft) WindowRow(d, r, bx0 + bw + 0.4f, x1 - 0.4f, z1, upperY, 1.17f, trim, layout.FrontWindows);
+                else WindowRow(d, r, x0 + 0.4f, bx0 - 0.4f, z1, upperY, 1.17f, trim, layout.FrontWindows);
             }
             else
             {
-                WindowRow(d, r, x0 + 0.4f, x1 - 0.4f, z1, upperY, 1.17f, trim);
+                WindowRow(d, r, x0 + 0.4f, x1 - 0.4f, z1, upperY, 1.17f, trim, layout.FrontWindows);
             }
             SideWindows(d, r, x0, x1, z0, z1, trim);
-            if (r.NextDouble() < 0.6) AcUnit(d, new Vector3(doorRight ? x0 + 1.1f : x1 - 1.1f, 0f, z1 + 0.25f), Front);
+            layout.AcUnit = r.NextDouble() < 0.6;
+            layout.AcX = doorRight ? x0 + 1.1f : x1 - 1.1f;
+            if (layout.AcUnit)
+            {
+                AcUnit(d, new Vector3(layout.AcX, 0f, z1 + 0.25f), Front);
+                layout.Occupied.Add((new Vector2(layout.AcX, z1 + 0.4f), 0.55f));
+            }
+
+            // 院子裡、牆上的小物
+            layout.X0 = x0;
+            layout.X1 = x1;
+            layout.Z0 = z0;
+            layout.Z1 = z1;
+            layout.DoorX = doorX;
+            layout.DoorRight = doorRight;
+            layout.Eave = eave;
+            layout.Carport = carport;
+            layout.CarportRight = carportRight;
+            layout.Cp0 = cp0;
+            layout.Cp1 = cp1;
+            layout.WallStyle = wallStyle;
+            layout.WallHeight = wallHeight;
+            HomeStreetYard.House(d, layout, detail);
+        }
+
+        /// <summary>這塊地的車位是不是一定停著某種車（<see cref="HomeStreetSpec.FeaturedCars"/>）。</summary>
+        static HomeStreetCarKind? FeaturedCar(string lotName)
+        {
+            foreach ((string lot, HomeStreetCarKind kind) in HomeStreetSpec.FeaturedCars)
+                if (lot == lotName) return kind;
+            return null;
+        }
+
+        /// <summary>
+        /// 車位上的車：倒車停進去（車頭朝路，車頭在地界後 0.9 公尺），停在水泥地上。種類（輕自動車最多）和顏色用這塊地自己的亂數，
+        /// 不動到配置房子用的亂數。離走路的地方很遠的車（岔路、轉彎後）用比較少的面。
+        /// </summary>
+        static void CarportCar(HomeStreetContext c, HomeStreetSpec.Lot lot, float centerX, HomeStreetCarKind? featured)
+        {
+            var random = new System.Random(c.Seed * 17 + StableHash(lot.Name) + 5);
+            HomeStreetCarKind kind;
+            if (featured.HasValue) kind = featured.Value;
+            else
+            {
+                double roll = random.NextDouble();
+                kind = roll < 0.4 ? HomeStreetCarKind.KeiWagon
+                    : roll < 0.65 ? HomeStreetCarKind.Compact
+                    : roll < 0.85 ? HomeStreetCarKind.Minivan
+                    : HomeStreetCarKind.Sedan;
+            }
+            HomeStreetCarShape shape = HomeStreetCarShape.For(kind);
+            HomeStreetCarPaint paint = shape.Paints[random.Next(shape.Paints.Length)];
+            var local = new Vector3(centerX, 0.015f, -0.9f - shape.Length / 2f);
+            Vector3 world = lot.Frame.MultiplyPoint3x4(local);
+            bool far = Mathf.Abs(world.x) > 14f || Mathf.Abs(world.z) > 47f;
+            HomeStreetCars.Park(c, lot.Frame, local, 0f, kind, paint, "Car_" + lot.Name, far);
         }
 
         /// <summary>房子的本體：基礎、外牆、屋頂、碰撞體。</summary>
@@ -314,8 +393,8 @@ namespace Homebound.Runtime.Locations
             mesh.AddHexahedron(world);
         }
 
-        /// <summary>沿著正面一排窗戶（spanA 到 spanB 之間放 1–2 扇），窗戶下緣在 bottom。</summary>
-        static void WindowRow(LotDraw d, System.Random r, float spanA, float spanB, float faceZ, float bottom, float height, Material sill)
+        /// <summary>沿著正面一排窗戶（spanA 到 spanB 之間放 1–2 扇），窗戶下緣在 bottom。placed 不是 null 時記下每扇窗（含窗台、防雨板收納箱）在牆面上的範圍。</summary>
+        static void WindowRow(LotDraw d, System.Random r, float spanA, float spanB, float faceZ, float bottom, float height, Material sill, List<Rect> placed = null)
         {
             float span = spanB - spanA;
             if (span < 1.0f) return;
@@ -328,6 +407,7 @@ namespace Homebound.Runtime.Locations
                 float cx = spanA + slot * (i + 0.5f);
                 HomeStreetWindowLook look = HomeStreetAtlas.RandomLook(r, false);
                 d.Window(new Vector3(cx, bottom + height / 2f, faceZ), Front, width, height, look, sill);
+                placed?.Add(Rect.MinMaxRect(cx - width / 2f - 0.1f, bottom - 0.1f, cx + width / 2f + (look == HomeStreetWindowLook.StormShutter ? 0.7f : 0.1f), bottom + height + 0.1f));
             }
         }
 
@@ -428,7 +508,7 @@ namespace Homebound.Runtime.Locations
         // ---- 圍牆、大門、伸縮門 ----
 
         /// <summary>
-        /// 臨路的圍牆（地界的內側，厚 0.12 公尺）：style 0 灰色水泥磚、1 化粧磚（米色）、2 矮磚牆加鋁格柵、3 矮磚牆加樹籬。
+        /// 臨路的圍牆（地界的內側，厚 0.12 公尺）：style 0 灰色水泥磚、1 化粧磚（米色）、2 矮磚牆加鋁格柵、3 矮磚牆加樹籬、4 大谷石。
         /// openings 是大門、車位的開口（地塊的 x 範圍）。頂端的蓋板和圍牆都不超出地界。
         /// </summary>
         static void RoadWall(LotDraw d, string name, float from, float to, List<(float a, float b)> openings, int style, float height, System.Random r)
@@ -449,7 +529,8 @@ namespace Homebound.Runtime.Locations
                 {
                     case 0:
                     case 1:
-                        d.Box(style == 0 ? m.BlockGray : m.BlockTan, a, b, 0f, height, -0.12f, 0f, bottom: false);
+                    case 4:
+                        d.Box(style == 0 ? m.BlockGray : style == 1 ? m.BlockTan : m.OyaStone, a, b, 0f, height, -0.12f, 0f, bottom: false);
                         d.Box(m.WallCap, a, b, height, height + 0.05f, -0.13f, 0f);
                         d.Collider("Wall_" + name, a, b, 0f, height + 0.05f, -0.13f, 0f);
                         break;
@@ -529,6 +610,33 @@ namespace Homebound.Runtime.Locations
             d.Collider("CarportGate_" + name, a, b, 0f, top + 0.05f, -0.2f, -0.06f);
         }
 
+        /// <summary>
+        /// 收到一邊的伸縮門（車位開著）：摺起來的一束直柱和斜桿靠在車棚那一側的門柱旁，地上留著一小段軌道。
+        /// </summary>
+        static void CarportGateFolded(LotDraw d, string name, float a, float b, bool foldRight)
+        {
+            HomeStreetMaterials m = d.M;
+            const float z0 = -0.16f, z1 = -0.1f, top = 1.15f, bundle = 0.3f;
+            float f0 = foldRight ? b - bundle : a, f1 = foldRight ? b : a + bundle;
+            float post = foldRight ? b - 0.08f : a;
+            d.Box(m.AluminumSilver, post, post + 0.08f, 0f, top + 0.05f, z0 - 0.02f, z1 + 0.02f, bottom: false);
+            d.Box(m.AluminumSilver, f0, f1, 0.06f, 0.11f, z0, z1);
+            d.Box(m.AluminumSilver, f0, f1, top - 0.05f, top, z0, z1);
+            for (float x = f0 + 0.03f; x < f1 - 0.06f; x += 0.04f)
+                d.Box(m.AluminumSilver, x - 0.01f, x + 0.01f, 0.11f, top - 0.05f, z0 + 0.008f, z1 - 0.008f, bottom: false);
+            // 收起來的斜桿幾乎是直的，交錯著
+            for (float x = f0 + 0.05f; x < f1 - 0.08f; x += 0.08f)
+            {
+                var mid = new Vector3(x + 0.02f, (top + 0.06f) / 2f, (z0 + z1) / 2f);
+                foreach (float sign in new[] { 1f, -1f })
+                {
+                    Matrix4x4 bar = d.F * Matrix4x4.TRS(mid, Quaternion.Euler(0f, 0f, sign * 85f), Vector3.one);
+                    d.C.Mesh(m.AluminumSilver, d.World(mid)).AddBox(bar, Vector3.zero, new Vector3(top - 0.2f, 0.016f, 0.014f));
+                }
+            }
+            d.Collider("CarportGate_" + name, f0, f1, 0f, top + 0.05f, -0.2f, -0.06f);
+        }
+
         /// <summary>鋁製車棚：一側兩根柱子、半透明的屋頂板。</summary>
         static void CarportRoof(LotDraw d, float a, float b, float zBack, bool postsOnRight)
         {
@@ -560,6 +668,68 @@ namespace Homebound.Runtime.Locations
                 d.Box(m.BlockGray, x - 0.06f, x + 0.06f, 0f, 1.6f, -lot.Depth, -0.13f, bottom: false);
                 d.Box(m.WallCap, x - 0.065f, x + 0.065f, 1.6f, 1.65f, -lot.Depth, -0.13f);
                 d.Collider("Wall_" + lot.Name, x - 0.065f, x + 0.065f, 0f, 1.65f, -lot.Depth, -0.13f);
+            }
+        }
+
+        // ---- 月租停車場 ----
+
+        /// <summary>
+        /// 月租停車場：柏油、白線、每格後端的車輪擋，後面一道水泥磚牆（牆上每格一塊空白的號碼牌）、兩側的界牆，
+        /// 臨路那一側是開的；路邊的角落立一塊沒有字的招牌。車子倒車停進去（車頭朝路）。
+        /// </summary>
+        static void ParkingLot(HomeStreetContext c, HomeStreetSpec.Lot lot)
+        {
+            var d = new LotDraw(c, lot.Frame);
+            HomeStreetMaterials m = c.M;
+            float half = lot.Width / 2f;
+            const float back = HomeStreetSpec.ParkingBackZ;
+            float stall = HomeStreetSpec.ParkingStallWidth;
+            float x0 = -1.5f * stall;
+
+            // 地面：柏油（到後面的牆）、白線、車輪擋
+            d.Box(m.LotAsphalt, -half, half, -0.1f, 0.004f, back, -0.02f, bottom: false);
+            for (int i = 0; i <= 3; i++)
+            {
+                float x = x0 + i * stall;
+                d.Box(m.Paint, x - 0.06f, x + 0.06f, 0.004f, 0.007f, back + 0.3f, -0.6f, bottom: false);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                float cx = x0 + (i + 0.5f) * stall;
+                float stopZ = HomeStreetSpec.ParkingCarStopZ;
+                foreach (float side in new[] { -0.6f, 0.6f })
+                    d.Box(m.Concrete, cx + side - 0.3f, cx + side + 0.3f, 0f, 0.12f, stopZ - 0.075f, stopZ + 0.075f, bottom: false);
+            }
+
+            // 後面的牆（水泥磚 1.5 公尺）和每格一塊空白的號碼牌
+            d.Box(m.BlockGray, -half, half, 0f, 1.5f, back - 0.12f, back, bottom: false);
+            d.Box(m.WallCap, -half, half, 1.5f, 1.55f, back - 0.13f, back);
+            d.Collider("Wall_" + lot.Name, -half, half, 0f, 1.55f, back - 0.13f, back);
+            HomeStreetMeshBuilder props = c.Mesh(m.Props.Material, d.World(new Vector3(0f, 1f, back)));
+            for (int i = 0; i < 3; i++)
+            {
+                float cx = x0 + (i + 0.5f) * stall;
+                props.AddBoxUv(d.F, new Vector3(cx, 1.1f, back + 0.008f), new Vector3(0.3f, 0.2f, 0.012f), HomeStreetPalette.Uv((int)HomeStreetColor.SignWhite));
+                props.AddBoxUv(d.F, new Vector3(cx, 1.1f, back + 0.004f), new Vector3(0.32f, 0.22f, 0.008f), HomeStreetPalette.Uv((int)HomeStreetColor.SignBlue));
+            }
+            SideWalls(d, lot, 0);
+
+            // 路邊角落（車站那一側）的招牌：兩根柱子、白底藍框的板子，沒有字（離界牆 0.4 公尺）
+            float sx = half - 0.65f;
+            const float sz = -0.35f;
+            foreach (float px in new[] { sx - 0.42f, sx + 0.02f })
+                props.AddBoxUv(d.F, new Vector3(px, 0.95f, sz), new Vector3(0.05f, 1.9f, 0.05f), HomeStreetPalette.Uv((int)HomeStreetColor.MeterGray));
+            props.AddBoxUv(d.F, new Vector3(sx - 0.2f, 1.62f, sz + 0.03f), new Vector3(0.9f, 0.6f, 0.02f), HomeStreetPalette.Uv((int)HomeStreetColor.SignBlue));
+            props.AddBoxUv(d.F, new Vector3(sx - 0.2f, 1.6f, sz + 0.042f), new Vector3(0.84f, 0.5f, 0.008f), HomeStreetPalette.Uv((int)HomeStreetColor.SignWhite));
+            c.Record("ParkingSign_" + lot.Name, HomeStreetCars.WorldBounds(d.F, new Vector3(sx - 0.2f, 0.96f, sz), new Vector3(0.95f, 1.92f, 0.12f)), solid: false);
+
+            // 車子：倒車停進去，後輪碰到車輪擋
+            foreach ((int i, HomeStreetCarKind kind, HomeStreetCarPaint paint) in HomeStreetSpec.ParkingCars)
+            {
+                HomeStreetCarShape shape = HomeStreetCarShape.For(kind);
+                float cx = x0 + (i + 0.5f) * stall;
+                float front = HomeStreetSpec.ParkingCarFrontZ(kind);
+                HomeStreetCars.Park(c, lot.Frame, new Vector3(cx, 0.004f, front - shape.Length / 2f), 0f, kind, paint, $"Car_{lot.Name}_{i}");
             }
         }
 

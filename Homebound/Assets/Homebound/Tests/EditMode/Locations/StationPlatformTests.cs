@@ -119,6 +119,156 @@ namespace Homebound.Tests.EditMode
                 Assert.GreaterOrEqual(S.SoffitY(z) - (z - escalatorStart) * slope, 2.0f, $"手扶梯 z = {z:F1} 的頭頂淨高");
         }
 
+        // ---- 手扶梯（會動的部分；只測計算，建出來之後的檢查在 PlayMode） ----
+
+        [Test]
+        public void EscalatorPath_RunsFromThePlatformToTheConcourse_SmoothlyAt30Degrees()
+        {
+            EscalatorPath path = S.CreateEscalatorPath();
+            Assert.AreEqual(S.EscalatorTreadLift, path.PositionAt(0f).y, 1e-5f, "下端的踏面比月台地面高一點點");
+            Assert.AreEqual(S.ConcourseFloorY + S.EscalatorTreadLift, path.PositionAt(path.UpperFlatStart + 1f).y, 1e-4f, "上端的踏面在大廳地板的高度");
+            Assert.Less(path.LowerArcStart, path.InclineStart);
+            Assert.Less(path.InclineStart, path.UpperArcStart);
+            Assert.Less(path.UpperArcStart, path.UpperFlatStart);
+
+            float tan = Mathf.Tan(S.EscalatorAngle * Mathf.Deg2Rad);
+            float lowerCorner = S.StairFootZ + S.EscalatorLowerFlat;
+            for (float s = path.InclineStart; s <= path.UpperArcStart; s += 0.5f)
+            {
+                Vector3 p = path.PositionAt(s);
+                Vector3 t = path.TangentAt(s);
+                Assert.AreEqual(S.EscalatorAngle, Mathf.Atan2(t.y, t.z) * Mathf.Rad2Deg, 1e-3f, $"s = {s:F1} 的斜段是 30 度");
+                Assert.AreEqual(S.EscalatorTreadLift + (p.z - lowerCorner) * tan, p.y, 1e-3f, $"s = {s:F1} 在原本手扶梯的斜線上");
+            }
+
+            // 每 1 公分取一點：連續、轉彎平順、一直往 +Z 走；DistanceAt 是 PositionAt 的反函數
+            Vector3 previous = path.PositionAt(-0.5f);
+            Vector3 previousTangent = path.TangentAt(-0.5f);
+            for (int i = 1; i <= Mathf.CeilToInt((path.UpperFlatStart + 1.5f) * 100f); i++)
+            {
+                float s = -0.5f + i * 0.01f;
+                Vector3 p = path.PositionAt(s);
+                Vector3 t = path.TangentAt(s);
+                Assert.AreEqual(0.01f, Vector3.Distance(previous, p), 2e-4f, $"s = {s:F2} 不連續");
+                Assert.Less(Vector3.Angle(previousTangent, t), 1f, $"s = {s:F2} 轉得太急");
+                Assert.AreEqual((p - previous).normalized.z, t.z, 0.01f, $"s = {s:F2} 的方向和路線對不上");
+                Assert.Greater(p.z, previous.z);
+                Assert.AreEqual(s, path.DistanceAt(p.z), 1e-3f, $"s = {s:F2} 的 DistanceAt 算錯");
+                Assert.AreEqual(p.y, path.HeightAt(p.z), 1e-4f);
+                previous = p;
+                previousTangent = t;
+            }
+        }
+
+        [Test]
+        public void EscalatorSteps_FormAStaircaseOnTheSlope_AndTheLoopSeamIsHiddenUnderTheLandingPlates()
+        {
+            EscalatorPath path = S.CreateEscalatorPath();
+            float sin = Mathf.Sin(S.EscalatorAngle * Mathf.Deg2Rad);
+            float cos = Mathf.Cos(S.EscalatorAngle * Mathf.Deg2Rad);
+            Assert.AreEqual(30f / 60f, S.EscalatorSpeed, 1e-6f, "每分鐘 30 公尺");
+            Assert.AreEqual(S.EscalatorStepDepth, S.EscalatorStepPitch, 1e-6f, "水平段上一階接一階，沒有縫");
+            Assert.GreaterOrEqual(S.EscalatorRiserHeight, S.EscalatorStepPitch * sin, "豎板蓋得住斜段上相鄰兩階的高低差");
+            Assert.Less(S.EscalatorStepPitch * cos, S.EscalatorStepDepth, "斜段上踏面的後緣藏在上一階的豎板後面");
+            Assert.LessOrEqual(S.EscalatorStepWidth + 0.2f, S.EscalatorWidth, "踏板加兩側的裙板放得進手扶梯的寬度");
+
+            int count = S.EscalatorStepCount(path);
+            float loop = count * S.EscalatorStepPitch;
+            float hiddenFrom = S.EscalatorHiddenFrom(path);
+            Assert.That(count, Is.InRange(35, 50), "6.4 公尺高的電扶梯，看得到的踏板約 40 階");
+            Assert.GreaterOrEqual(loop, hiddenFrom, "繞一圈至少走到上端的梳齒板");
+            Assert.Less(loop - hiddenFrom, S.EscalatorStepPitch, "藏起來的那一段不到一階");
+
+            // 下端：s = 0 的那一階整個在乘降板底下（踏面後緣剛好到梳齒板的齒尖），乘降板從樓梯口開始
+            Vector3 start = path.PositionAt(0f);
+            Assert.AreEqual(S.EscalatorLowerCombZ, start.z + S.EscalatorStepDepth, 1e-4f);
+            Assert.GreaterOrEqual(start.z, S.StairFootZ, "繞回來的那一階在樓梯井裡、乘降板底下");
+            // 上端：前緣過了齒尖之後整階都在乘降板底下（乘降板一直鋪到後牆）
+            Assert.GreaterOrEqual(S.ShaftEndZ - 0.15f - S.EscalatorUpperCombZ, S.EscalatorStepDepth, "上端的乘降板比一階深");
+            Assert.Less(path.DistanceAt(S.EscalatorLowerCombZ), path.LowerArcStart, "下端的梳齒板在水平段上");
+            Assert.Greater(hiddenFrom, path.UpperFlatStart, "上端的梳齒板在水平段上");
+
+            // 扶手：兩端比梳齒板多伸出去，而且還在樓梯井裡；扶手頂端離斜的天花板夠遠
+            Assert.Less(S.EscalatorLowerNewelZ - S.EscalatorNewelRadius, S.EscalatorLowerCombZ - 0.6f, "下端的扶手比梳齒板多伸出 0.6 公尺以上");
+            Assert.GreaterOrEqual(S.EscalatorLowerNewelZ - S.EscalatorNewelRadius, S.StairFootZ, "下端的扶手不伸出樓梯口");
+            Assert.LessOrEqual(S.EscalatorUpperNewelZ + S.EscalatorNewelRadius, S.ShaftEndZ - 0.15f, "上端的扶手不穿過後牆");
+            for (float z = S.EscalatorLowerCombZ; z <= S.EscalatorUpperCombZ; z += 0.1f)
+            {
+                Assert.GreaterOrEqual(S.SoffitY(z) - path.HeightAt(z), 2.0f, $"z = {z:F1} 踏板上方的淨高");
+                Assert.GreaterOrEqual(S.SoffitY(z) - (path.HeightAt(z) + S.EscalatorHandrailHeight), 1.0f, $"z = {z:F1} 扶手上方的淨高");
+            }
+        }
+
+        [Test]
+        public void Escalator_UpMovesTheStepsUpTheSlope_DownMovesThemDown_AndTheyWrapAround()
+        {
+            var go = new GameObject("【自動測試】Escalator");
+            try
+            {
+                EscalatorPath path = S.CreateEscalatorPath();
+                int count = S.EscalatorStepCount(path);
+                var steps = new Transform[count];
+                var renderers = new Renderer[count];
+                for (int i = 0; i < count; i++)
+                {
+                    steps[i] = new GameObject("Step" + i).transform;
+                    steps[i].SetParent(go.transform, false);
+                    renderers[i] = steps[i].gameObject.AddComponent<MeshRenderer>();
+                }
+                var escalator = go.AddComponent<StationEscalator>();
+                escalator.Configure(path, S.EscalatorCenterX, S.EscalatorStepPitch, S.EscalatorHiddenFrom(path), steps, renderers, null, S.EscalatorHandrailTextureLength);
+                Assert.AreEqual(StationEscalator.Travel.Up, escalator.Direction, "預設是上行");
+                Assert.AreEqual(S.EscalatorSpeed, escalator.Speed, 1e-6f);
+                Assert.AreEqual(count * S.EscalatorStepPitch, escalator.LoopLength, 1e-4f);
+                for (int i = 0; i < count; i++)
+                {
+                    Assert.AreEqual(S.EscalatorCenterX, steps[i].localPosition.x, 1e-5f);
+                    Assert.AreEqual(escalator.IsStepShown(i), renderers[i].enabled, $"第 {i} 階的 renderer 要照看不看得到開關");
+                }
+
+                // 找一階在斜段中間的：上行 0.2 秒往上走 10 公分（沿 30 度斜面）
+                int k = Enumerable.Range(0, count).First(i =>
+                    escalator.StepDistance(i) > path.InclineStart + 1f && escalator.StepDistance(i) < path.UpperArcStart - 1f);
+                Vector3 before = steps[k].localPosition;
+                escalator.Advance(0.2f);
+                Vector3 up = steps[k].localPosition;
+                Assert.AreEqual(0.1f, Vector3.Distance(before, up), 1e-4f, "上行：沿路線走 速度 × 時間");
+                Assert.Greater(up.y, before.y, "上行：往上");
+                Assert.AreEqual(Mathf.Tan(S.EscalatorAngle * Mathf.Deg2Rad), (up.y - before.y) / (up.z - before.z), 1e-3f, "沿 30 度的斜面");
+                Assert.AreEqual(0.1, escalator.Travelled, 1e-5);
+                Assert.AreEqual(1f - 0.1f / S.EscalatorHandrailTextureLength, escalator.HandrailOffset, 1e-5f, "上行：扶手貼圖的位移減少（花紋往上走）");
+
+                // 下行：同樣的時間走回原位，再走就往下
+                escalator.Direction = StationEscalator.Travel.Down;
+                escalator.Advance(0.2f);
+                Assert.Less(Vector3.Distance(before, steps[k].localPosition), 1e-4f, "下行：走回原來的位置");
+                Assert.AreEqual(0f, Mathf.Repeat(escalator.HandrailOffset + 0.5f, 1f) - 0.5f, 1e-5f, "扶手也回到原位");
+                escalator.Advance(0.2f);
+                Vector3 down = steps[k].localPosition;
+                Assert.Less(down.y, before.y, "下行：往下");
+                Assert.AreEqual(-(up - before).normalized.y, (down - before).normalized.y, 1e-4f, "上行和下行的方向剛好相反");
+                Assert.AreEqual(-0.1, escalator.Travelled, 1e-5);
+                Assert.AreEqual(0.1f / S.EscalatorHandrailTextureLength, escalator.HandrailOffset, 1e-5f, "下行：扶手貼圖的位移增加（花紋往下走）");
+
+                // 每走一個節距，第 i 階就到了第 i+1 階原來的位置（最後一階繞回第 0 階的位置）；走一整圈全部回到原位
+                Vector3[] snapshot = steps.Select(t => t.localPosition).ToArray();
+                escalator.Direction = StationEscalator.Travel.Up;
+                escalator.Advance(escalator.Pitch / escalator.Speed);
+                for (int i = 0; i < count; i++)
+                    Assert.Less(Vector3.Distance(snapshot[(i + 1) % count], steps[i].localPosition), 1e-3f, $"第 {i} 階走一個節距後的位置");
+                escalator.Advance((escalator.LoopLength - escalator.Pitch) / escalator.Speed);
+                for (int i = 0; i < count; i++)
+                {
+                    Assert.Less(Vector3.Distance(snapshot[i], steps[i].localPosition), 1e-3f, $"第 {i} 階走一整圈後回到原位");
+                    Assert.AreEqual(escalator.IsStepShown(i), renderers[i].enabled);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void Concourse_AndCanopy_ClearTheTrain()
         {

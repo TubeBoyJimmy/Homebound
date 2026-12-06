@@ -5,7 +5,7 @@ using S = Homebound.Runtime.Locations.StationPlatformSpec;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 樓梯井：月台中央往 +Z 爬升的樓梯（兩段、中間一個平台）和往上的手扶梯，四周有牆、斜的天花板（LED 燈條），
+    /// 樓梯井：月台中央往 +Z 爬升的樓梯（兩段、中間一個平台）和往上的手扶梯（會動，見 <see cref="PlatformEscalator"/>），四周有牆、斜的天花板（LED 燈條），
     /// 穿過雨棚之後接到跨在軌道上方的車站大廳（一個有窗帶的箱子）。從樓梯口往上看，盡頭是大廳明亮的室內。
     /// 玩家只能走到樓梯口（樓梯井整個從可走範圍扣掉，見 <see cref="StationPlatformSpec.ShaftBlock"/>）。
     /// </summary>
@@ -19,7 +19,7 @@ namespace Homebound.Runtime.Locations
             if (solids == null) solids = PlatformParts.Group(root, "Solids");
             BuildShaft(batch, solids, m);
             BuildStairs(batch, m);
-            BuildEscalator(batch, m);
+            PlatformEscalator.Build(batch, root, m);
             BuildConcourse(batch, m);
         }
 
@@ -157,71 +157,6 @@ namespace Homebound.Runtime.Locations
         static List<Vector2> Quad(float z0, float z1, float top0, float top1)
         {
             return new List<Vector2> { new Vector2(z0, 0f), new Vector2(z1, 0f), new Vector2(z1, top1), new Vector2(z0, top0) };
-        }
-
-        // ---- 手扶梯（往上） ----
-
-        static void BuildEscalator(PlatformBatch batch, PlatformMaterials m)
-        {
-            float cx = S.EscalatorCenterX;
-            const float stepWidth = 1.0f;
-            float run = S.EscalatorRun;
-            float z0 = S.StairFootZ;
-            float inclineStart = z0 + S.EscalatorLowerFlat;
-            float inclineEnd = inclineStart + run;
-            float end = S.ShaftEndZ - 0.15f;
-            PlatformMesh steps = batch.Get("Stairs", m.EscalatorStep);
-            PlatformMesh stainless = batch.Get("Stairs", m.Stainless);
-
-            // 上下兩端的梳齒板（不鏽鋼）
-            stainless.AddBox(new Vector3(cx, 0.008f, z0 + 0.45f), new Vector3(stepWidth + 0.1f, 0.016f, 0.9f), new Vector2(2f, 2f), PlatformMesh.Faces.NoBottom);
-            stainless.AddBox(new Vector3(cx, S.ConcourseFloorY + 0.008f, end - 0.2f), new Vector3(stepWidth + 0.1f, 0.016f, 0.4f), new Vector2(2f, 2f), PlatformMesh.Faces.NoBottom);
-
-            // 水平段的踏板、傾斜段的階梯、上端的水平段
-            const float flatStep = 0.4f;
-            for (float z = z0 + 0.9f; z < inclineStart - 0.01f; z += flatStep)
-                steps.AddBox(new Vector3(cx, 0.0f, Mathf.Min(z + flatStep / 2f, inclineStart - flatStep / 2f)), new Vector3(stepWidth, 0.02f, flatStep), null, PlatformMesh.Faces.Top);
-            int count = Mathf.CeilToInt(run / 0.4f);
-            float tread = run / count;
-            float rise = S.ConcourseFloorY / count;
-            for (int i = 0; i < count; i++)
-            {
-                float top = (i + 1) * rise;
-                steps.AddBox(new Vector3(cx, top - rise / 2f, inclineStart + (i + 0.5f) * tread), new Vector3(stepWidth, rise, tread), null, PlatformMesh.Faces.Top | PlatformMesh.Faces.Back);
-            }
-            for (float z = inclineEnd; z < end - 0.4f - 0.01f; z += flatStep)
-                steps.AddBox(new Vector3(cx, S.ConcourseFloorY + 0.01f, z + flatStep / 2f), new Vector3(stepWidth, 0.02f, flatStep), null, PlatformMesh.Faces.Top);
-
-            // 兩側：裙板、扶手下方的不鏽鋼蓋板、玻璃欄板、黑色扶手帶（兩端繞成半圓）
-            var path = new List<Vector2>
-            {
-                new Vector2(z0 + 0.45f, 0f), new Vector2(inclineStart, 0f), new Vector2(inclineEnd, S.ConcourseFloorY), new Vector2(end - 0.45f, S.ConcourseFloorY),
-            };
-            PlatformMesh glass = batch.Get("Stairs", m.Glass);
-            PlatformMesh rubber = batch.Get("Stairs", m.Rubber);
-            foreach (int s in Sides)
-            {
-                float skirtX = cx + s * (stepWidth / 2f + 0.025f);
-                float glassX = cx + s * (stepWidth / 2f + 0.08f);
-                float deckFrom = s < 0 ? S.DividerCenterX + S.DividerWidth / 2f : S.ShaftInnerHalfWidth;
-                for (int i = 0; i < path.Count - 1; i++)
-                {
-                    Vector2 a = path[i];
-                    Vector2 b = path[i + 1];
-                    stainless.AddPrism(new Vector3(skirtX, 0f, 0f), Vector3.forward, Vector3.up,
-                        new List<Vector2> { new Vector2(a.x, a.y - 0.25f), new Vector2(b.x, b.y - 0.25f), new Vector2(b.x, b.y + 0.12f), new Vector2(a.x, a.y + 0.12f) }, 0.05f);
-                    float deckW = Mathf.Abs(deckFrom - skirtX);
-                    stainless.AddBeam(new Vector3((deckFrom + skirtX) / 2f, a.y + 0.13f, a.x), new Vector3((deckFrom + skirtX) / 2f, b.y + 0.13f, b.x), deckW, 0.03f, Vector3.up);
-                    glass.AddPrism(new Vector3(glassX, 0f, 0f), Vector3.forward, Vector3.up,
-                        new List<Vector2> { new Vector2(a.x, a.y + 0.14f), new Vector2(b.x, b.y + 0.14f), new Vector2(b.x, b.y + 0.94f), new Vector2(a.x, a.y + 0.94f) }, 0.012f);
-                    rubber.AddBeam(new Vector3(glassX, a.y + 0.98f, a.x), new Vector3(glassX, b.y + 0.98f, b.x), 0.08f, 0.05f, Vector3.up);
-                }
-                // 兩端的扶手帶繞成半圓（下端往 -Z、上端往 +Z）
-                Vector2 first = path[0];
-                Vector2 last = path[path.Count - 1];
-                rubber.AddArcTube(new Vector3(glassX, first.y + 0.56f, first.x), Vector3.right, Vector3.up, 0.42f, 0.03f, -180f, 16, 8);
-                rubber.AddArcTube(new Vector3(glassX, last.y + 0.56f, last.x), Vector3.right, Vector3.up, 0.42f, 0.03f, 180f, 16, 8);
-            }
         }
 
         // ---- 車站大廳（跨在兩條軌道上方） ----

@@ -10,7 +10,7 @@ namespace Homebound.Runtime.Locations
     /// <list type="bullet">
     /// <item>月台本體與軌道（<see cref="PlatformTrackside"/>）：白線、警示磚、乘車位置標記、兩條軌道、電車線、圍牆與廣告、號誌。</item>
     /// <item>雨棚（<see cref="PlatformCanopy"/>）：H 型鋼柱、燈具、圖示標誌、發車資訊板、時鐘、廣播喇叭。</item>
-    /// <item>樓梯、手扶梯和車站大廳（<see cref="PlatformStairs"/>）；長椅、自動販賣機、垃圾桶（<see cref="PlatformFurniture"/>）。</item>
+    /// <item>樓梯、手扶梯和車站大廳（<see cref="PlatformStairs"/>；手扶梯會動，見 <see cref="PlatformEscalator"/>、<see cref="StationEscalator"/>）；長椅、自動販賣機、垃圾桶（<see cref="PlatformFurniture"/>）。</item>
     /// <item>遠方的夜景（<see cref="PlatformCity"/>）；燈光、霧、後製（<see cref="PlatformLighting"/>）。</item>
     /// </list>
     /// 出生點：<c>start</c>（樓梯口，面向月台）、<c>from_train</c>（2 號線的門前，背對軌道）、<c>heroine_wait</c>（1 號線排隊線、靠柱子）。

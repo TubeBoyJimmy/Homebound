@@ -17,18 +17,22 @@ namespace Homebound.Tests.PlayMode
     /// 月台（M5，地點 station_platform）建出來之後：通過地點的共通檢查；可走範圍離月台邊緣夠遠、不含樓梯口；
     /// 每個座位都能用；from_train 在月台邊緣附近；鋼軌在月台面下 1 公尺以下；自動販賣機的按鈕對得到準心；
     /// 從 start 一步一步走得到每個出生點，而且乘客和女主角站好位置之後也不會擋住通道。
+    /// 電扶梯：踏板和扶手帶以每秒 0.5 公尺同方向移動（上行、改成下行時反過來），繞回去的地方藏在乘降板底下，
+    /// 每幀不配置記憶體，網格和扶手材質跟著地點刪掉。
     /// </summary>
     public class StationPlatformPlayTests
     {
         const string DefinitionPath = "Assets/Homebound/Content/Locations/StationPlatform/StationPlatform.asset";
 
         LocationRoot _root;
+        LocationDefinition _definition;
 
         [UnitySetUp]
         public IEnumerator BuildPlatform()
         {
             var definition = LocationTestUtil.LoadAsset<LocationDefinition>(DefinitionPath);
             Assert.IsNotNull(definition, "找不到月台的定義檔 " + DefinitionPath);
+            _definition = definition;
             LocationTestUtil.ClearScene(); // 前一個測試留下的 Boot 場景（玩家、女主角）不能干擾檢查
             _root = LocationTestUtil.BuildStandalone<StationPlatformLocation>(definition: definition);
             yield return null;
@@ -223,6 +227,180 @@ namespace Homebound.Tests.PlayMode
                 bool solid = c.transform.parent != null && c.transform.parent.name == "Solids";
                 Assert.IsTrue(interactable || solid, $"{c.name} 的碰撞體不是互動物件也不是實心物件");
             }
+        }
+
+        // ---- 手扶梯 ----
+
+        StationEscalator FindEscalator()
+        {
+            StationEscalator escalator = _root.GetComponentInChildren<StationEscalator>();
+            Assert.IsNotNull(escalator, "月台要有一台會動的電扶梯（StationEscalator）");
+            return escalator;
+        }
+
+        /// <summary>現在在斜段中間（再走 1 公尺以上都還在斜段上）的一階。</summary>
+        static int StepOnTheIncline(StationEscalator escalator)
+        {
+            EscalatorPath path = escalator.Path;
+            for (int i = 0; i < escalator.StepCount; i++)
+            {
+                float s = escalator.StepDistance(i);
+                if (s > path.InclineStart + 1.5f && s < path.UpperArcStart - 1.5f) return i;
+            }
+            Assert.Fail("斜段上找不到踏板");
+            return -1;
+        }
+
+        /// <summary>扶手貼圖從 before 到 after 的位移換算成花紋往上（u 增加的方向）走了幾公尺。</summary>
+        static float HandrailPatternMoved(StationEscalator escalator, float before, float after)
+        {
+            return (Mathf.Repeat(before - after + 0.5f, 1f) - 0.5f) * escalator.HandrailPeriod;
+        }
+
+        [UnityTest]
+        public IEnumerator Escalator_StepsAndHandrailMoveUpTogether_AtHalfAMeterPerSecond()
+        {
+            yield return null;
+            StationEscalator escalator = FindEscalator();
+            Assert.AreEqual(StationEscalator.Travel.Up, escalator.Direction, "樓梯井裡的電扶梯是上行");
+            Assert.AreEqual(S.EscalatorSpeed, escalator.Speed, 1e-5f, "每分鐘 30 公尺");
+            Assert.AreEqual(S.EscalatorStepCount(escalator.Path), escalator.StepCount);
+            Assert.IsNotNull(escalator.HandrailMaterial, "扶手帶有自己的材質（要捲動）");
+            MeshRenderer[] belts = escalator.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterial == escalator.HandrailMaterial).ToArray();
+            Assert.AreEqual(2, belts.Length, "兩側各一條扶手帶");
+            foreach (MeshRenderer belt in belts)
+            {
+                // 扶手帶網格的 u 從下端往上端增加：貼圖位移減少時花紋往上走
+                Mesh mesh = belt.GetComponent<MeshFilter>().sharedMesh;
+                Vector3[] vertices = mesh.vertices;
+                Vector2[] uv = mesh.uv;
+                int lowest = 0, highest = 0;
+                for (int i = 1; i < vertices.Length; i++)
+                {
+                    if (vertices[i].z < vertices[lowest].z) lowest = i;
+                    if (vertices[i].z > vertices[highest].z) highest = i;
+                }
+                Assert.Greater(uv[highest].x, uv[lowest].x + 10f, $"{belt.name} 的 u 要從下端往上端增加（公尺）");
+            }
+
+            int k = StepOnTheIncline(escalator);
+            Transform step = escalator.Step(k);
+            Vector3 p0 = step.position;
+            double travelled0 = escalator.Travelled;
+            float offset0 = escalator.HandrailOffset;
+            float t0 = Time.time;
+            while (Time.time - t0 < 0.5f) yield return null;
+            float expected = S.EscalatorSpeed * (Time.time - t0);
+            Vector3 p1 = step.position;
+
+            Assert.AreEqual(expected, (float)(escalator.Travelled - travelled0), 2e-3f, "沿路線走了 速度 × 經過的時間");
+            Assert.AreEqual(expected, Vector3.Distance(p0, p1), 2e-3f, "斜段上的這一階移動了同樣的距離");
+            Assert.Greater(p1.y, p0.y, "往上");
+            Assert.AreEqual(Mathf.Tan(S.EscalatorAngle * Mathf.Deg2Rad), (p1.y - p0.y) / (p1.z - p0.z), 1e-2f, "沿 30 度的斜面");
+            Assert.AreEqual(p0.x, p1.x, 1e-5f, "不會往旁邊偏");
+            Assert.AreEqual(expected, HandrailPatternMoved(escalator, offset0, escalator.HandrailOffset), 2e-3f, "扶手帶和踏板同方向、同速度");
+            Assert.AreEqual(escalator.HandrailOffset, escalator.HandrailMaterial.GetTextureOffset("_BaseMap").x, 1e-6f, "材質上的貼圖位移有跟著更新");
+        }
+
+        [UnityTest]
+        public IEnumerator Escalator_SwitchedToDown_StepsAndHandrailRunTheOtherWay()
+        {
+            yield return null;
+            StationEscalator escalator = FindEscalator();
+            escalator.Direction = StationEscalator.Travel.Down;
+            int k = StepOnTheIncline(escalator);
+            Transform step = escalator.Step(k);
+            Vector3 p0 = step.position;
+            double travelled0 = escalator.Travelled;
+            float offset0 = escalator.HandrailOffset;
+            float t0 = Time.time;
+            while (Time.time - t0 < 0.5f) yield return null;
+            float expected = S.EscalatorSpeed * (Time.time - t0);
+            Vector3 p1 = step.position;
+
+            Assert.AreEqual(-expected, (float)(escalator.Travelled - travelled0), 2e-3f, "下行：沿路線往回走");
+            Assert.Less(p1.y, p0.y, "下行：往下");
+            Assert.Less(p1.z, p0.z, "下行：往樓梯口");
+            Assert.AreEqual(expected, Vector3.Distance(p0, p1), 2e-3f, "下行也是每秒 0.5 公尺");
+            Assert.AreEqual(-expected, HandrailPatternMoved(escalator, offset0, escalator.HandrailOffset), 2e-3f, "扶手帶也往下走");
+        }
+
+        [UnityTest]
+        public IEnumerator Escalator_StepsDisappearUnderTheUpperCombPlate_AndComeBackUnderTheLowerOne()
+        {
+            yield return null;
+            StationEscalator escalator = FindEscalator();
+            escalator.enabled = false; // 自己一步一步推（每步 2.5 公分）
+            Renderer[] renderers = Enumerable.Range(0, escalator.StepCount).Select(i => escalator.Step(i).GetComponent<Renderer>()).ToArray();
+            float lowest = escalator.Path.StartZ;
+            bool hidden = false, back = false;
+            for (int n = 0; n < 2000 && !back; n++)
+            {
+                escalator.Advance(0.05f);
+                for (int i = 0; i < escalator.StepCount; i++)
+                {
+                    Assert.AreEqual(escalator.IsStepShown(i), renderers[i].enabled, $"第 {i} 階的 renderer");
+                    if (!renderers[i].enabled) continue;
+                    float z = escalator.Step(i).localPosition.z;
+                    Assert.That(z, Is.InRange(lowest - 1e-3f, S.EscalatorUpperCombZ + 1e-3f), $"看得到的第 {i} 階（z = {z:F3}）要在兩端的梳齒板之間");
+                }
+                if (!renderers[0].enabled) hidden = true;
+                else if (hidden) back = true;
+            }
+            Assert.IsTrue(hidden, "第 0 階走過上端的梳齒板之後藏起來");
+            Assert.IsTrue(back, "繞回下端之後又出現");
+            Assert.Less(escalator.Step(0).localPosition.z, S.EscalatorLowerCombZ, "重新出現時還在下端的乘降板底下");
+        }
+
+        [UnityTest]
+        public IEnumerator Escalator_EachFrame_AllocatesNothing()
+        {
+            yield return null;
+            StationEscalator escalator = FindEscalator();
+            escalator.Advance(0.02f); // 暖身
+            // Unity 測試框架的「不配置 GC 記憶體」條件（Is.Not.AllocatingGCMemory()；這個檔案的 Is 是 NUnit 的，所以直接呼叫擴充方法）
+            Assert.That(() =>
+            {
+                for (int i = 0; i < 120; i++) escalator.Advance(1f / 60f);
+            }, UnityEngine.TestTools.Constraints.ConstraintExtensions.AllocatingGCMemory(Is.Not), "每幀的更新（移動踏板、開關 renderer、捲動扶手）不能配置記憶體");
+        }
+
+        [UnityTest]
+        public IEnumerator Escalator_MeshesAndHandrailMaterial_AreDestroyedWithThePlatform_AndRebuildingDoesNotPileUp()
+        {
+            yield return null;
+            StationEscalator escalator = FindEscalator();
+            var owned = escalator.GetComponent<PlatformOwnedAssets>();
+            Assert.IsNotNull(owned, "電扶梯建的網格和材質要登記給 PlatformOwnedAssets");
+            List<Object> assets = owned.Assets.ToList();
+            Assert.IsTrue(assets.Contains(escalator.HandrailMaterial), "扶手材質（每台一份）要登記");
+            foreach (MeshFilter filter in escalator.GetComponentsInChildren<MeshFilter>())
+                Assert.IsTrue(assets.Contains(filter.sharedMesh), $"{filter.name} 的網格沒有登記");
+            List<string> names = assets.Select(a => a.name).ToList();
+
+            LocationTestUtil.DestroyAllLocations();
+            yield return null; // Play Mode 的 Destroy 在這一幀結束時才真的刪
+            for (int i = 0; i < assets.Count; i++)
+                Assert.IsTrue(assets[i] == null, $"{names[i]} 沒有跟著地點刪掉");
+
+            // 第一次建（SetUp）當暖身；之後再來回建兩次，材質＋貼圖＋網格的數量不能增加
+            int before = CountAssets();
+            for (int round = 0; round < 2; round++)
+            {
+                _root = LocationTestUtil.BuildStandalone<StationPlatformLocation>(definition: _definition);
+                yield return null;
+                Assert.IsNotNull(_root.GetComponentInChildren<StationEscalator>());
+                LocationTestUtil.DestroyAllLocations();
+                yield return null;
+            }
+            int after = CountAssets();
+            Assert.LessOrEqual(after, before, $"來回建兩次月台之後，材質＋貼圖＋網格從 {before} 個變成 {after} 個");
+        }
+
+        static int CountAssets()
+        {
+            return Resources.FindObjectsOfTypeAll<Material>().Length + Resources.FindObjectsOfTypeAll<Texture2D>().Length
+                + Resources.FindObjectsOfTypeAll<Mesh>().Length;
         }
 
         // ---- 走路的工具 ----

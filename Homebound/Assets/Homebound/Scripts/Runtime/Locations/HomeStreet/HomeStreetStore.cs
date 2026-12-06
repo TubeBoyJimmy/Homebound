@@ -8,7 +8,7 @@ namespace Homebound.Runtime.Locations
     /// <item>正面整片玻璃（鋁框），看得到裡面：天花板的燈、靠窗的雜誌架、貨架（商品只有顏色）、後牆發光的冷藏櫃、收銀台。</item>
     /// <item>關著的雙扇自動門、門上的感應器、門前的腳踏墊。</item>
     /// <item>招牌帶：偏暖的白色燈箱，左端一個抽象圖示（房子和一扇亮著的窗），沒有文字；不用真實連鎖店的條紋或配色。</item>
-    /// <item>停車場：4 格停車格（白線、車輪擋），其中一格停著車；店門口的資源回收箱、北側的自行車停放處、路邊的立式招牌、
+    /// <item>停車場：4 格停車格（白線、車輪擋），停著一台輕自動車和一台小型車；店門口的資源回收箱、北側的自行車停放處、路邊的立式招牌、
     /// 北邊隔開岔路的樹籬花台。</item>
     /// </list>
     /// 燈光：店裡兩盞點光源（透過玻璃照到店前），招牌上方兩盞往停車場照的投光燈（投影）。
@@ -40,10 +40,15 @@ namespace Homebound.Runtime.Locations
                 foreach (float side in new[] { -0.62f, 0.62f })
                     M(m.Concrete).AddBoxMinMax(stopX - 0.075f, stopX + 0.075f, 0f, 0.12f, zc + side - 0.3f, zc + side + 0.3f, bottom: false);
             }
-            // 停著的車（車頭朝店）
-            HomeStreetProps.Car(c, Matrix4x4.identity,
-                new Vector3(HomeStreetSpec.ParkedCarFrontX + HomeStreetSpec.CarLength / 2f, 0f, HomeStreetSpec.ParkedCarCenterZ), -90f,
-                m.CarPaints[1], "Car_StoreLot");
+            // 停著的車（車頭朝店）：第 3 格的輕自動車、第 4 格的小型車
+            HomeStreetCarShape kei = HomeStreetCarShape.For(HomeStreetCarKind.KeiWagon);
+            HomeStreetCars.Park(c, Matrix4x4.identity,
+                new Vector3(HomeStreetSpec.ParkedCarFrontX + kei.Length / 2f, 0f, HomeStreetSpec.ParkedCarCenterZ), -90f,
+                HomeStreetCarKind.KeiWagon, HomeStreetCarPaint.Mint, "Car_StoreLot");
+            HomeStreetCarShape second = HomeStreetCarShape.For(HomeStreetSpec.SecondCarKind);
+            HomeStreetCars.Park(c, Matrix4x4.identity,
+                new Vector3(HomeStreetSpec.FrontXAtCarStop(HomeStreetSpec.SecondCarKind) + second.Length / 2f, 0f, HomeStreetSpec.SecondCarCenterZ), -90f,
+                HomeStreetSpec.SecondCarKind, HomeStreetCarPaint.Silver, "Car_StoreLot2");
 
             BuildShell(c, center);
             BuildFront(c, center);
