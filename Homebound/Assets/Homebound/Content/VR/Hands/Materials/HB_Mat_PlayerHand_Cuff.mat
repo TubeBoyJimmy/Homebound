@@ -11,13 +11,15 @@ Material:
   m_Shader: {fileID: 4800000, guid: 0781c64b7f2a1604ea6aa7e252080372, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _MTOON_OUTLINE_WORLD
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: 3100
-  stringTagMap: {}
+  stringTagMap:
+    RenderType: Opaque
   disabledShaderPasses:
   - MOTIONVECTORS
   m_LockedProperties: 
@@ -137,20 +139,20 @@ Material:
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _OutlineLightingMix: 1
-    - _OutlineWidth: 0
-    - _OutlineWidthMode: 0
+    - _OutlineWidth: 0.001
+    - _OutlineWidthMode: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _RenderQueueOffset: 0
-    - _RimFresnelPower: 5
-    - _RimLift: 0
+    - _RimFresnelPower: 8.347808
+    - _RimLift: 0.1
     - _RimLightingMix: 1
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _ShadingShiftFactor: -0.1
+    - _ShadingShiftFactor: -0.25083333
     - _ShadingShiftTexScale: 1
-    - _ShadingToonyFactor: 0.75
+    - _ShadingToonyFactor: 0.78249997
     - _Smoothness: 0.25
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -169,9 +171,9 @@ Material:
     - _Color: {r: 0.97, g: 0.97, b: 0.96, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _MatcapColor: {r: 0, g: 0, b: 0, a: 1}
-    - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
-    - _RimColor: {r: 0, g: 0, b: 0, a: 1}
-    - _ShadeColor: {r: 0.74, g: 0.76, b: 0.82, a: 1}
+    - _OutlineColor: {r: 0.3, g: 0.32, b: 0.4, a: 1}
+    - _RimColor: {r: 0.23333333, g: 0.23333333, b: 0.23333333, a: 1}
+    - _ShadeColor: {r: 0.76, g: 0.78, b: 0.88, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -18,7 +18,7 @@ namespace Homebound.VR
     /// <item>手指尖戳到按鈕 → 按下（只限按鈕；出入口要用扳機）。</item>
     /// <item>拿著物品、把手伸向她停 0.5 秒 → 遞給她（<see cref="OfferGesture"/>）。</item>
     /// <item>抓著吊環、扶桿時手離開太遠 → 自動放開。</item>
-    /// <item>外觀是真人的手（v0：Quaternius 人偶裁出來的手＋白色襯衫袖口＋深色西裝袖子，<see cref="VrHandModel"/>），
+    /// <item>外觀是真人的手（v1，2026-12-07：照女主角的 VRoid 手改成男性比例的動漫手＋白色襯衫袖口＋深色西裝袖子，建立器可以換成任何人形模型當來源；<see cref="VrHandModel"/>），
     /// 手指由 <see cref="HandPoseDriver"/> 跟著扳機、握把、拇指的觸碰動，抓著吊環、扶桿時換成握持的手勢（只看路由器的結果）。</item>
     /// </list>
     /// 手的位置由 Tracked Pose Driver 照手把移動。按鍵處理是公開方法，測試可以不用手把直接呼叫。
@@ -505,7 +505,7 @@ namespace Homebound.VR
         }
 
         /// <summary>
-        /// 真人的手（v0：從 Quaternius 人偶裁出來的手＋白色襯衫袖口＋深色西裝袖子，見 <see cref="VrHandModel"/>）：
+        /// 真人的手（v1：照女主角的 VRoid 手改成男性比例的動漫手＋白色襯衫袖口＋深色西裝袖子，見 <see cref="VrHandModel"/>）：
         /// 手指由 <see cref="HandPoseDriver"/> 跟著扳機、握把、拇指的觸碰動。材質複製一份（素材本身不動），
         /// 排在對話框、選單之後畫（<see cref="DrawQueue"/>、<see cref="DrawOrder"/>）、不投影子；外觀沒有碰撞體（R13）。
         /// 素材不見時（建立器沒跑過）改用原本的方塊，手不會整個消失。

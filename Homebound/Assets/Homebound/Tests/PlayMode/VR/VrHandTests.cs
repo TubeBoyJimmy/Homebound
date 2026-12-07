@@ -17,8 +17,9 @@ using Homebound.VR;
 namespace Homebound.Tests.VR
 {
     /// <summary>
-    /// 真人的手 v0（2026-12-06 你同意：玩家的手是虛擬人物的手，不是手把）：手的模型、手指跟著扳機／握把／觸碰動（HandPoseDriver）、
-    /// 抓吊環或扶桿時換成握持的手勢、戳按鈕的指尖、外觀沒有碰撞體、畫的順序、F12 來回切換。都用假的 XR，不會開 SteamVR。
+    /// 真人的手（v0 2026-12-06；v1 2026-12-07 改成從人形模型的手做出來，過渡版是女主角的手改成成年男性的比例）：
+    /// 手的模型、手指跟著扳機／握把／觸碰動（HandPoseDriver）、抓吊環或扶桿時換成握持的手勢、握扶桿時手指包住扶桿、
+    /// 戳按鈕的指尖、外觀沒有碰撞體、畫的順序、F12 來回切換。都用假的 XR，不會開 SteamVR。
     /// </summary>
     public class VrHandTests
     {
@@ -48,7 +49,7 @@ namespace Homebound.Tests.VR
 
         // ---- 素材 ----
 
-        /// <summary>兩隻手、七個手勢；每隻手（含袖子）2–4k 三角形；手長（腕關節到中指尖）18.5–19.5 公分；沒有碰撞體。</summary>
+        /// <summary>兩隻手、七個手勢；每隻手（含袖子）2–6k 三角形；手長（腕關節到中指尖）18.5–19.5 公分；沒有碰撞體。</summary>
         [Test]
         public void Assets_BothHands_TriangleBudget_HandLength_NoColliders()
         {
@@ -63,7 +64,7 @@ namespace Homebound.Tests.VR
                 int triangles = prefab.Skin.sharedMesh.triangles.Length / 3
                     + prefab.Cuff.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3
                     + prefab.Sleeve.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3;
-                Assert.That(triangles, Is.InRange(2000, 4000), $"{side}：手＋袖子的三角形數");
+                Assert.That(triangles, Is.InRange(2000, 6000), $"{side}：手＋袖子的三角形數");
                 Assert.IsEmpty(prefab.GetComponentsInChildren<Collider>(true), "手的外觀不能有碰撞體（R13）");
                 float length = MeasureHandLength(prefab);
                 Assert.That(length, Is.InRange(0.185f, 0.195f), $"{side}：手長 {length * 100f:F1} 公分");
@@ -92,6 +93,77 @@ namespace Homebound.Tests.VR
                 if (dominant == tip) length = Mathf.Max(length, Vector3.Dot(vertices[i] - wrist, direction));
             }
             return length;
+        }
+
+        /// <summary>手指的 15 根骨頭照順序對應到 Unity 人形骨架的指節（建立器靠這個從任何人形模型找骨頭），左右手不重複。</summary>
+        [Test]
+        public void FingerBones_AreTheHumanoidFingerJoints_InOrder()
+        {
+            Assert.AreEqual(HumanBodyBones.RightThumbProximal, HandBones.Humanoid(HandBones.Thumb, HandSide.Right));
+            Assert.AreEqual(HumanBodyBones.RightIndexIntermediate, HandBones.Humanoid(HandBones.Index + 1, HandSide.Right));
+            Assert.AreEqual(HumanBodyBones.LeftLittleDistal, HandBones.Humanoid(HandBones.Pinky + 2, HandSide.Left));
+            var all = new System.Collections.Generic.HashSet<HumanBodyBones>();
+            foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
+                for (int i = 0; i < HandBones.Count; i++)
+                {
+                    HumanBodyBones bone = HandBones.Humanoid(i, side);
+                    Assert.IsTrue(all.Add(bone), $"{HandBones.Name(i, side)} → {bone} 重複了");
+                    StringAssert.StartsWith(side == HandSide.Left ? "Left" : "Right", bone.ToString());
+                    StringAssert.Contains(new[] { "Thumb", "Index", "Middle", "Ring", "Little" }[i / 3], bone.ToString());
+                    StringAssert.EndsWith(new[] { "Proximal", "Intermediate", "Distal" }[i % 3], bone.ToString());
+                }
+            Assert.AreEqual(30, all.Count);
+        }
+
+        /// <summary>
+        /// 握扶桿的手勢（擺在 prefab 上、蒙皮算出來）：四指和拇指的表面都在扶桿（半徑 1.7 公分，就是握把的 Z 軸）外面，
+        /// 而且四指的指尖確實包在扶桿旁邊（不是張開的手）。左右手都一樣。
+        /// </summary>
+        [Test]
+        public void GripPole_FingersAndThumbWrapAroundThePole_WithoutGoingInside()
+        {
+            VrHandAssets assets = Assets();
+            HandPose pole = assets.Pose(HandPoseId.GripPole);
+            foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
+            {
+                VrHandModel model = Object.Instantiate(assets.Prefab(side));
+                var baked = new Mesh();
+                try
+                {
+                    for (int i = 0; i < HandBones.Count; i++) model.Bone(i).localRotation = pole.Rotation(side, i);
+                    model.Skin.BakeMesh(baked, true);
+                    Matrix4x4 toModel = model.transform.worldToLocalMatrix * model.Skin.transform.localToWorldMatrix;
+                    Vector3[] vertices = baked.vertices;
+                    BoneWeight[] weights = model.Skin.sharedMesh.boneWeights;
+                    Transform[] bones = model.Skin.bones;
+                    float fingerMin = float.MaxValue, thumbMin = float.MaxValue, tipSum = 0f;
+                    int tips = 0;
+                    for (int v = 0; v < vertices.Length; v++)
+                    {
+                        BoneWeight w = weights[v];
+                        int dominant = w.weight0 >= w.weight1 && w.weight0 >= w.weight2 && w.weight0 >= w.weight3 ? w.boneIndex0
+                            : w.weight1 >= w.weight2 && w.weight1 >= w.weight3 ? w.boneIndex1 : w.weight2 >= w.weight3 ? w.boneIndex2 : w.boneIndex3;
+                        int finger = System.Array.FindIndex(Enumerable.Range(0, HandBones.Count).ToArray(), i => bones[dominant] == model.Bone(i));
+                        if (finger < 0) continue;
+                        Vector3 p = toModel.MultiplyPoint3x4(vertices[v]);
+                        float d = new Vector2(p.x, p.y).magnitude;
+                        if (finger < HandBones.Index) thumbMin = Mathf.Min(thumbMin, d);
+                        else
+                        {
+                            fingerMin = Mathf.Min(fingerMin, d);
+                            if (finger % 3 == 2) { tipSum += d; tips++; }
+                        }
+                    }
+                    Assert.GreaterOrEqual(fingerMin, 0.016f, $"{side}：四指離扶桿中心 {fingerMin * 100f:F2} 公分（扶桿半徑 1.7）");
+                    Assert.GreaterOrEqual(thumbMin, 0.016f, $"{side}：拇指離扶桿中心 {thumbMin * 100f:F2} 公分（扶桿半徑 1.7）");
+                    Assert.Less(tipSum / tips, 0.035f, $"{side}：四指的第 3 節平均離扶桿中心 {tipSum / tips * 100f:F2} 公分，應該包在扶桿旁邊");
+                }
+                finally
+                {
+                    Object.Destroy(baked);
+                    Object.Destroy(model.gameObject);
+                }
+            }
         }
 
         // ---- 手指的規則（純計算）----

@@ -4,8 +4,9 @@ using Homebound.Interaction;
 namespace Homebound.VR
 {
     /// <summary>
-    /// 玩家的一隻手（prefab 的根，由 Editor 的 PlayerHandBuilder 產生）：真人的手（蒙皮網格，從 Quaternius 人偶裁出來）、
-    /// 白色襯衫袖口、深色西裝袖子，和手指的 15 根骨頭（順序見 <see cref="HandBones"/>）。
+    /// 玩家的一隻手（prefab 的根，由 Editor 的 PlayerHandBuilder 產生）：真人的手（蒙皮網格，從設定檔指定的人形模型裁出來；
+    /// v1 的過渡版是女主角的手改成成年男性的比例）、白色襯衫袖口、深色西裝袖子，和手指的 15 根骨頭（順序見 <see cref="HandBones"/>，
+    /// 對應 Unity 人形骨架的指節）。
     /// <list type="bullet">
     /// <item>模型的座標就是手把的握把座標（OpenXR 的 grip pose，Unity 換算後）：
     /// 原點在握把的中心（對著手掌中心）、+Z 沿著握把從小指往拇指、+X 往右（右手是手背那一側，左手是手心那一側）、+Y 往手腕。

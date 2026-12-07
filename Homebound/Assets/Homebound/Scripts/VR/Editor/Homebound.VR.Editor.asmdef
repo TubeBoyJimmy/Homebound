@@ -3,7 +3,8 @@
     "rootNamespace": "Homebound.VR.Editor",
     "references": [
         "Homebound.VR",
-        "Homebound.Interaction"
+        "Homebound.Interaction",
+        "UniGLTF"
     ],
     "includePlatforms": [
         "Editor"

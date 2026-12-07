@@ -1,15 +1,27 @@
 {
-  "part": "HB_PlayerHand_L, HB_PlayerHand_R, HB_HandPose_*",
+  "part": "HB_PlayerHand_L, HB_PlayerHand_R, HB_HandPose_*, HB_Tex_PlayerHand_*, HB_Mat_PlayerHand_*",
   "sources": [
     {
-      "package": "Quaternius Universal Animation Library",
-      "file": "Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/UAL1_Standard.fbx",
-      "license": "CC0 1.0 Universal",
-      "licenseFile": "Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/License.txt",
-      "url": "https://quaternius.com",
-      "used": "手、手指、手腕附近前臂的三角形與權重（關節球重做成較少的面）；骨頭名稱與綁定姿勢"
+      "file": "Assets/StreamingAssets/Characters/Heroine.vrm",
+      "kind": "VRM 0.x",
+      "inVersionControl": false,
+      "license": "VRoid Hub「ユズキ」（作者 Tovie）：模型檔和 VRoid Hub 頁面都允許改造、再配布、性相關用途，不需標示作者（STATUS.md 第 1 節，2026-12-05 查證）；下面的 meta 是模型檔裡的原文欄位",
+      "meta": {
+        "allowedUserName": "Everyone",
+        "author": "Tovie",
+        "commercialUssageName": "Allow",
+        "licenseName": "Other",
+        "sexualUssageName": "Allow",
+        "title": "ユズキ",
+        "violentUssageName": "Allow",
+        "otherPermissionUrl": "https://hub.vroid.com/license?allowed_to_use_user=everyone&characterization_allowed_user=everyone&corporate_commercial_use=allow&credit=unnecessary&modification=allow&personal_commercial_use=profit&redistribution=allow&sexual_expression=allow&version=1&violent_expression=allow",
+        "otherLicenseUrl": "https://hub.vroid.com/license?allowed_to_use_user=everyone&characterization_allowed_user=everyone&corporate_commercial_use=allow&credit=unnecessary&modification=allow&personal_commercial_use=profit&redistribution=allow&sexual_expression=allow&version=1&violent_expression=allow"
+      },
+      "used": "皮膚子網格（N00_000_00_Body_00_SKIN (Instance)）裡，主要受手、手指、手腕附近前臂骨頭影響的三角形：位置、法線、UV 座標、骨頭權重；人形對應表；皮膚材質的明暗數值（N00_000_00_Body_00_SKIN (Instance)（VRM 0.x 的 MToon，照 UniVRM 的換算））。沒有用、也沒有解碼來源的任何貼圖；身體其他部分不輸出"
     }
   ],
-  "generated": "襯衫袖口、西裝袖子、材質、七個手勢：程式產生（Agent 自製）",
-  "generator": "Assets/Homebound/Scripts/VR/Editor/PlayerHandBuilder.cs（版本 1）"
+  "modified": "比例：手掌 長×1.06 寬×1.16 厚×1.1；四指 長×0.93 粗×1.1；拇指 長×0.97 粗×1.1；手腕 粗×0.86；細分一次（Phong 式）；等比縮放到手長 19 公分；轉到 OpenXR 的握把座標；骨頭改名成 HandBones 的名稱",
+  "generated": "皮膚貼圖（程式畫：膚色、陰影色、指甲、指節）、襯衫袖口、西裝袖子、材質、七個手勢：程式產生（Agent 自製）",
+  "generator": "Assets/Homebound/Scripts/VR/Editor/PlayerHandBuilder.cs（版本 2）",
+  "settings": "Assets/Homebound/Content/VR/Hands/HB_PlayerHand_BuildSettings.asset"
 }
