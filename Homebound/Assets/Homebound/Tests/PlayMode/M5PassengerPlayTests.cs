@@ -20,14 +20,26 @@ namespace Homebound.Tests.PlayMode
     /// <summary>
     /// M5 背景乘客：人數設定、只在有乘客的公共地點（R18）、全部是成年人的身高（R1–R3）、不能互動但會擋住準心和走路（R12–R14）、
     /// 女主角周圍留空、坐在乘客旁邊是可以的，以及擁擠時玩家仍然走得到她、員工證掉落處和每道車門。
+    /// 整組跑兩遍（2026-12-07）：乘客母版（這台電腦有模型檔時），以及強制用人偶（沒有模型檔的電腦就是這個樣子）。
+    /// 沒有模型檔時兩遍都是人偶。
     /// </summary>
+    [TestFixture(false)]
+    [TestFixture(true)]
     public class M5PassengerPlayTests
     {
+        readonly bool _mannequins;
+
+        public M5PassengerPlayTests(bool mannequins)
+        {
+            _mannequins = mannequins;
+        }
+
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
 
         IEnumerator Boot(PassengerDensity? density)
         {
             PassengerCrowd.DensityOverride = density;
+            PassengerModelBank.ForceFallback = _mannequins;
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
             yield return null;
             yield return null;
@@ -37,6 +49,7 @@ namespace Homebound.Tests.PlayMode
         public void TearDown()
         {
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
+            PassengerModelBank.ForceFallback = false;
         }
 
         [UnityTest]
@@ -48,13 +61,16 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(PassengerDensity.Some, crowd.Density, "開機預設「有空位」，不是尖峰滿員");
             Assert.Greater(crowd.Count, 10, "有空位時車上應該有十幾二十個人");
             Assert.IsTrue(crowd.HasModel, "內容清單要指定乘客模型");
+            if (_mannequins) Assert.IsFalse(crowd.UsingMasters, "強制用人偶時不能出現母版");
 
             LocationSpawnPoint heroine = Root.Location.FindSpawn(TrainCarLocation.HeroineDefaultSpawnId);
             foreach (CharacterBody p in crowd.Passengers)
             {
-                float height = p.transform.lossyScale.y * PassengerLook.ModelHeight;
-                Assert.GreaterOrEqual(height, PassengerLook.MinHeight - 1e-3f, "乘客都是成年人的身高（R1–R3）");
-                Assert.LessOrEqual(height, PassengerLook.MaxHeight + 1e-3f);
+                float height = PassengerCrowd.HeightOf(p);
+                Assert.GreaterOrEqual(height, PassengerModelBank.MinHeight - 1e-3f, "乘客都是成年人的身高（R1–R3）");
+                Assert.LessOrEqual(height, PassengerModelBank.MaxHeight + 1e-3f);
+                // 人偶的身高＝人偶原本的身高 × 縮放（母版另外用網格量，見 M5PassengerMasterPlayTests）
+                if (!crowd.UsingMasters) Assert.AreEqual(p.transform.lossyScale.y * PassengerLook.ModelHeight, height, 1e-3f);
                 Vector3 where = p.IsSeated ? p.Seat.SitPosition : p.transform.position;
                 Assert.GreaterOrEqual(Flat(where - heroine.Position).magnitude, PassengerCrowd.HeroineClearance - 1e-3f,
                     $"她周圍 {PassengerCrowd.HeroineClearance} 公尺內不放乘客：{where}");

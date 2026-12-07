@@ -101,6 +101,18 @@ namespace Homebound.Runtime.Characters
         /// <summary>坐姿時髖關節相對於根節點的位置（量過之後才有值）。</summary>
         public Vector3? SeatedHipsOffset => _seatedHips;
 
+        /// <summary>
+        /// 坐下時讓臀部剛好在座面上方 <see cref="HipsAboveSeat"/>，就算根節點要比地板低；腳用 IK 留在地板上（2026-12-07，乘客母版用）。
+        /// 人形動畫會照模型的大小換算坐姿的高度：腿比較長的模型坐下時臀部比座面高很多（紺青西裝高 18.5 公分），
+        /// 根節點不能低於地板的話，看起來只坐在座位前緣、大腿往下斜。
+        /// 預設關：女主角的坐法（根節點不低於地板）是 R16 逐幀檢查時的樣子，不改。坐下之前就要設定好。
+        /// </summary>
+        public bool SeatHipsOnSurface { get; set; }
+
+        /// <summary>坐著時膝蓋、腳離身體中線的距離（公尺）。預設是併腿的 <see cref="SeatedKneeHalfGap"/>、<see cref="SeatedFootHalfGap"/>；乘客可以各自設定（例如穿西裝褲的男性膝蓋開一點）。</summary>
+        public float KneeHalfGap { get; set; } = SeatedKneeHalfGap;
+        public float FootHalfGap { get; set; } = SeatedFootHalfGap;
+
         public bool Talking
         {
             get => _animator.GetBool(CharacterAnimatorIds.TalkingParameter);
@@ -167,8 +179,11 @@ namespace Homebound.Runtime.Characters
             Quaternion rotation = Quaternion.LookRotation(seat.FacingDirection, Vector3.up);
             Vector3 hipsOffset = rotation * new Vector3(hips.x * scale.x, 0f, hips.z * scale.z);
             Vector3 center = seat.HipsPoint;
-            // 身材比較矮、坐下時髖關節低於座面的角色，整個人抬高一點（腳會稍微離地）
-            float rootY = Mathf.Max(seat.SitPosition.y, seat.SurfaceHeight + HipsAboveSeat - hips.y * scale.y);
+            // 身材比較矮、坐下時髖關節低於座面的角色，整個人抬高一點（腳會稍微離地）。
+            // 腿比較長、髖關節高出座面太多的角色：預設根節點留在地板上（臀部比座面高）；
+            // SeatHipsOnSurface 時根節點往下放，讓臀部貼到座面，腳由 KeepLegTogether 用 IK 留在地板上
+            float hipsOnSurface = seat.SurfaceHeight + HipsAboveSeat - hips.y * scale.y;
+            float rootY = SeatHipsOnSurface ? hipsOnSurface : Mathf.Max(seat.SitPosition.y, hipsOnSurface);
             seatedRoot = new Vector3(center.x - hipsOffset.x, rootY, center.z - hipsOffset.z);
             standRoot = seatedRoot + seat.FacingDirection * StandClearance;
             standRoot.y = seat.SitPosition.y;
@@ -311,31 +326,41 @@ namespace Homebound.Runtime.Characters
         void OnAnimatorIK(int layerIndex)
         {
             if (_animator == null) return;
-            KeepLegTogether(AvatarIKGoal.LeftFoot, AvatarIKHint.LeftKnee, HumanBodyBones.LeftLowerLeg, -1f);
-            KeepLegTogether(AvatarIKGoal.RightFoot, AvatarIKHint.RightKnee, HumanBodyBones.RightLowerLeg, 1f);
+            // 根節點比地板低了多少（只有 SeatHipsOnSurface 的角色坐著時才會大於 0）：腳要抬回這麼多，才會留在地板上
+            float sink = SeatHipsOnSurface && _hasSeatRoots && (IsSeated || InSittingState())
+                ? Mathf.Max(0f, _standRoot.y - transform.position.y)
+                : 0f;
+            KeepLegTogether(AvatarIKGoal.LeftFoot, AvatarIKHint.LeftKnee, HumanBodyBones.LeftLowerLeg, -1f, sink);
+            KeepLegTogether(AvatarIKGoal.RightFoot, AvatarIKHint.RightKnee, HumanBodyBones.RightLowerLeg, 1f, sink);
         }
 
         /// <summary>
         /// 把一隻腳和膝蓋拉到離中線固定的距離（左邊 side = -1，右邊 +1；角色本身面向 +Z）。
         /// 只改左右方向，前後和高度維持動畫原本的樣子；每一幀都設定成固定值，不會越拉越近。
+        /// sink &gt; 0（根節點比地板低）時，另外把腳抬回地板的高度：這時 IK 一定要全開（不然腳會沉進地板），
+        /// 併腿的程度改用手動混合，結果和原本「IK 權重 = 併腿程度」一樣。
         /// </summary>
-        void KeepLegTogether(AvatarIKGoal foot, AvatarIKHint knee, HumanBodyBones kneeBone, float side)
+        void KeepLegTogether(AvatarIKGoal foot, AvatarIKHint knee, HumanBodyBones kneeBone, float side, float sink)
         {
-            float w = _postureWeight;
+            float gather = _postureWeight;
+            bool plant = sink > 1e-4f;
+            float w = plant ? 1f : gather;
             _animator.SetIKPositionWeight(foot, w);
             _animator.SetIKRotationWeight(foot, w);
             _animator.SetIKHintPositionWeight(knee, w);
             if (w <= 0f) return;
 
             Vector3 footLocal = transform.InverseTransformPoint(_animator.GetIKPosition(foot));
-            footLocal.x = side * SeatedFootHalfGap;
-            _animator.SetIKPosition(foot, transform.TransformPoint(footLocal));
+            footLocal.x = plant ? Mathf.Lerp(footLocal.x, side * FootHalfGap, gather) : side * FootHalfGap;
+            Vector3 footWorld = transform.TransformPoint(footLocal);
+            footWorld.y += sink;
+            _animator.SetIKPosition(foot, footWorld);
             _animator.SetIKRotation(foot, _animator.GetIKRotation(foot));
 
             Transform kneeTransform = _animator.GetBoneTransform(kneeBone);
             if (kneeTransform == null) return;
             Vector3 kneeLocal = transform.InverseTransformPoint(kneeTransform.position);
-            kneeLocal.x = side * SeatedKneeHalfGap;
+            kneeLocal.x = plant ? Mathf.Lerp(kneeLocal.x, side * KneeHalfGap, gather) : side * KneeHalfGap;
             kneeLocal.z += KneeHintForward;
             _animator.SetIKHintPosition(knee, transform.TransformPoint(kneeLocal));
         }

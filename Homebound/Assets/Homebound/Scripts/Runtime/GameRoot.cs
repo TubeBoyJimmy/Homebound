@@ -166,7 +166,9 @@ namespace Homebound.Runtime
             _ = SpawnHeroineAsync(heroineSpot);
 
             Passengers = new GameObject("PassengerCrowd").AddComponent<PassengerCrowd>();
-            Passengers.Init(content != null ? content.passengerModel : null, heroineDefinition != null ? heroineDefinition.animatorController : null);
+            // 有乘客母版的檔案時在這裡載入（每個 Play 階段只載一次，約 1.4 秒）；沒有就用人偶
+            Passengers.Init(content != null ? content.passengerModel : null, heroineDefinition != null ? heroineDefinition.animatorController : null,
+                content != null ? content.passengerCatalog : null);
             Passengers.Populate(Location, PassengerCrowd.DensityOverride ?? PassengerCrowd.DefaultDensity, seed, State.Clock.Day);
 
             Events = gameObject.AddComponent<EventRunner>();

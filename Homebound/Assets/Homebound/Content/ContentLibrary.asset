@@ -33,5 +33,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 67cdfd051876d1b42a3c788ca58d3e27, type: 2}
   - {fileID: 11400000, guid: 332032061139be940b10def63107e9e7, type: 2}
   passengerModel: {fileID: 919132149155446097, guid: 09d353651a78c7a47bc0cfa31997dc75, type: 3}
+  passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}
   heroineSchedule: {fileID: 11400000, guid: 4d08b8fa9a3355344b83ead8ddc1e40d, type: 2}

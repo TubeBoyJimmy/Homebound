@@ -6,6 +6,7 @@
 #include "./vrmc_materials_mtoon_utility.hlsl"
 #include "./vrmc_materials_mtoon_input.hlsl"
 #include "./vrmc_materials_mtoon_lighting_unity.hlsl"
+#include "./hb_recolor.hlsl" // 《Homebound》換色
 
 struct MToonInput
 {
@@ -75,7 +76,7 @@ inline half GetMToonLighting_Shadow(const UnityLighting lighting, const half dot
 
 inline half3 GetMToonLighting_DirectLighting(const UnityLighting unityLight, const MToonInput input, const half shade, const half shadow)
 {
-    const half3 shadeColor = MTOON_SAMPLE_TEXTURE2D(_ShadeTex, input.uv).rgb * _ShadeColor.rgb;
+    const half3 shadeColor = HbRecolor(MTOON_SAMPLE_TEXTURE2D(_ShadeTex, input.uv).rgb * _ShadeColor.rgb); // 《Homebound》換色
     const half3 albedo = lerp(shadeColor, input.litColor, shade);
 
     return albedo * unityLight.directLightColor * shadow;

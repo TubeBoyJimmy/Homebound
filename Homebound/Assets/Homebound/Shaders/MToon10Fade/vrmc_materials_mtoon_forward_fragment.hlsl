@@ -29,7 +29,8 @@ half4 MToonFragment(const FragmentInput fragmentInput) : SV_Target
     const float2 uv = GetMToonGeometry_Uv(input.uv);
 
     // Get LitColor with Alpha
-    const half4 litColor = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv) * _Color;
+    const half4 litColorSource = MTOON_SAMPLE_TEXTURE2D(_MainTex, uv) * _Color;
+    const half4 litColor = half4(HbRecolor(litColorSource.rgb), litColorSource.a); // 《Homebound》換色（程度 0 時原樣）
 
     // Alpha Test
     const half alpha = GetMToonGeometry_Alpha(litColor);

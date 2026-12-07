@@ -6,6 +6,7 @@
         "Homebound.Core",
         "Homebound.Interaction",
         "VRM10",
+        "UniGLTF",
         "UniHumanoid",
         "YarnSpinner.Unity",
         "UnityEngine.TestRunner",

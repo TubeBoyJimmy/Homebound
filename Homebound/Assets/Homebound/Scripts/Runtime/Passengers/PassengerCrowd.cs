@@ -23,13 +23,15 @@ namespace Homebound.Runtime.Passengers
     /// <summary>
     /// 背景乘客（DESIGN.md §4.4 的 Passengers）：進入有乘客的公共地點時，依人數設定把乘客放到座位和 <see cref="PassengerSpot"/> 上。
     /// <list type="bullet">
-    /// <item>全部是成年的通勤族（R1–R3），外觀見 <see cref="PassengerLook"/>。</item>
+    /// <item>全部是成年的通勤族（R1–R3）。外觀有兩種來源：乘客母版（<see cref="PassengerCatalog"/>、<see cref="PassengerModelBank"/>，
+    /// 2026-12-07 起）；沒有母版檔時用人偶（<see cref="PassengerLook"/>）。</item>
     /// <item>純粹是背景（R15）：乘客不會和玩家、女主角互動，也不會「注意到」任何事；沒有任何東西會讀取乘客的狀態。</item>
     /// <item>只在定義檔 <c>hasPassengers</c> 的地點出現；Private 地點一律沒有（R18）。</item>
     /// <item>乘客不能被抓、被按、收東西（R12–R14），只有走路範圍（<see cref="PassengerPresence"/>）。</item>
     /// <item>女主角的位置（<c>heroine_*</c> 出生點）周圍 <see cref="HeroineClearance"/> 公尺內不放乘客：她旁邊的座位、
     /// E1 員工證掉落的地方、她坐下要用的座位都留空。玩家的起點周圍也留空。</item>
-    /// <item>用「存檔種子＋第幾天＋地點」決定誰坐哪裡（<see cref="DeterministicRandom"/>），同一份存檔重玩結果相同。</item>
+    /// <item>用「存檔種子＋第幾天＋地點」決定誰坐哪裡（<see cref="DeterministicRandom"/>），同一份存檔重玩結果相同。
+    /// 位置和外觀分兩遍、用兩串亂數：先排位置（和 2026-12-07 之前抽的順序一樣），再決定外觀；換外觀的做法不會動到誰坐哪裡。</item>
     /// </list>
     /// </summary>
     public sealed class PassengerCrowd : MonoBehaviour
@@ -60,8 +62,19 @@ namespace Homebound.Runtime.Passengers
 
         GameObject _model;
         RuntimeAnimatorController _controller;
+        PassengerCatalog _catalog;
         Transform _container;
         readonly List<CharacterBody> _passengers = new List<CharacterBody>();
+
+        /// <summary>一位乘客的位置（第一遍排出來的）：坐哪個座位，或站在哪個位置；以及原本那串亂數抽出來的動作快慢、起始時間、人偶的外觀。</summary>
+        struct Placement
+        {
+            public SeatSpot Seat;
+            public PassengerSpot Spot;
+            public float Speed;
+            public float Phase;
+            public PassengerLook.Variant Mannequin;
+        }
 
         /// <summary>現在車上實際的人數設定（沒有乘客的地點是 Empty）。</summary>
         public PassengerDensity Density { get; private set; } = PassengerDensity.Empty;
@@ -70,7 +83,17 @@ namespace Homebound.Runtime.Passengers
         public int Count => _passengers.Count;
         public IReadOnlyList<CharacterBody> Passengers => _passengers;
         public LocationRoot Location { get; private set; }
-        public bool HasModel => _model != null && _controller != null;
+        /// <summary>有沒有乘客可以用的模型：有可以上場的母版，或內容清單有指定人偶。</summary>
+        public bool HasModel => _controller != null && (_model != null || PassengerModelBank.HasUsableOutfit(PassengerModelBank.Templates(_catalog, _controller)));
+        /// <summary>現在場上的乘客是不是母版（false：人偶，或沒有乘客）。</summary>
+        public bool UsingMasters { get; private set; }
+        /// <summary>最近一次選角的統計（用母版時才有；除錯、測試用）。</summary>
+        public PassengerCasting.Stats LastCast { get; private set; }
+
+        /// <summary>兩個座位的中心相距不到這麼遠算相鄰（公尺；座位寬約 0.46）。</summary>
+        public const float SeatNeighbourDistance = 0.6f;
+        /// <summary>只要有一個人是站著的，兩人相距不到這麼遠算相鄰（公尺）。</summary>
+        public const float StandNeighbourDistance = 1.0f;
 
         /// <summary>乘客座位的比例。</summary>
         public static float SeatFraction(PassengerDensity density)
@@ -112,11 +135,23 @@ namespace Homebound.Runtime.Passengers
             TargetDensity = density;
         }
 
-        /// <summary>乘客的模型（Quaternius 的人偶，在內容清單指定）和動畫（和女主角共用同一個 Animator）。</summary>
-        public void Init(GameObject model, RuntimeAnimatorController controller)
+        /// <summary>
+        /// 乘客的模型和動畫（和女主角共用同一個 Animator）。catalog 是乘客母版的目錄：有母版檔時用母版；
+        /// 沒有（或 <see cref="PassengerModelBank.ForceFallback"/>）時用 model（Quaternius 的人偶，在內容清單指定）。
+        /// 這裡就先把母版載入（每個 Play 階段只載一次，約 1.4 秒），之後排乘客不用等。
+        /// </summary>
+        public void Init(GameObject model, RuntimeAnimatorController controller, PassengerCatalog catalog = null)
         {
             _model = model;
             _controller = controller;
+            _catalog = catalog;
+            PassengerModelBank.Templates(_catalog, _controller);
+        }
+
+        /// <summary>這位乘客的身高（公尺）：母版是待機站姿的最高點 × 縮放，人偶是人偶原本的身高 × 縮放。不是乘客時回傳 0。</summary>
+        public static float HeightOf(CharacterBody passenger)
+        {
+            return passenger != null && passenger.TryGetComponent(out PassengerPresence presence) ? presence.Height : 0f;
         }
 
         /// <summary>依人數把乘客放進地點。會先清掉原本的乘客。</summary>
@@ -139,7 +174,9 @@ namespace Homebound.Runtime.Passengers
                 Debug.LogError($"地點 {location.Id} 是 Private，不能有乘客（R18）");
                 return;
             }
-            if (!HasModel)
+            IReadOnlyList<PassengerTemplate> templates = PassengerModelBank.Templates(_catalog, _controller);
+            bool masters = PassengerModelBank.HasUsableOutfit(templates);
+            if (_controller == null || (_model == null && !masters))
             {
                 Density = PassengerDensity.Empty;
                 Debug.LogWarning("內容清單沒有指定乘客模型，車上不會有乘客");
@@ -148,7 +185,10 @@ namespace Homebound.Runtime.Passengers
 
             _container = new GameObject("Passengers").transform;
             _container.SetParent(location.transform, false);
+            // 第一遍：位置。這一串亂數抽的順序和 2026-12-07 之前一樣（洗座位 → 每位坐著的人抽動作快慢、人偶外觀、起始時間 → 洗站位 → 每位站著的人照樣抽），
+            // 所以同一份存檔、同一天、同一個地點，誰坐哪裡、誰站哪裡都和以前相同
             DeterministicRandom rng = DeterministicRandom.For(seed, day, "passengers:" + location.Id);
+            var placements = new List<Placement>();
 
             var heroineSpots = new List<Vector3>();
             foreach (LocationSpawnPoint s in location.Spawns)
@@ -160,7 +200,7 @@ namespace Homebound.Runtime.Passengers
                 if (!seat.IsOccupied && FarFromAll(seat.SitPosition, heroineSpots, HeroineClearance)) seats.Add(seat);
             Shuffle(seats, rng);
             int seated = Mathf.RoundToInt(seats.Count * SeatFraction(density));
-            for (int i = 0; i < seated; i++) SpawnSeated(seats[i], rng);
+            for (int i = 0; i < seated; i++) placements.Add(Place(seats[i], null, rng));
 
             var spots = new List<PassengerSpot>();
             foreach (PassengerSpot spot in location.PassengerSpots)
@@ -172,7 +212,46 @@ namespace Homebound.Runtime.Passengers
             }
             Shuffle(spots, rng);
             int standing = Mathf.RoundToInt(spots.Count * StandFraction(density));
-            for (int i = 0; i < standing; i++) SpawnStanding(spots[i], rng);
+            for (int i = 0; i < standing; i++) placements.Add(Place(null, spots[i], rng));
+
+            // 第二遍：外觀。母版的外觀用另一串亂數，和位置互不影響；選角時就照「避免複製人」的規則排（PassengerCasting）
+            UsingMasters = masters;
+            List<PassengerCasting.Look> looks = null;
+            if (masters)
+            {
+                DeterministicRandom lookRng = DeterministicRandom.For(seed, day, "passenger-look:" + location.Id);
+                looks = PassengerCasting.Cast(PassengerModelBank.CastingPool(_catalog, templates), placements.Count, Neighbours(placements), lookRng,
+                    out PassengerCasting.Stats stats);
+                LastCast = stats;
+            }
+            for (int i = 0; i < placements.Count; i++)
+            {
+                Placement placement = placements[i];
+                CharacterBody body = masters ? CreateFromLook(placement, templates, looks[i]) : CreateMannequin(placement);
+                if (body == null) continue;
+                if (placement.Seat != null)
+                {
+                    body.SitOn(placement.Seat, animate: false);
+                    body.Animator.Play(CharacterAnimatorIds.SitIdle, 0, placement.Phase);
+                }
+                else
+                {
+                    body.transform.SetPositionAndRotation(placement.Spot.Position, placement.Spot.Facing);
+                    body.Animator.Play(CharacterAnimatorIds.StandIdle, 0, placement.Phase);
+                }
+                body.Animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            }
+        }
+
+        /// <summary>從原本那串亂數抽一位乘客的動作快慢、人偶外觀、起始時間（順序不能改：改了，後面洗站位的結果就會不同）。</summary>
+        static Placement Place(SeatSpot seat, PassengerSpot spot, DeterministicRandom rng)
+        {
+            var placement = new Placement { Seat = seat, Spot = spot };
+            // 每個人的動作快慢、起始時間都不一樣，不會整車一起呼吸
+            placement.Speed = 0.9f + 0.2f * (float)rng.NextDouble();
+            placement.Mannequin = PassengerLook.Variant.Pick(rng);
+            placement.Phase = (float)rng.NextDouble();
+            return placement;
         }
 
         /// <summary>清掉所有乘客，座位空出來。</summary>
@@ -188,49 +267,111 @@ namespace Homebound.Runtime.Passengers
             if (_container != null) Destroy(_container.gameObject);
             _container = null;
             Density = PassengerDensity.Empty;
+            UsingMasters = false;
+            LastCast = null;
         }
 
-        void SpawnSeated(SeatSpot seat, DeterministicRandom rng)
+        /// <summary>誰和誰相鄰（選角用）：隔壁座位，或有人站著而且離得很近。</summary>
+        static List<IReadOnlyList<int>> Neighbours(List<Placement> placements)
         {
-            CharacterBody body = CreatePassenger(rng, "坐著的乘客");
-            if (body == null) return;
-            body.SitOn(seat, animate: false);
-            body.Animator.Play(CharacterAnimatorIds.SitIdle, 0, (float)rng.NextDouble());
-            body.Animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            var positions = new Vector3[placements.Count];
+            for (int i = 0; i < placements.Count; i++)
+                positions[i] = placements[i].Seat != null ? placements[i].Seat.SitPosition : placements[i].Spot.Position;
+            var result = new List<IReadOnlyList<int>>(placements.Count);
+            for (int i = 0; i < placements.Count; i++)
+            {
+                var near = new List<int>();
+                for (int j = 0; j < placements.Count; j++)
+                {
+                    if (j == i) continue;
+                    bool bothSeated = placements[i].Seat != null && placements[j].Seat != null;
+                    float limit = bothSeated ? SeatNeighbourDistance : StandNeighbourDistance;
+                    if (Flat(positions[i] - positions[j]).magnitude < limit) near.Add(j);
+                }
+                result.Add(near);
+            }
+            return result;
         }
 
-        void SpawnStanding(PassengerSpot spot, DeterministicRandom rng)
-        {
-            CharacterBody body = CreatePassenger(rng, "站著的乘客");
-            if (body == null) return;
-            body.transform.SetPositionAndRotation(spot.Position, spot.Facing);
-            body.Animator.Play(CharacterAnimatorIds.StandIdle, 0, (float)rng.NextDouble());
-            body.Animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-        }
-
-        CharacterBody CreatePassenger(DeterministicRandom rng, string label)
+        /// <summary>人偶（沒有母版時的備援）：和 2026-12-07 之前一樣。</summary>
+        CharacterBody CreateMannequin(Placement placement)
         {
             GameObject go = Instantiate(_model, _container);
-            go.name = label;
+            go.name = placement.Seat != null ? "坐著的乘客" : "站著的乘客";
             Animator animator = go.GetComponent<Animator>();
             if (animator == null) animator = go.AddComponent<Animator>();
             animator.runtimeAnimatorController = _controller;
+            if (!PassengerLook.Apply(go, animator, placement.Mannequin))
+                Debug.LogWarning("乘客模型不是預期的人形人偶，外觀沒有分區上色");
+            // 人偶的膠囊照原本的尺寸（人偶本身 1.83 公尺，再照身高縮放）
+            return Finish(go, animator, placement, 1.7f, null, placement.Mannequin.Height);
+        }
+
+        /// <summary>
+        /// 母版：照選角的結果（<see cref="PassengerCasting.Look"/>）複製一份組合——某個母版的身體和衣服，配上同性別母版的頭髮和臉——
+        /// 再上配色、髮色，照身高縮放。組合組不出來時退回這套衣服原本的樣子。
+        /// </summary>
+        CharacterBody CreateFromLook(Placement placement, IReadOnlyList<PassengerTemplate> templates, PassengerCasting.Look look)
+        {
+            PassengerTemplate outfit = templates[look.Outfit];
+            PassengerTemplate hair = templates[look.Hair];
+            PassengerTemplate face = templates[look.Face];
+            PassengerComposition composition = PassengerModelBank.Compose(outfit, hair, face);
+            if (composition == null)
+            {
+                hair = outfit;
+                face = outfit;
+                composition = PassengerModelBank.Compose(outfit, outfit, outfit);
+            }
+            if (composition == null) return _model != null ? CreateMannequin(placement) : null;
+
+            float scale = Mathf.Lerp(composition.MinScale, composition.MaxScale, look.HeightT);
+            GameObject go = Instantiate(composition.Prefab, _container);
+            go.name = (placement.Seat != null ? "坐著的乘客 " : "站著的乘客 ") + outfit.Id;
+            go.transform.localScale = new Vector3(scale, scale, scale);
+            PassengerMasterEntry entry = outfit.Entry;
+            PassengerOutfitPalette palette = entry.palettes.Count > 0 ? entry.palettes[Mathf.Abs(look.Palette) % entry.palettes.Count] : null;
+            PassengerHairColor hairColor = _catalog != null && look.HairColor >= 0 && look.HairColor < _catalog.hairColors.Count
+                ? _catalog.hairColors[look.HairColor]
+                : null;
+            PassengerModelBank.ApplyColors(go, composition, palette, hairColor);
+
+            Animator animator = go.GetComponent<Animator>();
+            animator.runtimeAnimatorController = _controller;
+            CharacterBody body = Finish(go, animator, placement, composition.StandingHeight, outfit.Id, composition.StandingHeight * scale);
+            // 母版的腿比人偶長（動漫比例）：坐下時臀部要貼到座面，腳用 IK 踩在地上（只有乘客這樣做，女主角的坐法不變）
+            body.SeatHipsOnSurface = true;
+            // 坐著時膝蓋開多少每個人不一樣：穿西裝褲的男性開一點，女性併攏
+            bool male = entry.sex == PassengerSex.Male;
+            body.KneeHalfGap = male ? Mathf.Lerp(0.075f, 0.115f, look.KneeT) : Mathf.Lerp(CharacterBody.SeatedKneeHalfGap, 0.07f, look.KneeT);
+            body.FootHalfGap = male ? Mathf.Lerp(0.08f, 0.11f, look.KneeT) : Mathf.Lerp(CharacterBody.SeatedFootHalfGap, 0.07f, look.KneeT);
+
+            var presence = go.GetComponent<PassengerPresence>();
+            presence.HairId = hair.Id;
+            presence.FaceId = face.Id;
+            presence.HairColorId = hairColor != null ? hairColor.id : hair.Entry.naturalHairColor;
+            presence.PaletteId = palette != null ? palette.id : "";
+            return body;
+        }
+
+        /// <summary>乘客共通的設定：動畫、準心用的膠囊、走路範圍、身體。localHeight 是模型沒有縮放時的身高（膠囊跟著物件一起縮放）。</summary>
+        CharacterBody Finish(GameObject go, Animator animator, Placement placement, float localHeight, string masterId, float height)
+        {
             animator.applyRootMotion = false;
             // 先一定要更新骨頭：坐下前要量坐姿的臀部位置，還沒畫過的角色如果被剔除，量到的會是 T-pose（坐好之後再改回剔除）
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            // 每個人的動作快慢、起始時間都不一樣，不會整車一起呼吸
-            animator.speed = 0.9f + 0.2f * (float)rng.NextDouble();
-            if (!PassengerLook.Apply(go, animator, PassengerLook.Variant.Pick(rng)))
-                Debug.LogWarning("乘客模型不是預期的人形人偶，外觀沒有分區上色");
+            animator.speed = placement.Speed;
 
             // 準心會被乘客擋住（不會穿過乘客抓到後面的吊環），但乘客本身不是可以互動的對象
             var capsule = go.AddComponent<CapsuleCollider>();
-            capsule.center = new Vector3(0f, 0.85f, 0f);
-            capsule.height = 1.7f;
+            capsule.center = new Vector3(0f, localHeight * 0.5f, 0f);
+            capsule.height = localHeight;
             capsule.radius = 0.2f;
-            go.AddComponent<PassengerPresence>();
+            var presence = go.AddComponent<PassengerPresence>();
+            presence.MasterId = masterId;
+            presence.Height = height;
             CharacterBody body = go.AddComponent<CharacterBody>();
-            body.PublicModesty = false; // 乘客穿褲子，不需要通勤包和深色布料（端莊模式是女主角的窄裙用的）
+            body.PublicModesty = false; // 乘客不用通勤包和深色布料（端莊模式是女主角的窄裙用的；裙裝的乘客要先過 R16 的檢查才會上場）
             body.Init(animator);
             _passengers.Add(body);
             return body;

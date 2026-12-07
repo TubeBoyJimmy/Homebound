@@ -21,8 +21,11 @@ namespace Homebound.Runtime.Content
         [Tooltip("地點定義檔（M5）。營運中的車廂是 train_car")]
         public List<Locations.LocationDefinition> locations = new List<Locations.LocationDefinition>();
 
-        [Tooltip("背景乘客的模型（M5：Quaternius 動畫檔裡的人偶，CC0）。沒有指定時不會出現乘客")]
+        [Tooltip("背景乘客的人偶（M5：Quaternius 動畫檔裡的人偶，CC0）。沒有乘客母版的檔案時用它；兩個都沒有就不會出現乘客")]
         public GameObject passengerModel;
+
+        [Tooltip("乘客母版的目錄（2026-12-07）：模型檔在 StreamingAssets/Characters/Passengers/，不進版本控制")]
+        public Passengers.PassengerCatalog passengerCatalog;
 
         [Tooltip("路線與班表（M5 第二批：通勤的一天）")]
         public TimetableAsset timetable;

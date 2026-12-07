@@ -42,6 +42,10 @@ float _UvAnimScrollYSpeed;
 float _UvAnimRotationSpeed;
 // 《Homebound》虛化（見 hb_character_fade.hlsl）
 half _HbFade;
+// 《Homebound》換色（見 hb_recolor.hlsl）：色相位移、飽和度倍率、明度倍率、套用的程度
+half4 _HbRecolor;
+// 指定色相、飽和度（給原本幾乎沒有顏色的東西）：色相、飽和度、沒用到、程度
+half4 _HbColorize;
 CBUFFER_END
 
 // No Using on shader

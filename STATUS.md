@@ -1,6 +1,6 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-07（視線高度校正、街道的公寓大樓和引導、手 v1 已 commit（你同意，分三次，§7），還沒在頭盔上試；Codex 交回乘客母版，我在主專案實測（§8 第 67 項），寫了接進遊戲和避免「複製人」的規劃 `docs/passenger-integration-plan.md`；你說建模的部分已轉交 Codex 確認）
+> 更新：2026-12-07 晚上（**乘客母版接進遊戲了**：Codex 交回修正版（P0）之後，P1「接進遊戲」和 P2a「避免複製人」做完、測試全過，已 commit（§8 第 68 項；還要你看的在 §9 第 50 項）。同一天稍早：視線高度校正、街道的公寓大樓和引導、手 v1 已 commit（§7），還沒在頭盔上試）
 > 之前：2026-12-06 下午（M0、M3、M1a、M2、畫質修正、M2.5 車廂外觀 v1 與試玩回饋的修改已 commit；M4 對話與互動已 commit；M5 第一批（地點與乘客）、第二批（通勤的一天）已 commit（都經你同意）。M5 第三批「關係的階梯」（含 E1 改成機率）、VR 基底已 commit（2026-12-06 你同意，分兩次）；真的頭盔還沒試。你 2026-12-06 下午決定的修改（拿掉一趟車一個事件的限制、同一天又問算白目、可以坐她旁邊；VR 改用 F12 切換）也已 commit（你同意，分兩次）。里程碑為桌面先行；DESIGN.md v1.0 尚未審閱）
 > 設計文件：[DESIGN.md](DESIGN.md)
 
@@ -30,7 +30,8 @@
 | M5 第三批：關係的階梯 | ✅ 已 commit（`b0dadbf`）。E1 改成看機率（你 2026-12-06 決定）之後，補上前三階的事件：<br>・月台巧遇（E10，新增）：她也搭這班時，到月台約一半機會遇到她<br>・E4 加班巧遇：只在加班的班次<br>・E8 交換聯絡方式：聊得來之後；她心情好時由她提出，其他時候由你問<br>・新的同意請求：聊開來（`talk`）、交換聯絡方式（`exchange_contacts`）<br>・一趟車最多自動發生一個事件；F11 開始這裡能發生的關係事件<br>台詞都是草稿（DESIGN.md §5 M5 第三批） |
 | VR 基底（M1b 的第一步） | ✅ 已 commit（`657418a`）。2026-12-06 你戴頭盔試過一次（§8 第 46 項），依回饋做的修改已 commit（`e9cc70b`），還沒在頭盔上試。內容：<br>・接口 `IPlayerRig`：桌面和 VR 玩家共用；`GameRoot` 有「桌面／VR」選項，預設桌面<br>・OpenXR 1.19.0、XRI 3.7.0；VR 的程式是獨立組件，開機時只有 `Scenes/VR.unity` 會啟動 XR，Boot、Commute 開機不會；任何場景按 F12 切到 VR 也會啟動 XR（這台電腦會開 SteamVR）<br>・VR 玩家：搖桿移動、轉向、抓、按、坐、站、遞東西、頭盔裡的對話框、手腕面板<br>・XR 啟動不了時用桌面；**F12 切換桌面／VR**（2026-12-06 你決定，取代原本「20 秒沒有畫面就退回」）<br>VR 玩家由幫手在專案副本裡做，我合併時另外修了 3 個地方（DESIGN.md §5 M1b「基底」） |
 | M1b 第二步：她出現在 VR 裡 | ✅ 已 commit（`9b15da9`），還沒在頭盔上試（§8 第 55–58 項）：R13 的個人空間（手碰到她、頭湊到她臉前 → 信任 −10、退開）；R16 的 VR 低角度檢查與裙襬封口；VR 選單可以開始事件；E1 在 VR 可以從頭玩到尾；真人的手。<br>之後做好、也已 commit：VR 的三種「整個畫面變黑」改成她**虛化**（網點式淡出，§8 第 60 項）；R13 站著時加上**稍微困擾**的表情（第 61 項）；電扶梯**上下行對調**（第 62 項）（以上 `9c1f57e`）；視線高度校正（`ab7cfba`）、手 v1（§8 第 66 項） |
-| 下一步 | 你 2026-12-06 深夜測過 VR（§8 第 66 項）。依回饋做的這一批已 commit（2026-12-07，§7），等你戴頭盔試：VR 的視線高度校正、街道的公寓大樓和引導、手 v1。<br>乘客：Codex 交回六套母版（`docs/claude-handoff-passengers.md`），我在主專案實測過（§8 第 67 項），接進遊戲和避免「複製人」的規劃在 `docs/passenger-integration-plan.md`。你 2026-12-07 說建模的部分已轉交 Codex 確認（P0）；照 Codex 交接的閘門，你看過車廂截圖後我做 P1（接進遊戲）。角色相關的問題我不再問你。<br>之後：M5 其餘部分（下車後的分支、E3、E5–E7、E9、當天總結的手機訊息） |
+| 乘客母版接進遊戲（P1、P2a） | ✅ 做完、已 commit（2026-12-07，§8 第 68 項；規劃和細節在 `docs/passenger-integration-plan.md` §0.5）：<br>・有模型檔時乘客是 Codex 的母版（動漫風、和她同畫風），沒有時是原本的人偶<br>・每位乘客抽臉、髮型、髮色、衣服、配色。不看顏色的款式（臉＋髮型＋衣服）現在有 45 種：預設的「有空位」39 人是 39 種款式，沒有人重複；擁擠 83 人時 45 種全部用上，其餘 38 人和別人款式相同、只差髮色或衣服顏色。相鄰的人不會同臉同髮型、也不會同款同色<br>・誰坐哪裡和以前一模一樣；坐下時臀部貼座面、腳在地上<br>・澄的裙裝還沒做 R16 的檢查，那套衣服先不上場（臉和頭髮照樣借出）<br>・還沒做：站著的姿勢（像擺架勢）、VR 的效能 |
+| 下一步 | 等你：看一眼新的車廂截圖（R2 的簽核，§9 第 50 項）、戴頭盔試（視線高度、街道、手 v1、新乘客的效能）。<br>我在做（你 2026-12-07 說照 A → C → B）：乘客站著的姿勢 → 合併網格（VR 效能）→ 澄的 R16 檢查；之後回到 M5 其餘部分（下車後的分支、E3、E5–E7、E9、當天總結的手機訊息） |
 
 ## 2. 驗證結果（2026-12-06）
 
@@ -65,6 +66,9 @@
 | 2026-12-07：視線高度校正、街道的公寓大樓和引導、手 v1 合併之後（主專案，有女主角模型） | 編譯 0 錯誤。**EditMode 231 個、PlayMode 242 個全部通過**（約 333 秒）。新增：EditMode 10（街道 8、手的建立器 2）、PlayMode 11（視線高度 5、街道 4、手 2）。<br>之後改了街道測試的一個小工具（看大樓的射線不把貼地的平面做成碰撞體：遠處的碎石地三角形超過 500 m，物理引擎會警告），那組 3 個重跑全過，警告沒了。<br>第一次跑 VR 時有 1 個（`FrozenControllerPose_IsLoggedOnce_OnARealHeadset`）因為剛打開 Unity、視窗焦點變化而失敗（測試訊息本身就寫了這種情況），單獨重跑全過。Console 只有測試故意觸發的訊息，已清掉 | `test run`（主專案） |
 | 2026-12-07：Codex 乘客母版的實測（主專案，Play Mode；只量，沒改專案） | 載入（遊戲用的 `Vrm10.LoadPathAsync`）：女款 3 個成功；男款 3 個失敗（`NotImplementedException: GetIndices: unknown componenttype: FLOAT`，原因見 §8 第 67 項）；只改 JSON 的測試複製檔 3 個都讀得進來。<br>車廂同框（紺青西裝＋澄）：Humanoid、Avatar 都有效；三角形 52,128／44,042、材質 23／18；站姿最高點 1.703／1.619 m；坐下時臀部骨頭離座面 0.185／0.112 m（`CharacterBody.HipsAboveSeat` 是 0.09）。<br>效能（Game 視窗 3840×1825，同一個鏡頭位置，等 1 秒後取 2 秒平均，含 Editor 的開銷）：沒有乘客 2.18 ms；人偶 39 人 2.72 ms、83 人 3.30 ms；母版 39 人 4.23 ms、83 人 6.18 ms（母版約是人偶的 3.6 倍）。<br>量完離開 Play Mode，Console 0 錯誤 0 警告 | `script run`：`AgentScripts/PassengerHqLoadTest.cs`、`PassengerHqCheck.cs`、`PassengerHqPerf.cs` |
 | 2026-12-07：截圖（Play Mode、遊戲裡的燈光；從暫存資料夾複製出來了，不會被清掉） | 乘客（穿好衣服、鏡頭在眼睛 1.5 m）：`E:\Dev\hb\passenger-hq-check\shots\stand_1m.png`（站姿 1 m）、`E:\Dev\hb\passenger-hq-check\shots\stand_3m.png`（站姿 3 m）、`E:\Dev\hb\passenger-hq-check\shots\sit_1m.png`（坐姿 1 m）、`E:\Dev\hb\passenger-hq-check\shots\sit_3m_a.png`（坐姿 3 m，從對面座位前斜看）、`E:\Dev\hb\passenger-hq-check\shots\sit_3m_b.png`（坐姿 3 m，從走道斜看）、`E:\Dev\hb\passenger-hq-check\shots\crowded_masters_83.png`（83 人只有六種長相）。<br>街道起點：`E:\Dev\hb\street2-shots\play\street_start_eye150.png`（眼睛 1.5 m）、`E:\Dev\hb\street2-shots\play\street_start_eye120.png`（1.2 m，坐著玩 VR）：大樓看得到，比幫手在 Edit Mode 拍的暗一些，有一部分被電線桿擋住 | `script run`：`AgentScripts/PassengerHqCheck.cs`、`PassengerHqPerf.cs`、`StreetStartShots.cs`（鏡頭算到 RenderTexture 存 PNG） |
+| 2026-12-07 晚上：乘客母版接進遊戲之後（主專案，有女主角模型、有六個乘客母版） | 編譯 0 錯誤。**EditMode 243 個、PlayMode 257 個全部通過**（約 349 秒）。新增：EditMode 12（目錄 4、選角 8，選角每個規則跑 100 個種子）；PlayMode 15（乘客原本的 7 個改成母版、人偶各跑一遍，多 7；母版專用 8：全員成年而且來自目錄、記下的身高和畫出來的一樣、坐下時臀部貼座面腳在地上、位置和人偶時一模一樣、強制人偶、母版只載入一次、真的車廂 10 個種子 × 3 天都符合避免複製人的規則、換色的材質共用）。<br>**沒有模型檔時**（把六個母版暫時移開，模擬剛從 git 取出專案）：PlayMode 257 個裡 250 通過、7 個需要母版的標成未執行、0 失敗；測完放回去，SHA-256 和 Codex 的紀錄一致。<br>Console 只有測試故意觸發的訊息，已清掉 | `test run`（主專案） |
+| 2026-12-07 晚上：乘客母版的量測（主專案，Play Mode） | 載入六個母版（同步，一次做完）：1.38–1.58 秒；檔內授權都是「所有人可用、性相關用途允許」，0 個警告。<br>位置：改之前、之後各記 81 種組合（3 地點 × 3 種子 × 3 天 × 3 種人數，1,476 人次），位置、順序、動作快慢完全一樣。<br>坐姿（擁擠）：每個母版臀部離座面 0.090–0.091 m（目標 0.09）、腳踝離地 0.105–0.115 m。身高 1.60–1.80 m；記下的身高和實際最高點差不到 1 cm。<br>選角：有空位 39 人（男 24、女 15）是 39 種款式（臉＋髮型＋衣服，不看顏色）；擁擠 83 人（男 50、女 33）是 45 種款式（全部用上），加上髮色是 83 種；相鄰同臉同髮型 0、相鄰同款同色 0、相鄰撞款 1。<br>效能（3840×1825，含 Editor 開銷）：沒有乘客 2.24 ms；人偶 39／83 人 2.64／3.17 ms；母版 39／83 人 4.26／5.69 ms（83 人時有 1,930 個蒙皮網格、6,519 個子網格、487 萬三角形）。排一次乘客 39 人約 28 ms、83 人約 60 ms。VR 還沒量 | `script run`：`AgentScripts/PassengerP1Probe.cs`、`PassengerPlacementDump.cs`、`PassengerP1Check.cs`、`PassengerPerf2.cs` |
+| 2026-12-07 晚上：乘客的截圖 | 接進遊戲、選角之後（穿好衣服、鏡頭在眼睛 1.5 m）：`E:\Dev\hb\passenger-hq-check\p2\shots\p2_Crowded_aisle.png`、`E:\Dev\hb\passenger-hq-check\p2\shots\p2_Crowded_back.png`（擁擠 83 人）、`E:\Dev\hb\passenger-hq-check\p2\shots\p2_Some_aisle.png`、`E:\Dev\hb\passenger-hq-check\p2\shots\p2_Some_back.png`（有空位 39 人）。<br>試驗：換色 `E:\Dev\hb\passenger-hq-check\p2\probe\recolor_male.png`、`E:\Dev\hb\passenger-hq-check\p2\probe\recolor_female.png`；互換頭髮和臉 `E:\Dev\hb\passenger-hq-check\p2\probe\swap_male_close.png`、`E:\Dev\hb\passenger-hq-check\p2\probe\swap_female_close.png`。<br>Codex 修正後的車廂圖（R2 的簽核看這個）：`E:\Dev\hb\passenger-hq-check\p0\車廂\sit_1m.png`、`E:\Dev\hb\passenger-hq-check\p0\車廂\stand_1m.png`、`E:\Dev\hb\passenger-hq-check\p0\車廂修正前後.png` | `script run`（鏡頭算到 RenderTexture 存 PNG） |
 | 2026-12-06 深夜：合併乘客試作之後的最終驗證（主專案，有女主角模型） | 虛化的像素測試補強（影子照常時比「原本 vs 淡出 0」和「淡出 1 vs 用 `enabled = false` 拿掉她」，只有比例那幾張關掉影子；shader 還在編譯就不比）之後 5 個重跑全過。合併乘客試作的腳本和匯入設定之後：編譯 0 錯誤，**EditMode 221 個、PlayMode 231 個全部通過**（約 325 秒）。Console 只有測試故意觸發的訊息，已清掉 | `test run`（主專案） |
 | 2026-12-06 深夜：虛化之後的 R16 低角度檢查（主專案，有女主角模型） | `LowAngleModestyProbe.RunAllFade`（嚴格標記，13790 個角度，只數像素、不存圖；第一次 314 秒只比內褲那一塊，第二次 357 秒加上胸罩那一塊，兩次的結果一致）：<br>・照 VR 實際的淡出畫：站姿 **0／6930**、坐姿（端莊模式開）**0／6370** 個角度看得到內褲；對照組（端莊模式關）26 個角度、最多 59 像素，和之前一樣，證明數得到。<br>・強制淡出 0.25、0.5、0.75（她的影子關掉）：三種姿勢「漏」都是 **0 個角度**（漏＝淡出後是內衣、淡出 0 時同一個像素卻不是），沒有任何一個角度的內衣像素比淡出 0 多；內衣像素總數剛好剩 75%、50%、25%（網點照設計運作）。<br>・胸罩那一塊（洋紅，2026-12-06 顧問提醒：靠近她胸口時看到的是這一塊）也強制淡出比過：三種姿勢「漏」都是 **0 個角度**，總數剛好剩 75%、50%、25%。少數角度（站姿最多 46 個、坐姿最多 3 個，對照組 0 個）洋紅像素比淡出 0 多一點，但「漏」是 0：多出來的像素在淡出 0 時就是比較暗的胸罩，淡出後她身上的環境光遮蔽變少、變亮而超過門檻，不是看進衣服裡。<br>・照 VR 的淡出畫時，站姿 959 個、坐姿 770 個角度看得到幾個胸罩的像素：都是淡出 0 時就看得到的（你選了 A：維持原樣，§9 第 27 項），淡出不會讓它變多。 | `script run`（Play Mode） |
 | 2026-12-06 深夜：截圖 | 虛化（桌面、正常眼睛高度、強制淡出，不是 VR 觸發時的角度）：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.png`（照常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.5.png`（淡出一半）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\fade\fade_0.85.png`（快看不到）。<br>R13 的表情：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_neutral.png`（平常）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_troubled.png`（稍微困擾，站著時）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\r13\face_frown.png`（皺眉：坐著時用的表情，這張是站著拍的）。<br>電扶梯對調：`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_front.png`（從月台看樓梯井）、`C:\Users\jimmy\AppData\Local\Temp\claude\s\041149383180\scratchpad\shots\escalator\swapped_floor_marks.png`（樓梯口地上的標示） | `capture game_view --source camera` |
@@ -277,8 +281,15 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 - 2026-12-07 這一批你同意分三次 commit（§9 第 45 項）：
   - `ab7cfba` 視線高度校正：`VrPlayerRig.cs`、`VrMenu.cs`、`Tests/PlayMode/VR/VrHeightTests.cs`。
   - `f19ba77` 街道的公寓大樓和引導：`HomeStreet*.cs`（新的 `HomeStreetApartment.cs`）、`CommuteLoop.cs`、測試 `StreetGuideTests.cs`、`HomeStreetTests.cs`、`HomeStreetApartmentPlayTests.cs`、`M5StreetGuidancePlayTests.cs`。
-  - 第三次（雜湊下一輪補上）手 v1：`PlayerHandBuilder.cs`、`PlayerHandBuildSettings.cs`、`Homebound.VR.Editor.asmdef`、`HandPose.cs`、`VrHand.cs`、`VrHandModel.cs`、`VrHandTests.cs`、`Tests/EditMode/VR/`，產生出來的素材 `Content/VR/Hands/**`（§9 第 44 項），以及文件 STATUS.md、DESIGN.md、`docs/passenger-integration-plan.md`。
+  - `8b5629a` 手 v1：`PlayerHandBuilder.cs`、`PlayerHandBuildSettings.cs`、`Homebound.VR.Editor.asmdef`、`HandPose.cs`、`VrHand.cs`、`VrHandModel.cs`、`VrHandTests.cs`、`Tests/EditMode/VR/`，產生出來的素材 `Content/VR/Hands/**`（§9 第 44 項），以及文件 STATUS.md、DESIGN.md、`docs/passenger-integration-plan.md`。
   - **沒有放進 commit**：給 Codex 的交接文件 `docs/codex-handoff-passengers.md`、Codex 寫的 `docs/claude-handoff-passengers.md`、你放在 `docs/` 的字幕檔。
+- 2026-12-07 晚上你同意一次 commit（乘客母版接進遊戲、避免複製人；§9 第 49 項；雜湊下一輪補上）：
+  - 乘客：`Scripts/Runtime/Passengers/` 的 `PassengerCatalog.cs`、`PassengerModelBank.cs`、`PassengerCasting.cs`（新）、`PassengerCrowd.cs`、`PassengerPresence.cs`；`Scripts/Editor/PassengerCatalogBuilder.cs`（新，產生目錄）；`Content/Passengers/PassengerCatalog.asset`（新）、`Content/ContentLibrary.asset`、`ContentLibrary.cs`、`GameRoot.cs`。
+  - 坐姿：`Scripts/Runtime/Characters/CharacterBody.cs`（乘客專用的 `SeatHipsOnSurface`、膝蓋的寬度；女主角的路徑不變）。
+  - 換色：`Shaders/MToon10Fade/` 的 `hb_recolor.hlsl`（新）和四個改過的檔。
+  - 測試：`Tests/EditMode/PassengerCatalogTests.cs`、`PassengerCastingTests.cs`、`Tests/PlayMode/M5PassengerMasterPlayTests.cs`（新）、`M5PassengerPlayTests.cs`、`Homebound.Tests.PlayMode.asmdef`。
+  - 其他：`.gitignore`（乘客母版的 `.vrm` 不進版本控制）、`StreamingAssets/Characters/Passengers/.gitkeep`；文件 STATUS.md、DESIGN.md、`docs/passenger-integration-plan.md`。
+  - 不進版本控制：六個母版 `Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm`（約 60 MB，從 `E:\Dev\hb\passenger-hq-assets` 複製的）；兩份交接文件和字幕檔照舊不放。
 - 這一批的幫手副本（都已合併進主專案）：`E:\Dev\hb\hands2`（分支 `homebound/vr-hands-v1`）、`E:\Dev\hb\street2`（分支 `homebound/street-mansion`）。處理結果見 §9 第 48 項。
 - Codex 的副本：`C:\Users\jimmy\.codex\worktrees\passenger-hq\TestGame2`（分支 `codex/passenger-hq`），成品在 `E:\Dev\hb\passenger-hq-assets`。我沒有改它們。
 - 乘客試作的幫手副本：`E:\Dev\hb\passengers`（分支 `homebound/passenger-trial`，從 `f626eda` 開；做完了、沒有 commit，我確認過）。腳本和匯入設定已合併進主專案（已 commit `2a3400f`）；試作的 Unity 素材（2.2 MB）留在副本，副本留不留見 §9 第 43 項。幫手的暫存 `E:\Dev\hb\passengers-scratch\`（50 MB）可以一起刪；截圖 `E:\Dev\hb\passengers-shots\`（66 MB）留著。
@@ -288,7 +299,8 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 
 | Commit | 分支 | 內容 |
 |---|---|---|
-| （下一輪補上雜湊） | `homebound/m0-m3` | 玩家的手 v1（照女主角的手改成男性比例的動漫手；建立器改成任何人形模型都能當來源；產生出來的網格和貼圖）；乘客的實測和接進遊戲的規劃；這一輪的文件。2026-12-07 你同意後 commit（分三次的第三次） |
+| （下一輪補上雜湊） | `homebound/m0-m3` | 乘客母版接進遊戲（P1：目錄、載入、乘客系統、坐姿）和避免複製人（P2a：互換、換色、選角）；測試；文件。2026-12-07 你同意後 commit（一次） |
+| `8b5629a` | `homebound/m0-m3` | 玩家的手 v1（照女主角的手改成男性比例的動漫手；建立器改成任何人形模型都能當來源；產生出來的網格和貼圖）；乘客的實測和接進遊戲的規劃；這一輪的文件。2026-12-07 你同意後 commit（分三次的第三次） |
 | `f19ba77` | `homebound/m0-m3` | 住家街道：住處改成 8 層公寓大樓；出站後的引導；測試。2026-12-07 你同意後 commit（分三次的第二次） |
 | `ab7cfba` | `homebound/m0-m3` | VR：視線高度校正（坐著玩時自動把站著的視線調到 1.5 m）；測試。2026-12-07 你同意後 commit（分三次的第一次） |
 | `2a3400f` | `homebound/m0-m3` | 乘客試作（A 案：MPFB 一女一男）的 Blender 腳本與 Unity 匯入設定；那一輪的文件。2026-12-06 你同意後 commit（分兩次的第二次） |
@@ -499,7 +511,7 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - **虛化**：走不到那些情況（她的碰撞體先擋住你），沒有觸發。它本來就是保險，不改。
     - **R13**：那次測試的記錄裡 0 筆，沒有觸發。你看到她「稍微回頭」是她平常的視線。設計上用搖桿走路撞到她不算（只算你自己伸手、探頭），你的身體也會被她的碰撞體擋住；要看反應，用手碰她，或真的把頭探過去。
     - **手停住**：修好了 ✅（第 46 項）。
-    - **手像服飾店的假人，不給過**：v0 是從 Quaternius 人偶裁下來的，手指關節是人偶的圓球（每顆 264 個三角形，只是減了面）。→ ✅ 手 v1（幫手在副本 `E:\Dev\hb\hands2` 做，合併進主專案，已 commit（2026-12-07，分三次的第三次）、還沒在頭盔上試；DESIGN.md §5 M1b）：照女主角的 VRoid 手改成男性比例的動漫手，沒有關節球、有指甲和指節的陰影、細描邊；建立器改成任何人形模型都能當來源。
+    - **手像服飾店的假人，不給過**：v0 是從 Quaternius 人偶裁下來的，手指關節是人偶的圓球（每顆 264 個三角形，只是減了面）。→ ✅ 手 v1（幫手在副本 `E:\Dev\hb\hands2` 做，合併進主專案，已 commit `8b5629a`、還沒在頭盔上試；DESIGN.md §5 M1b）：照女主角的 VRoid 手改成男性比例的動漫手，沒有關節球、有指甲和指節的陰影、細描邊；建立器改成任何人形模型都能當來源。
       - 比較圖（v0／A0／A／B，B 是 MPFB 的寫實手，沒選）：`E:\Dev\hb\hands2-shots\phase1\compare_sheet.png`。最終版（遊戲裡真正的手、車廂燈光、第一人稱）：`E:\Dev\hb\hands2-shots\final\final_relaxed.png`、`E:\Dev\hb\hands2-shots\final\final_grip_pole_side.png`、`E:\Dev\hb\hands2-shots\final\final_close_back.png`；七個手勢在 `E:\Dev\hb\hands2-shots\final\poses\`。
       - 產生出來的網格和貼圖是從 `Heroine.vrm` 改出來的（`Heroine.vrm` 照樣不進版本控制）；不 commit 的話，沒有 `Heroine.vrm` 的電腦上手會退回方塊、`VrHandTests` 會失敗。幫手建議 commit 產生出來的素材（§9 第 44 項）。
       - 戴頭盔時請看：握把的偏移（現在是 0）、放鬆時手指的彎曲、握扶桿時拇指的樣子。
@@ -534,6 +546,28 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - **規劃** `docs/passenger-integration-plan.md`：避免複製人的做法（外觀拆成臉、髮型、服裝、配色、配件、年齡線索；常客池和外觀種子；可以自動檢查的規則）、接進遊戲的工程、LOD 和效能、內容規則（R1–R3、R2、R16）、階段 P0–P4 和分工、驗收、風險、預設值（你說角色的問題先不回答，所以都先訂了預設值，要改再說）。
     - 共用的乘客入口（`ContentLibrary.passengerModel`、`GameRoot`、`PassengerCrowd`）都沒改；照 Codex 交接的閘門，你看過車廂截圖後才做 P1。
     - 玩家的手：原本打算換成 Codex 的男性上班族當來源。等男款的網格修好、officeMan 的出處確認之後再做（產生出來的手要 commit，§9 第 44、47 項），先留現在的手 v1 當對照，並排比較給你看。
+68. （2026-12-07 晚上，你看了 Codex 的 P0 回報後說「就直接開始做吧」）**乘客母版接進遊戲（P1）、避免複製人（P2a）**。細節和數字在 `docs/passenger-integration-plan.md` §0.5，§2 有測試和量測。
+    - **Codex 的 P0**：六個正式檔在主專案都讀得進來（SHA-256 和 Codex 的紀錄一致）。紺青西裝改成深色鈕扣、拿掉胸袋的金色摺巾（之前我以為是徽章的東西）；澄的裙子裂縫和手、駝色風衣的下襬都修了；officeMan 的出處查到了（VRoid Hub，發布者 deth；允許改造、再配布、性相關表現、商用，免署名，禁止單獨販售模型）。
+    - **改到的共用檔案**（開工前在對話裡說過）：`ContentLibrary`（多一個乘客目錄的欄位）、`GameRoot`（開機時載入母版）、`PassengerCrowd`（先排位置、再決定外觀）、`CharacterBody`（乘客專用的坐姿修正）。
+    - **P1**：
+      - 模型檔放在 `StreamingAssets/Characters/Passengers/`，不進版本控制；沒有模型檔的電腦（或測試強制時）照樣用原本的人偶，行為和以前一樣。
+      - 每個 Play 階段開機時把母版同步載入一次（六個 1.4–1.6 秒），乘客是複製品，網格和貼圖共用。貼圖沒有壓縮，約 730 MB。
+      - 誰坐哪裡、誰站哪裡和以前一模一樣（位置和外觀用兩串亂數；改之前、之後各記 81 種組合比對過）。
+      - 坐下時臀部貼座面、腳在地上（之前紺青西裝的臀部高出座面 18.5 cm）。只有乘客這樣做，女主角的坐法沒改。
+      - 身高照實際站姿量，縮放後女 1.60–1.72 m、男 1.65–1.80 m。
+      - 澄的裙裝還沒做 R16 的 Unity 檢查：目錄標成「還沒檢查」，那套衣服不上場；她的臉和頭髮照樣借給別的衣服。
+    - **P2a**：
+      - 互換：同性別的母版共用骨架，別的母版的頭髮、臉可以接到這個母版的身體上，沒有縫。
+      - 換色：專案自己的 MToon10 多了換色（色相、飽和度指定，明暗和布紋保留）；每套衣服 6 種配色、髮色 5 種（灰髮、銀髮只配年長的臉）。女主角的畫面不變。
+      - 選角：把所有「臉＋髮型＋髮色＋衣服」的組合洗成一副牌來發（男 99 種、女 66 種，再乘配色）。牌的順序是每一種款式（臉＋髮型＋衣服，不看顏色；男 27 種、女 18 種）先各發一張。預設的「有空位」39 人是 39 種款式，沒有人重複；擁擠 83 人時 45 種款式全部用上，其餘 38 人和別人款式相同、只差髮色或衣服顏色。相鄰的人不會同臉同髮型，也不會同款同色（真的車廂 10 個種子 × 3 天的測試都符合）。
+    - **還沒做、你會看到的**：
+      - 站著的乘客像擺架勢（握拳、兩腳張開）：Codex 量過，是待機動作本身的樣子，女主角站著也是同一個動作。動畫庫裡沒有放鬆的站姿，要用程式修，只改乘客。
+      - VR 的效能還沒量：桌面 83 人約 176 FPS，但每幀比人偶多 2.5 ms，而且有 1,930 個蒙皮網格。頭盔裡如果掉幀，手腕選單可以調乘客人數；我可以先做合併網格。
+      - 常客池（同一批人每天出現、只換衣服）還沒做。
+    - **R2 和成人外觀的簽核還是你的**：你說直接開始做，但沒有明講看過修正後的車廂圖，所以我沒有把它記成已經通過（§9 第 50 項）。就我看到的，紺青西裝改完之後是一般的深藍商務西裝。
+    - 產生目錄的工具進版本控制：`Scripts/Editor/PassengerCatalogBuilder.cs`（選單 Homebound → 重建乘客目錄）。其他工具（不進 git）：`AgentScripts/` 的 `PassengerP1Probe.cs`、`PassengerPlacementDump.cs`、`PassengerP1Check.cs`、`PassengerP2Probe.cs`、`PassengerPerf2.cs`。證據在 `E:\Dev\hb\passenger-hq-check\p1\`、`E:\Dev\hb\passenger-hq-check\p2\`。
+    - 我犯的一個錯：有一次在遊戲還在執行時重新編譯，Console 洗出一堆錯誤（執行中的狀態被打斷，不是程式壞掉）；停掉遊戲、清掉 Console 後重新編譯是 0 錯誤。之後編譯的小工具會先停掉 Play Mode。
+
 
 ## 9. 待你決定（2026-12-06 下午整理）
 
@@ -606,16 +640,33 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 
 **這一輪（2026-12-07，你睡覺時做的）**
 
-45. ✅ 2026-12-07 你同意，照建議分三次 commit（`ab7cfba`、`f19ba77`、第三次，§7）。原本的問題：**要不要 commit 這一批**（§7 有檔案清單）。我建議分三次：
+45. ✅ 2026-12-07 你同意，照建議分三次 commit（`ab7cfba`、`f19ba77`、`8b5629a`，§7）。原本的問題：**要不要 commit 這一批**（§7 有檔案清單）。我建議分三次：
     - 視線高度校正。
     - 街道的公寓大樓和引導。
     - 手 v1（產生出來的素材放不放，看第 44 項），連同這一輪的文件（STATUS.md、DESIGN.md、`docs/passenger-integration-plan.md`）。
     - 兩份交接文件和字幕檔預設不放；要放的話告訴我。
-46. ✅ 2026-12-07 你說建模的部分已經轉交 Codex 確認。等 Codex 的結果；這段時間我做不用等它的部分。原本的問題：**要不要把乘客的 P0 修正轉給 Codex**（§8 第 67 項）：男款的匯出（網格共用方式一致，或直接輸出 VRM 1.0）、澄坐下時裙子的縫和手、駝色長風衣右髖開衩的尖角（Codex 自己寫的）、紺青西裝的鈕扣和徽章（R2，建議）。男款坐太高不是匯出的問題，我在 P1 修；待機兩腳太開原因未定，規劃 §1.2 第 4 點的數字一起給 Codex 參考。可以直接請 Codex 讀 `docs/passenger-integration-plan.md` 的 §1、§3.5、§7。
+46. ✅ 2026-12-07 Codex 已完成乘客 P0。六個正式檔直接通過 Unity 載入與 Avatar 檢查；紺青已改深色鈕扣並移除胸袋金色裝飾，澄已修正裙前裂縫、手部與內層穿插，駝色風衣已修整右髖開衩。紺青坐高、腳部 IK 與駝色手指對西褲的局部交疊留給 P1。待機站距已補原始 officeMan 與衍生男款同動畫量測。[P0 交接](docs/claude-handoff-passengers.md) · [修正後的車廂對照](E:/Dev/hb/passenger-hq-check/p0/車廂修正前後.png)
     - 照 Codex 交接的閘門，P1（接進遊戲）要等你看過車廂截圖（§2 的 2026-12-07 截圖列）。不用回答問題，看過說一聲「可以」，或叫我直接照規劃做就好。
     - 看截圖時請順便看紺青西裝像不像學生制服（R2，§8 第 67 項）。這是內容規則，不是角色外觀的喜好。
-47. ➡️ 你 2026-12-07 說建模的部分已經轉交 Codex 確認；我把這一項也當作在裡面，等 Codex 的結果。確認之前，從男款衍生的東西（例如用它重建玩家的手）我不放進版本控制。原本的問題：**男款基底 officeMan 的出處**（授權，不是外觀的問題）：Codex 寫的是檔內作者欄空白、`licenseName` 是 Other，授權欄位允許改造、再配布、性相關用途，但確切的公開作品頁還沒對應到。量產前請你確認來源和條款。
-48. **幫手副本**：`E:\Dev\hb\hands2`、`E:\Dev\hb\street2` 都已合併進主專案。照之前的做法，commit 之後我刪掉副本和分支（`homebound/vr-hands-v1`、`homebound/street-mansion`）。`E:\Dev\hb\passengers` 見第 43 項。
+47. ✅ 2026-12-07 Codex 已核實男款基底 **officeMan**。該檔的下載紀錄對上 VRoid Hub 發布者 deth 的作品，版本為 `3621921732950747001`，原檔與官方紀錄同為 14,701,872 bytes。允許改造、再配布、性相關表現及商用，免署名；作品附加條件禁止單獨販售模型。三款衍生 VRM 的來源紀錄已更新。[作品頁](https://hub.vroid.com/en/characters/9109863938196909985/models/8965265124728465474) · [核對紀錄](E:/Dev/hb/passenger-hq-check/p0/officeMan-source.json)
+48. ✅ 2026-12-07 commit 之後已刪除兩個副本和分支。刪之前逐檔比對過：內容都在主專案裡（只差行尾符號，和我合併後在街道測試加的三行）；兩個分支都沒有自己的 commit；沒有開著的 Unity。副本裡才有的幫手小工具留在 `E:Devhb	ools-hands2`（6 個）、`E:Devhb	ools-street2`（1 個）。截圖 `E:Devhbhands2-shots`、`E:Devhbstreet2-shots` 和幫手的暫存 `E:Devhbhands2-scratch`（1.9 MB）、`E:Devhbstreet2-scratch`（24 MB）都留著。原本的問題：**幫手副本**：`E:\Dev\hb\hands2`、`E:\Dev\hb\street2` 都已合併進主專案。照之前的做法，commit 之後我刪掉副本和分支（`homebound/vr-hands-v1`、`homebound/street-mansion`）。`E:\Dev\hb\passengers` 見第 43 項。
+
+**這一輪（2026-12-07 晚上，乘客母版接進遊戲）**
+
+49. ✅ 2026-12-07 你說一次 commit（做了，雜湊見 §7）。原本的問題：**要不要 commit 這一批**（§7 有檔案清單）。P1 和 P2a 改的是同一批檔案，沒辦法照階段拆開，所以：
+    - 我建議一次：乘客母版接進遊戲、避免複製人、測試和文件。
+    - 想分的話可以分兩次（每一次都能編譯）：先 `CharacterBody.cs` 的坐姿修正和 `MToon10Fade` 的換色（兩個都是獨立的小改動），再其餘全部。
+    - 六個母版的 `.vrm` 不進版本控制（和女主角一樣）。
+50. **看一眼修正後的車廂截圖（R2 和成人外觀的簽核）**：`E:\Dev\hb\passenger-hq-check\p0\車廂\sit_1m.png`、`E:\Dev\hb\passenger-hq-check\p0\車廂\stand_1m.png`；接進遊戲之後的樣子 `E:\Dev\hb\passenger-hq-check\p2\shots\p2_Crowded_aisle.png`、`E:\Dev\hb\passenger-hq-check\p2\shots\p2_Some_back.png`。
+    - 這是內容規則，不是外觀的喜好：有哪一套你覺得像學生制服、或看起來不像成人，告訴我，我在目錄裡把它關掉（不用改程式）。
+    - 互換會出現新的組合（例如年輕的臉配銀髮的髮型、再染成黑色或棕色）；灰髮、銀髮只配年長的臉。
+51. **預設值**（你說角色的問題先不回答，所以我先訂了，要改再說）：男性 55%；每套衣服 6 種配色；髮色黑、深棕、棕、灰、銀；女 1.60–1.72 m、男 1.65–1.80 m。
+52. ✅ 2026-12-07 你說照 A → C → B 做（進行中）。原本的問題：**接下來先做哪一個**（都不用等別人）：
+    - A：乘客站著的姿勢（現在像擺架勢，截圖裡最明顯的問題）。
+    - B：澄的 R16 檢查（通過之後女款的衣服有三款）。
+    - C：合併網格（VR 的效能）。
+    - D：M5 主線（關係的後半段：手機訊息、第一次約會的邀約、電梯受困、告白、壞結局）。
+    - 我建議 A → C → B，之後回到 D。
 
 **上一輪（M5 第一批、第二批）**
 

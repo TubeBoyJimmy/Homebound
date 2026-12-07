@@ -4,6 +4,9 @@
 // - vrmc_materials_mtoon_input.hlsl：材質常數（UnityPerMaterial）多一個 _HbFade，每一個步驟都讀同一份。
 // - 新增 hb_character_fade.hlsl：網點式淡出（HbFadeClip）。
 // - 四個片段程式（一般上色和描邊、深度、深度法線、陰影）：最前面呼叫 HbFadeClip。
+// - 換色（2026-12-07，背景乘客用）：多兩個屬性 _HbRecolor（色相位移、飽和度倍率、明度倍率、程度；程度 0 = 原樣）、
+//   _HbColorize（指定的色相、飽和度、程度）；新增 hb_recolor.hlsl；vrmc_materials_mtoon_input.hlsl 多這兩個常數；
+//   vrmc_materials_mtoon_forward_fragment.hlsl 的亮部色、vrmc_materials_mtoon_lighting_mtoon.hlsl 的陰影色經過 HbRecolor。
 // 其他和原本一樣（屬性名稱相同，UniVRM 的表情綁定、描邊的 Renderer Feature 都照樣可以用）。
 // 套件升級時：重新複製一份，再做上面的修改（見 CharacterFade.cs 的說明）。
 Shader "Homebound/MToon10 Fade"
@@ -73,6 +76,9 @@ Shader "Homebound/MToon10 Fade"
 
         // 《Homebound》虛化（0 = 照常畫，1 = 不畫；由 CharacterFade 設定）
         [HideInInspector] _HbFade ("Homebound fade", Range(0, 1)) = 0
+        // 《Homebound》換色（色相位移 0–1 圈、飽和度倍率、明度倍率、程度 0–1；由 PassengerPalette 設定）
+        [HideInInspector] _HbRecolor ("Homebound recolor", Vector) = (0, 1, 1, 0)
+        [HideInInspector] _HbColorize ("Homebound colorize", Vector) = (0, 0, 0, 0)
     }
 
     // Shader Model 3.0

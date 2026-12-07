@@ -14,5 +14,20 @@ namespace Homebound.Runtime.Passengers
         public const float DefaultStandingRadius = 0.38f;
 
         public override float StandingRadius => DefaultStandingRadius;
+
+        /// <summary>這位乘客的身體和衣服來自哪個母版（<see cref="PassengerMasterEntry.id"/>）；人偶是 null。由乘客系統在生成時填。</summary>
+        public string MasterId { get; set; }
+
+        /// <summary>頭髮、臉各來自哪個母版，髮色、衣服配色的代號（人偶都是 null）。</summary>
+        public string HairId { get; set; }
+        public string FaceId { get; set; }
+        public string HairColorId { get; set; }
+        public string PaletteId { get; set; }
+
+        /// <summary>「是不是同一個人」的鍵：臉、髮型、髮色、衣服（不含配色：只換顏色不算不同的人）。人偶是 null。</summary>
+        public string LookKey => MasterId == null ? null : $"{FaceId}|{HairId}|{HairColorId}|{MasterId}";
+
+        /// <summary>身高（公尺，R1–R3 的檢查用）：母版是待機站姿的最高點 × 縮放，人偶是人偶原本的身高 × 縮放。</summary>
+        public float Height { get; set; }
     }
 }

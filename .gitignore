@@ -70,5 +70,8 @@ AgentScripts/
 /模型/
 Homebound/Assets/StreamingAssets/Characters/*.vrm
 Homebound/Assets/StreamingAssets/Characters/*.vrm.meta
+# 乘客母版（Codex 產生，成品在 E:\Dev\hb\passenger-hq-assets）：一樣不進版本控制；沒有這些檔時乘客用人偶
+Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm
+Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm.meta
 # 乘客角色工廠的中間產物（Blender 輸出的 FBX、JSON 檢查結果）：可以用腳本重新產生，不進版本控制
 Tools/CharacterFactory/out/
