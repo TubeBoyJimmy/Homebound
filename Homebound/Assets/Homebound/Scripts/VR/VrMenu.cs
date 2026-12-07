@@ -35,6 +35,8 @@ namespace Homebound.VR
         public const string Passengers = "passengers";
         public const string TurnMode = "turn";
         public const string WalkSpeed = "walk";
+        public const string EyeHeight = "eye_height";
+        public const string EyeHeightReal = "eye_height_real";
         public const string WristPanel = "wrist";
         public const string BackToSpawn = "spawn";
         public const string Events = "events";
@@ -129,6 +131,17 @@ namespace Homebound.VR
             {
                 _rig.ToggleFastWalk();
                 LastMessage = _rig.FastWalk ? "走快一點" : "一般速度";
+            });
+            // 視線高度（2026-12-06 試玩：「像抬頭看女主」）：以現在的姿勢校正成站著的眼睛高度，或改回頭盔的實際高度
+            Add(EyeHeight, () => "視線高度：" + (!_rig.HeightCalibrated ? "頭盔實際（按這裡校正）" : _rig.SeatedPlay ? "已校正・坐著玩（按這裡重新校正）" : "已校正（按這裡重新校正）"), () => true, () =>
+            {
+                _rig.CalibrateEyeHeight();
+                LastMessage = _rig.SeatedPlay ? "校正好了：坐著玩，視線在站著的高度；遊戲裡坐下時會跟著降" : "校正好了：視線在站著的高度";
+            });
+            Add(EyeHeightReal, () => "視線高度改回頭盔的實際高度", () => _rig.HeightCalibrated, () =>
+            {
+                _rig.UseRealHeight();
+                LastMessage = "視線高度照頭盔的實際高度";
             });
             Add(WristPanel, () => "手腕狀態面板：" + (VrComfort.WristPanel ? "開" : "關"), () => true, () =>
             {

@@ -20,7 +20,8 @@ namespace Homebound.VR
     /// <summary>
     /// VR 的玩家（DESIGN.md §4.4 PlayerRig 的 VR 版，M1b 的基礎）：XR Origin、頭盔的鏡頭、兩隻手、移動與轉向、對話框、手腕面板。
     /// <list type="bullet">
-    /// <item>高度一律來自頭盔（Floor 追蹤原點），沒有固定的眼睛高度。</item>
+    /// <item>高度來自頭盔（Floor 追蹤原點）。坐著玩、或頭盔的地板沒校正好時，用「視線高度校正」（<see cref="CalibrateEyeHeight"/>）
+    /// 把視線調到站著的眼睛高度（和桌面一樣 1.5 m）；2026-12-06 試玩：「玩家高度又變成過低，有點像抬頭看女主」。</item>
     /// <item><see cref="PlaceAt"/>：只轉水平方向、只平移水平方向，讓頭盔落在出生點、看向出生點的方向（§2.10）。
     /// 開機時頭盔可能還沒有追蹤，第一次追蹤到時會再放一次。</item>
     /// <item>右搖桿每次轉 30 度；左搖桿短距離平移，移動時畫面邊緣變暗；移動和桌面一樣經過可走範圍和角色的走路範圍。
@@ -43,6 +44,15 @@ namespace Homebound.VR
         public const float SmoothTurnSpeed = 75f;
         /// <summary>頭盔啟動之後，等多久還沒有畫面就在 Console 提醒（秒）。</summary>
         const float DisplayWarningSeconds = 10f;
+        /// <summary>
+        /// 真的頭盔第一次追蹤穩定後，頭離地板低於這個高度（公尺）就當作坐著玩，自動校正視線高度（推估：站著的成年人眼睛約 1.45 m 以上，
+        /// 坐著約 1.1–1.25 m）。只有真的頭盔會自動校正；測試、模擬器不會。
+        /// </summary>
+        public const float AutoCalibrateBelow = 1.3f;
+        /// <summary>頭盔追蹤穩定多久之後才量高度（秒）：剛戴上時位置還在跳。</summary>
+        public const float AutoCalibrateAfterSeconds = 1.0f;
+        /// <summary>坐著玩時，遊戲裡坐下視線要降多少（公尺）：桌面站著和坐著的眼睛高度差（1.5 − 1.15）。</summary>
+        public const float SeatedDrop = FirstPersonController.StandingEyeHeight - FirstPersonController.SeatedEyeHeight;
 
 
         GameRoot _root;
@@ -51,6 +61,12 @@ namespace Homebound.VR
         XROrigin _origin;
         Camera _camera;
         Transform _cameraOffset;
+        Transform _heightCalibration;
+        float _heightOffset;
+        bool _heightCalibrated;
+        bool _seatedPlay;
+        bool _autoHeightChecked;
+        float _headTrackedSince = -1f;
         Transform _body;
         VrHand _left;
         VrHand _right;
@@ -86,6 +102,16 @@ namespace Homebound.VR
         public Camera Camera => _camera;
         public XROrigin Origin => _origin;
         public Transform CameraOffset => _cameraOffset;
+        /// <summary>視線高度校正那一層（Camera Offset 的上一層；XR Origin 在 Floor 模式會把 Camera Offset 的高度歸零，所以校正放在這一層）。</summary>
+        public Transform HeightCalibration => _heightCalibration;
+        /// <summary>視線高度有沒有校正過（沒有：照頭盔的實際高度）。</summary>
+        public bool HeightCalibrated => _heightCalibrated;
+        /// <summary>坐著玩：校正時頭比較低（或在遊戲裡坐著）；遊戲裡坐下時視線會跟著降 <see cref="SeatedDrop"/>。</summary>
+        public bool SeatedPlay => _seatedPlay;
+        /// <summary>現在加在頭盔高度上的校正（公尺，可以是負的）。</summary>
+        public float AppliedHeightOffset => _heightCalibration != null ? _heightCalibration.localPosition.y : 0f;
+        /// <summary>頭盔現在離 XR Origin 地板的實際高度（公尺，不含校正）。</summary>
+        public float RealHeadHeight => _camera != null && _cameraOffset != null ? _camera.transform.localPosition.y + _cameraOffset.localPosition.y : 0f;
         public VrHand LeftHand => _left;
         public VrHand RightHand => _right;
         public VrHand Hand(HandSide side) => side == HandSide.Left ? _left : _right;
@@ -161,8 +187,12 @@ namespace Homebound.VR
             _session = session;
             _startTime = Time.realtimeSinceStartup;
 
+            // 視線高度校正放在 Camera Offset 的上一層：XR Origin 在 Floor 模式會把 Camera Offset 的高度設回 0（XROrigin.MoveOffsetHeight）。
+            // 手掛在 Camera Offset 底下，跟著頭一起移；Body（頭盔正下方的地板）掛在根節點，不受影響。
+            _heightCalibration = new GameObject("視線高度校正").transform;
+            _heightCalibration.SetParent(transform, false);
             _cameraOffset = new GameObject("Camera Offset").transform;
-            _cameraOffset.SetParent(transform, false);
+            _cameraOffset.SetParent(_heightCalibration, false);
             // 模擬器的頭盔從地板開始；真正的頭盔由 XR Origin 依追蹤原點設定（Floor：0）
             if (session.NeedsStandingHeightOffset) _cameraOffset.localPosition = new Vector3(0f, FirstPersonController.StandingEyeHeight, 0f);
             _camera = CreateCamera(_cameraOffset);
@@ -379,6 +409,7 @@ namespace Homebound.VR
         void SitOn(SeatSpot seat)
         {
             _seat = seat;
+            ApplyHeight();
             PlaceAt(seat.SitPosition, Quaternion.LookRotation(seat.FacingDirection, Vector3.up));
         }
 
@@ -388,7 +419,68 @@ namespace Homebound.VR
             if (_seat == null) return;
             Vector3 stand = _seat.StandPosition;
             _seat = null;
+            ApplyHeight();
             MoveHeadTo(stand);
+        }
+
+        // ---- 視線高度校正（2026-12-06 試玩：「玩家高度又變成過低，有點像抬頭看女主」）----
+
+        /// <summary>
+        /// 以現在的頭高校正：之後站著時視線在 <see cref="FirstPersonController.StandingEyeHeight"/>（和桌面一樣 1.5 m）。
+        /// 校正時頭比較低（低於 <see cref="AutoCalibrateBelow"/>）或在遊戲裡坐著，就當作坐著玩：遊戲裡坐下時視線降 <see cref="SeatedDrop"/>、站起來恢復。
+        /// 不存檔：坐著玩和站著玩不一樣，每次開 VR 都重新判斷。
+        /// </summary>
+        public void CalibrateEyeHeight()
+        {
+            float real = RealHeadHeight;
+            _heightOffset = FirstPersonController.StandingEyeHeight - real;
+            _seatedPlay = _seat != null || real < AutoCalibrateBelow;
+            _heightCalibrated = true;
+            ApplyHeight();
+            if (LogsDiagnostics)
+                Debug.Log($"[VR] 視線高度校正：頭盔離地板 {real:F2} 公尺 → 加 {_heightOffset:+0.00;-0.00} 公尺（{(_seatedPlay ? "坐著玩" : "站著玩")}）");
+        }
+
+        /// <summary>改回頭盔的實際高度（不校正）。</summary>
+        public void UseRealHeight()
+        {
+            _heightCalibrated = false;
+            _seatedPlay = false;
+            _heightOffset = 0f;
+            ApplyHeight();
+            if (LogsDiagnostics) Debug.Log("[VR] 視線高度：照頭盔的實際高度");
+        }
+
+        /// <summary>第一次追蹤到的頭高要不要自動校正（低於 <see cref="AutoCalibrateBelow"/>：當作坐著玩）。</summary>
+        public static bool ShouldAutoCalibrate(float realHeadHeight) => realHeadHeight < AutoCalibrateBelow;
+
+        void ApplyHeight()
+        {
+            if (_heightCalibration == null) return;
+            float y = _heightCalibrated ? _heightOffset - (_seatedPlay && _seat != null ? SeatedDrop : 0f) : 0f;
+            _heightCalibration.localPosition = new Vector3(0f, y, 0f);
+        }
+
+        /// <summary>真的頭盔：追蹤穩定 <see cref="AutoCalibrateAfterSeconds"/> 秒後量一次頭高，記進診斷；太低就自動校正、提示一次。</summary>
+        void WatchHeight()
+        {
+            if (_autoHeightChecked || !ExpectsRealDevices) return;
+            if (!HeadTracked)
+            {
+                _headTrackedSince = -1f;
+                return;
+            }
+            if (_headTrackedSince < 0f) _headTrackedSince = Time.unscaledTime;
+            if (Time.unscaledTime - _headTrackedSince < AutoCalibrateAfterSeconds) return;
+            _autoHeightChecked = true;
+            float real = RealHeadHeight;
+            string mode = _origin != null ? _origin.CurrentTrackingOriginMode.ToString() : "？";
+            bool calibrate = ShouldAutoCalibrate(real) && !_heightCalibrated;
+            if (LogsDiagnostics)
+                Debug.Log($"[VR] 追蹤原點 {mode}；第一次追蹤穩定時頭盔離地板 {real:F2} 公尺 → {(calibrate ? "當作坐著玩，自動校正視線高度" : "照實際高度")}");
+            if (!calibrate) return;
+            CalibrateEyeHeight();
+            if (_root != null) _root.ShowHint($"看起來你是坐著玩：視線調到站著的高度（{FirstPersonController.StandingEyeHeight:0.0#} 公尺）。VR 選單可以重新校正，或改回實際高度。");
         }
 
         // ---- 每一幀 ----
@@ -425,6 +517,7 @@ namespace Homebound.VR
             UpdateFade(transitioning);
             WatchDisplay();
             WatchHead();
+            WatchHeight();
         }
 
         void LateUpdate()
