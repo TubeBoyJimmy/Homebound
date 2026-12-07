@@ -23,6 +23,31 @@ namespace Homebound.Runtime.Locations
     }
 
     /// <summary>
+    /// 公寓大樓的一扇窗（建造時記下來，測試用：從 start 看不看得到亮著燈的窗）：中心、朝外的方向、寬高、第幾層（1 起算）、亮不亮。
+    /// </summary>
+    public readonly struct HomeStreetWindow
+    {
+        public readonly Vector3 Center;
+        public readonly Vector3 Outward;
+        public readonly float Width;
+        public readonly float Height;
+        public readonly int Floor;
+        public readonly bool Lit;
+
+        public HomeStreetWindow(Vector3 center, Vector3 outward, float width, float height, int floor, bool lit)
+        {
+            Center = center;
+            Outward = outward;
+            Width = width;
+            Height = height;
+            Floor = floor;
+            Lit = lit;
+        }
+
+        public override string ToString() => $"{Floor} 樓 {Center:F2} 朝 {Outward:F0}{(Lit ? " 亮著" : "")}";
+    }
+
+    /// <summary>
     /// 建造街道時各部分共用的東西：根物件、材質、合併網格（依材質和區塊）、碰撞體、燈光。
     /// 碰撞體放在獨立的空物件上（沒有網格），只給準心和「可走範圍有沒有穿過實心的東西」的檢查用；
     /// 只有實心的大東西（牆、建築、電線桿、販賣機、自行車、車子）有碰撞體，裝飾品沒有。
@@ -58,6 +83,9 @@ namespace Homebound.Runtime.Locations
         {
             Items.Add(new HomeStreetItem(name, bounds, solid));
         }
+
+        /// <summary>公寓大樓的每一扇窗（見 <see cref="HomeStreetWindow"/>）。</summary>
+        public readonly List<HomeStreetWindow> ApartmentWindows = new List<HomeStreetWindow>();
 
         public HomeStreetContext(Transform root, HomeStreetMaterials materials, int seed, List<Object> generated)
         {

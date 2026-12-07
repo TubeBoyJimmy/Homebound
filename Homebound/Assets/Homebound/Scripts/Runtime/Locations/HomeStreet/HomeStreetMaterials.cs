@@ -53,9 +53,15 @@ namespace Homebound.Runtime.Locations
         public Material AcUnit;
         public Material Dark;
 
-        // 公寓
-        public Material ApartmentSiding;
-        public Material Railing;
+        // 公寓大樓
+        /// <summary>外牆的磁磚（二丁掛：一塊約 24 × 12 公分，上下錯開半塊）。</summary>
+        public Material ApartmentTile;
+        /// <summary>1 樓外牆、門廳地板的深色石材（一塊 60 × 30 公分）。</summary>
+        public Material ApartmentBase;
+        /// <summary>樓板邊緣、陽台、走廊的扶手牆、女兒牆、遮雨棚（塗裝的混凝土）。</summary>
+        public Material ApartmentPaint;
+        /// <summary>1 樓門廳的牆和天花板：亮著燈的室內，用發光材質表現（不加即時燈）。</summary>
+        public Material LobbyWall;
         public Material SteelDark;
         public Material ApartmentDoor;
         public Material CorridorLight;
@@ -220,9 +226,14 @@ namespace Homebound.Runtime.Locations
             m.AcUnit = m.Lit("AcUnit", new Color(0.80f, 0.80f, 0.77f), 0.3f);
             m.Dark = m.Lit("Dark", new Color(0.025f, 0.025f, 0.028f), 0.2f);
 
-            // ---- 公寓 ----
-            m.ApartmentSiding = m.Lit("ApartmentSiding", new Color(0.78f, 0.76f, 0.71f), 0.18f, 0f, siding, 1.82f);
-            m.Railing = m.Lit("Railing", new Color(0.80f, 0.80f, 0.79f), 0.4f, 0.3f);
+            // ---- 公寓大樓 ----
+            // 磁磚借用水泥磚牆的貼圖：一張 4 塊 × 8 層，縮到 0.96 公尺見方，一塊就是 24 × 12 公分（二丁掛的大小，含灰縫；推估）
+            // 顏色接近他家陽台看到的外牆（HisRoomLocation 的 ExteriorWall）
+            m.ApartmentTile = m.Lit("ApartmentTile", new Color(0.66f, 0.61f, 0.54f), 0.28f, 0f, block, 0.96f);
+            m.ApartmentBase = m.Lit("ApartmentBase", new Color(0.27f, 0.27f, 0.28f), 0.55f, 0f, block, 2.4f);
+            m.ApartmentPaint = m.Lit("ApartmentPaint", new Color(0.78f, 0.76f, 0.72f), 0.2f, 0f, concrete, 2f);
+            m.LobbyWall = m.EmissiveMap("LobbyWall", stucco, stucco, 0.5f, 0.1f, 2f, new Color(0.92f, 0.88f, 0.80f));
+            m.LobbyWall.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.72f) * 0.5f);
             m.SteelDark = m.Lit("SteelDark", new Color(0.18f, 0.16f, 0.15f), 0.4f, 0.5f);
             m.ApartmentDoor = m.Lit("ApartmentDoor", new Color(0.33f, 0.37f, 0.42f), 0.45f, 0.4f);
             m.CorridorLight = m.Emissive("CorridorLight", new Color(1f, 0.86f, 0.66f), 2.4f);
@@ -302,7 +313,7 @@ namespace Homebound.Runtime.Locations
 
             foreach (Material noShadow in new[]
                      {
-                         m.Paint, m.HydrantPaint, m.DitchShadow, m.Manhole, m.Grate, m.AsphaltPatch, m.Windows, m.PorchLight,
+                         m.Paint, m.HydrantPaint, m.DitchShadow, m.Manhole, m.Grate, m.AsphaltPatch, m.Windows, m.PorchLight, m.LobbyWall,
                          m.CorridorLight, m.StoreCeilingLight, m.SignBand, m.SignIcon, m.VendingDisplay, m.VendingHeader,
                          m.LampEmitter, m.Wire, m.StoreGlass, m.ShelterRoof, m.Mat, m.FridgeGlow, m.Gravel,
                          m.ContactShadow, m.GreenPaint, m.GardenLight,

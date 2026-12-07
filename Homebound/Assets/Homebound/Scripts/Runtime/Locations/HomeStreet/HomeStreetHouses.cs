@@ -12,7 +12,7 @@ namespace Homebound.Runtime.Locations
     /// 有的停著車（<see cref="HomeStreetCars"/>）、有的有車棚。院子和外牆上的小物（名牌、信箱、錶、冷氣、盆栽、腳踏車……）見 <see cref="HomeStreetYard"/>。</item>
     /// <item>月租停車場（W3）：一排三格，停著兩台車，招牌沒有字。</item>
     /// <item>第二排的住宅：只看得到屋頂和二樓，簡化。</item>
-    /// <item>關著鐵捲門的小店（自動販賣機放在它門前）、住處的公寓（外廊、鋼骨樓梯、車棚、信箱）。</item>
+    /// <item>關著鐵捲門的小店（自動販賣機放在它門前）；住處的公寓大樓（8 層、有電梯）見 <see cref="HomeStreetApartment"/>。</item>
     /// <item>遠景的中高層住宅（窗戶有的亮著），融進夜霧裡。</item>
     /// </list>
     /// 每塊地有自己的座標（見 <see cref="HomeStreetSpec.Lot"/>）：+Z 朝道路，地界在 z = 0，地塊在 z &lt; 0。
@@ -56,7 +56,7 @@ namespace Homebound.Runtime.Locations
                         ShopLot(c, lot, random);
                         break;
                     case HomeStreetSpec.LotKind.Apartment:
-                        ApartmentLot(c, lot, random);
+                        HomeStreetApartment.Build(c, lot, random);
                         break;
                     case HomeStreetSpec.LotKind.Parking:
                         ParkingLot(c, lot);
@@ -493,7 +493,7 @@ namespace Homebound.Runtime.Locations
         }
 
         /// <summary>灌木：一兩團貼著地面、凹凸不平的葉叢。</summary>
-        static void Shrub(LotDraw d, Vector3 at, float radius, System.Random r)
+        internal static void Shrub(LotDraw d, Vector3 at, float radius, System.Random r)
         {
             HomeStreetMaterials m = d.M;
             int clumps = 1 + r.Next(2);
@@ -652,7 +652,7 @@ namespace Homebound.Runtime.Locations
         }
 
         /// <summary>兩側的界牆（灰色水泥磚 1.6 公尺，或樹籬）：從地界往裡面延伸到地塊的後端。</summary>
-        static void SideWalls(LotDraw d, HomeStreetSpec.Lot lot, int style)
+        internal static void SideWalls(LotDraw d, HomeStreetSpec.Lot lot, int style)
         {
             HomeStreetMaterials m = d.M;
             float half = lot.Width / 2f;
@@ -810,130 +810,6 @@ namespace Homebound.Runtime.Locations
             Gate(d, lot.Name, L(-30.6f), false, r);
             d.Box(m.Concrete, L(-31.3f), L(-29.9f), 0f, 0.015f, z1, -0.05f, bottom: false);
             // 南邊的界牆在 E1b 那塊地；北邊（+Z）的界牆
-            SideWalls(d, lot, 0);
-        }
-
-        // ---- 住處的公寓 ----
-
-        static void ApartmentLot(HomeStreetContext c, HomeStreetSpec.Lot lot, System.Random r)
-        {
-            var d = new LotDraw(c, lot.Frame);
-            HomeStreetMaterials m = c.M;
-            float half = lot.Width / 2f;
-            float L(float worldZ) => worldZ - lot.FrontCenter.z;
-            float Z(float worldX) => -(worldX - HomeStreetSpec.RoadHalfWidth);
-            float x0 = L(HomeStreetSpec.ApartmentZMin), x1 = L(HomeStreetSpec.ApartmentZMax);
-            float z1 = Z(HomeStreetSpec.ApartmentFrontX), z0 = Z(HomeStreetSpec.ApartmentBackX);
-            float corridor = HomeStreetSpec.ApartmentCorridorWidth;
-            const float floorHeight = 2.75f;
-            const float floor2 = 0.35f + floorHeight;
-            float eave = 0.35f + 2f * floorHeight + 0.1f;
-
-            // 本體、屋頂（蓋住外廊）
-            d.Box(m.Foundation, x0, x1, 0f, 0.35f, z0, z1, bottom: false);
-            d.Box(m.ApartmentSiding, x0, x1, 0.35f, eave, z0, z1, bottom: false);
-            Roof(d, m.Roofs[1], m.ApartmentSiding, m.TrimLight, x0, x1, z0, z1 + corridor, eave, RoofKind.GableAlongRoad, 0.45f);
-            d.Collider("Apartment", x0, x1, 0f, eave, z0, z1);
-            c.ServicePoints[lot.Name] = d.World(new Vector3(x1 - 0.3f, eave - 0.4f, z1 + 0.03f));
-
-            // 二樓外廊：樓板、實心的扶手牆、樓板下的燈
-            d.Box(m.Concrete, x0, x1, floor2 - 0.2f, floor2, z1, z1 + corridor);
-            d.Box(m.Railing, x0, x1, floor2, floor2 + 1.1f, z1 + corridor - 0.06f, z1 + corridor);
-            d.Box(m.Railing, x1 - 0.06f, x1, floor2, floor2 + 1.1f, z1, z1 + corridor);
-            d.Box(m.TrimLight, x0 - 0.02f, x1 + 0.02f, floor2 + 1.1f, floor2 + 1.14f, z1 + corridor - 0.08f, z1 + corridor + 0.02f);
-            // 外廊的柱子
-            for (float x = x0 + 0.1f; x < x1; x += (x1 - x0 - 0.2f) / 3f)
-                d.Box(m.SteelDark, x - 0.06f, x + 0.06f, 0f, floor2 - 0.2f, z1 + corridor - 0.14f, z1 + corridor - 0.02f, bottom: false);
-
-            // 每層 4 戶：門、門上的燈、廚房的小窗（毛玻璃）
-            const float unit = 3.5f;
-            for (int floor = 0; floor < 2; floor++)
-            {
-                float y = floor == 0 ? 0.35f : floor2;
-                for (int u = 0; u < 4; u++)
-                {
-                    float ux = x0 + unit * u;
-                    float doorX = ux + 0.75f;
-                    d.Box(m.ApartmentDoor, doorX - 0.42f, doorX + 0.42f, y, y + 2.0f, z1 - 0.02f, z1 + 0.03f);
-                    d.Box(m.Chrome, doorX + 0.28f, doorX + 0.32f, y + 0.9f, y + 1.1f, z1, z1 + 0.06f);
-                    d.Box(m.CorridorLight, doorX - 0.1f, doorX + 0.1f, y + 2.12f, y + 2.22f, z1, z1 + 0.08f);
-                    HomeStreetWindowLook look = r.NextDouble() < 0.55 ? HomeStreetWindowLook.Frosted : HomeStreetWindowLook.Dark;
-                    d.Window(new Vector3(ux + 2.2f, y + 1.45f, z1), Front, 0.9f, 0.8f, look, m.TrimLight);
-                    // 電錶箱
-                    d.Box(m.TrimLight, ux + 3.0f, ux + 3.3f, y + 1.3f, y + 1.75f, z1, z1 + 0.12f);
-                }
-            }
-            // 樓板下（一樓的走廊上方）的燈
-            for (float x = x0 + 1.75f; x < x1; x += 3.5f)
-                d.Box(m.CorridorLight, x - 0.15f, x + 0.15f, floor2 - 0.23f, floor2 - 0.2f, z1 + 0.4f, z1 + 0.75f);
-
-            // 北端（朝轉彎後的路）的窗戶
-            for (int floor = 0; floor < 2; floor++)
-            {
-                float y = (floor == 0 ? 0.35f : floor2) + 1.35f;
-                d.Window(new Vector3(x1, y, (z0 + z1) / 2f), RightSide, 1.2f, 1.1f, HomeStreetAtlas.RandomLook(r, false), m.TrimLight);
-            }
-
-            // 鋼骨樓梯：沿著外廊的方向，從車站那一端爬上二樓外廊
-            float sb = L(HomeStreetSpec.ApartmentStairBottomZ);
-            int steps = 14;
-            float run = (x0 - sb) / steps;
-            float rise = floor2 / steps;
-            for (int i = 0; i < steps; i++)
-            {
-                float sx = sb + run * i;
-                d.Box(m.SteelDark, sx, sx + run + 0.03f, rise * (i + 1) - 0.04f, rise * (i + 1), z1 + 0.05f, z1 + corridor - 0.05f);
-            }
-            foreach (float sz in new[] { z1 + 0.03f, z1 + corridor - 0.03f })
-            {
-                Vector3 a = d.World(new Vector3(sb, 0.05f, sz)), b = d.World(new Vector3(x0, floor2 - 0.05f, sz));
-                // 斜梁（兩側）和扶手
-                d.C.Mesh(m.SteelDark, a).AddCylinder(a, b, 0.05f, 0.05f, 4, true, true);
-                Vector3 ha = d.World(new Vector3(sb, 0.95f, sz)), hb = d.World(new Vector3(x0, floor2 + 0.95f, sz));
-                d.C.Mesh(m.SteelDark, ha).AddCylinder(ha, hb, 0.02f, 0.02f, 6, true, true);
-                for (float t = 0.15f; t < 1f; t += 0.3f)
-                {
-                    Vector3 p = Vector3.Lerp(a, b, t);
-                    d.C.Mesh(m.SteelDark, p).AddCylinder(p, p + Vector3.up * 0.95f, 0.015f, 0.015f, 4, false, false);
-                }
-            }
-            d.Collider("ApartmentStair", sb, x0, 0f, floor2 + 1f, z1, z1 + corridor);
-
-            // 前院：大門到樓梯、外廊的步道，車棚（自行車），信箱
-            float gate0 = L(HomeStreetSpec.ApartmentGateZMin), gate1 = L(HomeStreetSpec.ApartmentGateZMax);
-            d.Box(m.Concrete, gate0, gate1, 0f, 0.015f, z1 + corridor, -0.05f, bottom: false);
-            d.Box(m.Concrete, sb - 0.3f, x1, 0f, 0.012f, z1 - 0.05f, z1 + corridor + 0.4f, bottom: false);
-            float shelter0 = L(28.0f), shelter1 = L(32.4f);
-            const float shelterHeight = 2.2f;
-            float sz0 = z1 + corridor + 0.25f, sz1 = -0.35f;
-            foreach (float x in new[] { shelter0 + 0.05f, shelter1 - 0.05f })
-                d.Box(m.SteelDark, x - 0.04f, x + 0.04f, 0f, shelterHeight, sz0, sz0 + 0.08f, bottom: false);
-            d.Box(m.SteelDark, shelter0, shelter1, shelterHeight - 0.08f, shelterHeight, sz0, sz0 + 0.1f);
-            d.Box(m.ShelterRoof, shelter0, shelter1, shelterHeight - 0.02f, shelterHeight + 0.01f, sz0, sz1);
-            for (int i = 0; i < 6; i++)
-            {
-                float bx = shelter0 + 0.4f + i * 0.68f;
-                Vector3 at = d.World(new Vector3(bx, 0f, (sz0 + sz1) / 2f + 0.05f));
-                HomeStreetProps.Bicycle(c, at, lot.FacingYaw + 180f + (i % 2 == 0 ? 0f : 4f), c.M.BikeFrames[(i + 1) % c.M.BikeFrames.Length]);
-            }
-            d.Collider("BicycleShelter", shelter0, shelter1, 0f, shelterHeight, sz0, sz1);
-            // 集合信箱（2 排 × 4 個）
-            float mb = L(35.3f);
-            d.Box(m.AluminumSilver, mb, mb + 0.82f, 0.8f, 1.42f, -0.62f, -0.3f);
-            d.Box(m.SteelDark, mb + 0.05f, mb + 0.77f, 0f, 0.8f, -0.55f, -0.37f, bottom: false);
-            for (int row = 0; row < 2; row++)
-                for (int col = 0; col < 4; col++)
-                    d.Box(m.TrimDark, mb + 0.06f + col * 0.19f, mb + 0.21f + col * 0.19f, 0.88f + row * 0.28f, 0.9f + row * 0.28f, -0.3f, -0.29f);
-            d.Collider("Mailboxes", mb, mb + 0.82f, 0f, 1.42f, -0.62f, -0.3f);
-
-            // 臨路：矮磚牆加鋁格柵，入口是開的
-            var openings = new List<(float a, float b)> { (gate0 - 0.22f, gate1 + 0.22f) };
-            RoadWall(d, lot.Name, -half, half, openings, 2, 0f, r);
-            // 入口兩側的門柱
-            d.Box(m.BlockTan, gate0 - 0.22f, gate0, 0f, 1.3f, -0.22f, 0f, bottom: false);
-            d.Box(m.BlockTan, gate1, gate1 + 0.22f, 0f, 1.3f, -0.22f, 0f, bottom: false);
-            d.Collider("ApartmentGatePost", gate0 - 0.22f, gate0, 0f, 1.3f, -0.22f, 0f);
-            d.Collider("ApartmentGatePost", gate1, gate1 + 0.22f, 0f, 1.3f, -0.22f, 0f);
             SideWalls(d, lot, 0);
         }
 

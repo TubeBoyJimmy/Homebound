@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -137,7 +138,19 @@ namespace Homebound.Tests.EditMode
             RectWalkableArea area = HomeStreetSpec.CreateWalkable();
             var solids = new List<(Rect rect, string what)>();
             foreach (HomeStreetSpec.Lot lot in HomeStreetSpec.Lots)
-                if (lot.Kind != HomeStreetSpec.LotKind.Store) solids.Add((lot.Footprint, "地塊 " + lot.Name));
+            {
+                if (lot.Kind == HomeStreetSpec.LotKind.Store) continue;
+                if (lot.Kind == HomeStreetSpec.LotKind.Apartment)
+                {
+                    // 公寓大樓那塊地：門前的步道走得進去（和便利商店一樣另外算），步道兩側的前院和建築是實心的
+                    Rect f = lot.Footprint;
+                    solids.Add((Rect.MinMaxRect(f.xMin, f.yMin, f.xMax, HomeStreetSpec.ApartmentEntranceZMin), "公寓大樓步道南側的前院"));
+                    solids.Add((Rect.MinMaxRect(f.xMin, HomeStreetSpec.ApartmentEntranceZMax, f.xMax, f.yMax), "公寓大樓步道北側的前院"));
+                    solids.Add((Rect.MinMaxRect(HomeStreetSpec.ApartmentFrontX, f.yMin, f.xMax, f.yMax), "公寓大樓"));
+                    continue;
+                }
+                solids.Add((lot.Footprint, "地塊 " + lot.Name));
+            }
             solids.Add((Rect.MinMaxRect(HomeStreetSpec.StoreBackX, HomeStreetSpec.StoreZMin, HomeStreetSpec.StoreFrontX, HomeStreetSpec.StoreZMax), "店面"));
             solids.Add((Rect.MinMaxRect(-30f, HomeStreetSpec.LotZMin - 0.2f, -HomeStreetSpec.RoadHalfWidth, HomeStreetSpec.LotZMin), "停車場南邊的牆"));
             solids.Add((Rect.MinMaxRect(HomeStreetSpec.StoreBackX, HomeStreetSpec.LotZMax, -HomeStreetSpec.RoadHalfWidth - 0.2f, HomeStreetSpec.LotZMax + HomeStreetSpec.PlanterDepth), "北邊的樹籬花台"));
@@ -198,6 +211,60 @@ namespace Homebound.Tests.EditMode
                 foreach (Rect road in HomeStreetSpec.Roads)
                     Assert.Less(OverlapArea(a, road), 1e-3f, $"地塊 {lots[i].Name} 蓋到路上");
             }
+        }
+
+        // ---- 住處的公寓大樓 ----
+
+        [Test]
+        public void ApartmentTower_HasAsManyFloorsAsTheElevatorPanel_AndHisFloorIsWhereTheNightViewExpectsIt()
+        {
+            Assert.AreEqual(ApartmentElevatorSpec.FloorCount, HomeStreetSpec.ApartmentFloors, "大樓的樓層數＝電梯的樓層按鈕數");
+            Assert.That(HomeStreetSpec.ApartmentStoryHeight, Is.InRange(2.9f, 3.0f), "每層 2.9–3.0 公尺");
+            Assert.That(HisRoomSpec.HomeFloor, Is.InRange(2, HomeStreetSpec.ApartmentFloors), "他住的樓層在大樓裡");
+            Assert.AreEqual(-ApartmentNightView.GroundY, HomeStreetSpec.ApartmentFloorY(HisRoomSpec.HomeFloor), 0.3f,
+                "他家（5 樓）地板離地面的高度，和窗外夜景假設的一樣");
+            Assert.AreEqual(HomeStreetSpec.ApartmentFloorY(HomeStreetSpec.ApartmentFloors + 1), HomeStreetSpec.ApartmentRoofY, 1e-4f);
+            Assert.Greater(HomeStreetSpec.ApartmentRoofY, 2.5f * 8.5f, "屋頂比兩層樓的住宅（屋脊約 8.5 公尺）高兩倍以上，遠遠就看得到");
+            Assert.AreEqual(HisRoomSpec.BalconyDepth, HomeStreetSpec.ApartmentBalconyDepth, 1e-4f, "陽台的深度和他家從屋裡看到的一樣");
+            Assert.GreaterOrEqual(HomeStreetSpec.ApartmentUnitWidth + 1e-4f, HisRoomSpec.UnitWidth + HisRoomSpec.OuterWallThickness,
+                "一戶的寬放得下他家（室內淨寬加一道牆）");
+        }
+
+        [Test]
+        public void ApartmentTower_FitsItsLot_AndTheEntranceSpawnStandsOneMeterInFrontOfTheAutomaticDoor()
+        {
+            HomeStreetSpec.Lot lot = HomeStreetSpec.Lots.Single(l => l.Kind == HomeStreetSpec.LotKind.Apartment);
+            Rect f = lot.Footprint;
+            Assert.AreEqual(HomeStreetSpec.RoadHalfWidth, f.xMin, 1e-4f, "大樓那塊地臨主要道路（東側）");
+            float canopyOut = HomeStreetSpec.ApartmentFrontX - HomeStreetSpec.ApartmentCanopyDepth;
+            Assert.GreaterOrEqual(canopyOut, f.xMin + 0.5f, "遮雨棚沒有伸到路上");
+            Assert.GreaterOrEqual(HomeStreetSpec.ApartmentZMin, f.yMin + 1f, "南邊離地界至少 1 公尺");
+            Assert.LessOrEqual(HomeStreetSpec.ApartmentZMax, f.yMax - 1f, "北邊離地界至少 1 公尺");
+            Assert.LessOrEqual(HomeStreetSpec.ApartmentBackX, f.xMax - 0.5f, "東邊（後面）離地界至少 0.5 公尺");
+            Assert.Less(HomeStreetSpec.ApartmentFrontX, HomeStreetSpec.ApartmentCoreBackX);
+            Assert.AreEqual(HomeStreetSpec.ApartmentBackX - HomeStreetSpec.ApartmentCoreBackX, 2f * HomeStreetSpec.ApartmentUnitWidth, 1e-3f, "東邊兩跨各一戶");
+
+            // 玄關：自動門在玻璃面的範圍裡；「回家」的出入口（1.4 × 2.4 公尺）整個在玻璃面上
+            const float exitWidth = 1.4f, exitHeight = 2.4f;
+            float half = HomeStreetSpec.ApartmentDoorWidth / 2f;
+            Assert.GreaterOrEqual(HomeStreetSpec.ApartmentDoorCenterZ - half, HomeStreetSpec.ApartmentEntranceZMin);
+            Assert.LessOrEqual(HomeStreetSpec.ApartmentDoorCenterZ + half, HomeStreetSpec.ApartmentEntranceZMax);
+            Assert.GreaterOrEqual(HomeStreetSpec.ApartmentDoorWidth, exitWidth, "出入口的寬在自動門的開口裡");
+            Assert.GreaterOrEqual(HomeStreetSpec.ApartmentGlassTop, exitHeight, "出入口的高在玻璃面（門加欄間）裡");
+            Assert.That(HomeStreetSpec.ApartmentLobbyZMin, Is.LessThan(HomeStreetSpec.ApartmentEntranceZMin), "門廳比玻璃面寬");
+            Assert.That(HomeStreetSpec.ApartmentLobbyZMax, Is.GreaterThan(HomeStreetSpec.ApartmentEntranceZMax));
+
+            // 通勤流程把「回家」放在出生點背後 1.0 公尺、高 1.2 公尺（CommuteLoop.OnEntered）：要剛好在自動門上
+            Vector3 spot = HomeStreetSpec.ApartmentEntranceSpot;
+            Vector3 forward = Quaternion.Euler(0f, HomeStreetSpec.ApartmentEntranceYaw, 0f) * Vector3.forward;
+            Assert.Less(forward.x, -0.99f, "出生點面向路（從大樓出來時面向的方向）");
+            Vector3 exit = spot - forward * 1.0f + Vector3.up * 1.2f;
+            Assert.AreEqual(HomeStreetSpec.ApartmentFrontX, exit.x, 0.05f, "出入口在玻璃面上");
+            Assert.AreEqual(HomeStreetSpec.ApartmentDoorCenterZ, exit.z, 0.01f, "出入口在自動門的正中間");
+            Assert.IsTrue(HomeStreetSpec.CreateWalkable().Contains(spot), "出生點在門前的步道上（走得到）");
+            Assert.IsTrue(HomeStreetSpec.ApartmentApproachWalk.Contains(new Vector2(spot.x, spot.z)));
+            Assert.AreEqual(HomeStreetSpec.ApartmentFrontX - HomeStreetSpec.WallMargin, HomeStreetSpec.ApartmentApproachWalk.xMax, 1e-4f,
+                "步道可以走到玻璃面前 0.3 公尺（伸手按得到）");
         }
 
         // ---- 車子 ----

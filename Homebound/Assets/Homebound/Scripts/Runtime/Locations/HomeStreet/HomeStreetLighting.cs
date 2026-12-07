@@ -8,7 +8,7 @@ namespace Homebound.Runtime.Locations
     /// 街道的夜間照明與環境：
     /// <list type="bullet">
     /// <item>光主要來自路燈（防犯燈的聚光燈，地上一圈圈的光池）、便利商店（店裡的燈透過玻璃、招牌上方的投光燈）、
-    /// 自動販賣機、公寓的入口燈；住宅的窗戶、招牌、燈具都是發光材質，不是燈。即時燈光的數量見 <see cref="HomeStreetSpec.MaxRealtimeLights"/>。</item>
+    /// 自動販賣機、公寓大樓玄關的燈；住宅的窗戶、招牌、燈具都是發光材質，不是燈。即時燈光的數量見 <see cref="HomeStreetSpec.MaxRealtimeLights"/>。</item>
     /// <item>很暗的月光（偏藍的方向光，有淡淡的影子），環境光也很暗、偏藍，讓沒有燈的地方還看得出輪廓。</item>
     /// <item>夜空（攝影機的背景色，和車廂窗外的夜空一樣）和夜霧：霧比天空暗，遠處的房子變成比天空暗的剪影，路的盡頭沒入黑暗。</item>
     /// <item>反射探針（建好後畫一次）、全域後製（和車廂一樣：不做色調映射、輕微 Bloom，關掉暗角和動態模糊）。</item>
@@ -30,9 +30,9 @@ namespace Homebound.Runtime.Locations
             // 月光：很暗、偏藍，從西南方高處照下來
             c.Directional("Moonlight", Quaternion.Euler(48f, 35f, 0f), 0.06f, new Color(0.62f, 0.70f, 0.95f), shadows: true);
 
-            // 公寓入口（信箱、步道）和兩戶人家的門燈：暖色的點光源
-            float gateZ = (HomeStreetSpec.ApartmentGateZMin + HomeStreetSpec.ApartmentGateZMax) / 2f;
-            c.Point("ApartmentEntrance", new Vector3(HomeStreetSpec.ApartmentFrontX - 0.6f, 2.6f, gateZ), 7f, 1.6f, new Color(1f, 0.86f, 0.66f));
+            // 公寓大樓的玄關（遮雨棚下、自動門前的步道和門廳）和兩戶人家的門燈：暖色的點光源（不投影）
+            c.Point("ApartmentEntrance", new Vector3(HomeStreetSpec.ApartmentFrontX - 1.2f, HomeStreetSpec.ApartmentCanopyBottom - 0.75f,
+                HomeStreetSpec.ApartmentDoorCenterZ), 8f, 1.7f, new Color(1f, 0.86f, 0.66f));
             foreach (string lot in new[] { "W2", "E4" })
                 if (c.PorchLamps.TryGetValue(lot, out Vector3 lamp))
                     c.Point("PorchLight_" + lot, lamp, 4.5f, 0.7f, new Color(1f, 0.8f, 0.55f));

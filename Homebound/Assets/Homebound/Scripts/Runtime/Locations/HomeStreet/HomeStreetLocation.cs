@@ -10,7 +10,8 @@ namespace Homebound.Runtime.Locations
     /// <list type="bullet">
     /// <item>道路（<see cref="HomeStreetRoad"/>）：柏油、白色外側線、路側帶的綠色鋪面、側溝蓋與格柵、人孔蓋和方形的蓋子、補過的柏油；
     /// T 字路口的停止線和岔路的倒三角形（只有形狀）。</item>
-    /// <item>住宅（<see cref="HomeStreetHouses"/>）：水泥磚牆、大谷石牆、樹籬、兩層樓的獨棟住宅（窗戶有的亮、有的暗）、關著的小店、住處的公寓、
+    /// <item>住宅（<see cref="HomeStreetHouses"/>）：水泥磚牆、大谷石牆、樹籬、兩層樓的獨棟住宅（窗戶有的亮、有的暗）、關著的小店、
+    /// 住處的公寓大樓（8 層、有電梯，路的盡頭右手邊的地標；1 樓玄關的自動門就是「回家」的出入口）、
     /// 月租停車場、遠景的中高層住宅；院子和外牆上的小物見 <see cref="HomeStreetYard"/>。</item>
     /// <item>車子（<see cref="HomeStreetCars"/>）：輕自動車、小型車、廂型車、轎車，停在各戶的車位、月租停車場、便利商店。</item>
     /// <item>便利商店（<see cref="HomeStreetStore"/>）：明亮的玻璃店面、關著的自動門、只有抽象圖示的招牌、停車場、資源回收箱、自行車。</item>
@@ -18,7 +19,7 @@ namespace Homebound.Runtime.Locations
     /// T 字路口的警告標誌（只有圖形）、自動販賣機（其中一台有按鈕）。</item>
     /// <item>燈光（<see cref="HomeStreetLighting"/>）：路燈的光池、店面的光、自動販賣機的光，月光、夜霧、夜空。</item>
     /// </list>
-    /// 出生點：<c>start</c>（車站那一端）、<c>store_front</c>（便利商店門口）、<c>apartment_entrance</c>（公寓門口）、
+    /// 出生點：<c>start</c>（車站那一端）、<c>store_front</c>（便利商店門口）、<c>apartment_entrance</c>（公寓大樓的自動門前）、
     /// <c>heroine_walk</c>（女主角，在自動販賣機旁邊）。路人的位置：自動販賣機前、店門口、自行車停放處。
     /// 建出來的貼圖、材質、網格在地點刪掉時一起刪掉（<see cref="OnDestroy"/>）。
     /// </summary>
@@ -36,6 +37,8 @@ namespace Homebound.Runtime.Locations
         public IReadOnlyList<Light> RealtimeLights { get; private set; }
         /// <summary>建造時記下的車子和街道小物（名稱、範圍、有沒有碰撞體），測試用。</summary>
         public IReadOnlyList<HomeStreetItem> Items { get; private set; } = new List<HomeStreetItem>();
+        /// <summary>公寓大樓的每一扇窗（位置、方向、第幾層、亮不亮），測試用。</summary>
+        public IReadOnlyList<HomeStreetWindow> ApartmentWindows { get; private set; } = new List<HomeStreetWindow>();
 
         public void Configure(int streetSeed)
         {
@@ -56,6 +59,7 @@ namespace Homebound.Runtime.Locations
             HomeStreetLighting.Build(c);
             RealtimeLights = c.RealtimeLights;
             Items = c.Items;
+            ApartmentWindows = c.ApartmentWindows;
 
             root.SetWalkable(HomeStreetSpec.CreateWalkable());
             root.CameraBackground = HomeStreetLighting.NightSky;

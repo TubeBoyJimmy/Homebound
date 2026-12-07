@@ -12,6 +12,7 @@ using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Passengers;
+using Homebound.Runtime.Player;
 using Homebound.Runtime.Save;
 
 namespace Homebound.Runtime.Commute
@@ -70,6 +71,19 @@ namespace Homebound.Runtime.Commute
         public const int NextDayStartMinute = 17 * 60 + 30;
 
         /// <summary>
+        /// 進入街道時的提示。2026-12-06 使用者戴頭盔試玩：只說「公寓在街道的另一頭」看不出往哪走，所以改成指著看得到的東西說
+        /// （路的盡頭右手邊那棟亮著燈的公寓大樓、一樓的玄關；見 <see cref="HomeStreetApartment"/>）。
+        /// </summary>
+        public const string StreetHint = "回家：這條路走到底，右手邊亮著燈的公寓大樓，電梯在一樓玄關。";
+        /// <summary>在街上一陣子都沒有往大樓走近時，再提示一次（<see cref="StreetGuide"/>）。</summary>
+        public const string StreetHintStillFar = "回家：大樓在路的盡頭右手邊，一樓亮著燈的玻璃門就是玄關。";
+        /// <summary>離大樓越走越遠時的提示（<see cref="StreetGuide"/>）。</summary>
+        public const string StreetHintWrongWay = "回家：往車站的反方向走到底，右手邊那棟亮著燈的公寓大樓。";
+        /// <summary>提示顯示幾秒：一般 6 秒；街上找路的提示久一點，戴著頭盔也來得及看完、抬頭找到大樓。</summary>
+        const float HintSeconds = 6f;
+        const float StreetHintSeconds = 9f;
+
+        /// <summary>
         /// 通勤時自動挑選的事件：E1、月台巧遇（E10）、加班巧遇（E4）、交換聯絡方式（E8）。地點、時段、階段由各事件的定義檔決定，
         /// 這裡只決定「哪些事件可以自動發生」。E2 怎麼觸發還沒決定（STATUS.md §9），維持除錯面板的 F6。
         /// </summary>
@@ -96,6 +110,8 @@ namespace Homebound.Runtime.Commute
         int _summaryShownFrame = -1;
         WindowScenery _scenery;
         float _sceneryCruise = 18f;
+        StreetGuide _streetGuide;
+        bool _streetGuidePending;
 
         public CommutePhase Phase { get; private set; } = CommutePhase.Off;
         /// <summary>事件會不會照機率自動發生。測試只看流程時關掉（不用靠骰子），除錯觸發不受影響。</summary>
@@ -243,6 +259,9 @@ namespace Homebound.Runtime.Commute
                     break;
                 case CommutePhase.Riding:
                     UpdateRide();
+                    break;
+                case CommutePhase.Street:
+                    UpdateStreetGuide();
                     break;
                 case CommutePhase.Elevator:
                     if (_elevatorTimer > 0f)
@@ -412,6 +431,8 @@ namespace Homebound.Runtime.Commute
         {
             ClearExits();
             _floorButton = null;
+            _streetGuide = null;
+            _streetGuidePending = false;
             switch (Phase)
             {
                 case CommutePhase.OriginPlatform:
@@ -427,7 +448,9 @@ namespace Homebound.Runtime.Commute
                     break;
                 case CommutePhase.Street:
                     AddExit("回家", location, "apartment_entrance", back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnGoHome);
-                    Say("回家：公寓在街道的另一頭。");
+                    Say(StreetHint, StreetHintSeconds);
+                    // 玩家放好、換地點結束之後才開始看他往哪走（見 UpdateStreetGuide）
+                    _streetGuidePending = true;
                     break;
                 case CommutePhase.Elevator:
                     foreach (PressButton b in location.GetComponentsInChildren<PressButton>())
@@ -685,10 +708,130 @@ namespace Homebound.Runtime.Commute
                 _root.State.Clock.Set(day, minute);
         }
 
-        void Say(string text)
+        void Say(string text, float seconds = HintSeconds)
         {
             LastMessage = text;
-            if (_root != null && _root.Dialogue != null && _root.Dialogue.View != null) _root.Dialogue.View.ShowHint(text, 6f);
+            if (_root != null && _root.Dialogue != null && _root.Dialogue.View != null) _root.Dialogue.View.ShowHint(text, seconds);
+        }
+
+        // ---- 街上「回家」的提示 ----
+
+        /// <summary>
+        /// 街上：看玩家往哪走，必要時再提示一次（<see cref="StreetGuide"/>）。事件、對話進行中或換地點時不算時間、不提示。
+        /// 目標是「回家」出入口前的出生點（apartment_entrance，公寓大樓的自動門前）。
+        /// </summary>
+        void UpdateStreetGuide()
+        {
+            if (Busy()) return;
+            Vector3? player = PlayerPosition();
+            if (player == null) return;
+            if (_streetGuidePending)
+            {
+                _streetGuidePending = false;
+                LocationSpawnPoint entrance = _root.Location != null ? _root.Location.FindSpawn(HomeStreetSpec.ApartmentEntranceSpawnId) : null;
+                _streetGuide = entrance != null ? new StreetGuide(entrance.Position, player.Value) : null;
+            }
+            if (_streetGuide == null) return;
+            switch (_streetGuide.Tick(Time.deltaTime, player.Value))
+            {
+                case StreetGuide.Reminder.StillFar:
+                    Say(StreetHintStillFar, StreetHintSeconds);
+                    break;
+                case StreetGuide.Reminder.WrongWay:
+                    Say(StreetHintWrongWay, StreetHintSeconds);
+                    break;
+            }
+        }
+
+        /// <summary>玩家站的位置：VR 用頭盔的位置（房間尺度移動時身體的原點不會跟著走），桌面用攝影機。</summary>
+        Vector3? PlayerPosition()
+        {
+            IPlayerRig rig = _root != null ? _root.Rig : null;
+            if (rig == null || (rig is UnityEngine.Object unityObject && unityObject == null)) return null; // 切換桌面／VR 時舊的玩家可能已經刪掉
+            if (rig.Camera != null) return rig.Camera.transform.position;
+            return rig.Body != null ? rig.Body.position : (Vector3?)null;
+        }
+
+        /// <summary>
+        /// 街上「回家」的提示什麼時候再說一次（只看位置和時間，測試可以直接餵資料；距離只看水平方向）：
+        /// <list type="bullet">
+        /// <item>走到玄關前（<see cref="ArrivedMeters"/> 以內：已經站在門前的步道上）之後就不再提示。只是從路上經過門口不算，
+        /// 走過頭到路的盡頭還會再提示。</item>
+        /// <item>往反方向走：離玄關比走過最近的時候遠了 <see cref="AwayMeters"/>，提示「往車站的反方向」，之後從那裡重新算。</item>
+        /// <item>一直沒有走近：上次提示之後過了 <see cref="RepeatSeconds"/>，而且最近 <see cref="StallSeconds"/> 都沒有更接近玄關，再提示一次。
+        /// 一直往大樓走的人（再慢也一樣）不會被打擾。</item>
+        /// <item>兩次提示至少隔 <see cref="MinGapSeconds"/>（進入街道時的那一次也算）。</item>
+        /// </list>
+        /// </summary>
+        public sealed class StreetGuide
+        {
+            public const float ArrivedMeters = 2f;
+            public const float AwayMeters = 6f;
+            public const float RepeatSeconds = 40f;
+            public const float StallSeconds = 12f;
+            public const float MinGapSeconds = 10f;
+            /// <summary>比走過最近的距離再近這麼多才算有進展（原地轉身、晃一下不算）。</summary>
+            const float ProgressMeters = 0.5f;
+
+            public enum Reminder
+            {
+                None,
+                /// <summary>一陣子都沒有走近。</summary>
+                StillFar,
+                /// <summary>越走越遠。</summary>
+                WrongWay,
+            }
+
+            readonly Vector3 _goal;
+            float _best;
+            float _sinceHint;
+            float _sinceProgress;
+
+            /// <summary>走到玄關附近了（之後不再提示）。</summary>
+            public bool Arrived { get; private set; }
+
+            /// <summary>goal 是玄關前的位置，player 是開始時玩家的位置（進入街道時剛說過一次提示）。</summary>
+            public StreetGuide(Vector3 goal, Vector3 player)
+            {
+                _goal = goal;
+                _best = Distance(player);
+                Arrived = _best <= ArrivedMeters;
+            }
+
+            /// <summary>過了 deltaSeconds 秒、玩家在 player：這一次要不要提示、提示哪一種。</summary>
+            public Reminder Tick(float deltaSeconds, Vector3 player)
+            {
+                if (Arrived) return Reminder.None;
+                _sinceHint += deltaSeconds;
+                _sinceProgress += deltaSeconds;
+                float d = Distance(player);
+                if (d <= ArrivedMeters)
+                {
+                    Arrived = true;
+                    return Reminder.None;
+                }
+                if (d < _best - ProgressMeters)
+                {
+                    _best = d;
+                    _sinceProgress = 0f;
+                }
+                if (_sinceHint < MinGapSeconds) return Reminder.None;
+                if (d > _best + AwayMeters)
+                {
+                    _best = d;
+                    _sinceHint = 0f;
+                    _sinceProgress = 0f;
+                    return Reminder.WrongWay;
+                }
+                if (_sinceHint >= RepeatSeconds && _sinceProgress >= StallSeconds)
+                {
+                    _sinceHint = 0f;
+                    return Reminder.StillFar;
+                }
+                return Reminder.None;
+            }
+
+            float Distance(Vector3 p) => new Vector2(p.x - _goal.x, p.z - _goal.z).magnitude;
         }
 
         public static PassengerDensity DensityFor(DeparturePeriod period)

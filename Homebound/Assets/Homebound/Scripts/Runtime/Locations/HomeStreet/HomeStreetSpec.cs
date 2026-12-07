@@ -6,7 +6,7 @@ namespace Homebound.Runtime.Locations
     /// <summary>
     /// 住家附近的街道（地點 <c>home_street</c>）的尺寸與配置。日本郊外常見的住宅區生活道路，虛構的地方：
     /// 寬 4.8 公尺、沒有人行道（兩側畫白色外側線，線外是行人走的路側帶），兩側是水泥磚牆和兩層樓的獨棟住宅；
-    /// 車站那一端有一組自動販賣機，中段是一家沒有店名的便利商店和往西的岔路（T 字路口），另一端是住處的公寓。
+    /// 車站那一端有一組自動販賣機，中段是一家沒有店名的便利商店和往西的岔路（T 字路口），另一端是住處的公寓大樓（8 層、有電梯，從車站那一端就看得到）。
     /// 直路的兩端都轉彎（L 形），所以從路上看不到盡頭；可以走的範圍在轉彎前就結束。
     /// 每個數字都註明來源；「推估」代表沒有查證的經驗值，「未查證」代表記得有規定但沒有核對原文。
     /// 座標：地點建在原點，路面 y = 0；X 是路寬方向（+X 是往住處走時的右手邊），Z 沿著街道（+Z 往住處，-Z 往車站）。
@@ -201,22 +201,67 @@ namespace Homebound.Runtime.Locations
         public const float CurveMirrorDiameter = 0.8f;
         public const float CurveMirrorCenterHeight = 3.0f;
 
-        // ---- 住處的公寓（東側，住處那一端） ----
+        // ---- 住處的公寓大樓（東側，住處那一端，E7 那塊地） ----
 
         /// <summary>
-        /// 兩層樓、外廊式的小公寓（每層 4 戶、每戶寬 3.5 公尺）：建築的 x、z 範圍（推估）。
-        /// 外廊在臨路那一側（寬 1.2 公尺），鋼骨樓梯在車站那一端，沿著外廊的方向往上。
+        /// 住處的公寓大樓：鋼筋混凝土、有電梯的中高層公寓（日本的「マンション」），8 層——和電梯的樓層按鈕一樣多
+        /// （<see cref="ApartmentElevatorSpec.FloorCount"/>），他住 5 樓（<see cref="HisRoomSpec.HomeFloor"/>）。
+        /// 2026-12-06 使用者戴頭盔試玩：出車站後不知道往哪走、下一個場景是電梯畫面裡卻沒有大樓——所以大樓本身就是地標：
+        /// 從 <c>start</c> 往前看，它在路的盡頭右手邊、比兩層樓的住宅高很多，車站那一面（南面）的樓梯間每層都亮著燈。
+        /// 配置（推估）：臨路的西邊那一跨是樓梯、電梯和 1 樓的門廳；東邊兩跨是住戶（每層 2 戶的 1K），陽台朝南、共用走廊在北面。
         /// </summary>
-        public const float ApartmentFrontX = 6.0f;
-        public const float ApartmentBackX = 13.0f;
-        public const float ApartmentZMin = 26.5f;
-        public const float ApartmentZMax = 40.5f;
-        public const float ApartmentCorridorWidth = 1.2f;
-        /// <summary>樓梯最下面一階的 z（往 +Z 爬到二樓外廊的一端）。</summary>
-        public const float ApartmentStairBottomZ = 22.9f;
-        /// <summary>公寓入口（圍牆的開口）的 z 範圍。</summary>
-        public const float ApartmentGateZMin = 33.0f;
-        public const float ApartmentGateZMax = 35.0f;
+        public const int ApartmentFloors = ApartmentElevatorSpec.FloorCount;
+        /// <summary>每層樓高 2.95 公尺（日本的中高層公寓常見 2.9–3.0 m，推估）。</summary>
+        public const float ApartmentStoryHeight = 2.95f;
+        /// <summary>
+        /// 1 樓地板高出路面 0.1 公尺（推估；玄關做成平的、沒有台階）。他家 5 樓的地板因此在 11.9 公尺，
+        /// 和窗外夜景假設的高度（<see cref="ApartmentNightView.GroundY"/> = −12 公尺）一致。
+        /// </summary>
+        public const float ApartmentFirstFloorY = 0.1f;
+        /// <summary>第 floor 層（1 起算）的地板高度；floor = 層數 + 1 就是屋頂（最上層的天花板樓板上面）。</summary>
+        public static float ApartmentFloorY(int floor) => ApartmentFirstFloorY + (floor - 1) * ApartmentStoryHeight;
+        public static float ApartmentRoofY => ApartmentFloorY(ApartmentFloors + 1);
+        /// <summary>屋頂女兒牆的高度、樓梯間和電梯機房（塔屋）高出屋頂多少（推估）。</summary>
+        public const float ApartmentParapetHeight = 1.1f;
+        public const float ApartmentPenthouseHeight = 2.9f;
+
+        /// <summary>
+        /// 建築的範圍（含南面的陽台和北面的共用走廊）。西面（臨路、玄關那一面）離地界 2.6 公尺（門前的步道、植栽和遮雨棚），
+        /// 東面離後面的地界 0.6 公尺；南面是陽台的外緣，北面是共用走廊的扶手牆。
+        /// </summary>
+        public const float ApartmentFrontX = 5.0f;
+        public const float ApartmentBackX = 15.8f;
+        public const float ApartmentZMin = 24.4f;
+        public const float ApartmentZMax = 35.3f;
+        /// <summary>西邊那一跨（樓梯、電梯、1 樓門廳）和住戶那兩跨的分界。</summary>
+        public const float ApartmentCoreBackX = 9.4f;
+        /// <summary>一戶的寬（他家的室內淨寬 3.05 公尺加上牆，見 <see cref="HisRoomSpec.UnitWidth"/>）。</summary>
+        public const float ApartmentUnitWidth = 3.2f;
+        /// <summary>陽台的深度（推估，同 <see cref="HisRoomSpec.BalconyDepth"/>）和共用走廊的寬（推估）。</summary>
+        public const float ApartmentBalconyDepth = 1.2f;
+        public const float ApartmentCorridorWidth = 1.3f;
+        /// <summary>住戶本體（不含陽台、走廊）的南牆、北牆。</summary>
+        public const float ApartmentUnitsZMin = ApartmentZMin + ApartmentBalconyDepth;
+        public const float ApartmentUnitsZMax = ApartmentZMax - ApartmentCorridorWidth;
+
+        /// <summary>
+        /// 玄關：西面 1 樓的玻璃自動門（雙扇橫拉，開口寬 1.6、高 2.2 公尺，推估），兩側是固定玻璃，上面是採光的欄間；
+        /// 門前有遮雨棚（從牆面伸出 <see cref="ApartmentCanopyDepth"/>）。玻璃面和門前的步道一樣寬（z 範圍）。
+        /// </summary>
+        public const float ApartmentDoorCenterZ = 29.8f;
+        public const float ApartmentDoorWidth = 1.6f;
+        public const float ApartmentDoorHeight = 2.2f;
+        public const float ApartmentEntranceZMin = 28.2f;
+        public const float ApartmentEntranceZMax = 31.4f;
+        /// <summary>玻璃面（含欄間）的上緣。</summary>
+        public const float ApartmentGlassTop = 2.6f;
+        /// <summary>遮雨棚：伸出 2.0 公尺、下緣高 2.85 公尺（推估）。</summary>
+        public const float ApartmentCanopyDepth = 2.0f;
+        public const float ApartmentCanopyBottom = 2.85f;
+        /// <summary>1 樓門廳（玻璃後面亮著燈的那一間）：z 範圍和天花板高度；電梯門在門廳的北牆上。</summary>
+        public const float ApartmentLobbyZMin = 27.4f;
+        public const float ApartmentLobbyZMax = 32.2f;
+        public const float ApartmentLobbyCeiling = 2.75f;
 
         // ---- 可以走的範圍 ----
 
@@ -236,16 +281,22 @@ namespace Homebound.Runtime.Locations
         /// <summary>相鄰的長方形重疊這麼多，接縫不會卡住。</summary>
         const float Overlap = 0.1f;
 
+        /// <summary>公寓大樓門前的步道（從路邊走到自動門前）可以走的範圍：離玻璃面、兩側的植栽各 <see cref="WallMargin"/>。</summary>
+        public static Rect ApartmentApproachWalk => Rect.MinMaxRect(MainWalkHalfWidth - Overlap, ApartmentEntranceZMin + WallMargin,
+            ApartmentFrontX - WallMargin, ApartmentEntranceZMax - WallMargin);
+
         /// <summary>
-        /// 可以走的範圍：主要道路（可以走到兩端）、便利商店的停車場、岔路口，扣掉電線桿、反射鏡、立式招牌、
+        /// 可以走的範圍：主要道路（可以走到兩端）、便利商店的停車場、岔路口、公寓大樓門前的步道，扣掉電線桿、反射鏡、立式招牌、
         /// 資源回收箱、自行車、停著的車。每樣東西都留 <see cref="WallMargin"/>。
         /// </summary>
         public static RectWalkableArea CreateWalkable()
         {
+            Rect approach = ApartmentApproachWalk;
             var area = new RectWalkableArea()
                 .AddArea(-MainWalkHalfWidth, MainWalkHalfWidth, WalkZMin, WalkZMax)
                 .AddArea(LotWalkXMin, -MainWalkHalfWidth + Overlap, LotWalkZMin, LotWalkZMax)
-                .AddArea(SideWalkXMin, -MainWalkHalfWidth + Overlap, SideStreetZMin + WallMargin, SideStreetZMax - WallMargin);
+                .AddArea(SideWalkXMin, -MainWalkHalfWidth + Overlap, SideStreetZMin + WallMargin, SideStreetZMax - WallMargin)
+                .AddArea(approach.xMin, approach.xMax, approach.yMin, approach.yMax);
 
             foreach (Rect r in Obstacles)
                 area.Block(r.xMin - WallMargin, r.xMax + WallMargin, r.yMin - WallMargin, r.yMax + WallMargin);
@@ -299,9 +350,12 @@ namespace Homebound.Runtime.Locations
         /// <summary><c>store_front</c>：便利商店自動門前的水泥地，面向店門（-X）。</summary>
         public static readonly Vector3 StoreFrontSpot = new Vector3(-8.7f, 0f, StoreDoorZ);
         public const float StoreFrontYaw = -90f;
-        /// <summary><c>apartment_entrance</c>：公寓入口前的路上，面向街道往車站的方向（從公寓出來時站的位置）。</summary>
-        public static readonly Vector3 ApartmentEntranceSpot = new Vector3(1.5f, 0f, (ApartmentGateZMin + ApartmentGateZMax) / 2f);
-        public const float ApartmentEntranceYaw = 180f;
+        /// <summary>
+        /// <c>apartment_entrance</c>：公寓大樓的自動門前 1.0 公尺（遮雨棚下的步道上），面向路（從大樓出來時站的位置）。
+        /// 通勤流程把「回家」的出入口放在出生點背後 1.0 公尺，剛好就是自動門（<see cref="ApartmentDoorCenterZ"/>）。
+        /// </summary>
+        public static readonly Vector3 ApartmentEntranceSpot = new Vector3(ApartmentFrontX - 1.0f, 0f, ApartmentDoorCenterZ);
+        public const float ApartmentEntranceYaw = FaceWest;
         /// <summary>
         /// <c>heroine_walk</c>：女主角在自動販賣機旁邊的路上（避開有按鈕那一台的正前方），面向從車站走來的玩家。
         /// 她周圍 0.6 公尺玩家走不進去（R13），路上還留 2 公尺以上可以走。
@@ -330,10 +384,11 @@ namespace Homebound.Runtime.Locations
             StartSpot, new Vector3(0.0f, 0f, -30f), new Vector3(-0.3f, 0f, -20f), new Vector3(0.6f, 0f, -8f), new Vector3(-3.5f, 0f, -2.2f), StoreFrontSpot,
         };
 
-        /// <summary>store_front → apartment_entrance（從停車場回到路上，經過 T 字路口，走到公寓門口）。</summary>
+        /// <summary>store_front → apartment_entrance（從停車場回到路上，經過 T 字路口，從路邊轉進大樓門前的步道，走到自動門前）。</summary>
         public static readonly Vector3[] PathToApartment =
         {
-            StoreFrontSpot, new Vector3(-3.0f, 0f, 2.0f), new Vector3(-0.3f, 0f, 12f), new Vector3(0.0f, 0f, 30f), ApartmentEntranceSpot,
+            StoreFrontSpot, new Vector3(-3.0f, 0f, 2.0f), new Vector3(-0.3f, 0f, 12f), new Vector3(0.0f, 0f, 27f),
+            new Vector3(1.5f, 0f, ApartmentDoorCenterZ), ApartmentEntranceSpot,
         };
 
         // ---- 預算 ----
@@ -378,7 +433,7 @@ namespace Homebound.Runtime.Locations
             BackHouse,
             /// <summary>一樓是拉下鐵捲門的小店、二樓住人；店門前放自動販賣機。</summary>
             Shop,
-            /// <summary>住處的公寓。</summary>
+            /// <summary>住處的公寓大樓（8 層、有電梯，見 <see cref="ApartmentFloors"/>）。</summary>
             Apartment,
             /// <summary>便利商店（地塊只用來檢查重疊，建築另外建）。</summary>
             Store,
