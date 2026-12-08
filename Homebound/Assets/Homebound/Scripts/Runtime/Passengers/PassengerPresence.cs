@@ -27,6 +27,12 @@ namespace Homebound.Runtime.Passengers
         /// <summary>「是不是同一個人」的鍵：臉、髮型、髮色、衣服（不含配色：只換顏色不算不同的人）。人偶是 null。</summary>
         public string LookKey => MasterId == null ? null : $"{FaceId}|{HairId}|{HairColorId}|{MasterId}";
 
+        /// <summary>
+        /// 這位乘客穿的是裙裝（R16）：VR 的鏡頭貼到她身上、腿邊，或趴在地上往上看時，她整個不畫
+        /// （VR 組件的 VrPassengerClipGuard，標記 虛化==true）。人偶和穿褲子的是 false。
+        /// </summary>
+        public bool Skirt { get; set; }
+
         /// <summary>身高（公尺，R1–R3 的檢查用）：母版是待機站姿的最高點 × 縮放，人偶是人偶原本的身高 × 縮放。</summary>
         public float Height { get; set; }
     }

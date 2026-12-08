@@ -336,8 +336,9 @@ namespace Homebound.Runtime.Passengers
                 : null;
             PassengerModelBank.ApplyColors(go, composition, palette, hairColor);
 
+            // 站著的姿勢：放鬆的站姿（每個人抽一種），不是角色共用的那個握拳、兩腳張開的待機動作
             Animator animator = go.GetComponent<Animator>();
-            animator.runtimeAnimatorController = _controller;
+            animator.runtimeAnimatorController = PassengerModelBank.StandController(outfit.Entry.sex, look.PoseT);
             CharacterBody body = Finish(go, animator, placement, composition.StandingHeight, outfit.Id, composition.StandingHeight * scale);
             // 母版的腿比人偶長（動漫比例）：坐下時臀部要貼到座面，腳用 IK 踩在地上（只有乘客這樣做，女主角的坐法不變）
             body.SeatHipsOnSurface = true;
@@ -351,6 +352,7 @@ namespace Homebound.Runtime.Passengers
             presence.FaceId = face.Id;
             presence.HairColorId = hairColor != null ? hairColor.id : hair.Entry.naturalHairColor;
             presence.PaletteId = palette != null ? palette.id : "";
+            presence.Skirt = entry.skirt; // R16：VR 的保護只看這個旗標
             return body;
         }
 
@@ -371,7 +373,9 @@ namespace Homebound.Runtime.Passengers
             presence.MasterId = masterId;
             presence.Height = height;
             CharacterBody body = go.AddComponent<CharacterBody>();
-            body.PublicModesty = false; // 乘客不用通勤包和深色布料（端莊模式是女主角的窄裙用的；裙裝的乘客要先過 R16 的檢查才會上場）
+            // 乘客不用通勤包和深色布料（端莊模式是女主角的窄裙用的）。裙裝的乘客靠自己的裙子：要先過 R16 的低角度檢查才會上場，
+            // VR 另外有貼近、趴低就不畫的保護（PassengerPresence.Skirt）
+            body.PublicModesty = false;
             body.Init(animator);
             _passengers.Add(body);
             return body;

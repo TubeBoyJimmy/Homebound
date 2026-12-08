@@ -87,6 +87,8 @@ namespace Homebound.Runtime.Passengers
         public bool skirt;
         [Tooltip("裙裝已經通過 R16 的檢查（檢查方法和結果寫在 STATUS.md）")]
         public bool r16Verified;
+        [Tooltip("通過 R16 檢查的是哪一個檔：它的 SHA-256（64 個十六進位字）。磁碟上的檔和這個不一樣時，這套裙裝不上場（臉和頭髮照樣用），要重跑檢查再更新")]
+        public string r16VerifiedSha256;
         [Tooltip("關掉就不會上場（例如內容規則的簽核還沒過）")]
         public bool enabled = true;
         [Tooltip("服裝、髮型的標籤，用來對照 R2 的排除清單")]
@@ -103,6 +105,8 @@ namespace Homebound.Runtime.Passengers
         /// <summary>
         /// 這套「衣服」會不會上場：有打開，而且裙裝已經通過 R16 的檢查。
         /// 裙裝還沒過檢查時，臉和頭髮仍然可以借給別的母版用（<see cref="PartsUsable"/>）：R16 管的是裙子。
+        /// 這是目錄上的設定；實際上場還要磁碟上的檔就是通過檢查的那一個（<see cref="r16VerifiedSha256"/>，
+        /// 載入時由 <see cref="PassengerModelBank"/> 比對，見 <see cref="PassengerTemplate.OutfitUsable"/>）。
         /// </summary>
         public bool Usable => enabled && (!skirt || r16Verified);
 
@@ -123,7 +127,8 @@ namespace Homebound.Runtime.Passengers
     /// <list type="bullet">
     /// <item>全員成年（R1–R3）：每個母版帶年齡段，下限不低於 <see cref="MinimumAge"/>。</item>
     /// <item>沒有學生制服（R2）：標籤不能出現在 <see cref="ExcludedTags"/>（調查報告 §3.11 的排除清單）。這只是防呆，成人外觀仍然要人看過。</item>
-    /// <item>裙裝（R16）：通過低角度檢查之前不會上場。</item>
+    /// <item>裙裝（R16）：通過低角度檢查之前不會上場。通過的是某一個檔（記它的 SHA-256）：模型檔不進版本控制、之後可能被新版蓋掉，
+    /// 檔一換就自動不上場，直到重跑檢查。</item>
     /// </list>
     /// </summary>
     [CreateAssetMenu(menuName = "Homebound/乘客目錄", fileName = "PassengerCatalog")]
@@ -165,6 +170,15 @@ namespace Homebound.Runtime.Passengers
         [Range(0f, 1f)]
         public float maleShare = 0.55f;
 
+        [Tooltip("乘客站著的姿勢（放鬆的站姿，取代角色共用的待機動作；Homebound → 重建乘客的站姿）。第一個最常出現、也用來量身高。空的就用共用的待機動作")]
+        public List<AnimationClip> maleStandClips = new List<AnimationClip>();
+        public List<AnimationClip> femaleStandClips = new List<AnimationClip>();
+
+        public List<AnimationClip> StandClips(PassengerSex sex)
+        {
+            return sex == PassengerSex.Male ? maleStandClips : femaleStandClips;
+        }
+
         public bool IsHairMaterial(string materialName)
         {
             if (string.IsNullOrEmpty(materialName) || hairMaterialKeywords == null) return false;
@@ -185,6 +199,15 @@ namespace Homebound.Runtime.Passengers
             foreach (PassengerHairColor c in hairColors)
                 if (c != null && c.id == id) return c;
             return null;
+        }
+
+        /// <summary>是不是 SHA-256 的寫法（64 個十六進位字）。</summary>
+        public static bool IsSha256(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length != 64) return false;
+            foreach (char c in text)
+                if (!Uri.IsHexDigit(c)) return false;
+            return true;
         }
 
         /// <summary>檢查目錄；回傳問題清單（空的代表沒問題）。開機、測試都用這個。</summary>
@@ -209,6 +232,8 @@ namespace Homebound.Runtime.Passengers
                 else if (m.vrmFile.Contains("/") || m.vrmFile.Contains("\\") || m.vrmFile.Contains(".."))
                     problems.Add($"{who}：檔名不能帶資料夾");
                 else if (!files.Add(m.vrmFile)) problems.Add($"{who}：檔名重複");
+                if (m.skirt && m.r16Verified && !IsSha256(m.r16VerifiedSha256))
+                    problems.Add($"{who}：裙裝打勾了（r16Verified），卻沒有記通過檢查的是哪一個檔（r16VerifiedSha256 要是 64 個十六進位字）");
                 if (m.minAge < MinimumAge) problems.Add($"{who}：年齡段的下限 {m.minAge} 低於 {MinimumAge}（R1–R3）");
                 if (m.maxAge < m.minAge) problems.Add($"{who}：年齡段的上限比下限小");
                 if (m.tags != null)

@@ -24,6 +24,13 @@ namespace Homebound.Runtime.Passengers
         public readonly List<SkinnedMeshRenderer> HairRenderers = new List<SkinnedMeshRenderer>();
         /// <summary>臉的網格（有表情的形狀鍵、不是頭髮）。</summary>
         public readonly List<SkinnedMeshRenderer> FaceRenderers = new List<SkinnedMeshRenderer>();
+        /// <summary>
+        /// 這套「衣服」這次會不會上場：目錄說可以（<see cref="PassengerMasterEntry.Usable"/>），而且裙裝的檔案就是通過 R16 檢查的那一個
+        /// （<see cref="PassengerMasterEntry.r16VerifiedSha256"/>）。不上場時臉和頭髮照樣借給別的衣服用。
+        /// </summary>
+        public bool OutfitUsable = true;
+        /// <summary>裙裝才算：磁碟上這個檔的 SHA-256（小寫十六進位）。不是裙裝、或讀不到時是 null。</summary>
+        public string FileSha256;
 
         public string Id => Entry.id;
     }
@@ -57,6 +64,9 @@ namespace Homebound.Runtime.Passengers
     /// 每一種組合只組一次，之後直接複製。</item>
     /// <item>換色（<see cref="Recolored"/>）：衣服、頭髮的材質複製一份，換成《Homebound》的 MToon10（MToon10Fade，多了換色），
     /// 設定目標顏色。同樣的「材質＋顏色」只做一份，大家共用（不用 MaterialPropertyBlock，SRP Batcher 照樣合批）。</item>
+    /// <item>合併網格（<see cref="MergeMeshes"/>）：母版的每一件衣服、每一顆鈕扣都是自己的網格（女款每人 26–64 個），
+    /// 男款的頭髮一個網格裡有 59 個同材質的子網格。載入時把每個母版合併成三個：臉（有表情，原樣）、頭髮、身體和衣服；
+    /// 同一個材質的子網格併成一個。畫面不變，要畫的東西少很多（83 人：1,930 個網格 → 249 個）。</item>
     /// <item>沒有模型檔（例如剛從 git 取出專案）或 <see cref="ForceFallback"/> 時沒有範本，乘客系統改用人偶（<see cref="PassengerLook"/>）。</item>
     /// </list>
     /// </summary>
@@ -67,6 +77,16 @@ namespace Homebound.Runtime.Passengers
         /// （專案關掉了「進 Play Mode 時重新載入程式」，靜態欄位會留著）。
         /// </summary>
         public static bool ForceFallback;
+
+        /// <summary>
+        /// 載入時合併網格（預設開）。測試用：關掉就照母版原本的網格。改了之後要 <see cref="Unload"/> 才會重新載入。
+        /// 每次進 Play Mode 會改回預設。
+        /// </summary>
+        public static bool MergeMeshes = true;
+
+        /// <summary>合併出來的網格的名稱（掛在範本根節點底下的物件也用這個名稱）。</summary>
+        public const string MergedHairName = "HB_Merged_Hair";
+        public const string MergedBodyName = "HB_Merged_Body";
 
         /// <summary>乘客身高的範圍（公尺，R1–R3；和人偶用的 <see cref="PassengerLook.MinHeight"/>、<see cref="PassengerLook.MaxHeight"/> 一樣）。</summary>
         public const float MinHeight = PassengerLook.MinHeight;
@@ -89,6 +109,8 @@ namespace Homebound.Runtime.Passengers
             new Dictionary<(PassengerTemplate, PassengerTemplate, PassengerTemplate), PassengerComposition>();
         static readonly Dictionary<(Material, Color32), Material> Variants = new Dictionary<(Material, Color32), Material>();
         static readonly Dictionary<Material, Color> Averages = new Dictionary<Material, Color>();
+        static readonly Dictionary<AnimationClip, AnimatorOverrideController> StandControllers = new Dictionary<AnimationClip, AnimatorOverrideController>();
+        static readonly List<Mesh> MergedMeshes = new List<Mesh>();
         static GameObject _holder;
         static PassengerCatalog _catalog;
         static RuntimeAnimatorController _controller;
@@ -98,11 +120,14 @@ namespace Homebound.Runtime.Passengers
         {
             // 離開 Play Mode 時物件都刪掉了，這裡只清掉留下來的參考
             ForceFallback = false;
+            MergeMeshes = true;
+            MergedMeshes.Clear();
             Loaded.Clear();
             Missing.Clear();
             Compositions.Clear();
             Variants.Clear();
             Averages.Clear();
+            StandControllers.Clear();
             _holder = null;
             _catalog = null;
             _controller = null;
@@ -130,7 +155,7 @@ namespace Homebound.Runtime.Passengers
         /// <summary>
         /// 現在可以用的範本。第一次呼叫（或換了目錄）時載入，會讓畫面停一下（六個約 1.6 秒）；之後直接回傳。
         /// 沒有目錄、沒有檔案、或 <see cref="ForceFallback"/> 時回傳空的清單。
-        /// 清單裡包含「衣服還不能上場、只借出臉和頭髮」的母版（<see cref="PassengerMasterEntry.Usable"/> 是 false）。
+        /// 清單裡包含「衣服還不能上場、只借出臉和頭髮」的母版（<see cref="PassengerTemplate.OutfitUsable"/> 是 false）。
         /// </summary>
         public static IReadOnlyList<PassengerTemplate> Templates(PassengerCatalog catalog, RuntimeAnimatorController controller)
         {
@@ -143,7 +168,7 @@ namespace Homebound.Runtime.Passengers
         public static bool HasUsableOutfit(IReadOnlyList<PassengerTemplate> templates)
         {
             foreach (PassengerTemplate t in templates)
-                if (t.Entry.Usable) return true;
+                if (t.OutfitUsable) return true;
             return false;
         }
 
@@ -153,6 +178,12 @@ namespace Homebound.Runtime.Passengers
             foreach (Material m in Variants.Values)
                 if (m != null) UnityEngine.Object.Destroy(m);
             Variants.Clear();
+            foreach (AnimatorOverrideController c in StandControllers.Values)
+                if (c != null) UnityEngine.Object.Destroy(c);
+            StandControllers.Clear();
+            foreach (Mesh m in MergedMeshes)
+                if (m != null) UnityEngine.Object.Destroy(m);
+            MergedMeshes.Clear();
             Averages.Clear();
             Compositions.Clear();
             if (_holder != null) UnityEngine.Object.Destroy(_holder);
@@ -255,14 +286,38 @@ namespace Homebound.Runtime.Passengers
             animator.applyRootMotion = false;
             FixBounds(prefab, animator);
 
-            var template = new PassengerTemplate { Entry = entry, Prefab = prefab, License = license };
+            var template = new PassengerTemplate { Entry = entry, Prefab = prefab, License = license, OutfitUsable = entry.Usable };
             template.LicenseWarnings = ModelLicenseReader.Report(license, entry.vrmFile);
+            if (entry.skirt)
+            {
+                // R16：裙裝通過檢查的是「某一個檔」。磁碟上的檔不是那一個（例如被新版蓋掉）時，這套裙裝先不上場
+                template.FileSha256 = Sha256Of(path);
+                if (entry.Usable && !string.Equals(template.FileSha256, entry.r16VerifiedSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    template.OutfitUsable = false;
+                    Debug.LogWarning($"[乘客] {entry.vrmFile} 和通過 R16 檢查的不是同一個檔（現在的 SHA-256：{template.FileSha256 ?? "讀不到"}），" +
+                                     "這套裙裝先不上場，臉和頭髮照樣用。重跑裙裝的低角度檢查（測試 PassengerSkirtR16Tests）通過之後，把新的 SHA-256 寫進乘客目錄。");
+                }
+            }
+            var body = new List<SkinnedMeshRenderer>();
             foreach (SkinnedMeshRenderer r in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (IsHairRenderer(catalog, r)) template.HairRenderers.Add(r);
                 else if (r.sharedMesh != null && r.sharedMesh.blendShapeCount > 0) template.FaceRenderers.Add(r);
+                else body.Add(r);
             }
-            template.StandingHeight = MeasureStandingHeight(prefab, controller);
+            if (MergeMeshes)
+            {
+                Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                SkinnedMeshRenderer hair = Merge(prefab, MergedHairName, template.HairRenderers, hips);
+                if (hair != null)
+                {
+                    template.HairRenderers.Clear();
+                    template.HairRenderers.Add(hair);
+                }
+                Merge(prefab, MergedBodyName, body, hips);
+            }
+            template.StandingHeight = MeasureStandingHeight(prefab, StandController(entry.sex, 0f));
             if (template.StandingHeight < 0.5f)
             {
                 Debug.LogWarning($"[乘客] 母版 {entry.vrmFile} 量不到站姿高度（{template.StandingHeight:F3} m），這次不用它。");
@@ -279,6 +334,179 @@ namespace Homebound.Runtime.Passengers
                 return null;
             }
             return template;
+        }
+
+        /// <summary>檔案的 SHA-256（小寫十六進位）；讀不到時回傳 null。</summary>
+        public static string Sha256Of(string path)
+        {
+            try
+            {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (FileStream stream = File.OpenRead(path))
+                {
+                    byte[] hash = sha.ComputeHash(stream);
+                    var text = new System.Text.StringBuilder(hash.Length * 2);
+                    foreach (byte b in hash) text.Append(b.ToString("x2"));
+                    return text.ToString();
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[乘客] 算不出 {Path.GetFileName(path)} 的 SHA-256：{e.GetType().Name}：{e.Message}");
+                return null;
+            }
+        }
+
+        // ---------------------------------------------------------------- 合併網格
+
+        /// <summary>
+        /// 把同一個範本裡的幾個蒙皮網格合併成一個（掛在範本根節點底下、名稱是 name），原本的拿掉：
+        /// 頂點接在一起，骨頭整理成一份清單（同一根骨頭、同樣的綁定矩陣只留一個），同一個材質的三角形併成一個子網格。
+        /// 有表情形狀鍵的網格不併（臉要留著）。只有一個網格、而且沒有重複的材質時不用併，回傳 null。
+        /// </summary>
+        static SkinnedMeshRenderer Merge(GameObject prefab, string name, List<SkinnedMeshRenderer> sources, Transform hips)
+        {
+            var parts = new List<SkinnedMeshRenderer>();
+            foreach (SkinnedMeshRenderer r in sources)
+                if (r != null && r.sharedMesh != null && r.sharedMesh.blendShapeCount == 0 && r.sharedMesh.isReadable) parts.Add(r);
+            if (parts.Count == 0) return null;
+            if (parts.Count == 1)
+            {
+                Material[] only = parts[0].sharedMaterials;
+                if (new HashSet<Material>(only).Count == parts[0].sharedMesh.subMeshCount) return null;
+            }
+
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var tangents = new List<Vector4>();
+            var uvs = new List<Vector2>();
+            var weights = new List<BoneWeight>();
+            var bones = new List<Transform>();
+            var bindposes = new List<Matrix4x4>();
+            var boneLookup = new Dictionary<Transform, List<int>>();
+            var materials = new List<Material>();
+            var triangles = new List<List<int>>();
+            var v3 = new List<Vector3>();
+            var v4 = new List<Vector4>();
+            var v2 = new List<Vector2>();
+            var indices = new List<int>();
+
+            foreach (SkinnedMeshRenderer r in parts)
+            {
+                Mesh mesh = r.sharedMesh;
+                int count = mesh.vertexCount;
+                int offset = vertices.Count;
+                mesh.GetVertices(v3);
+                vertices.AddRange(v3);
+                mesh.GetNormals(v3);
+                if (v3.Count == count) normals.AddRange(v3);
+                else for (int i = 0; i < count; i++) normals.Add(Vector3.up);
+                mesh.GetTangents(v4);
+                if (v4.Count == count) tangents.AddRange(v4);
+                else for (int i = 0; i < count; i++) tangents.Add(new Vector4(1f, 0f, 0f, 1f));
+                mesh.GetUVs(0, v2);
+                if (v2.Count == count) uvs.AddRange(v2);
+                else for (int i = 0; i < count; i++) uvs.Add(Vector2.zero);
+
+                // 骨頭：這個網格的第 i 根骨頭在合併後的清單裡是第幾根
+                Transform[] sourceBones = r.bones;
+                Matrix4x4[] sourceBind = mesh.bindposes;
+                var map = new int[sourceBones.Length];
+                for (int i = 0; i < sourceBones.Length; i++)
+                {
+                    Transform bone = sourceBones[i] != null ? sourceBones[i] : prefab.transform;
+                    Matrix4x4 bind = i < sourceBind.Length ? sourceBind[i] : Matrix4x4.identity;
+                    if (!boneLookup.TryGetValue(bone, out List<int> same)) boneLookup[bone] = same = new List<int>();
+                    int found = -1;
+                    foreach (int candidate in same)
+                        if (SameMatrix(bindposes[candidate], bind))
+                        {
+                            found = candidate;
+                            break;
+                        }
+                    if (found < 0)
+                    {
+                        found = bones.Count;
+                        bones.Add(bone);
+                        bindposes.Add(bind);
+                        same.Add(found);
+                    }
+                    map[i] = found;
+                }
+                BoneWeight[] sourceWeights = mesh.boneWeights;
+                for (int i = 0; i < count; i++)
+                {
+                    BoneWeight w = i < sourceWeights.Length ? sourceWeights[i] : default;
+                    if (map.Length > 0)
+                    {
+                        w.boneIndex0 = map[Mathf.Min(w.boneIndex0, map.Length - 1)];
+                        w.boneIndex1 = map[Mathf.Min(w.boneIndex1, map.Length - 1)];
+                        w.boneIndex2 = map[Mathf.Min(w.boneIndex2, map.Length - 1)];
+                        w.boneIndex3 = map[Mathf.Min(w.boneIndex3, map.Length - 1)];
+                    }
+                    if (i >= sourceWeights.Length) w.weight0 = 1f;
+                    weights.Add(w);
+                }
+
+                Material[] sourceMaterials = r.sharedMaterials;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    if (mesh.GetTopology(sub) != MeshTopology.Triangles) continue;
+                    Material material = sourceMaterials.Length == 0 ? null : sourceMaterials[Mathf.Min(sub, sourceMaterials.Length - 1)];
+                    int slot = materials.IndexOf(material);
+                    if (slot < 0)
+                    {
+                        slot = materials.Count;
+                        materials.Add(material);
+                        triangles.Add(new List<int>());
+                    }
+                    mesh.GetTriangles(indices, sub);
+                    List<int> target = triangles[slot];
+                    foreach (int index in indices) target.Add(index + offset);
+                }
+            }
+
+            var merged = new Mesh { name = prefab.name + " " + name };
+            if (vertices.Count > 65535) merged.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            merged.SetVertices(vertices);
+            merged.SetNormals(normals);
+            merged.SetTangents(tangents);
+            merged.SetUVs(0, uvs);
+            merged.boneWeights = weights.ToArray();
+            merged.bindposes = bindposes.ToArray();
+            merged.subMeshCount = triangles.Count;
+            for (int i = 0; i < triangles.Count; i++) merged.SetTriangles(triangles[i], i, false);
+            merged.RecalculateBounds();
+            MergedMeshes.Add(merged);
+
+            SkinnedMeshRenderer first = parts[0];
+            var go = new GameObject(name) { layer = first.gameObject.layer };
+            go.transform.SetParent(prefab.transform, false);
+            var renderer = go.AddComponent<SkinnedMeshRenderer>();
+            renderer.sharedMesh = merged;
+            renderer.sharedMaterials = materials.ToArray();
+            renderer.bones = bones.ToArray();
+            renderer.rootBone = hips;
+            renderer.localBounds = BodyBox;
+            renderer.updateWhenOffscreen = false;
+            renderer.shadowCastingMode = first.shadowCastingMode;
+            renderer.receiveShadows = first.receiveShadows;
+            renderer.quality = first.quality;
+
+            foreach (SkinnedMeshRenderer r in parts)
+            {
+                // 網格的節點底下沒有別的東西才整個刪掉（不然只拿掉 Renderer）
+                if (r.transform.childCount == 0 && r.GetComponents<Component>().Length == 2) UnityEngine.Object.DestroyImmediate(r.gameObject);
+                else UnityEngine.Object.DestroyImmediate(r);
+            }
+            return renderer;
+        }
+
+        static bool SameMatrix(Matrix4x4 a, Matrix4x4 b)
+        {
+            for (int i = 0; i < 16; i++)
+                if (Mathf.Abs(a[i] - b[i]) > 1e-5f) return false;
+            return true;
         }
 
         /// <summary>這個站姿高度可以用的縮放範圍；縮放後進不了成年人的身高範圍時回傳 false。</summary>
@@ -346,6 +574,8 @@ namespace Homebound.Runtime.Passengers
                 Animator animator = probe.GetComponent<Animator>();
                 if (animator != null && controller != null)
                 {
+                    // 量的是乘客實際站著的樣子（放鬆的站姿比共用的待機動作高 4–5 公分：膝蓋是直的）
+                    animator.runtimeAnimatorController = controller;
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     animator.Play(CharacterAnimatorIds.StandIdle, 0, 0f);
                     animator.Update(0f);
@@ -370,6 +600,45 @@ namespace Homebound.Runtime.Passengers
                 UnityEngine.Object.DestroyImmediate(probe);
             }
             return float.IsNegativeInfinity(top) ? 0f : top - origin.y;
+        }
+
+        // ---------------------------------------------------------------- 站姿
+
+        /// <summary>
+        /// 這個性別的乘客用的動畫（和角色共用的 Animator 一樣，只是站著的待機動作換成目錄裡的放鬆站姿）。
+        /// poseT（0–1）決定用哪一種站姿：第一種占一半，其餘平分；0 一定是第一種（量身高用）。
+        /// 目錄沒有站姿片段時回傳共用的 Animator。同一個片段只做一份，大家共用。
+        /// </summary>
+        public static RuntimeAnimatorController StandController(PassengerSex sex, float poseT)
+        {
+            if (_catalog == null || _controller == null) return _controller;
+            List<AnimationClip> clips = _catalog.StandClips(sex);
+            if (clips == null || clips.Count == 0) return _controller;
+            int index = 0;
+            if (clips.Count > 1 && poseT >= 0.5f) index = 1 + Mathf.Min(clips.Count - 2, Mathf.FloorToInt((poseT - 0.5f) * 2f * (clips.Count - 1)));
+            AnimationClip clip = clips[index];
+            if (clip == null) return _controller;
+            if (StandControllers.TryGetValue(clip, out AnimatorOverrideController found) && found != null) return found;
+            var controller = new AnimatorOverrideController(_controller) { name = _controller.name + "（" + clip.name + "）" };
+            var overrides = new List<KeyValuePair<AnimationClip, AnimationClip>>();
+            controller.GetOverrides(overrides);
+            bool replaced = false;
+            for (int i = 0; i < overrides.Count; i++)
+                if (overrides[i].Key != null && overrides[i].Key.name == CharacterAnimatorIds.StandIdleClip)
+                {
+                    overrides[i] = new KeyValuePair<AnimationClip, AnimationClip>(overrides[i].Key, clip);
+                    replaced = true;
+                }
+            if (!replaced)
+            {
+                // 共用的 Animator 改了片段名稱：不換，照共用的待機動作
+                UnityEngine.Object.Destroy(controller);
+                StandControllers[clip] = null;
+                return _controller;
+            }
+            controller.ApplyOverrides(overrides);
+            StandControllers[clip] = controller;
+            return controller;
         }
 
         // ---------------------------------------------------------------- 互換
@@ -411,7 +680,7 @@ namespace Homebound.Runtime.Passengers
                 }
                 if (face != outfit) ReplacePart(prefab, hips, byName, outfit.FaceRenderers, face, face.FaceRenderers);
                 composition.Prefab = prefab;
-                composition.StandingHeight = MeasureStandingHeight(prefab, _controller);
+                composition.StandingHeight = MeasureStandingHeight(prefab, StandController(outfit.Entry.sex, 0f));
             }
             if (composition.StandingHeight < 0.5f || !ScaleRange(outfit.Entry.sex, composition.StandingHeight, out composition.MinScale, out composition.MaxScale))
             {
@@ -647,7 +916,7 @@ namespace Homebound.Runtime.Passengers
                     Id = t.Id,
                     Sex = t.Entry.sex,
                     MaxAge = t.Entry.maxAge,
-                    OutfitUsable = t.Entry.Usable,
+                    OutfitUsable = t.OutfitUsable,
                     PaletteCount = Mathf.Max(1, t.Entry.palettes.Count),
                 });
             if (catalog != null)

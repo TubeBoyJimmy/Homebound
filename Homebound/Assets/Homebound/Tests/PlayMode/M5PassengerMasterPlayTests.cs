@@ -149,6 +149,212 @@ namespace Homebound.Tests.PlayMode
             Assert.Greater(deepest, 0.03f, "至少有一位腿比較長的乘客，根節點放到地板以下才坐得到座面（沒有的話這個測試沒有測到修正）");
         }
 
+        /// <summary>
+        /// 站著的乘客用放鬆的站姿（2026-12-07）：兩腳沒有張開、腳在地上、手垂在身體兩側、手指不是握拳；
+        /// 用的是「角色共用的 Animator 換掉待機片段」的版本，共用的 Animator 本身沒有改。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator StandingMasters_StandRelaxed_NotInTheFightingIdle()
+        {
+            yield return Boot(PassengerDensity.Crowded);
+            RequireMasters();
+            List<CharacterBody> standing = Root.Passengers.Passengers.Where(p => !p.IsSeated).ToList();
+            Assert.IsNotEmpty(standing);
+            foreach (CharacterBody p in standing) p.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            for (int i = 0; i < 10; i++) yield return null;
+            RuntimeAnimatorController shared = null;
+            var poses = new HashSet<string>();
+            foreach (CharacterBody p in standing)
+            {
+                Animator a = p.Animator;
+                var overridden = a.runtimeAnimatorController as AnimatorOverrideController;
+                Assert.IsNotNull(overridden, $"{p.name}：站姿是用 AnimatorOverrideController 換的");
+                shared = shared != null ? shared : overridden.runtimeAnimatorController;
+                Assert.AreSame(shared, overridden.runtimeAnimatorController, "底下都是同一個角色共用的 Animator");
+                poses.Add(overridden.name);
+                float scale = p.transform.lossyScale.y;
+                Transform lf = a.GetBoneTransform(HumanBodyBones.LeftFoot), rf = a.GetBoneTransform(HumanBodyBones.RightFoot);
+                Vector3 between = lf.position - rf.position;
+                between.y = 0f;
+                Assert.Less(between.magnitude / scale, 0.26f, $"{p.name}：兩腳沒有張開（原本的待機是 0.32–0.35 m）");
+                foreach (Transform foot in new[] { lf, rf })
+                {
+                    float ankle = (foot.position.y - p.transform.position.y) / scale;
+                    Assert.Greater(ankle, 0.08f, $"{p.name}：腳沒有沉進地板");
+                    Assert.Less(ankle, 0.15f, $"{p.name}：腳沒有懸空");
+                }
+                Transform hips = a.GetBoneTransform(HumanBodyBones.Hips);
+                foreach (HumanBodyBones hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                {
+                    Transform h = a.GetBoneTransform(hand);
+                    Assert.Less(h.position.y, hips.position.y + 0.02f * scale, $"{p.name}：手垂在身體兩側（不高過臀部）");
+                }
+            }
+            Assert.GreaterOrEqual(poses.Count, 3, "擁擠的車廂裡站姿不只一種");
+
+            // 手指放鬆：指尖離手腕比握拳時遠（握拳時食指指尖收到手掌裡）
+            CharacterBody one = standing[0];
+            Transform wrist = one.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Transform tip = one.Animator.GetBoneTransform(HumanBodyBones.LeftIndexDistal);
+            Transform knuckle = one.Animator.GetBoneTransform(HumanBodyBones.LeftIndexProximal);
+            if (tip != null && knuckle != null)
+                Assert.Greater(Vector3.Distance(wrist.position, tip.position), Vector3.Distance(wrist.position, knuckle.position) * 1.25f,
+                    "手指是放鬆伸開的，不是握拳");
+
+            // 女主角用的還是共用的 Animator 本身（她的站姿、R16 的檢查都是照它做的）
+            CharacterActor heroine = CharacterActor.Find(CharacterIds.Heroine);
+            if (heroine != null && heroine.Body != null)
+                Assert.AreSame(shared, heroine.Body.Animator.runtimeAnimatorController, "女主角的 Animator 沒有被換掉");
+        }
+
+        /// <summary>
+        /// 合併網格（2026-12-07）：每位乘客最多三個蒙皮網格（臉、頭髮、身體和衣服）；
+        /// 和不合併比，三角形一個不少、畫出來一樣（同一個母版、同一個姿勢，各畫一張比像素）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator MergedMeshes_AreThreePerPassenger_AndLookTheSame()
+        {
+            yield return Boot(PassengerDensity.Crowded);
+            RequireMasters();
+            PassengerCrowd crowd = Root.Passengers;
+            Assert.IsTrue(PassengerModelBank.MergeMeshes, "預設要合併");
+            foreach (CharacterBody p in crowd.Passengers)
+            {
+                SkinnedMeshRenderer[] renderers = p.GetComponentsInChildren<SkinnedMeshRenderer>();
+                Assert.LessOrEqual(renderers.Length, 3, $"{p.name}：合併後最多三個蒙皮網格（臉、頭髮、身體和衣服）");
+                foreach (SkinnedMeshRenderer r in renderers)
+                    Assert.AreEqual(r.sharedMesh.subMeshCount, r.sharedMaterials.Length, $"{p.name} 的 {r.name}：子網格和材質對得上");
+            }
+
+            PassengerCatalog catalog = Root.Content.passengerCatalog;
+            RuntimeAnimatorController controller = PassengerModelBank.LoadedTemplates[0].Prefab.GetComponent<Animator>().runtimeAnimatorController;
+            string[] ids = PassengerModelBank.LoadedTemplates.Select(x => x.Id).ToArray();
+            var mergedTriangles = new Dictionary<string, int>();
+            var mergedPixels = new Dictionary<string, Color32[]>();
+            var camera = new GameObject("【自動測試】合併網格的鏡頭").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.2f, 0.4f, 0.6f);
+            camera.fieldOfView = 40f;
+            camera.enabled = false;
+            const int size = 256;
+            try
+            {
+                // 先各畫幾次，等著色程式編好
+                for (int warm = 0; warm < 30; warm++)
+                {
+                    foreach (PassengerTemplate tpl in PassengerModelBank.LoadedTemplates) Capture(tpl, camera, size, out _);
+                    yield return null;
+                    if (warm >= 2 && !ShadersCompiling()) break;
+                }
+                Assume.That(!ShadersCompiling(), "shader 還在編譯，這次不比");
+                foreach (PassengerTemplate tpl in PassengerModelBank.LoadedTemplates)
+                {
+                    mergedPixels[tpl.Id] = Capture(tpl, camera, size, out int triangles);
+                    mergedTriangles[tpl.Id] = triangles;
+                    Assert.LessOrEqual(tpl.Prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, 3, $"{tpl.Id}：範本合併成三個網格");
+                }
+
+                // 重新載入、不合併，同樣的鏡頭再畫一次
+                crowd.Clear();
+                PassengerModelBank.MergeMeshes = false;
+                PassengerModelBank.Unload();
+                yield return null;
+                IReadOnlyList<PassengerTemplate> plain = PassengerModelBank.Templates(catalog, controller);
+                CollectionAssert.AreEqual(ids, plain.Select(x => x.Id).ToArray());
+                for (int warm = 0; warm < 3; warm++)
+                {
+                    foreach (PassengerTemplate tpl in plain) Capture(tpl, camera, size, out _);
+                    yield return null;
+                }
+                foreach (PassengerTemplate tpl in plain)
+                {
+                    Color32[] pixels = Capture(tpl, camera, size, out int triangles);
+                    Assert.AreEqual(triangles, mergedTriangles[tpl.Id], $"{tpl.Id}：合併前後三角形一樣多");
+                    int character = 0, different = 0;
+                    Color32 background = pixels[0];
+                    for (int i = 0; i < pixels.Length; i++)
+                    {
+                        Color32 a = pixels[i], b = mergedPixels[tpl.Id][i];
+                        if (Mathf.Abs(a.r - background.r) > 2 || Mathf.Abs(a.g - background.g) > 2 || Mathf.Abs(a.b - background.b) > 2) character++;
+                        if (Mathf.Abs(a.r - b.r) > 3 || Mathf.Abs(a.g - b.g) > 3 || Mathf.Abs(a.b - b.b) > 3) different++;
+                    }
+                    Assert.Greater(character, size * size / 30, $"{tpl.Id}：畫面裡看得到人");
+                    // 半透明的地方（髮根、睫毛）畫的先後可能不同，容許極少數像素有差
+                    Assert.Less(different, Mathf.Max(8, character / 200), $"{tpl.Id}：合併前後畫出來一樣（{different}／{character} 個像素不同）");
+                }
+            }
+            finally
+            {
+                Object.Destroy(camera.gameObject);
+                crowd.Clear();
+                PassengerModelBank.MergeMeshes = true;
+                PassengerModelBank.Unload();
+            }
+            yield return null;
+            // 恢復之後照樣排得出來
+            crowd.Populate(Root.Location, PassengerDensity.Some, Root.State.Seed, Root.State.Clock.Day);
+            Assert.IsTrue(crowd.UsingMasters);
+            Assert.Greater(crowd.Count, 10);
+        }
+
+        static bool ShadersCompiling()
+        {
+#if UNITY_EDITOR
+            return UnityEditor.ShaderUtil.anythingCompiling;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>
+        /// 把範本複製一份放到很遠的地方，擺成放鬆的站姿，用測試的鏡頭畫一張；順便數三角形。畫完就刪掉。
+        /// 要擺姿勢再畫：靜止的 T 字姿勢時每根骨頭都還在原位，骨頭或權重接錯了也畫得一模一樣，比不出來（2026-12-07）。
+        /// </summary>
+        static Color32[] Capture(PassengerTemplate template, Camera camera, int size, out int triangles)
+        {
+            var origin = new Vector3(0f, 800f, 0f);
+            GameObject go = Object.Instantiate(template.Prefab, origin, Quaternion.Euler(0f, 180f, 0f));
+            Animator animator = go.GetComponent<Animator>();
+            animator.runtimeAnimatorController = PassengerModelBank.StandController(template.Entry.sex, 0f);
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.speed = 0f;
+            animator.Play(CharacterAnimatorIds.StandIdle, 0, 0.3f);
+            animator.Update(0f);
+            triangles = 0;
+            foreach (SkinnedMeshRenderer r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+                for (int s = 0; s < r.sharedMesh.subMeshCount; s++) triangles += (int)(r.sharedMesh.GetIndexCount(s) / 3);
+            camera.transform.position = origin + new Vector3(0f, 0.95f, -3.2f);
+            camera.transform.rotation = Quaternion.identity;
+            var rt = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                camera.aspect = 1f;
+                var request = new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = rt };
+                if (UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera, request))
+                    UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
+                else
+                {
+                    camera.targetTexture = rt;
+                    camera.Render();
+                    camera.targetTexture = null;
+                }
+                RenderTexture.active = rt;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                texture.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                texture.Apply();
+                Color32[] pixels = texture.GetPixels32();
+                Object.DestroyImmediate(texture);
+                return pixels;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.DestroyImmediate(go);
+            }
+        }
+
         /// <summary>Codex 交接第 3 點：外觀的做法不能動到誰坐哪裡、誰站哪裡（位置和外觀用兩串亂數）。</summary>
         [UnityTest]
         public IEnumerator Placement_IsTheSame_WithMastersAndMannequins()

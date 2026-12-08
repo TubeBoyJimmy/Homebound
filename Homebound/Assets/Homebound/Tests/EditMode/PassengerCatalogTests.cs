@@ -47,7 +47,13 @@ namespace Homebound.Tests.EditMode
         public void SkirtedMasters_StayOffStage_UntilR16IsVerified()
         {
             foreach (PassengerMasterEntry m in Catalog().masters.Where(m => m.skirt))
+            {
                 Assert.AreEqual(m.r16Verified && m.enabled, m.Usable, $"{m.id}：裙裝要通過 R16 的低角度檢查才會上場");
+                // 打勾的是「某一個檔」：要記下它的 SHA-256（載入時比對，檔換了就不上場）
+                if (m.r16Verified) Assert.IsTrue(PassengerCatalog.IsSha256(m.r16VerifiedSha256), $"{m.id}：打勾的裙裝要記通過檢查的檔案 SHA-256");
+            }
+            foreach (PassengerMasterEntry m in Catalog().masters.Where(m => !m.skirt))
+                Assert.IsTrue(string.IsNullOrEmpty(m.r16VerifiedSha256), $"{m.id}：不是裙裝，不用記 R16 的檔案");
 
             var entry = new PassengerMasterEntry { id = "t", vrmFile = "t.vrm", minAge = 30, maxAge = 40, skirt = true, r16Verified = false, enabled = true };
             Assert.IsFalse(entry.Usable, "裙裝、還沒檢查：不上場");
@@ -73,6 +79,10 @@ namespace Homebound.Tests.EditMode
                     new PassengerMasterEntry { id = "f", vrmFile = "../f.vrm", minAge = 30, maxAge = 40 },                 // 檔名帶資料夾
                     new PassengerMasterEntry { id = "g", vrmFile = "g.fbx", minAge = 30, maxAge = 40 },                    // 不是 .vrm
                     new PassengerMasterEntry { id = "h", vrmFile = "h.vrm", minAge = 40, maxAge = 30 },                    // 年齡段顛倒
+                    new PassengerMasterEntry { id = "i", vrmFile = "i.vrm", minAge = 30, maxAge = 40, skirt = true, r16Verified = true }, // 裙裝打勾卻沒記是哪個檔
+                    new PassengerMasterEntry { id = "j", vrmFile = "j.vrm", minAge = 30, maxAge = 40, skirt = true, r16Verified = true,
+                        r16VerifiedSha256 = new string('a', 64) },                                                         // 裙裝打勾、有記：沒問題
+                    new PassengerMasterEntry { id = "k", vrmFile = "k.vrm", minAge = 30, maxAge = 40, skirt = true },      // 裙裝還沒打勾：沒問題
                 };
                 List<string> problems = catalog.Validate();
                 Assert.IsTrue(problems.Any(p => p.Contains("代號重複")), string.Join("；", problems));
@@ -82,12 +92,25 @@ namespace Homebound.Tests.EditMode
                 Assert.IsTrue(problems.Any(p => p.StartsWith("f") && p.Contains("資料夾")));
                 Assert.IsTrue(problems.Any(p => p.StartsWith("g") && p.Contains(".vrm")));
                 Assert.IsTrue(problems.Any(p => p.StartsWith("h") && p.Contains("上限")));
+                Assert.IsTrue(problems.Any(p => p.StartsWith("i") && p.Contains("r16VerifiedSha256")));
+                Assert.IsFalse(problems.Any(p => p.StartsWith("j") || p.StartsWith("k")), "有記檔案的、還沒打勾的裙裝都不算問題");
                 Assert.IsFalse(problems.Any(p => p.StartsWith("a：") && !p.Contains("重複")), "正常的那一筆不應該有別的問題");
             }
             finally
             {
                 Object.DestroyImmediate(catalog);
             }
+        }
+
+        [Test]
+        public void Sha256_IsSixtyFourHexDigits()
+        {
+            Assert.IsTrue(PassengerCatalog.IsSha256("6ccc5d7a3b6e25f38b394576784399cf10550718cece88b7503951fed8109356"));
+            Assert.IsTrue(PassengerCatalog.IsSha256(new string('A', 64)), "大寫也算（比對時不分大小寫）");
+            Assert.IsFalse(PassengerCatalog.IsSha256(null));
+            Assert.IsFalse(PassengerCatalog.IsSha256(""));
+            Assert.IsFalse(PassengerCatalog.IsSha256(new string('a', 63)));
+            Assert.IsFalse(PassengerCatalog.IsSha256(new string('g', 64)));
         }
 
         [Test]

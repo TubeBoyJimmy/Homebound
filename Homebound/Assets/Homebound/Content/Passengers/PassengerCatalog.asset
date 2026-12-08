@@ -21,6 +21,7 @@ MonoBehaviour:
     maxAge: 43
     skirt: 0
     r16Verified: 0
+    r16VerifiedSha256: 
     enabled: 1
     tags:
     - double_breasted_blazer
@@ -84,6 +85,7 @@ MonoBehaviour:
     maxAge: 50
     skirt: 0
     r16Verified: 0
+    r16VerifiedSha256: 
     enabled: 1
     tags:
     - trench_coat
@@ -142,6 +144,7 @@ MonoBehaviour:
     maxAge: 38
     skirt: 1
     r16Verified: 0
+    r16VerifiedSha256: 
     enabled: 1
     tags:
     - knit_top
@@ -164,13 +167,13 @@ MonoBehaviour:
     - id: original
       displayName: "\u539F\u672C\u7684\u984F\u8272"
       colors: []
-    - id: cream_navy
-      displayName: "\u7C73\u767D\u91DD\u7E54\u3001\u6DF1\u85CD\u88D9"
+    - id: cream_olive
+      displayName: "\u7C73\u767D\u91DD\u7E54\u3001\u6A44\u6B16\u7DA0\u88D9"
       colors:
       - group: top
         color: {r: 0.84705883, g: 0.8156863, b: 0.7529412, a: 1}
       - group: skirt
-        color: {r: 0.14117648, g: 0.1882353, b: 0.2901961, a: 1}
+        color: {r: 0.36862746, g: 0.36078432, b: 0.23529412, a: 1}
     - id: gray_black
       displayName: "\u7070\u91DD\u7E54\u3001\u9ED1\u88D9"
       colors:
@@ -178,13 +181,13 @@ MonoBehaviour:
         color: {r: 0.5411765, g: 0.5529412, b: 0.5764706, a: 1}
       - group: skirt
         color: {r: 0.13725491, g: 0.14117648, b: 0.15294118, a: 1}
-    - id: wine_gray
-      displayName: "\u9152\u7D05\u91DD\u7E54\u3001\u7070\u88D9"
+    - id: wine_brown
+      displayName: "\u9152\u7D05\u91DD\u7E54\u3001\u6DF1\u68D5\u88D9"
       colors:
       - group: top
         color: {r: 0.41568628, g: 0.14509805, b: 0.1882353, a: 1}
       - group: skirt
-        color: {r: 0.3529412, g: 0.3647059, b: 0.3882353, a: 1}
+        color: {r: 0.2901961, g: 0.22745098, b: 0.1882353, a: 1}
     - id: navy_beige
       displayName: "\u6DF1\u85CD\u91DD\u7E54\u3001\u7C73\u8272\u88D9"
       colors:
@@ -200,6 +203,7 @@ MonoBehaviour:
     maxAge: 42
     skirt: 0
     r16Verified: 0
+    r16VerifiedSha256: 
     enabled: 1
     tags:
     - business_suit
@@ -276,6 +280,7 @@ MonoBehaviour:
     maxAge: 37
     skirt: 0
     r16Verified: 0
+    r16VerifiedSha256: 
     enabled: 1
     tags:
     - field_jacket
@@ -343,6 +348,7 @@ MonoBehaviour:
     maxAge: 57
     skirt: 0
     r16Verified: 0
+    r16VerifiedSha256: 
     enabled: 1
     tags:
     - trench_coat
@@ -421,3 +427,11 @@ MonoBehaviour:
   - "\u30D8\u30A2"
   - "\u9AEE"
   maleShare: 0.55
+  maleStandClips:
+  - {fileID: 7400000, guid: e1f4092bba697a6468a189e27a3f39b7, type: 2}
+  - {fileID: 7400000, guid: 2494a41ab1e889f429e86042ece5ded6, type: 2}
+  - {fileID: 7400000, guid: dca1e18a1b9cc44478bf279be716b2cf, type: 2}
+  femaleStandClips:
+  - {fileID: 7400000, guid: 7bbaed080de03fb4daeadcca1ecafd5a, type: 2}
+  - {fileID: 7400000, guid: 54443eb198bda494c98db6ff91a1dc57, type: 2}
+  - {fileID: 7400000, guid: 2917cb13e96643045905aa842756732f, type: 2}

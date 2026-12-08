@@ -224,6 +224,8 @@ namespace Homebound.VR
             _menu = VrMenu.Create(transform, this);
             // 頭盔進到她的身體裡面、頭貼到她腿邊、趴在地上往上看時她虛化（R16 的低角度檢查；虛化==true，見 VrBodyClipGuard）
             gameObject.AddComponent<VrBodyClipGuard>().Init(this);
+            // 穿裙子的乘客也一樣：頭伸進她的裙子、貼到她腿邊、趴在地上往上看時，她整個不畫（R16；虛化==true，見 VrPassengerClipGuard）
+            gameObject.AddComponent<VrPassengerClipGuard>().Init(this);
 
             _router.IntentHandled += OnIntentHandled;
             InputSystem.onDeviceChange += OnDeviceChange;
@@ -597,6 +599,8 @@ namespace Homebound.VR
 
         /// <summary>頭在她身體裡面時讓她虛化的保護（見 <see cref="VrBodyClipGuard"/>）。</summary>
         public VrBodyClipGuard BodyClipGuard => GetComponent<VrBodyClipGuard>();
+        /// <summary>頭貼近穿裙子的乘客時讓她不畫的保護（見 <see cref="VrPassengerClipGuard"/>）。</summary>
+        public VrPassengerClipGuard PassengerClipGuard => GetComponent<VrPassengerClipGuard>();
 
         /// <summary>
         /// R13 的個人空間用：頭（頭盔有追蹤時；測試、模擬器沒有頭盔也算）和兩隻有追蹤的手。

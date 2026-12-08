@@ -13,7 +13,8 @@ namespace Homebound.Editor
     /// <item>名稱、年齡、造型取自 Codex 的來源紀錄（成品旁邊的 .provenance.json，2026-12-07 P0 版）；年齡段＝設定年齡 ± 5。</item>
     /// <item>材質組照 Codex 的材質命名（女款：外衣、翻領、縫線、滾邊、褲料；男款：HB_檔名_outer 等）。Codex 改了材質名稱時要跟著改。</item>
     /// <item>配色、髮色是先訂的預設值（docs/passenger-integration-plan.md §9），可以直接改這裡再重建，或在 Inspector 改資產。</item>
-    /// <item>裙裝的 r16Verified 一律先是 false：Unity 的低角度檢查（含 VR 蹲低）通過之後，再手動打勾。</item>
+    /// <item>裙裝的 r16Verified 一律先是 false：Unity 的低角度檢查（含 VR 蹲低）通過之後，把代號和模型檔的 SHA-256 加進
+    /// <see cref="R16VerifiedFiles"/> 再重建（打勾的是「那一個檔」，檔換了要重跑檢查）。</item>
     /// </list>
     /// </summary>
     public static class PassengerCatalogBuilder
@@ -22,6 +23,15 @@ namespace Homebound.Editor
         const string MaleSource = "基底：officeMan（deth，VRoid Hub，版本 3621921732950747001）。條款允許改造、再配布、性相關表現、商用，免署名；禁止單獨販售模型。衣服由 Codex 製作。";
 
         public const string CatalogPath = "Assets/Homebound/Content/Passengers/PassengerCatalog.asset";
+
+        /// <summary>
+        /// 通過 R16 低角度檢查的裙裝：代號 → 通過檢查的那個模型檔的 SHA-256（完整格點的報告第二行會印出來）。
+        /// 完整格點：unity command test run --mode playmode --include-explicit true --filter SkirtOutfits_FullGrid_WritesTheReport
+        /// （測試 PassengerSkirtR16Tests；報告在 Logs/passenger-skirt-r16-代號.txt，結論要是「通過」）。
+        /// 2026-12-07：f_sumi（檔案 6ccc5d7a…）還沒通過，所以這裡是空的——裙底從外面看不到（下襬有封底），
+        /// 但坐著時內層最上面那一圈會從針織衫下擺和裙腰之間露出來一小條（見 STATUS.md），要等模型修好。
+        /// </summary>
+        static readonly Dictionary<string, string> R16VerifiedFiles = new Dictionary<string, string>();
 
         [MenuItem("Homebound/重建乘客目錄")]
         static void BuildFromMenu()
@@ -50,6 +60,16 @@ namespace Homebound.Editor
                 Hair("silver", "銀", "#b4b7bc", 50),
             };
             catalog.maleShare = 0.55f;
+
+        // 站姿：PassengerStandClipBuilder 做的片段（沒有的話先建）。第一個（放鬆）最常出現，也用來量身高
+        PassengerStandClipBuilder.BuildAll();
+        catalog.maleStandClips = new List<AnimationClip>();
+        catalog.femaleStandClips = new List<AnimationClip>();
+        foreach (PassengerStandClipBuilder.Variant variant in (PassengerStandClipBuilder.Variant[])System.Enum.GetValues(typeof(PassengerStandClipBuilder.Variant)))
+        {
+            catalog.maleStandClips.Add(AssetDatabase.LoadAssetAtPath<AnimationClip>(PassengerStandClipBuilder.ClipPath(true, variant)));
+            catalog.femaleStandClips.Add(AssetDatabase.LoadAssetAtPath<AnimationClip>(PassengerStandClipBuilder.ClipPath(false, variant)));
+        }
 
             // 女款的材質名稱（Codex 的命名）：外衣、翻領、縫線、滾邊、褲料、襯衣、金屬、暗部
             var blazer = new[] { Group("jacket", "外衣", "翻領", "縫線"), Group("bottom", "褲料", "滾邊") };
@@ -82,13 +102,14 @@ namespace Homebound.Editor
                         Palette("gray", "灰風衣", ("coat", "#7a7d82")),
                     },
                     "trench_coat", "turtleneck", "cropped_trousers", "pumps", "low_bun"),
+                // 褶裙的配色（R2）：裙子不用深藍、灰這兩種學生制服常見的裙色（2026-12-07 在車廂裡看過：米白針織配深藍褶裙太像制服，換掉）
                 Entry("f_sumi", "澄・針織上衣與長褶裙", "HB_F_03_Sumi.vrm", PassengerSex.Female, 33, true, FemaleSource, "black", knit,
                     new[]
                     {
                         Palette("original", "原本的顏色"),
-                        Palette("cream_navy", "米白針織、深藍裙", ("top", "#d8d0c0"), ("skirt", "#24304a")),
+                        Palette("cream_olive", "米白針織、橄欖綠裙", ("top", "#d8d0c0"), ("skirt", "#5e5c3c")),
                         Palette("gray_black", "灰針織、黑裙", ("top", "#8a8d93"), ("skirt", "#232427")),
-                        Palette("wine_gray", "酒紅針織、灰裙", ("top", "#6a2530"), ("skirt", "#5a5d63")),
+                        Palette("wine_brown", "酒紅針織、深棕裙", ("top", "#6a2530"), ("skirt", "#4a3a30")),
                         Palette("navy_beige", "深藍針織、米色裙", ("top", "#24304a"), ("skirt", "#b9a585")),
                     },
                     "knit_top", "long_pleated_skirt_solid", "opaque_tights", "pumps", "long_hair"),
@@ -150,8 +171,9 @@ namespace Homebound.Editor
                 minAge = age - 5,
                 maxAge = age + 5,
                 skirt = skirt,
-                // 裙裝：R16 的 Unity 低角度檢查（含 VR 蹲低）通過之後才打勾
-                r16Verified = false,
+                // 裙裝：R16 的 Unity 低角度檢查（含 VR 蹲低）通過之後才打勾，並記下通過的是哪一個檔
+                r16Verified = skirt && R16VerifiedFiles.ContainsKey(id),
+                r16VerifiedSha256 = skirt && R16VerifiedFiles.TryGetValue(id, out string sha) ? sha : "",
                 enabled = true,
                 tags = tags,
                 source = source,

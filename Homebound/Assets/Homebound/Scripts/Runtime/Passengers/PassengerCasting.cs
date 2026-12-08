@@ -70,6 +70,8 @@ namespace Homebound.Runtime.Passengers
             public float HeightT;
             /// <summary>坐著時膝蓋開多少（0–1，在性別各自的範圍裡）。</summary>
             public float KneeT;
+            /// <summary>站著時用哪一種站姿（0–1）。</summary>
+            public float PoseT;
 
             /// <summary>「是不是同一個人」的鍵：臉、髮型、髮色、衣服（不含配色）。</summary>
             public (int, int, int, int) Key => (Face, Hair, HairColor, Outfit);
@@ -202,6 +204,7 @@ namespace Homebound.Runtime.Passengers
                 if (NeighbourWears(looks, near, look.Outfit, look.Palette)) stats.NeighbourSameOutfitAndPalette++;
                 look.HeightT = (float)rng.NextDouble();
                 look.KneeT = (float)rng.NextDouble();
+                look.PoseT = (float)rng.NextDouble();
                 looks.Add(look);
                 keys.Add(look.Key);
                 shapes.Add(look.Shape);
