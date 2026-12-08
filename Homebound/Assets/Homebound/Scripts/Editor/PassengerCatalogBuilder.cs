@@ -28,10 +28,15 @@ namespace Homebound.Editor
         /// 通過 R16 低角度檢查的裙裝：代號 → 通過檢查的那個模型檔的 SHA-256（完整格點的報告第二行會印出來）。
         /// 完整格點：unity command test run --mode playmode --include-explicit true --filter SkirtOutfits_FullGrid_WritesTheReport
         /// （測試 PassengerSkirtR16Tests；報告在 Logs/passenger-skirt-r16-代號.txt，結論要是「通過」）。
-        /// 2026-12-07：f_sumi（檔案 6ccc5d7a…）還沒通過，所以這裡是空的——裙底從外面看不到（下襬有封底），
-        /// 但坐著時內層最上面那一圈會從針織衫下擺和裙腰之間露出來一小條（見 STATUS.md），要等模型修好。
+        /// <para>2026-12-07：f_sumi 的 v1.5（檔案 6ccc5d7a…）沒有通過——裙底從外面看不到（下襬有封底），
+        /// 但坐著時內層最上面那一圈會在腰際露出一小條。</para>
+        /// <para>2026-12-08：Codex 的 v1.6（檔案 ef9710d7…；內層上緣降低並收進裙腰）在主專案跑完整格點通過
+        /// （21,000 個角度，裙底、腰際在桌面的高度和套用 VR 的保護之後都是 0；報告 E:/Dev/hb/passenger-hq-check/r16/full-grid-f_sumi-ef9710d7-main.txt）。</para>
         /// </summary>
-        static readonly Dictionary<string, string> R16VerifiedFiles = new Dictionary<string, string>();
+        static readonly Dictionary<string, string> R16VerifiedFiles = new Dictionary<string, string>
+        {
+            { "f_sumi", "ef9710d71355f157dce80d79d45624fe86a16800abf6b0d51645d92b38fd272c" },
+        };
 
         [MenuItem("Homebound/重建乘客目錄")]
         static void BuildFromMenu()

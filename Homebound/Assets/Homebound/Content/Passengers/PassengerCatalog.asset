@@ -143,8 +143,8 @@ MonoBehaviour:
     minAge: 28
     maxAge: 38
     skirt: 1
-    r16Verified: 0
-    r16VerifiedSha256: 
+    r16Verified: 1
+    r16VerifiedSha256: ef9710d71355f157dce80d79d45624fe86a16800abf6b0d51645d92b38fd272c
     enabled: 1
     tags:
     - knit_top

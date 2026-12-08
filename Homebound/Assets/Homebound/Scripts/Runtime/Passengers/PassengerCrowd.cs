@@ -136,16 +136,27 @@ namespace Homebound.Runtime.Passengers
         }
 
         /// <summary>
-        /// 乘客的模型和動畫（和女主角共用同一個 Animator）。catalog 是乘客母版的目錄：有母版檔時用母版；
+        /// 乘客的模型和動畫。catalog 是乘客母版的目錄：有母版檔時用母版；
         /// 沒有（或 <see cref="PassengerModelBank.ForceFallback"/>）時用 model（Quaternius 的人偶，在內容清單指定）。
         /// 這裡就先把母版載入（每個 Play 階段只載一次，約 1.4 秒），之後排乘客不用等。
+        /// <para>controller 是角色共用的 Animator。傳進來的如果是某個角色自己換過片段的版本
+        /// （AnimatorOverrideController，例如女主角 2026-12-08 起有她自己的站姿），乘客用它底下共用的那一個：
+        /// 乘客的站姿自己另外換（<see cref="PassengerModelBank.StandController"/>），人偶照原本的待機動作。</para>
         /// </summary>
         public void Init(GameObject model, RuntimeAnimatorController controller, PassengerCatalog catalog = null)
         {
             _model = model;
-            _controller = controller;
+            _controller = SharedControllerOf(controller);
             _catalog = catalog;
             PassengerModelBank.Templates(_catalog, _controller);
+        }
+
+        /// <summary>換過片段的 Animator（AnimatorOverrideController）底下共用的那一個；本來就是共用的就原樣回傳。</summary>
+        public static RuntimeAnimatorController SharedControllerOf(RuntimeAnimatorController controller)
+        {
+            while (controller is AnimatorOverrideController overridden && overridden.runtimeAnimatorController != null)
+                controller = overridden.runtimeAnimatorController;
+            return controller;
         }
 
         /// <summary>這位乘客的身高（公尺）：母版是待機站姿的最高點 × 縮放，人偶是人偶原本的身高 × 縮放。不是乘客時回傳 0。</summary>

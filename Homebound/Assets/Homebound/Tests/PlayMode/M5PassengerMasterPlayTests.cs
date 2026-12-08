@@ -201,10 +201,18 @@ namespace Homebound.Tests.PlayMode
                 Assert.Greater(Vector3.Distance(wrist.position, tip.position), Vector3.Distance(wrist.position, knuckle.position) * 1.25f,
                     "手指是放鬆伸開的，不是握拳");
 
-            // 女主角用的還是共用的 Animator 本身（她的站姿、R16 的檢查都是照它做的）
+            // 女主角有她自己的換片段設定（2026-12-08 起她也是放鬆的站姿）：底下是同一個共用的 Animator，
+            // 而且不是乘客的那幾份——乘客換站姿不會動到她，她換站姿也不會動到乘客
             CharacterActor heroine = CharacterActor.Find(CharacterIds.Heroine);
-            if (heroine != null && heroine.Body != null)
-                Assert.AreSame(shared, heroine.Body.Animator.runtimeAnimatorController, "女主角的 Animator 沒有被換掉");
+            if (heroine != null && heroine.Body != null && !heroine.IsPlaceholder)
+            {
+                var hers = heroine.Body.Animator.runtimeAnimatorController as AnimatorOverrideController;
+                Assert.IsNotNull(hers, "女主角用她自己的換片段設定");
+                Assert.AreSame(shared, hers.runtimeAnimatorController, "她底下也是同一個共用的 Animator");
+                foreach (CharacterBody p in standing)
+                    Assert.AreNotSame(hers, p.Animator.runtimeAnimatorController, $"{p.name}：乘客用的不是女主角那一份");
+            }
+            Assert.IsNotInstanceOf<AnimatorOverrideController>(shared, "乘客底下是共用的 Animator 本身，不是誰換過片段的版本");
         }
 
         /// <summary>

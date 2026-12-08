@@ -14,8 +14,9 @@ namespace Homebound.Editor
     /// <para>做法：人形動畫是一組「肌肉」數值（和骨架無關，每個母版都能用）。這裡直接寫出放鬆站姿的數值
     /// （兩腿站直、兩腳和髖差不多寬、手臂自然垂下、手指放鬆、頭微微低），再把原本待機動作裡「呼吸」的起伏
     /// （胸、肩、頭每條曲線減掉自己的平均值）加回去，所以還是會呼吸。</para>
-    /// <para>只給乘客用（乘客系統用 AnimatorOverrideController 把 Stand_Idle 的片段換掉）；
-    /// 角色共用的 Animator（Character.controller）和女主角都不動。</para>
+    /// <para>這裡的六個片段只給乘客用（乘客系統用 AnimatorOverrideController 把 Stand_Idle 的片段換掉）；
+    /// 角色共用的 Animator（Character.controller）不動。女主角有她自己的一份（<see cref="HeroineStandBuilder"/>，
+    /// 2026-12-08；用的是這裡同一組放鬆站姿的數值）。</para>
     /// 數值是 2026-12-07 在六個乘客母版上試出來的（AgentScripts/PassengerPoseProbe.cs）：
     /// T 字姿勢是 大腿前後 0.6、小腿伸直 1.0、手臂上下 0.4、手臂前後 0.3、前臂伸直 1.0、手指伸直 0.67／0.81。
     /// </summary>
@@ -122,7 +123,7 @@ namespace Homebound.Editor
         /// <summary>
         /// 放鬆站姿的肌肉數值（沒有列到的都是 0：T 字姿勢時脊椎、頭、肩膀都是 0）。
         /// </summary>
-        static Dictionary<string, float> Pose(Variant variant)
+        internal static Dictionary<string, float> Pose(Variant variant)
         {
             var m = new Dictionary<string, float>();
             void Both(string name, float value)
@@ -182,7 +183,7 @@ namespace Homebound.Editor
         }
 
         /// <summary>原本待機動作的起伏要加回多少：胸、頸、頭照原樣（呼吸）；肩膀一半（原本是握拳備戰，肩膀動得比較大）；其他不加。</summary>
-        static float BreathGain(string muscle)
+        internal static float BreathGain(string muscle)
         {
             if (muscle.StartsWith("Chest ") || muscle.StartsWith("UpperChest ") || muscle.StartsWith("Spine ")) return 1f;
             if (muscle.StartsWith("Neck ") || muscle.StartsWith("Head ")) return 1f;
@@ -202,11 +203,14 @@ namespace Homebound.Editor
             return muscle;
         }
 
-        /// <summary>固定值 value，加上 breath 的起伏（減掉平均值）× gain。</summary>
-        static AnimationCurve Wave(float value, AnimationCurve breath, float gain, float length, int steps)
+        /// <summary>
+        /// 固定值 value，加上 breath 的起伏（減掉平均值）× gain。
+        /// 沒有起伏的曲線只留頭尾兩個鍵（2026-12-08；原本每條都每 0.1 秒一個鍵，一個片段有 1.2 MB，數值一樣）。
+        /// </summary>
+        internal static AnimationCurve Wave(float value, AnimationCurve breath, float gain, float length, int steps)
         {
             var keys = new Keyframe[steps + 1];
-            float mean = 0f;
+            float mean = 0f, swing = 0f;
             if (breath != null && gain > 0f)
             {
                 for (int i = 0; i < steps; i++) mean += breath.Evaluate(length * i / steps);
@@ -218,14 +222,34 @@ namespace Homebound.Editor
                 // 最後一個鍵用第 0 格的值：循環時頭尾一定相同
                 float sampleAt = i == steps ? 0f : t;
                 float delta = breath != null && gain > 0f ? (breath.Evaluate(sampleAt) - mean) * gain : 0f;
+                swing = Mathf.Max(swing, Mathf.Abs(delta));
                 keys[i] = new Keyframe(t, value + delta);
             }
+            if (swing < 1e-6f) return new AnimationCurve(new Keyframe(0f, value, 0f, 0f), new Keyframe(length, value, 0f, 0f));
             var curve = new AnimationCurve(keys);
             for (int i = 0; i < keys.Length; i++) curve.SmoothTangents(i, 0f);
             return curve;
         }
 
-        static void SetCurve(AnimationClip clip, string property, AnimationCurve curve)
+        /// <summary>照原樣取樣一條曲線（每 length ÷ steps 一個鍵，最後一個鍵用第 0 格的值，循環時接得起來）。</summary>
+        internal static AnimationCurve Resample(AnimationCurve source, float length, int steps)
+        {
+            var keys = new Keyframe[steps + 1];
+            float min = float.MaxValue, max = float.MinValue;
+            for (int i = 0; i <= steps; i++)
+            {
+                float value = source.Evaluate(i == steps ? 0f : length * i / steps);
+                min = Mathf.Min(min, value);
+                max = Mathf.Max(max, value);
+                keys[i] = new Keyframe(length * i / steps, value);
+            }
+            if (max - min < 1e-6f) return new AnimationCurve(new Keyframe(0f, keys[0].value, 0f, 0f), new Keyframe(length, keys[0].value, 0f, 0f));
+            var curve = new AnimationCurve(keys);
+            for (int i = 0; i < keys.Length; i++) curve.SmoothTangents(i, 0f);
+            return curve;
+        }
+
+        internal static void SetCurve(AnimationClip clip, string property, AnimationCurve curve)
         {
             AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(string.Empty, typeof(Animator), property), curve);
         }

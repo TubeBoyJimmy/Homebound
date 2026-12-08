@@ -16,5 +16,5 @@ MonoBehaviour:
   displayName: "\u5973\u4E3B\u89D2"
   age: 24
   vrmFile: Characters/Heroine.vrm
-  animatorController: {fileID: 9100000, guid: ab1d02b0cfbdbff408b7f211fa85f140, type: 2}
+  animatorController: {fileID: 22100000, guid: 1ac44f4e0e8d58342bb1f9c23bb6643d, type: 2}
   keepOutRadius: 0.6

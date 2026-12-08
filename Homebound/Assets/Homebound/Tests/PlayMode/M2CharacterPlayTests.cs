@@ -106,6 +106,60 @@ namespace Homebound.Tests.PlayMode
             StringAssert.Contains("女主角動作：站著", overlay);
         }
 
+        /// <summary>
+        /// 她站著是放鬆的站姿（2026-12-08；原本是握拳、兩腳一前一後張開的備戰姿勢）：兩腳併排、和髖差不多寬，腳踩在地上，
+        /// 手垂在身體兩側。站著說話時腳留在原地（原本的說話動作一開口兩腳又會張開），兩隻手抬到肚子前面比劃、不會疊在一起。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Standing_IsRelaxed_AndTalkingKeepsHerFeetInPlace()
+        {
+            RequireModel();
+            CharacterBody body = _heroine.Body;
+            if (body.IsSeated) body.StandUp(animate: false);
+            Animator animator = body.Animator;
+            Assert.IsInstanceOf<AnimatorOverrideController>(animator.runtimeAnimatorController, "她用自己的換片段設定（放鬆的站姿）");
+            Transform root = _heroine.transform;
+            Vector3 Local(HumanBodyBones bone) => root.InverseTransformPoint(Bone(bone).position);
+            float speed = animator.speed;
+            animator.speed = 0f;
+            animator.Play(CharacterAnimatorIds.StandIdle, 0, 0.3f);
+            yield return null;
+            yield return null;
+            yield return null;
+
+            Vector3 leftFoot = Local(HumanBodyBones.LeftFoot), rightFoot = Local(HumanBodyBones.RightFoot), hips = Local(HumanBodyBones.Hips);
+            Assert.Less(Mathf.Abs(leftFoot.x - rightFoot.x), 0.25f, "兩腳和髖差不多寬（原本左右就張開 0.32 m）");
+            Assert.Less(Mathf.Abs(leftFoot.z - rightFoot.z), 0.03f, "兩腳併排（原本一前一後差 0.38 m）");
+            foreach (Vector3 foot in new[] { leftFoot, rightFoot })
+            {
+                Assert.Greater(foot.y, 0.07f, "腳沒有沉進地板");
+                Assert.Less(foot.y, 0.13f, "腳沒有懸空");
+            }
+            foreach (HumanBodyBones hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+            {
+                Vector3 h = Local(hand);
+                Assert.Less(h.y, hips.y, "手垂在身體兩側（不高過臀部）");
+                Assert.Greater(Mathf.Abs(h.x), 0.12f, "手在身體的兩邊");
+            }
+            Assert.Less(Mathf.Abs(hips.x), 0.02f, "站在自己的位置正中間");
+
+            foreach (float t in new[] { 0.1f, 0.5f, 0.9f })
+            {
+                animator.Play(CharacterAnimatorIds.StandTalk, 0, t);
+                yield return null;
+                yield return null;
+                yield return null;
+                Assert.Less(Vector3.Distance(Local(HumanBodyBones.LeftFoot), leftFoot), 0.012f, $"說話（t={t}）：左腳留在原地");
+                Assert.Less(Vector3.Distance(Local(HumanBodyBones.RightFoot), rightFoot), 0.012f, $"說話（t={t}）：右腳留在原地");
+                Vector3 left = Local(HumanBodyBones.LeftHand), right = Local(HumanBodyBones.RightHand);
+                Assert.Greater(Mathf.Max(left.y, right.y), hips.y + 0.05f, $"說話（t={t}）：手抬起來比劃");
+                Assert.Greater(Vector3.Distance(left, right), 0.15f, $"說話（t={t}）：兩隻手沒有疊在一起");
+                Assert.Greater(Mathf.Min(left.z, right.z), hips.z + 0.08f, $"說話（t={t}）：手在身體前面，沒有插進身體");
+            }
+            animator.speed = speed;
+            animator.Play(CharacterAnimatorIds.StandIdle, 0, 0f);
+        }
+
         [UnityTest]
         public IEnumerator SitsOnTheSeat_KneesTogether_ThenStandsUp()
         {
