@@ -7,6 +7,8 @@
 
 // 游動的時間（秒）：AquariumSwimmer 每幀設定一次（Shader.SetGlobalFloat），所有魚、水母、光影都用它
 float _HbAquaTime;
+// 上一幀的游動時間（秒）：只有移動向量（MotionVectors pass、透明物的移動向量）用，算「上一幀這個頂點在哪裡」
+float _HbAquaTimePrev;
 
 TEXTURE2D(_CausticTex);
 SAMPLER(sampler_CausticTex);

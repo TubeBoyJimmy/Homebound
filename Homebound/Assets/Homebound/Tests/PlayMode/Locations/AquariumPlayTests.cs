@@ -590,8 +590,12 @@ namespace Homebound.Tests.PlayMode
                 if (f.sharedMesh != null) triangles += f.sharedMesh.GetIndexCount(0) / 3;
             int passes = school.sharedMaterial.passCount;
             Debug.Log($"水族館：MeshRenderer {renderers} 個、三角形 {triangles} 個（魚 {fishTriangles} 個）、即時燈 {lights.Length} 盞（投影子 {shadowed.Length} 盞）、"
-                + $"魚的 Renderer {fish.Count} 個（每個一個材質；著色器有 Forward 和 DepthOnly 兩個 pass，只有做深度預先繪製時才多畫一次）、碰撞體 {_root.GetComponentsInChildren<Collider>().Length} 個");
-            Assert.AreEqual(2, passes, "魚的著色器：Forward、DepthOnly");
+                + $"魚的 Renderer {fish.Count} 個（每個一個材質；著色器有 Forward、DepthOnly、MotionVectors 三個 pass：只有做深度預先繪製時多畫 DepthOnly，"
+                + $"只有打開時間累積的抗鋸齒時多畫 MotionVectors）、碰撞體 {_root.GetComponentsInChildren<Collider>().Length} 個");
+            // 2026-12-10（render-lab）：多了 MotionVectors pass（時間累積的抗鋸齒、放大用；預設的 MSAA 4× 不畫它），pass 的清單照樣逐一檢查
+            Assert.AreEqual(3, passes, "魚的著色器：Forward、DepthOnly、MotionVectors");
+            CollectionAssert.AreEqual(new[] { "Forward", "DepthOnly", "MotionVectors" },
+                Enumerable.Range(0, passes).Select(i => school.sharedMaterial.GetPassName(i)).ToArray(), "魚的著色器的 pass（順序也不變：截圖、cookie 用的序號不變）");
             Assert.LessOrEqual(renderers, 110, "繪製的物件太多（裝飾零件要依材質合併）");
         }
 
@@ -943,6 +947,15 @@ namespace Homebound.Tests.PlayMode
                 Assert.IsNotNull(data, path);
                 foreach (string feature in Features(data))
                 {
+#if URP_SCREEN_SPACE_REFLECTION && SURFACE_CACHE
+                    // 【render-lab 分支】分支的全域設定在 PC_Renderer 上加了這兩個 Feature：預設一定要關著（由 RenderLabKeys 按鍵才打開）；
+                    // Mobile_Renderer（VR／低畫質）照樣不能有。主線沒有這兩個符號，下面原本的檢查不變。
+                    if ((feature.Contains("ScreenSpaceReflection") || feature.Contains("SurfaceCache")) && path.EndsWith("PC_Renderer.asset"))
+                    {
+                        StringAssert.EndsWith("= False", feature, $"{path} 的光線追蹤 Feature 預設要關：{feature}");
+                        continue;
+                    }
+#endif
                     Assert.IsFalse(feature.Contains("ScreenSpaceReflection"), $"{path} 不應該有螢幕空間反射：{feature}");
                     Assert.IsFalse(feature.Contains("SurfaceCache"), $"{path} 不應該有 Surface Cache GI：{feature}");
                 }

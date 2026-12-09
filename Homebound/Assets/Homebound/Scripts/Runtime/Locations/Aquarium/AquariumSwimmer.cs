@@ -13,12 +13,21 @@ namespace Homebound.Runtime.Locations
     /// <item>會動的光（<see cref="AquariumLightMotion"/>：水槽的光的水波光影、水母那一側的燈）用同一個時間。</item>
     /// </list>
     /// 不用任何 GPU 緩衝區（ComputeBuffer／GraphicsBuffer）：魚群和水母是合成好的網格，所以也沒有要釋放的緩衝區。
+    /// <para>
+    /// 移動向量（時間累積的抗鋸齒、放大用，見 <c>UpscalingSettings</c>）：著色器要知道「上一幀」的樣子，所以另外交 <c>_HbAquaTimePrev</c>（上一幀最後的游動時間）
+    /// 和魚群上一幀的中心、形狀（<c>_SchoolCenterPrev</c>、<c>_SchoolShapePrev</c>）。只有 MotionVectors pass 讀它們，平常的畫面不受影響。
+    /// 同一幀裡 <see cref="Advance"/> 被叫好幾次（測試、截圖）時，「上一幀」一律是上一幀結束時的時間。
+    /// </para>
     /// </summary>
     public sealed class AquariumSwimmer : MonoBehaviour
     {
         public static readonly int TimeId = Shader.PropertyToID("_HbAquaTime");
         public static readonly int SchoolCenterId = Shader.PropertyToID("_SchoolCenter");
         public static readonly int SchoolShapeId = Shader.PropertyToID("_SchoolShape");
+        /// <summary>上一幀的游動時間（移動向量用）。</summary>
+        public static readonly int PrevTimeId = Shader.PropertyToID("_HbAquaTimePrev");
+        public static readonly int SchoolCenterPrevId = Shader.PropertyToID("_SchoolCenterPrev");
+        public static readonly int SchoolShapePrevId = Shader.PropertyToID("_SchoolShapePrev");
 
         Material _school;
         Transform _schoolMarker;
@@ -26,6 +35,12 @@ namespace Homebound.Runtime.Locations
         readonly List<(Transform body, AquariumSwimLoop loop)> _animals = new List<(Transform, AquariumSwimLoop)>();
         readonly List<(Transform marker, Vector3 home, float phase)> _jellyGroups = new List<(Transform, Vector3, float)>();
         float _time;
+        float _prevTime;
+        int _frame = -1;
+        bool _advanced;
+
+        /// <summary>上一幀結束時的游動時間（移動向量用；還沒動過時和現在一樣）。</summary>
+        public float PreviousSwimTime => _advanced ? _prevTime : _time;
 
         /// <summary>現在的游動時間（秒）。</summary>
         public float SwimTime => _time;
@@ -63,13 +78,23 @@ namespace Homebound.Runtime.Locations
         /// <summary>把所有的魚放到時間 time（秒）的位置。只看時間、沒有累積的狀態：同一個時間永遠是同一個畫面。</summary>
         public void Advance(float time)
         {
+            // 這一幀第一次推進：上一幀最後的時間就是「上一幀」（第一次推進時沒有上一幀，當成沒有動）
+            if (Time.frameCount != _frame)
+            {
+                _prevTime = _advanced ? _time : time;
+                _frame = Time.frameCount;
+                _advanced = true;
+            }
             _time = time;
             Shader.SetGlobalFloat(TimeId, time);
+            Shader.SetGlobalFloat(PrevTimeId, _prevTime);
             if (_school != null)
             {
                 Vector3 center = AquariumSpec.SchoolCenterAt(time);
                 _school.SetVector(SchoolCenterId, center);
                 _school.SetVector(SchoolShapeId, AquariumSpec.SchoolShapeAt(time));
+                _school.SetVector(SchoolCenterPrevId, AquariumSpec.SchoolCenterAt(_prevTime));
+                _school.SetVector(SchoolShapePrevId, AquariumSpec.SchoolShapeAt(_prevTime));
                 if (_schoolMarker != null) _schoolMarker.localPosition = center;
             }
             for (int i = 0; i < _animals.Count; i++)
