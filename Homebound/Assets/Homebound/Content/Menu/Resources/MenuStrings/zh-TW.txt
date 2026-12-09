@@ -292,3 +292,4 @@ credits.license.project = 本專案
 credits.license.trademark = 商標屬於各自的權利人
 settings.experimental.lab_reflections = 螢幕空間反射（預覽；PageUp）
 settings.experimental.lab_indirect = 光線追蹤的間接光（預覽；PageDown）
+settings.experimental.lab_character_gi = 角色收間接光（預覽；間接光開著時才有作用；Shift+PageDown 調強度）

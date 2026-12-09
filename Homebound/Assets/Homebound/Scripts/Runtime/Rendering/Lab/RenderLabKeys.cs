@@ -20,6 +20,9 @@ namespace Homebound.Runtime.Rendering.Lab
     /// <item>預設全關。不按任何鍵的時候什麼都不做：不建任何物件、不改任何資產（每幀只看一下兩個鍵）。</item>
     /// <item>打開時：切 PC_Renderer 上那個 Feature 的開關（只有桌面那一組畫質；Mobile_Renderer 沒有這兩個 Feature）、加一個全域的 Volume 放兩個功能的參數，
     /// 並照現在的地點調整（<see cref="LabLocationAdjust"/>：誰參加間接光、水族館的水槽換成有 DepthNormals／Meta 的實驗版著色器、發光的材質算進間接光）。</item>
+    /// <item><b>角色收間接光</b>（第二輪）：角色不用換著色器——專案的角色著色器 <c>Homebound/MToon10 Fade</c> 自己有 <c>_SCREEN_SPACE_IRRADIANCE</c> 的變體
+    /// （<c>Shaders/MToon10Fade/hb_character_gi.hlsl</c>），間接光打開時 URP 開這個關鍵字，女主角、乘客就收得到。強度 <see cref="CharacterGiStrength"/>
+    /// （Shift+PageDown 依序切 <see cref="CharacterGiLevels"/>；0 ＝ 和原本一樣）、亮度下限 <see cref="CharacterGiFloor"/> 用全域的著色器參數傳。</item>
     /// <item>VR（<see cref="XRSettings.isDeviceActive"/>）時一律關；這台電腦不支援（沒有 compute shader）時間接光開不了。不能開的原因寫在狀態那一行。</item>
     /// <item>換地點：前一個地點的調整還原，新的地點重新調整。關掉、離開 Play Mode 時全部還原（Feature 的 m_Active 回到原本的值：資產不會被存成開著的樣子）。</item>
     /// <item>狀態畫在畫面左下角的一小行字（IMGUI），除錯面板（F1）關著時不顯示；第一次按這兩個鍵之後才出現。</item>
@@ -48,6 +51,47 @@ namespace Homebound.Runtime.Rendering.Lab
         public const float ReflectionMinSmoothness = 0.45f;
         public const float ReflectionFadeStart = 0.55f;
 
+        // ---- 角色收間接光（量法、為什麼是這些數字：tools-render-lab/results-gi/character-gi.md） ----
+        /// <summary>Shift+PageDown 依序輪流的強度（最後一個之後回到 0）。</summary>
+        public static readonly float[] CharacterGiLevels = { 0f, 0.5f, 1f, 1.5f, 2f };
+        /// <summary>預設的強度：間接光 = SH ＋（螢幕空間的間接光 − SH）× 強度。</summary>
+        public const float DefaultCharacterGiStrength = 1f;
+        /// <summary>預設的亮度下限：角色的間接光不低於原本 SH 的這麼多倍（本來就亮的地方不會因為間接光變暗、變髒）。</summary>
+        public const float DefaultCharacterGiFloor = 0.95f;
+        /// <summary>著色器的全域參數（<c>hb_character_gi.hlsl</c>）。沒有人設的時候是 0：和原本一樣、沒有下限。</summary>
+        public const string CharacterGiStrengthProperty = "_HbCharacterGiStrength";
+        public const string CharacterGiFloorProperty = "_HbCharacterGiFloor";
+        static readonly int s_characterGiStrengthId = Shader.PropertyToID(CharacterGiStrengthProperty);
+        static readonly int s_characterGiFloorId = Shader.PropertyToID(CharacterGiFloorProperty);
+
+        /// <summary>
+        /// 角色收間接光的強度（0 ＝ 和沒有這個功能時一模一樣）。只有間接光開著時有作用；設定選單的「角色收間接光（預覽）」關掉時是 0。
+        /// 間接光開著時改了馬上交給著色器（不等下一次 <see cref="Apply"/>）。
+        /// </summary>
+        public static float CharacterGiStrength
+        {
+            get => s_characterGiStrength;
+            set
+            {
+                s_characterGiStrength = Mathf.Max(0f, value);
+                if (s_characterGiStrength > 0f) s_lastCharacterGiStrength = s_characterGiStrength;
+                if (IndirectOn) Shader.SetGlobalFloat(s_characterGiStrengthId, s_characterGiStrength);
+            }
+        }
+        /// <summary>亮度下限（量測用；平常是 <see cref="DefaultCharacterGiFloor"/>，0 ＝ 不設下限）。間接光開著時改了馬上交給著色器。</summary>
+        public static float CharacterGiFloor
+        {
+            get => s_characterGiFloor;
+            set
+            {
+                s_characterGiFloor = Mathf.Max(0f, value);
+                if (IndirectOn) Shader.SetGlobalFloat(s_characterGiFloorId, s_characterGiFloor);
+            }
+        }
+        static float s_characterGiStrength = DefaultCharacterGiStrength;
+        static float s_lastCharacterGiStrength = DefaultCharacterGiStrength;
+        static float s_characterGiFloor = DefaultCharacterGiFloor;
+
         static readonly List<(ScriptableRendererFeature feature, bool wasActive)> s_saved = new List<(ScriptableRendererFeature, bool)>();
         static GameObject s_holder;
         static Volume s_volume;
@@ -74,10 +118,13 @@ namespace Homebound.Runtime.Rendering.Lab
             s_gi = null;
             s_location = null;
             s_touched = false;
+            s_characterGiStrength = s_lastCharacterGiStrength = DefaultCharacterGiStrength;
+            s_characterGiFloor = DefaultCharacterGiFloor;
         }
 
         /// <summary>
-        /// 設定選單「特效」頁的「實驗功能」：兩個開關登記進去，和 PageUp／PageDown 是同一組狀態（哪邊改，另一邊都跟著）。
+        /// 設定選單「特效」頁的「實驗功能」：開關登記進去，和 PageUp／PageDown／Shift+PageDown 是同一組狀態（哪邊改，另一邊都跟著）。
+        /// 「角色收間接光（預覽）」：開 ＝ 強度回到上一次不是 0 的值（一開始是預設值），關 ＝ 強度 0；間接光關著時沒有作用（字串表的名稱裡有寫）。
         /// 開關會存在設定檔，下次進遊戲照存的值打開。排在 SubsystemRegistration 之後（那時各系統的靜態狀態都重設好了）。
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -87,6 +134,27 @@ namespace Homebound.Runtime.Rendering.Lab
                 () => WantReflections, on => WantReflections = on, () => ReflectionsBlocked.Length > 0 ? ReflectionsBlocked : null);
             Homebound.Runtime.Settings.ExperimentalFeatures.Register("lab_indirect", "光線追蹤的間接光（預覽）",
                 () => WantIndirect, on => WantIndirect = on, () => IndirectBlocked.Length > 0 ? IndirectBlocked : null);
+            Homebound.Runtime.Settings.ExperimentalFeatures.Register(CharacterGiFeatureId, "角色收間接光（預覽）",
+                () => CharacterGiStrength > 0f, SetCharacterGi, () => IndirectBlocked.Length > 0 ? IndirectBlocked : null);
+        }
+
+        /// <summary>設定選單裡「角色收間接光（預覽）」的 id（設定檔用它存開關）。</summary>
+        public const string CharacterGiFeatureId = "lab_character_gi";
+
+        /// <summary>設定選單的開關：開 ＝ 強度回到上一次不是 0 的值（一開始是預設值），關 ＝ 強度 0。</summary>
+        public static void SetCharacterGi(bool on)
+        {
+            CharacterGiStrength = on ? (s_lastCharacterGiStrength > 0f ? s_lastCharacterGiStrength : DefaultCharacterGiStrength) : 0f;
+        }
+
+        /// <summary>Shift+PageDown：強度換到 <see cref="CharacterGiLevels"/> 的下一檔（最後一檔之後回到 0）。回傳新的強度。</summary>
+        public static float CycleCharacterGi()
+        {
+            int next = 0;
+            for (int i = 0; i < CharacterGiLevels.Length; i++)
+                if (CharacterGiLevels[i] <= CharacterGiStrength + 1e-3f) next = i + 1;
+            CharacterGiStrength = next < CharacterGiLevels.Length ? CharacterGiLevels[next] : 0f;
+            return CharacterGiStrength;
         }
 
         static void OnBeforeRender()
@@ -95,7 +163,11 @@ namespace Homebound.Runtime.Rendering.Lab
             if (kb != null)
             {
                 if (kb.pageUpKey.wasPressedThisFrame) WantReflections = !WantReflections;
-                if (kb.pageDownKey.wasPressedThisFrame) WantIndirect = !WantIndirect;
+                if (kb.pageDownKey.wasPressedThisFrame)
+                {
+                    if (kb.shiftKey.isPressed) CycleCharacterGi();
+                    else WantIndirect = !WantIndirect;
+                }
             }
             Apply();
         }
@@ -136,6 +208,9 @@ namespace Homebound.Runtime.Rendering.Lab
             }
             SetFeature(ssr, reflections);
             SetFeature(gi, indirect);
+            // 角色收間接光：只有間接光開著時 URP 才開 _SCREEN_SPACE_IRRADIANCE，關著時這兩個參數沒有人讀；關掉時強度設回 0（和沒有設過一樣）
+            Shader.SetGlobalFloat(s_characterGiStrengthId, indirect ? CharacterGiStrength : 0f);
+            Shader.SetGlobalFloat(s_characterGiFloorId, CharacterGiFloor);
             ReflectionsOn = reflections;
             IndirectOn = indirect;
             if (reflections || indirect) EnsureStatus();
@@ -149,6 +224,7 @@ namespace Homebound.Runtime.Rendering.Lab
                 if (feature != null) SetActive(feature, wasActive);
             s_saved.Clear();
             LabLocationAdjust.Restore();
+            Shader.SetGlobalFloat(s_characterGiStrengthId, 0f);
             if (s_volume != null) UnityEngine.Object.Destroy(s_volume.gameObject);
             if (s_profile != null) UnityEngine.Object.Destroy(s_profile);
             s_volume = null;
@@ -233,8 +309,10 @@ namespace Homebound.Runtime.Rendering.Lab
         {
             string Part(string what, bool want, bool on, string blocked) =>
                 $"{what}：{(on ? "開" : "關")}" + (want && !on && blocked.Length > 0 ? $"（開不了：{blocked}）" : "");
+            string character = "角色：" + (CharacterGiStrength > 0f ? $"強度 {CharacterGiStrength:0.0#}" : "強度 0（和原本一樣）")
+                + (IndirectOn ? "" : "（間接光開著時才有作用）");
             return "畫面實驗室　" + Part("反射", WantReflections, ReflectionsOn, ReflectionsBlocked) + "　" + Part("間接光", WantIndirect, IndirectOn, IndirectBlocked)
-                + "　（PageUp 反射、PageDown 間接光）";
+                + "　" + character + "　（PageUp 反射、PageDown 間接光、Shift+PageDown 角色的強度）";
         }
 
 #if UNITY_EDITOR

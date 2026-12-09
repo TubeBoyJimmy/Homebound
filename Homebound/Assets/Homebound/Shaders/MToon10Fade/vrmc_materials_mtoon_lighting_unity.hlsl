@@ -5,6 +5,9 @@
 #include "./vrmc_materials_mtoon_define.hlsl"
 #include "./vrmc_materials_mtoon_input.hlsl"
 #include "./vrmc_materials_mtoon_attribute.hlsl"
+#if defined(_SCREEN_SPACE_IRRADIANCE) && defined(MTOON_URP)
+#include "./hb_character_gi.hlsl" // 《Homebound》角色收間接光（只有這個變體才有）
+#endif
 
 struct UnityLighting
 {
@@ -24,6 +27,9 @@ UnityLighting GetUnityLighting(const Varyings input, const half3 normalWS)
         UnityLighting output;
         output.indirectLight = MToon_SampleSH(half3(normalWS));
         output.indirectLightEqualized = (MToon_SampleSH(half3(0, 1, 0)) + MToon_SampleSH(half3(0, -1, 0))) * 0.5;
+#if defined(_SCREEN_SPACE_IRRADIANCE) && defined(MTOON_URP)
+        HbCharacterGi(input.pos.xy, output.indirectLight, output.indirectLightEqualized); // 《Homebound》角色收間接光
+#endif
         output.directLightColor = lightColor;
         output.directLightDirection = lightDir;
         output.directLightAttenuation = atten;

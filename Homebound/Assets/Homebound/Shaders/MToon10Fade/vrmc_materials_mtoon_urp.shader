@@ -9,6 +9,7 @@
 //   vrmc_materials_mtoon_forward_fragment.hlsl 的亮部色、vrmc_materials_mtoon_lighting_mtoon.hlsl 的陰影色經過 HbRecolor。
 // - 移動向量（2026-12-10，render-lab）：最後面多一個 "LightMode" = "MotionVectors" 的 pass（新增 hb_motion_vectors.hlsl），
 //   時間累積的抗鋸齒、放大才知道角色怎麼動（蒙皮網格、描邊那一圈、虛化、剪下都照顧到）。只有打開那些方法時 URP 才畫它，平常的畫面不變。
+// - 角色收間接光（2026-12-10，render-lab）：一般上色的 pass 多一個 _SCREEN_SPACE_IRRADIANCE 變體（URP 的光線追蹤間接光打開時才開），vrmc_materials_mtoon_lighting_unity.hlsl 在這個變體裡把 SH 環境光換成螢幕空間的間接光（新增 hb_character_gi.hlsl）；關鍵字沒開時和原本一模一樣。
 // 其他和原本一樣（屬性名稱相同，UniVRM 的表情綁定、描邊的 Renderer Feature 都照樣可以用）。
 // 套件升級時：重新複製一份，再做上面的修改（見 CharacterFade.cs 的說明）。
 Shader "Homebound/MToon10 Fade"
@@ -137,6 +138,8 @@ Shader "Homebound/MToon10 Fade"
             #pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
             #pragma multi_compile _ SHADOWS_SHADOWMASK
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            // 《Homebound》角色收間接光：URP 的光線追蹤間接光打開時才開（見 hb_character_gi.hlsl）
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
             
             #pragma vertex MToonVertex
             #pragma fragment MToonFragment

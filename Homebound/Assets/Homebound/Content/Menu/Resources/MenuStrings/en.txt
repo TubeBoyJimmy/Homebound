@@ -292,3 +292,4 @@ credits.license.project = This project
 credits.license.trademark = Trademarks belong to their respective owners
 settings.experimental.lab_reflections = Screen-space reflections (preview; PageUp)
 settings.experimental.lab_indirect = Ray-traced indirect light (preview; PageDown)
+settings.experimental.lab_character_gi = Characters receive indirect light (preview; only with indirect light on; Shift+PageDown for strength)
