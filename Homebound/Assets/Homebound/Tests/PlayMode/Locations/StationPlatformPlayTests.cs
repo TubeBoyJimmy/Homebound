@@ -240,6 +240,10 @@ namespace Homebound.Tests.PlayMode
                 .Min(c => Vector2.Distance(new Vector2(c.bounds.center.x, c.bounds.center.z), new Vector2(heroine.x, heroine.z)));
             Assert.LessOrEqual(nearestColumn, 1.5f, "她靠著柱子等車");
             Assert.IsTrue(S.BoardingDoorZs().Any(z => Mathf.Abs(z - heroine.z) < 1.0f), "她站在門位");
+            // 2026-12-09：在列車停靠的那一側（2 號線），面向列車的軌道
+            Assert.AreEqual(Mathf.Sign(TrainExteriorSpec.TrackX), Mathf.Sign(heroine.x), "她在列車停靠的那一側（2 號線）");
+            Vector3 facing = _root.FindSpawn(S.HeroineWaitSpawnId).Facing * Vector3.forward;
+            Assert.Greater(facing.x * Mathf.Sign(TrainExteriorSpec.TrackX), 0.99f, "她面向列車停靠的軌道");
         }
 
         [UnityTest]

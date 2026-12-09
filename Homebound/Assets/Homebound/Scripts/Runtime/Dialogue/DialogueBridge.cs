@@ -30,6 +30,15 @@ namespace Homebound.Runtime.Dialogue
         /// <summary>正在進行的對話（同一時間只有一段）；沒有對話時是 null。Yarn 的靜態指令透過它找到目前的事件。</summary>
         public static DialogueBridge Current { get; internal set; }
 
+        // ---- 台詞讀場景的事實（M5 第六批：餐廳、電影院的約會；用名稱向 SceneFactProvider 查）----
+
+        /// <summary>腳本的 my_dish()：餐廳的約會（E17）你點了什麼。</summary>
+        public const string MyDishFact = "my_dish";
+        /// <summary>腳本的 her_dish()：餐廳的約會（E17）她點了什麼。</summary>
+        public const string HerDishFact = "her_dish";
+        /// <summary>腳本的 screen_mood()：電影院的銀幕現在是什麼氣氛。</summary>
+        public const string ScreenMoodFact = "screen_mood";
+
         readonly EventSession _session;
         readonly IDialogueChoices _choices;
         readonly CharacterActor _character;
@@ -38,6 +47,9 @@ namespace Homebound.Runtime.Dialogue
         readonly Func<string, DeparturePeriod, string> _destinationCheck;
         readonly Func<string> _heldDrink;
         readonly Func<string> _watching;
+        readonly Func<string, string> _sceneFacts;
+        /// <summary>事件的動作在處理時登記的「做完才繼續」的工作（<see cref="ContinueAfter"/>）。</summary>
+        Task _continueAfter;
 
         /// <param name="eventActions">目前事件自己的動作（<c>&lt;&lt;event 名稱&gt;&gt;</c>）；認得這個名稱時回傳 true。</param>
         /// <param name="dialogueToken">這段對話被停掉時會取消；等玩家回答她的邀請時用它，對話停掉就不算回答（R5）。</param>
@@ -48,14 +60,20 @@ namespace Homebound.Runtime.Dialogue
         /// </param>
         /// <param name="heldDrink">腳本的 held_drink()：玩家手上拿著的飲料；沒有給就是空字串。</param>
         /// <param name="watching">腳本的 watching()：玩家看著的魚；沒有給就是空字串。</param>
+        /// <param name="sceneFacts">
+        /// 台詞讀場景的事實（名稱 → 值，例如 my_dish、her_dish、screen_mood；不認得的名稱回傳 null）。一個通用的提供者，
+        /// 之後再加這種函式不用再多一個參數。沒有給時一律是空字串。
+        /// </param>
         public DialogueBridge(EventSession session, IDialogueChoices choices, CharacterActor character,
             Func<string, bool> eventActions = null, CancellationToken dialogueToken = default, Func<DeparturePeriod> period = null,
-            Func<string, DeparturePeriod, string> destinationCheck = null, Func<string> heldDrink = null, Func<string> watching = null)
+            Func<string, DeparturePeriod, string> destinationCheck = null, Func<string> heldDrink = null, Func<string> watching = null,
+            Func<string, string> sceneFacts = null)
         {
             _period = period;
             _destinationCheck = destinationCheck;
             _heldDrink = heldDrink;
             _watching = watching;
+            _sceneFacts = sceneFacts;
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _choices = choices ?? throw new ArgumentNullException(nameof(choices));
             _character = character;
@@ -111,11 +129,52 @@ namespace Homebound.Runtime.Dialogue
 
         public void Flag(string name) => _session.SetFlag(name);
 
-        /// <summary>請目前的事件做它自己的動作；事件不認得這個名稱時提醒（多半是腳本打錯字）。</summary>
+        /// <summary>請目前的事件做它自己的動作；事件不認得這個名稱時提醒（多半是腳本打錯字）。不等動作做完（見 <see cref="EventActionAsync"/>）。</summary>
         public void EventAction(string name)
         {
-            if (_eventActions == null || !_eventActions(name))
+            _ = EventActionAsync(name);
+        }
+
+        /// <summary>
+        /// 腳本的 <c>&lt;&lt;event 名稱&gt;&gt;</c>：請目前的事件做它自己的動作，回傳「對話什麼時候可以往下」。
+        /// 大部分的動作當下就做完（回傳已經完成的工作，和原本一樣）；要花時間的動作（例如電影院把銀幕換到下一段，要等淡入淡出做完）
+        /// 在處理時呼叫 <see cref="ContinueAfter"/>，對話就等那個工作做完才繼續。對話被停掉時不再等（不會卡住）。
+        /// 事件不認得這個名稱時提醒（多半是腳本打錯字）。
+        /// </summary>
+        public Task EventActionAsync(string name)
+        {
+            _continueAfter = null;
+            bool known = _eventActions != null && _eventActions(name);
+            Task work = _continueAfter;
+            _continueAfter = null;
+            if (!known)
+            {
                 Debug.LogWarning($"事件 {_session.EventId} 不認得對話裡的動作「{name}」");
+                return Task.CompletedTask;
+            }
+            return work == null || work.IsCompleted ? Task.CompletedTask : WaitUnlessStopped(work, DialogueToken);
+        }
+
+        /// <summary>
+        /// 給事件腳本用：在處理 <c>&lt;&lt;event 名稱&gt;&gt;</c> 的時候呼叫（<c>EventScript.OnDialogueAction</c> 裡），
+        /// 這句指令要等 work 做完，台詞才往下。只對正在處理的那一句指令有效。
+        /// </summary>
+        public void ContinueAfter(Task work)
+        {
+            _continueAfter = work;
+        }
+
+        /// <summary>等 work 做完；對話被停掉（stop 取消）時馬上結束，不讓停止對話的人一直等。</summary>
+        static async Task WaitUnlessStopped(Task work, CancellationToken stop)
+        {
+            if (!stop.CanBeCanceled)
+            {
+                await work;
+                return;
+            }
+            var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (stop.Register(() => stopped.TrySetResult(true)))
+                await Task.WhenAny(work, stopped.Task);
         }
 
         public bool HasFlag(string name) => _session.HasFlag(name);
@@ -180,6 +239,16 @@ namespace Homebound.Runtime.Dialogue
 
         /// <summary>玩家現在看著哪一種魚（腳本的 watching()）：sardines、ray、shark、turtle、jellyfish；沒有就是空字串。</summary>
         public string Watching => Read(_watching, "watching");
+
+        /// <summary>
+        /// 台詞讀場景的事實（腳本的 my_dish()、her_dish()、screen_mood()…）：用名稱向提供者查。資料由 DialogueHost 的
+        /// SceneFactProvider 給（通勤流程接上），對話這一層不直接找場景物件。沒有接上、不認得的名稱是空字串；讀的時候出錯也當成空字串（記警告）。
+        /// </summary>
+        public string SceneFact(string name)
+        {
+            if (_sceneFacts == null || string.IsNullOrEmpty(name)) return string.Empty;
+            return Read(() => _sceneFacts(name), name);
+        }
 
         /// <summary>讀場景的函式出錯時不能讓對話卡住：記下來，當成「沒有」。</summary>
         static string Read(Func<string> provider, string name)

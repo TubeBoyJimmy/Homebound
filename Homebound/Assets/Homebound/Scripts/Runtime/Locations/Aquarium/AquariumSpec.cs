@@ -457,9 +457,11 @@ namespace Homebound.Runtime.Locations
         /// <summary>
         /// 水槽的藍光（會投影子的那一盞）：放在壓克力後面的水裡、窗的上半，往廳裡的長椅照（窗框的影子就是窗的形狀）。
         /// 顏色是淺青藍，強度照截圖調（人的臉從正面被照到、身後有長長的影子）。
+        /// 第二版（2026-12-09）：加了會動的水波光影 cookie（AquariumLighting.CausticCookieFloor 等），cookie 平均只有六成左右的亮度，
+        /// 所以強度從 9 提高到 14（平均亮度和以前差不多，水紋亮的地方比較亮）。臉上的燈、環境光等其他燈的數字在 AquariumLighting 最上面。
         /// </summary>
         public static readonly Color TankLightColor = new Color(0.42f, 0.72f, 1.00f);
-        public const float TankLightIntensity = 9.0f;
+        public const float TankLightIntensity = 14.0f;
         public static readonly Vector3 TankLightPosition = new Vector3(0f, 3.45f, Depth + 0.55f);
         public static readonly Vector3 TankLightTarget = new Vector3(0f, 0.30f, 4.6f);
         public const float TankLightRange = 16f;

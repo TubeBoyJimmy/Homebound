@@ -37,6 +37,9 @@ namespace Homebound.Tests.PlayMode
         const string WhereCafe = "站前那家咖啡廳。";
         const string WherePark = "去公園走走吧。池子旁邊有長椅。";
         const string WhereAquarium = "去水族館吧。聽說晚上也有開。";
+        /// <summary>M5 第六批加的兩個去處（餐廳末班車之後打烊、電影院都開）：這個檔案只用來確認選項的順序，流程在 E17E18DatePlayTests。</summary>
+        const string WhereRestaurant = "一起去吃晚餐吧。街角那家小洋食屋。";
+        const string WhereCinema = "去看電影吧。車站附近那家小電影院，很晚也有一場。";
         const string GoodbyeDating = "路上小心。明天車上見。";
 
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
@@ -346,7 +349,8 @@ namespace Homebound.Tests.PlayMode
             var seen = new List<string>();
             yield return GoOutToday(seen, DeparturePeriod.OnTime, WherePark);
             int day = Loop.Plan.Day;
-            CollectionAssert.AreEqual(new[] { WhereCafe, WherePark, WhereAquarium }, _menus.Last(), "準時下班：三個地點都開著，咖啡廳在第一個");
+            CollectionAssert.AreEqual(new[] { WhereCafe, WherePark, WhereAquarium, WhereRestaurant, WhereCinema }, _menus.Last(),
+                "準時下班：五個地點都開著，咖啡廳在第一個");
             Assert.IsTrue(seen.Any(l => l.Contains("要去哪裡")), "她答應之後問去哪裡：" + string.Join("／", seen));
             CompanionPlan plan = State.Company.Current;
             ConsentResolution goOut = State.Consent.Log.Last(r => r.RequestId == "go_out");
@@ -407,7 +411,8 @@ namespace Homebound.Tests.PlayMode
             RequireDateSpots();
             var seen = new List<string>();
             yield return GoOutToday(seen, DeparturePeriod.Overtime, WherePark);
-            CollectionAssert.AreEqual(new[] { WhereCafe, WherePark }, _menus.Last(), "加班：沒有水族館");
+            CollectionAssert.AreEqual(new[] { WhereCafe, WherePark, WhereRestaurant, WhereCinema }, _menus.Last(), "加班：沒有水族館（餐廳、電影院開著）");
+            CollectionAssert.DoesNotContain(_menus.Last(), WhereAquarium);
             Assert.AreEqual(ParkSpec.LocationId, State.Company.Current.DestinationId);
             yield return ArriveAtTheDateSpot(ParkSpec.LocationId);
             Assert.AreEqual(PassengerDensity.Few, Root.Passengers.TargetDensity, "加班之後的公園：人很少");
@@ -420,7 +425,9 @@ namespace Homebound.Tests.PlayMode
             RequireDateSpots();
             var seen = new List<string>();
             yield return GoOutToday(seen, DeparturePeriod.LastTrain, WhereCafe);
-            CollectionAssert.AreEqual(new[] { WhereCafe, WherePark }, _menus.Last(), "末班車：沒有水族館");
+            CollectionAssert.AreEqual(new[] { WhereCafe, WherePark, WhereCinema }, _menus.Last(), "末班車：沒有水族館、沒有餐廳（電影院有午夜場）");
+            CollectionAssert.DoesNotContain(_menus.Last(), WhereAquarium);
+            CollectionAssert.DoesNotContain(_menus.Last(), WhereRestaurant);
             Assert.AreEqual(CommuteLoop.CafeId, State.Company.Current.DestinationId);
         }
 

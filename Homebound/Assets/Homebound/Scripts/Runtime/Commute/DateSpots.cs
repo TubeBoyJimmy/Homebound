@@ -10,7 +10,7 @@ namespace Homebound.Runtime.Commute
 {
     /// <summary>
     /// 一個約會的去處（<see cref="DateSpots"/> 的一筆）：地點、到了之後坐下就開始的事件、兩個人的座位、什麼時候開、背景人物多寡，
-    /// 以及流程在這個地點要說的提示。三個地點走同一套流程（<see cref="CommuteLoop"/>）。
+    /// 以及流程在這個地點要說的提示。表裡每個地點都走同一套流程（<see cref="CommuteLoop"/>）。
     /// </summary>
     public sealed class DateSpot
     {
@@ -49,7 +49,7 @@ namespace Homebound.Runtime.Commute
             LeaveHint = leaveHint;
         }
 
-        /// <summary>搭哪些時段的班次之後去得了（水族館關得早，只有準時下班的班次）。</summary>
+        /// <summary>搭哪些時段的班次之後去得了（水族館關得早，只有準時下班的班次；餐廳末班車之後打烊）。</summary>
         public IReadOnlyList<DeparturePeriod> OpenAfter => _openAfter;
 
         /// <summary>搭這個時段的班次之後，這個地點還開著嗎。</summary>
@@ -60,16 +60,16 @@ namespace Homebound.Runtime.Commute
 
         /// <summary>
         /// 再約一次（go_out）去了這裡的那天晚上，她傳的訊息（同一天每次都一樣）。咖啡廳照原本的 <see cref="PhoneTexts.AfterDate"/>；
-        /// 公園、水族館各有自己的話（原本的訊息裡有「蛋糕」，只適合咖啡廳）。
+        /// 其他地點各有自己的話（原本的訊息裡有「蛋糕」，只適合咖啡廳）。
         /// </summary>
         public string NightMessage(int day) => _nightMessage(day);
     }
 
     /// <summary>
-    /// 約會地點表（M5 第五批，DESIGN.md §5「約會的去處」）：她答應一起出去之後，可以去的三個地點。
+    /// 約會地點表（M5 第五批，DESIGN.md §5「約會的去處」；第六批加了餐廳、電影院）：她答應一起出去之後，可以去的五個地點。
     /// <see cref="CommuteLoop"/> 出站之後去哪裡、她坐哪個位子、你坐下就開始哪個事件、離開之後送她到路口、背景人物多寡，全部照這張表走。
     /// <list type="bullet">
-    /// <item>三個地點都是 Public、有背景人物（地點的定義檔；內容檢查會確認）。背景人物只是背景，沒有任何「被看到」的判斷（R15）。</item>
+    /// <item>每個地點都是 Public、有背景人物（地點的定義檔；內容檢查會確認）。背景人物只是背景，沒有任何「被看到」的判斷（R15）。</item>
     /// <item>約會的事件都是「她在場、只有對話和遞東西」，沒有任何接觸（R13）；每次的加分一樣（relate 2 4 3），路線的數學不用重算。</item>
     /// <item>選去處只能在她答應的那個請求自己列出的地點之間選（Core 的 <see cref="Company"/>），而且要通過
     /// <see cref="WhyNotDestination"/>：登記過的 Public 地點、在這張表裡、現在開著（R17 的執行時那一層）。</item>
@@ -77,7 +77,7 @@ namespace Homebound.Runtime.Commute
     /// </summary>
     public static class DateSpots
     {
-        /// <summary>三個地點的合約都用這兩個座位名稱（咖啡廳面對面；公園、水族館是同一張長椅上相鄰的兩格）。</summary>
+        /// <summary>每個地點的合約都用這兩個座位名稱（咖啡廳、餐廳面對面；公園、水族館是同一張長椅上相鄰的兩格；電影院是同一排相鄰的兩個位子）。</summary>
         public const string HeroineSeatName = CommuteLoop.CafeHeroineSeatName;
         public const string PlayerSeatName = CommuteLoop.CafePlayerSeatName;
 
@@ -107,8 +107,24 @@ namespace Homebound.Runtime.Commute
             "她在等你：先到大水槽前的長椅，坐到她旁邊。",
             "可以走了：按 E 站起來，回到入口對準出口按 E 離開。");
 
-        /// <summary>整張表（咖啡廳一定在第一個：邀約的選項也是咖啡廳在第一個）。</summary>
-        public static readonly IReadOnlyList<DateSpot> All = new[] { Cafe, Park, Aquarium };
+        /// <summary>餐廳（E17，M5 第六批）：街角的小洋食屋，晚餐時段。準時、加班的班次之後去得了，末班車之後已經打烊。</summary>
+        public static readonly DateSpot Restaurant = new DateSpot(
+            RestaurantSpec.LocationId, E17RestaurantDate.EventId, RestaurantSpec.HeroineDateSeatName, RestaurantSpec.PlayerDateSeatName,
+            new[] { DeparturePeriod.OnTime, DeparturePeriod.Overtime }, RestaurantDensityFor, RestaurantNightMessage,
+            "她已經在窗邊的小桌坐下了：對準她對面的椅子按 E 坐下。",
+            "她在等你：先到窗邊的小桌，坐到她對面。",
+            "可以走了：按 E 站起來，到門口對準出口按 E 離開。");
+
+        /// <summary>電影院（E18，M5 第六批）：小放映廳，都開著（有午夜場）。</summary>
+        public static readonly DateSpot Cinema = new DateSpot(
+            CinemaSpec.LocationId, E18CinemaDate.EventId, CinemaSpec.HeroineDateSeatName, CinemaSpec.PlayerDateSeatName,
+            AllPeriods, CinemaDensityFor, CinemaNightMessage,
+            "她在最後一排等你：對準她旁邊靠走道的座位按 E 坐下。",
+            "她在等你：先到最後一排，坐到她旁邊靠走道的位子。",
+            "可以走了：按 E 站起來，回到入口對準出口按 E 離開。");
+
+        /// <summary>整張表（咖啡廳一定在第一個：邀約的選項也是咖啡廳在第一個，機器人玩家永遠選第一個）。順序和邀約的選項一樣。</summary>
+        public static readonly IReadOnlyList<DateSpot> All = new[] { Cafe, Park, Aquarium, Restaurant, Cinema };
 
         /// <summary>這個地點的那一筆；不是約會的去處時回傳 null。</summary>
         public static DateSpot Find(string locationId)
@@ -129,6 +145,28 @@ namespace Homebound.Runtime.Commute
         public static PassengerDensity AquariumDensityFor(DeparturePeriod period)
         {
             return PassengerDensity.Some;
+        }
+
+        /// <summary>餐廳的客人：準時下班之後（晚餐時段）普通，加班之後稀少（末班車之後已經打烊，這裡也當成稀少）。</summary>
+        public static PassengerDensity RestaurantDensityFor(DeparturePeriod period)
+        {
+            return period == DeparturePeriod.OnTime ? PassengerDensity.Some : PassengerDensity.Few;
+        }
+
+        /// <summary>電影院的觀眾：準時、加班之後普通，末班車之後（午夜場）稀少。</summary>
+        public static PassengerDensity CinemaDensityFor(DeparturePeriod period)
+        {
+            return period == DeparturePeriod.LastTrain ? PassengerDensity.Few : PassengerDensity.Some;
+        }
+
+        /// <summary>
+        /// 台詞讀場景的事實（對話的 my_dish()、her_dish()、screen_mood()；通勤流程把它接給 DialogueHost.SceneFactProvider）：名稱 → 值，
+        /// 不認得的名稱回傳 null。資料來源：進行中的事件是 E17 時兩個人點了什麼（<see cref="E17RestaurantDate.Fact"/>）、
+        /// 現在所在地點的銀幕（<see cref="E18CinemaDate.Fact"/>）。只讀，不改任何東西。
+        /// </summary>
+        public static string SceneFact(string name, EventScript activeEvent, LocationRoot location)
+        {
+            return E17RestaurantDate.Fact(name, activeEvent) ?? E18CinemaDate.Fact(name, location);
         }
 
         /// <summary>
@@ -156,6 +194,16 @@ namespace Homebound.Runtime.Commute
         static string AquariumNightMessage(int day)
         {
             return Pick(day, "到家了。閉上眼睛還看得到那片藍色。謝謝你。", "到家了。今天也謝謝你。", "到家了。下次再一起去看魚。");
+        }
+
+        static string RestaurantNightMessage(int day)
+        {
+            return Pick(day, "到家了。今天的晚餐好好吃，謝謝你。", "到家了。吃得好飽，現在好想直接睡著。……今天謝謝你。", "到家了。下次換我請你吃晚餐。");
+        }
+
+        static string CinemaNightMessage(int day)
+        {
+            return Pick(day, "到家了。閉上眼睛，好像還看得到電影裡的那些顏色。謝謝你。", "到家了。今天的電影，把一整天的累都沖掉了。", "到家了。下次再一起去看電影。");
         }
 
         static string Pick(int day, params string[] variants)

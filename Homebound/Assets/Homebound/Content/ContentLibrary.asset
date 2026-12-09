@@ -35,6 +35,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 769ec528c86e22c4b85e1dfdfa1a98dc, type: 2}
   - {fileID: 11400000, guid: 43a85988d525e8543b46863cbf117f19, type: 2}
   - {fileID: 11400000, guid: e2b6a05a8d5e20a4d9d6f2af1a93f8a1, type: 2}
+  - {fileID: 11400000, guid: f734ddd837d2e5a4692c79493f6ddb52, type: 2}
+  - {fileID: 11400000, guid: 5f01c843e0d16f44f902c0ed07ff76f3, type: 2}
   locations:
   - {fileID: 11400000, guid: fb0552e079276ab46b293756104f1d76, type: 2}
   - {fileID: 11400000, guid: 2a7aebbc1ffe44c4a9eda7d8ff433bbd, type: 2}
@@ -46,6 +48,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 883ea178eecfd164980c02afb233233f, type: 2}
   - {fileID: 11400000, guid: 7d77074e404664b4baf0d8435aca8027, type: 2}
   - {fileID: 11400000, guid: 5d4d648f5753b684581b6681b691ac74, type: 2}
+  - {fileID: 11400000, guid: b1d2fdf1145db5742af2841aa1439db0, type: 2}
+  - {fileID: 11400000, guid: 8d4fb6294678e2f478a4d80be2989f58, type: 2}
   passengerModel: {fileID: 919132149155446097, guid: 09d353651a78c7a47bc0cfa31997dc75, type: 3}
   passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}
@@ -145,6 +149,15 @@ MonoBehaviour:
     kettleStartTilt: 12
     kettleFullTilt: 55
     kettleMinDesktopFlow: 2
+    serverStartTilt: 25
+    serverFullTilt: 75
+    serverMaxPourGPerSecond: 45
+    beanCupPourTilt: 60
+    beanCupPourGPerSecond: 30
+    catchCupPourTilt: 60
+    catchCupPourGPerSecond: 25
+    ek43GramsPerSecond: 6
+    ek43IdleOffSeconds: 0.6
     hapticClick: 0.35
     hapticLimit: 0.6
     hapticSeconds: 0.04

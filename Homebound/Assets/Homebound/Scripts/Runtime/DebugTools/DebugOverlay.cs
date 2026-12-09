@@ -11,6 +11,7 @@ using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Passengers;
+using Homebound.Runtime.Rendering;
 
 namespace Homebound.Runtime.DebugTools
 {
@@ -24,6 +25,8 @@ namespace Homebound.Runtime.DebugTools
     /// F9 開始通勤的一天，或跳到通勤的下一步；F11 開始這裡現在能發生的關係事件（月台巧遇、E4、E8，跳過機率）。
     /// M5 第四批：Shift+F5 熟悉度、好感、信任各 +10（只加數值，階段照樣要靠事件裡的同意）；
     /// Shift+F9 選班次時跳到期限那一天（看結局用）。Tab 開關手機（PhoneView 處理）。
+    /// M5 第六批：Shift+F7 超解析度換下一檔（關 → 品質 → 平衡 → 效能；只作用在桌面的畫質，進 VR 會自動還原）；
+    /// Ctrl+F7 換放大的方法（這台機器可用的輪流：沒有加 DLSS、FSR2 的模組時是 STP、FSR 1.0）。
     /// F12（GameRoot 處理，不是除錯面板）切換桌面／VR。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
@@ -75,7 +78,11 @@ namespace Homebound.Runtime.DebugTools
                 else CycleHeroineMood(_state);
             }
             if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
-            if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
+            if (kb.f7Key.wasPressedThisFrame && kb.ctrlKey.isPressed) CycleUpscalingMethod();
+            else if (kb.f7Key.wasPressedThisFrame && shift) CycleUpscaling();
+            else if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
+            // 超解析度只給桌面用：開著的時候切到 VR 就還原（DLSS、FSR2 在這一版沒有處理兩眼的算圖）
+            if (UpscalingSettings.Current != UpscalingMode.Off && UpscalingSettings.IsVrActive) UpscalingSettings.Restore();
             if (kb.f8Key.wasPressedThisFrame && shift) ToggleCafeBar();
             else if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
             if (kb.f9Key.wasPressedThisFrame && Commute != null)
@@ -85,6 +92,61 @@ namespace Homebound.Runtime.DebugTools
             }
             // F10 不用：Windows 會把 F10 當成「打開選單列」，焦點會跳離遊戲畫面
             if (kb.f11Key.wasPressedThisFrame && _events != null) _events.TryStartAnyIgnoringChance(RelationshipEvents);
+        }
+
+        /// <summary>
+        /// Shift+F7：超解析度換下一檔（關 → 品質 → 平衡 → 效能 → 關）：用比較低的解析度算圖、再放大成畫面的大小。
+        /// 方法由 <see cref="UpscalingSettings"/> 照這台機器可用的挑（沒有加 DLSS、FSR2 的模組時是 STP）。只作用在桌面那一組畫質；
+        /// VR 時、或這一檔套不上去時回到「關」。除錯用：正式的畫質選單還沒做。回傳現在的模式。
+        /// </summary>
+        public static UpscalingMode CycleUpscaling()
+        {
+            var next = (UpscalingMode)(((int)UpscalingSettings.Current + 1) % 4);
+            if (!UpscalingSettings.Apply(next, PreferredUpscalingMethod())) UpscalingSettings.Restore();
+            return UpscalingSettings.Current;
+        }
+
+        /// <summary>Ctrl+F7 選的放大方法（空字串＝還沒選，用優先順序的第一個）。每次進 Play Mode 清掉。</summary>
+        static string s_upscalingMethod = "";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetUpscalingMethod()
+        {
+            s_upscalingMethod = "";
+        }
+
+        /// <summary>Ctrl+F7 選的方法還在可用的清單裡就用它，不然交給 <see cref="UpscalingSettings"/> 照優先順序挑。</summary>
+        static string PreferredUpscalingMethod()
+        {
+            return UpscalingSettings.AvailableMethods().Contains(s_upscalingMethod) ? s_upscalingMethod : "";
+        }
+
+        /// <summary>
+        /// Ctrl+F7：放大的方法換成下一個可用的（照 <see cref="UpscalingSettings.Priority"/> 的順序輪流）。超解析度開著時馬上換；關著時先記著，
+        /// 下次按 Shift+F7 打開時用它。回傳現在選的方法（沒有可用的方法時是空字串）。
+        /// </summary>
+        public static string CycleUpscalingMethod()
+        {
+            List<string> methods = UpscalingSettings.AvailableMethods();
+            if (methods.Count == 0) return s_upscalingMethod = "";
+            string current = UpscalingSettings.Current != UpscalingMode.Off ? UpscalingSettings.ActiveMethod : PreferredUpscalingMethod();
+            int index = methods.IndexOf(string.IsNullOrEmpty(current) ? methods[0] : current);
+            s_upscalingMethod = methods[(index + 1) % methods.Count];
+            if (UpscalingSettings.Current != UpscalingMode.Off && !UpscalingSettings.Apply(UpscalingSettings.Current, s_upscalingMethod))
+                UpscalingSettings.Restore();
+            return s_upscalingMethod;
+        }
+
+        /// <summary>超解析度每一檔在面板上的名稱。</summary>
+        public static string UpscalingName(UpscalingMode mode)
+        {
+            switch (mode)
+            {
+                case UpscalingMode.Quality: return "品質";
+                case UpscalingMode.Balanced: return "平衡";
+                case UpscalingMode.Performance: return "效能";
+                default: return "關";
+            }
         }
 
         /// <summary>
@@ -210,8 +272,12 @@ namespace Homebound.Runtime.DebugTools
             if (Passengers != null)
                 _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
+            if (UpscalingSettings.Current != UpscalingMode.Off)
+                _text.AppendLine($"超解析度：{UpscalingName(UpscalingSettings.Current)}（{UpscalingSettings.ActiveMethod}，算圖比例 {UpscalingSettings.RenderScaleFor(UpscalingSettings.Current):F2}）");
+            else if (!string.IsNullOrEmpty(s_upscalingMethod))
+                _text.AppendLine($"超解析度：關（按 Shift+F7 打開時用 {s_upscalingMethod}）");
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 超解析度　Ctrl+F7 換放大的方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
             return _text.ToString();
         }
 

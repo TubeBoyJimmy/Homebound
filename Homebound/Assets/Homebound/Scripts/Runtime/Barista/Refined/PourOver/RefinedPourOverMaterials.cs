@@ -5,9 +5,9 @@ using Homebound.Runtime.Locations;
 namespace Homebound.Runtime.Barista
 {
     /// <summary>
-    /// 手沖這一半精修外觀的材質（DESIGN.md §5 M5 第五批），整個吧台共用一份、總共 8 個：
-    /// 霧面黑（EK43、秤、壺座）、亮面黑（顯示器後面的面板、秤的斜面）、不鏽鋼（細髮絲紋）、白瓷（濾杯、馬克杯）、玻璃（下壺，唯一透明的）、
-    /// 咖啡（液面）、水（水柱），和一張程式畫的「拼貼」貼圖（木紋、豆子、粉、濾紙、刻度線的顏色都在上面，用 UV 選）。
+    /// 手沖這一半精修外觀的材質（DESIGN.md §5 M5 第五批），整個吧台共用一份、總共 10 個：
+    /// 霧面黑（EK43、秤、壺座）、亮面黑（顯示器後面的面板、秤的斜面）、不鏽鋼（細髮絲紋）、白瓷（濾杯、馬克杯）、玻璃（下壺）、
+    /// EK43 的透明豆倉和亮面的鍍鉻（第二輪新增）、咖啡（液面）、水（水柱），和一張程式畫的「拼貼」貼圖（木紋、豆子、粉、濾紙、刻度線的顏色都在上面，用 UV 選）。
     /// 材質從管線的預設材質（URP Lit）複製，用 <see cref="BarStation.Own"/> 登記；貼圖用 <see cref="BarStation.OwnAsset"/> 登記。
     /// 貼圖沒有任何文字、標誌：只有木紋、豆子、粉的顆粒和純色的格子。
     /// </summary>
@@ -24,6 +24,10 @@ namespace Homebound.Runtime.Barista
         public Material Coffee;
         public Material Atlas;
         public Material Water;
+        /// <summary>EK43 的透明豆倉（第二輪新增）：比下壺的玻璃灰一點、不那麼透，白色的背景前也看得出豆倉的形狀；霧面那一圈是同一個材質疊好幾層。</summary>
+        public Material Hopper;
+        /// <summary>亮面的鍍鉻（第二輪新增）：EK43 的出粉滑槽、刻度盤中間的圓頂、螺絲、按鈕、腳。不畫燈光的亮點、靠反射。</summary>
+        public Material Chrome;
 
         const int Size = 256;
         const int Block = Size / 2;
@@ -62,6 +66,8 @@ namespace Homebound.Runtime.Barista
                 Coffee = Lit(station, "PourOverCoffee", new Color(0.27f, 0.125f, 0.05f), 0.88f, 0f),
                 Atlas = Lit(station, "PourOverAtlas", Color.white, 0.28f, 0f, atlas),
                 Water = Lit(station, "PourOverWater", new Color(0.82f, 0.89f, 0.95f), 0.95f, 0f),
+                Hopper = MakeGlass(station, "PourOverHopper", new Color(0.72f, 0.75f, 0.78f, 0.24f), 0.9f),
+                Chrome = NoLightHighlights(Lit(station, "PourOverChrome", new Color(0.83f, 0.83f, 0.84f), 0.86f, 1f)),
             };
             materials.Steel.SetTextureScale("_BaseMap", new Vector2(1f, 30f));
             return materials;

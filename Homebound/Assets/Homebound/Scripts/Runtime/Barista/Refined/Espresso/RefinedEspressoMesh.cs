@@ -190,6 +190,41 @@ namespace Homebound.Runtime.Barista
             Tri(ia, ic, id, n);
         }
 
+        /// <summary>平的四邊形，UV 自己給（貼圖集的格子用：例如格柵、打孔板的一格）。</summary>
+        public void QuadUv(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 uva, Vector2 uvb, Vector2 uvc, Vector2 uvd)
+        {
+            Vector3 n = N(normal);
+            int ia = Vertex(P(a), n, uva);
+            int ib = Vertex(P(b), n, uvb);
+            int ic = Vertex(P(c), n, uvc);
+            int id = Vertex(P(d), n, uvd);
+            Tri(ia, ib, ic, n);
+            Tri(ia, ic, id, n);
+        }
+
+        /// <summary>
+        /// 鋪成一格一格的長方形（格柵、打孔板）：從 origin 沿 uAxis 長 sizeU、沿 vAxis 長 sizeV，正面朝 normal；
+        /// 每一格大約 tile 公尺見方（剛好整除），每一格都貼滿貼圖集裡的同一個格子 cell（UV 的範圍：x、y 是左下角，z、w 是寬、高）。
+        /// 這樣孔的大小不會跟著板子的大小變，也不用把孔一個一個挖出來。
+        /// </summary>
+        public void Tiled(Vector3 origin, Vector3 uAxis, Vector3 vAxis, Vector3 normal, float sizeU, float sizeV, float tile, Vector4 cell)
+        {
+            int nu = Mathf.Max(1, Mathf.RoundToInt(sizeU / tile)), nv = Mathf.Max(1, Mathf.RoundToInt(sizeV / tile));
+            Vector3 du = uAxis.normalized * (sizeU / nu), dv = vAxis.normalized * (sizeV / nv);
+            var uv00 = new Vector2(cell.x, cell.y);
+            var uv10 = new Vector2(cell.x + cell.z, cell.y);
+            var uv11 = new Vector2(cell.x + cell.z, cell.y + cell.w);
+            var uv01 = new Vector2(cell.x, cell.y + cell.w);
+            for (int i = 0; i < nu; i++)
+            {
+                for (int j = 0; j < nv; j++)
+                {
+                    Vector3 p = origin + du * i + dv * j;
+                    QuadUv(p, p + du, p + du + dv, p + dv, normal, uv00, uv10, uv11, uv01);
+                }
+            }
+        }
+
         public void Box(Vector3 center, Vector3 size, Faces faces = Faces.All)
         {
             Box(center, size, Quaternion.identity, faces);
@@ -271,6 +306,42 @@ namespace Homebound.Runtime.Barista
                     Tri(d, c, b, facing);
                 }
                 along += length;
+            }
+        }
+
+        /// <summary>
+        /// 只轉一段角度的旋轉體（彎的板子，例如貼著沖煮頭蓋子的撥桿翼片）：封閉的斷面 section（半徑, 高度）從 fromDegrees 轉到 toDegrees
+        /// （0 度是 +X，往 +Z 是正的），兩端各補一個斷面。
+        /// </summary>
+        public void LatheArc(IList<Vector2> section, int segments, float fromDegrees, float toDegrees)
+        {
+            if (section.Count < 3 || _b == null) return;
+            var closed = new List<Vector2>(section) { section[0] };
+            float a0 = fromDegrees * Mathf.Deg2Rad, a1 = toDegrees * Mathf.Deg2Rad;
+            // 外表面：每一段斷面的邊掃過去（斷面要照「外側在前進方向的右手邊」繞，和 Lathe 一樣）
+            for (int s = 0; s < closed.Count - 1; s++)
+            {
+                Vector2 p0 = closed[s], p1 = closed[s + 1];
+                Vector2 d = p1 - p0;
+                if (d.sqrMagnitude < 1e-14f) continue;
+                Vector2 n = new Vector2(d.y, -d.x).normalized;
+                for (int i = 0; i < segments; i++)
+                {
+                    float t0 = Mathf.Lerp(a0, a1, (float)i / segments), t1 = Mathf.Lerp(a0, a1, (float)(i + 1) / segments);
+                    Vector3 A = new Vector3(p0.x * Mathf.Cos(t0), p0.y, p0.x * Mathf.Sin(t0)), B = new Vector3(p0.x * Mathf.Cos(t1), p0.y, p0.x * Mathf.Sin(t1));
+                    Vector3 C = new Vector3(p1.x * Mathf.Cos(t1), p1.y, p1.x * Mathf.Sin(t1)), D = new Vector3(p1.x * Mathf.Cos(t0), p1.y, p1.x * Mathf.Sin(t0));
+                    float tm = (t0 + t1) / 2f;
+                    Quad(A, B, C, D, new Vector3(n.x * Mathf.Cos(tm), n.y, n.x * Mathf.Sin(tm)));
+                }
+            }
+            // 兩端的斷面
+            foreach ((float a, float sign) in new[] { (a0, -1f), (a1, 1f) })
+            {
+                Vector3 radial = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 tangent = new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)) * (a1 > a0 ? sign : -sign);
+                Push(Vector3.zero, Quaternion.identity);
+                Face(section, radial, Vector3.up, tangent, 0f, tangent);
+                Pop();
             }
         }
 
@@ -430,6 +501,16 @@ namespace Homebound.Runtime.Barista
         }
 
         /// <summary>
+        /// 一片彎的板子（繞一圈的外殼用）：開放的折線（u, v）沿 w 從 w0 擠到 w1，正面一律在「前進方向的左手邊」
+        /// （u 往右、v 往上看的時候）。沿著外殼的外面逆時針走（例如機身從正面的頂、經過頂面、背面、底面）時正面都朝外。
+        /// </summary>
+        public void SheetLeft(IList<Vector2> polyline, Vector3 uAxis, Vector3 vAxis, Vector3 wAxis, float w0, float w1, float hardAngle = 35f)
+        {
+            if (polyline.Count < 2 || _b == null) return;
+            Wall(polyline, false, false, uAxis, vAxis, wAxis, w0, w1, hardAngle, true, null);
+        }
+
+        /// <summary>
         /// 框：外圈 outer 和內圈 inner（點數一樣、一一對應）之間的實心框，沿 w 從 w0 擠到 w1。
         /// 內圈的側面朝向洞的中間（從洞看進去看得到框的厚度）。
         /// </summary>
@@ -455,6 +536,78 @@ namespace Homebound.Runtime.Barista
         }
 
         static Vector3 Point(Vector2 p, Vector3 uAxis, Vector3 vAxis, Vector3 wAxis, float w) => uAxis * p.x + vAxis * p.y + wAxis * w;
+
+        /// <summary>封閉多邊形的側面（沿 w 從 w0 到 w1）：outward = true 朝多邊形的外面（外輪廓），false 朝裡面（洞的內緣）。</summary>
+        public void Walls(IList<Vector2> loop, Vector3 uAxis, Vector3 vAxis, Vector3 wAxis, float w0, float w1, bool outward, float hardAngle = 35f)
+        {
+            if (loop.Count < 3 || _b == null) return;
+            Wall(loop, true, SignedArea(loop) > 0f, uAxis, vAxis, wAxis, w0, w1, hardAngle, outward, null);
+        }
+
+        /// <summary>平面上的一塊多邊形（可以是凹的），在 w 的位置，正面朝 facing（目前座標框裡的方向）。</summary>
+        public void Face(IList<Vector2> polygon, Vector3 uAxis, Vector3 vAxis, Vector3 wAxis, float w, Vector3 facing)
+        {
+            if (polygon.Count < 3 || _b == null) return;
+            Cap(polygon, uAxis, vAxis, wAxis, w, facing);
+        }
+
+        /// <summary>
+        /// 中間有一個洞的平面（側框：外輪廓 outer、洞 inner）：用水平線 v = cut 把它切成上、下兩塊沒有洞的多邊形再各自切三角形。
+        /// cut 要同時穿過外輪廓和洞（兩條輪廓都剛好被切到兩次）。
+        /// </summary>
+        public void RingFace(IList<Vector2> outer, IList<Vector2> inner, float cut, Vector3 uAxis, Vector3 vAxis, Vector3 wAxis, float w, Vector3 facing)
+        {
+            if (!SplitAt(outer, cut, out List<Vector2> outerAbove, out List<Vector2> outerBelow)) return;
+            if (!SplitAt(inner, cut, out List<Vector2> innerAbove, out List<Vector2> innerBelow)) return;
+            // 上半塊：外輪廓的上半（由小 u 到大 u）接洞的上半（由大 u 回到小 u）；下半塊一樣
+            Face(Join(outerAbove, innerAbove), uAxis, vAxis, wAxis, w, facing);
+            Face(Join(outerBelow, innerBelow), uAxis, vAxis, wAxis, w, facing);
+        }
+
+        static List<Vector2> Join(List<Vector2> outerPart, List<Vector2> innerPart)
+        {
+            var polygon = new List<Vector2>(outerPart);
+            for (int i = innerPart.Count - 1; i >= 0; i--) polygon.Add(innerPart[i]);
+            return polygon;
+        }
+
+        /// <summary>把一圈輪廓在 v = cut 的地方切開：above、below 都是從 u 小的切點走到 u 大的切點（含切點）。</summary>
+        static bool SplitAt(IList<Vector2> loop, float cut, out List<Vector2> above, out List<Vector2> below)
+        {
+            above = new List<Vector2>();
+            below = new List<Vector2>();
+            int n = loop.Count;
+            var crossings = new List<(int index, Vector2 point)>();
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = loop[i], b = loop[(i + 1) % n];
+                if ((a.y - cut) * (b.y - cut) < 0f || (Mathf.Approximately(a.y, cut) && !Mathf.Approximately(b.y, cut)))
+                {
+                    float t = Mathf.Approximately(a.y, b.y) ? 0f : (cut - a.y) / (b.y - a.y);
+                    crossings.Add((i, Vector2.Lerp(a, b, t)));
+                }
+            }
+            if (crossings.Count != 2) return false;
+            (int i0, Vector2 p0) = crossings[0];
+            (int i1, Vector2 p1) = crossings[1];
+            // 第一段：p0 → 經過 i0+1 … i1 → p1；第二段：p1 → i1+1 … i0 → p0
+            var first = new List<Vector2> { p0 };
+            for (int k = i0 + 1; k <= i1; k++) first.Add(loop[k]);
+            first.Add(p1);
+            var second = new List<Vector2> { p1 };
+            for (int k = i1 + 1; k <= i0 + n; k++) second.Add(loop[k % n]);
+            second.Add(p0);
+            float firstMeanV = 0f;
+            foreach (Vector2 p in first) firstMeanV += p.y;
+            firstMeanV /= first.Count;
+            List<Vector2> up = firstMeanV > cut ? first : second, down = firstMeanV > cut ? second : first;
+            // 都改成從 u 小的切點走到 u 大的切點
+            if (up[0].x > up[up.Count - 1].x) up.Reverse();
+            if (down[0].x > down[down.Count - 1].x) down.Reverse();
+            above = up;
+            below = down;
+            return true;
+        }
 
         /// <summary>側面：折線（或封閉的多邊形）每一段一個四邊形；轉角小的地方法線平滑（圓角），大的地方分明。</summary>
         void Wall(IList<Vector2> loop, bool closedLoop, bool ccw, Vector3 uAxis, Vector3 vAxis, Vector3 wAxis, float w0, float w1,

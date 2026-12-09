@@ -1,6 +1,10 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-09 傍晚（**第五批做完了、已 commit**（你同意的）。你接著提的三件事在 §9 第 70–72 項：器材外觀照真實照片再修、水族館加夢幻感的光、再搭餐廳和電影院。以下是做完當時寫的：第五批做完了，還沒 commit：咖啡吧台（四台器材的精修外觀、桌面和 VR 的手都做得完一杯義式和一杯手沖）、「一日店長」（E14）、約會的去處可以選公園和水族館（E15、E16）。主專案 EditMode 389／389、PlayMode 415／415，機器人玩家走到好結局。要你決定：commit（§9 第 69 項）。另外有一個轉出去的任務在跑：電車的外觀、進站離站、車門（`E:\Dev\hb\tools-train\`）。細節在 §8 第 75 項）
+> 更新：2026-12-10（你的決定：**第六批 commit**；光線追蹤和 DLSS「做一個開關，即使預覽的也可以實驗性確認」→ 開研究分支 `homebound/render-lab` 做；Leva 拉霸的後仰角先擱著；另外問了音效——目前完全沒有聲音，接下來做第一版（第七批）。§9 第 75–79 項）
+> 之前：2026-12-09 深夜（**第六批做完了，還沒 commit**（等你說可以，§9 第 77 項）：四台咖啡器材照你的照片重做、水族館的光第二版、電車（外觀、進站離站、車門）、新地點餐廳和電影院（接成約會的去處：E17、E18）、預設關閉的超解析度開關。光線追蹤和 DLSS 在副本試完了，沒有放進主專案，等你決定（§9 第 75 項）。主專案（有模型）：EditMode 438／438、PlayMode 488／488、機器人 38 個通勤日到好結局。細節在 §8 第 76 項）
+> 之前：2026-12-09 深夜（**第六批進行中，還沒 commit**。已經合併進主專案：磨豆機外觀第二輪、水族館的光第二版、電車（外觀、進站離站、車門）和它的三個後續調整（後續調整還沒在主專案跑測試）。幫手在做：餐廳、電影院、光線追蹤＋超解析度（DLSS／FSR，你追加的）的副本實驗。等空位：Strada X、Leva X 的外觀第二輪。細節在 §8 第 76 項；你說的話在 §9 第 70–74 項）
+> 之前：2026-12-09 晚上（**第六批開始了，還沒 commit**：器材外觀照你給的照片再修、水族館的光、餐廳和電影院。第五批已經 commit（`5dd4b98`）。細節在 §8 第 76 項；計畫在 DESIGN.md §5 M5「第六批」）
+> 之前：2026-12-09 傍晚（**第五批做完了、已 commit**（你同意的）。你接著提的三件事在 §9 第 70–72 項：器材外觀照真實照片再修、水族館加夢幻感的光、再搭餐廳和電影院。以下是做完當時寫的：第五批做完了，還沒 commit：咖啡吧台（四台器材的精修外觀、桌面和 VR 的手都做得完一杯義式和一杯手沖）、「一日店長」（E14）、約會的去處可以選公園和水族館（E15、E16）。主專案 EditMode 389／389、PlayMode 415／415，機器人玩家走到好結局。要你決定：commit（§9 第 69 項）。另外有一個轉出去的任務在跑：電車的外觀、進站離站、車門（`E:\Dev\hb\tools-train\`）。細節在 §8 第 75 項）
 > 之前：2026-12-09 上午（第五批進行中，還沒 commit：咖啡的規則、握著操作的機構、一杯義式和一杯手沖（桌面和模擬的 VR 手都做得完，外觀先用方塊）、咖啡廳第 2 版（吧台走得進去、她的吧台椅）做好了；公園、水族館的幫手在做；「一日店長」的事件、選去處還沒做。細節在 §8 第 75 項）
 > 之前：2026-12-09 清晨（你的決定：**路線骨幹 commit（一次，`58dd192`）**；頭盔回來前直接做第五批的前半，後面的（手沖、一日店長、公園、水族館）也接著做；Strada 用 2 沖煮頭、四台器材我先做之後再精修、器材上不放商標、順序照建議。§9 第 65、66、68 項）
 > 之前：2026-12-09 深夜（**路線骨幹做完了**（當時還沒 commit）：桌面模式可以從第 1 天玩到結局——邀約、咖啡廳、送她到路口、告白、來你家、手機、三種結局、壞結局的路（§8 第 74 項）。要你決定的在 §9 第 62–68 項。下一批（咖啡吧台、公園、水族館）的設計提案寫在 DESIGN.md §5 M5「第五批」。收尾前的檢查另外抓到、修掉她坐沙發時懸空和小腿穿進沙發（§8 第 74 項）。測試：EditMode 303、PlayMode 294 全部通過（PlayMode 約 539 秒））
@@ -321,7 +325,11 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
   - 測試：`RouteCoreTests.cs`、`RouteContentTests.cs`、`M5RoutePlayTests.cs`、`M5RouteBotTests.cs`、`CafeSpecTests.cs`、`CafePlayTests.cs`（新），和七個改過的測試檔。
   - 文件：STATUS.md、DESIGN.md。四份交接文件和字幕檔照舊不放。
   - 咖啡廳是幫手在專案副本 `E:/Dev/hb/cafe`（分支 `homebound/cafe`，沒有 commit）搭的，檔案已經複製進主專案；commit 之後副本和分支已經刪掉（刪之前確認過副本裡的檔案主專案都有）。
-- 2026-12-09 的第五批（§8 第 75 項）做完了；你 2026-12-09 同意 commit（§9 第 69 項；一次，就是寫下這一行的這個 commit）。專案副本在 `E:/Dev/hb/`，分支 `homebound/<同名>`，都沒有 commit：
+- 2026-12-09 晚上起的第六批（§8 第 76 項）**還沒 commit**。專案副本在 `E:/Dev/hb/`（分支 `homebound/<同名>`，都沒有 commit）：`train`（你另外開的 session：電車）、`bar2`（磨豆機外觀第二輪）、`aqua2`（水族館的光）；
+  `restaurant`、`cinema` 的說明書寫好了、還沒建副本（等 Unity 的名額）。建副本用 `bash E:/Dev/hb/tools-common/mkcopy.sh <名稱>`（主專案的 Unity 先關）；合併用 `tools-common/merge_changed.py`。
+- 2026-12-09 的第五批（§8 第 75 項）你同意 commit（§9 第 69 項）：`5dd4b98`「咖啡吧台和一日店長、約會的去處（M5 第五批）」，284 個檔案。commit 之後刪掉了做完的三個副本和分支（`bar-espresso`、`bar-pourover`、`dates`；刪之前確認過檔案都在主專案）。
+  **教訓**：副本裡的 `AgentScripts/`（不進版本控制）會跟著副本一起消失——手沖外觀那個 session 改過的 `BarPreview.cs`（咖啡廳打光的預覽）就這樣沒了。以後刪副本之前先把 `AgentScripts/` 裡有用的複製出來。
+- （以下是第五批 commit 之前寫的）專案副本在 `E:/Dev/hb/`，分支 `homebound/<同名>`，都沒有 commit：
   `bar-espresso`、`bar-pourover`、`dates`（三個都做完、已合併、Unity 已關；第五批 commit 之後可以刪）、`train`（你另外開的 session 在做電車的外觀和車門；做完合併之後再刪）。
   `aquarium`、`park`、`vrpour` 這三個名字已經不在了：做完之後我把同一個資料夾改名、清乾淨，接著給下一個工作用（aquarium → dates、park → vrpour → train）。
 - 2026-12-09 你同意 commit（`29d85bd`；2026-12-08 這一批：女主角的放鬆站姿、澄的裙裝打勾；§9 第 58 項）：
@@ -370,6 +378,16 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 - 要把這些 commit 併回 `master`：`git switch master`，再 `git merge --ff-only homebound/m0-m3`。
 - 模型檔不進版本控制（`.gitignore`）：repo 根目錄的 `模型/`（約 150 MB，含 R18 變體），以及 `StreamingAssets/Characters/` 裡的 `.vrm` 和它們的 `.meta`。從 git 重新取出專案時，要自己把女主角模型放回去，否則會顯示膠囊佔位，需要模型的 14 個 PlayMode 測試會標成「未執行」（Inconclusive，2026-12-06 實測）。
 - Quaternius 的動畫是 CC0，會進版本控制，所以重新取出專案不用再下載。
+- 2026-12-09 深夜：**第六批做完，還沒 commit**（等你說可以，§9 第 77 項）。工作目錄裡的變動（相對於 `5dd4b98`）：
+  - 咖啡器材外觀第二輪：`Scripts/Runtime/Barista/` 的 `BaristaLayout.cs`、`BarBench.cs`、`BoxBarVisuals.cs`、`Refined/Espresso/*`（6 個）、`Refined/PourOver/*`（4 個）；測試 `BarRefinedEspressoTests.cs`、`BarRefinedPourOverTests.cs`。
+  - 水族館的光第二版：`Scripts/Runtime/Locations/Aquarium/`（7 個改、2 個新）；測試 `AquariumSpecTests.cs`、`AquariumPlayTests.cs`。
+  - 電車：`Scripts/Runtime/Locations/Train/`（新，9 個）、`TrainCarBuilder.cs`、`WindowScenery.cs`、`StationPlatform/StationPlatformLocation.cs`、`StationPlatformSpec.cs`、`Commute/CommuteLoop.cs`；測試 `TrainExteriorTests.cs`、`TrainOnPlatformPlayTests.cs`（新）、`StationPlatformTests.cs`、`StationPlatformPlayTests.cs`、`TrainCarPlayTests.cs`、`M1aInteractionTests.cs`。
+  - 餐廳、電影院：`Scripts/Runtime/Locations/Restaurant/`（新，14 個）、`Scripts/Runtime/Locations/Cinema/`（新，12 個，含一個著色器）、`Content/Locations/Restaurant/`、`Content/Locations/Cinema/`；四個測試檔。
+  - 約會的去處：`Commute/DateSpots.cs`、`Events/EventRunner.cs`、`E17RestaurantDate.cs`、`E18CinemaDate.cs`（新）、`Dialogue/` 的 `HomeboundYarnActions.cs`、`DialogueBridge.cs`、`DialogueHost.cs`；台詞 `E11_AfterWorkInvite.yarn`、`E17_RestaurantDate.yarn`、`E18_CinemaDate.yarn`（新）；內容 `GoOut.asset`、`ContentLibrary.asset`、`Content/Events/E17_*.asset`、`E18_*.asset`（新）；測試 `DateSpotTests.cs`、`M5DatePlayTests.cs`、`E17E18DateTests.cs`、`E17E18DatePlayTests.cs`（新）；`Homebound/ProjectSettings/Packages/dev.yarnspinner/Homebound.Runtime.generated.ysls.json`（自動產生的宣告檔）。
+  - 超解析度的開關：`Scripts/Runtime/Rendering/`（新，2 個）、`DebugTools/DebugOverlay.cs`（Shift+F7、Ctrl+F7）；測試 `UpscalingSettingsTests.cs`（新）。
+  - 文件：`DESIGN.md`、`STATUS.md`。
+  - **不放進 commit**：`docs/` 的字幕檔和四份交接文件（照舊）。**沒有改**：`Assets/Settings/`、`ProjectSettings/`（除了上面那個 Yarn 的宣告檔）、`Packages/`。
+  - 副本（都在 `E:\Dev\hb\`，分支 `homebound/<名稱>`，沒有任何 commit）：`train`、`bar2`、`aqua2`、`restaurant`、`cinema`、`bar3`、`dates2` 做完了、已經合併，commit 之後可以刪（刪之前先把 `AgentScripts/` 裡有用的檔案留下——主專案的 `AgentScripts/` 已經各存了一份）；`aquart` **先留著**：光線追蹤、DLSS 的設定和水族館的修改都在裡面，等你決定（§9 第 75 項）之後才知道要不要搬。
 
 ## 8. 已知事項
 
@@ -879,6 +897,124 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
       - 沒做、留著的：街道遠景大樓的貼圖重複次數疑似寫反（`HomeStreetMaterials` 的 `FarFacade` 是 1/24，公園同樣的做法要 24 才看得到窗戶；從街上幾乎看不到那幾棟，我沒改）；
         水族館整體很暗（設計上是暗的展示廳，她的臉看得清楚、偏冷色；要不要補光看你）；精修外觀的幫手建議的幾個安裝點（見上面兩項）；EK43 像不像請你看。
 
+76. （2026-12-09 晚上，你看了第五批之後提的，§9 第 70–72 項）**第六批：器材外觀第二輪、水族館的光第二版、餐廳和電影院**。計畫、合約、驗收在 DESIGN.md §5 M5「第六批」。這一項隨著進度更新。
+    - **你給的參考圖**：`E:\Dev\hb\咖啡設備參考圖`（EK43、E80S、Leva X 三張、Strada X 四張）。我整理了一份到 `E:\Dev\hb\refs\<機型>\`（webp 轉成 png；你的資料夾沒動）。
+      版本照你的圖定案：**EK43（標準版）、E80S GbW、Strada X（2 沖煮頭）、Leva X（2 沖煮頭）**。第五批做的是「有撥桿的 Strada」，第二輪要照 Strada X 修。
+    - **做法**：全部交給 Opus 幫手（你說非 Fable 的用量還很多），我寫說明書、合併、用有模型的主專案驗收。共通的規則抽成兩份，之後再搭地點可以直接用：
+      `E:\Dev\hb\tools-common\ENV.md`（工作環境、Unity 自己開關、回報寫成 `REPORT.md`、最後的訊息十行以內）、`LOCATION.md`（搭地點的共通合約）。
+    - ✅ **磨豆機外觀第二輪**（EK43、E80S；試作）：幫手做完，已經合併進主專案（副本 `bar2` 的 Unity 關了；它的回報在 `E:\Dev\hb\tools-bar2\REPORT.md`）。
+      做法：先從照片推回鏡頭的角度和位置，用同一個鏡頭算模型、疊上照片的輪廓逐處改（EK43 改了 8 輪、E80S 5 輪）；比例表 EK43 15 項、E80S 16 項全部在 ±10% 以內。
+      EK43 整個重寫：U 形底座（前面圓形的凹槽放接粉杯）、上窄下寬的立柱（側面兩顆按鈕）、橫躺的馬達圓筒、前端的大刻度盤和銀色圓球的握把、透明的碗形豆倉、出粉口和夾袋夾；刻度的數字顯示搬到立柱正面。
+      E80S 整個重寫：正面切平的直立圓筒、頂上的鍍鉻環、顯示面板（兩顆小鈕＋旋鈕）、往裡凹的出粉口和金屬把手托架、圓形底盤、透明豆倉（裡面的豆子現在是一整塊咖啡色，不像一顆一顆的）。
+      深度是從斜角的照片推的（抓不到正側面的照片）：EK43 38.5 公分（公開尺寸 41）、E80S 30.65（公開 34）。新增 2 個材質（透明豆倉、亮面鍍鉻）。
+      主專案（有模型）合併後：`BarRefinedPourOverTests` 9、`BarRefinedEspressoTests` 8、`BaristaPlayTests` 38、`VrBaristaTests` 6、`VrPourOverTests` 14、`CafePlayTests` 17、`E14BarShiftTests` 3、`VrBarShiftR13Tests` 1、`CafeSpecTests` 21，全過。
+      （「搭了再刪、資源沒有增加」的測試，剛重新編譯後當第一個跑時曾經多算 3 個——URP 頭幾幀才建自己的暫存貼圖；手沖那一個我加了先空轉 15 幀。）
+      對照圖：`E:\Dev\hb\bar2-shots\final-ek43-views.png`、`final-e80s-views.png`、`r9-cafe-operator-view.png`。已請你看。兩台義式機的第二輪見下面「Strada X、Leva X」那一條。
+    - ✅ **水族館的光第二版**：幫手做完，已經合併進主專案（副本 `aqua2` 的 Unity 關了）。
+      - A（夢幻感的光）：水槽調亮、有深度；會流動的水紋光（水槽那盞投影的燈加了會動的 cookie，打在地板、長椅、牆和人身上）；從窗口上半落下的 3 道光柱；空氣和水裡的漂浮光點（112 顆、一次繪製）；
+        水母那一側的紫、粉點綴；這個地點自己的泛光；牆和天花板不再是全黑。亮度（測試球）：臉 75 → 126（目標 110–170）、從座位看水槽 38 → 64、入口最暗的四分之一 1.5 → 10.4。即時燈 6 → 8 盞（投影 1），多 4 個 Renderer、326 個三角形，每幀時間多 3–6%。
+      - 臉上的燈是集中的常數（`AquariumLighting.FaceLight*`）。我用她的模型看過之後調亮了一點：顏色 (0.80, 0.92, 1.00) → (0.88, 0.93, 1.00)、亮度 4.6 → 5.8（她的材質吃光的方式和測試球不一樣）。`AquariumPlayTests` 22／22 照樣過。
+        截圖：`E:\Dev\hb\date-check\aquarium_light1_date_seat_*.png`（之前）、`aquarium_light2_date_seat_*.png`（之後，調亮臉上的燈之前）；幫手的前後對照在 `E:\Dev\hb\aqua2-shots\`。
+      - B（光線追蹤）：**這一版不能直接用**。URP 17.6 的 Surface Cache GI 和螢幕空間反射，原始碼整段包在 `#if SURFACE_CACHE`、`#if URP_SCREEN_SPACE_REFLECTION` 裡，專案沒有這兩個符號，根本沒編進來。
+        要用就得改 Player 的 Scripting Define Symbols（Surface Cache GI 還要把 Graphics 的 Default Mesh Buffer Target 改成 Raw），是整個專案的全域設定，所以幫手照規定沒有動、什麼都沒加。
+        下一步：**在副本裡做一次實驗**（說明書 `E:\Dev\hb\tools-aquart\BRIEF.md`，已經派了，見下面「光線追蹤的副本實驗」那一條）：把設定打開，拍開／關的對照、量效能、看會不會影響別的地點和 VR，再給你決定要不要在主專案採用。
+      - R16（主專案、有模型，新的燈光下重跑）：綠色（內褲）站 0／6,930、坐 0／6,370、旁邊 0／702，對照組 26／490。
+        洋紅（胸罩那一塊）在有色的燈下讀數變多（站 439、坐 641）而且出現「淡出時漏」的讀數——是紫、粉色的光打在她的衣服和皮膚上被當成標記色。
+        檢查工具的「環境塗黑」模式加了**量的時候一律用白光**（場景的燈關掉、白色環境光＋一盞不投影的白色平行光）：綠色還是 0／0／0、對照組 26／490、「漏」是 0；洋紅站 1,053、坐 1,206、旁邊 207——
+        和 12 月 6 日在車廂量到、你選「維持原樣」的數字（站 959、坐 770）同一個量級，是那套衣服本來的樣子。之前在水族館、公園讀到的洋紅比較少，是因為暗、量不到。
+        紀錄：`heroine-aquarium-date-bench-r16-whitelight-2026-12-09.txt`（白光）、`heroine-aquarium-date-bench-r16-2026-12-09.txt`（新燈光）、`heroine-aquarium-light1-…`（舊燈光）。
+        **以後低角度檢查一律用白光的模式**（`RunAllFadeOnNamedSeatNeutral`），結果才不會跟著燈光變。
+      - 「裙裝背景人物在新燈光下的完整檢查」不用另外做：那個檢查（`PassengerSkirtR16Tests`）用自己的場景和燈，和地點的燈光無關；每次跑全部的 PlayMode 都會跑到縮小版。
+    - 餐廳、電影院的內容：`restaurant` 是街角的小洋食餐廳，窗邊的兩人桌面對面，給流程用的 `dish_spot_*` 和上菜的 `RestaurantService`；`cinema` 是平面地板的小放映廳，最後一排並肩，銀幕 `CinemaScreen` 放程式產生的抽象畫面、不能閃。
+      說明書：`tools-restaurant\BRIEF.md`、`tools-cinema\BRIEF.md`（共通的部分在 `tools-common\LOCATION.md`）。
+    - ✅ **餐廳、電影院接成約會的去處**（幫手做完，27 個檔案已經合併進主專案；副本 `dates2`，說明書 `E:\Dev\hb\tools-dates2\BRIEF.md`）：
+      - 約會地點表變成五筆（咖啡廳一定在第一個）：咖啡廳 E12（都開）、公園 E15（都開）、水族館 E16（只有準時）、**餐廳 E17（準時、加班；末班車之後打烊）、電影院 E18（都開，有午夜場）**。可以選的數量：準時 5、加班 4、末班車 3。`go_out` 的替代目的地正好是公園、水族館、餐廳、電影院；`first_date` 照舊固定咖啡廳。邀約（E11）的選項順序：咖啡廳、公園、水族館、餐廳、電影院。
+      - **E17 餐廳**：她問你想吃什麼，你從蛋包飯、漢堡排、拿坡里義大利麵選一種；她自己點（第一次蛋包飯、第二次漢堡排、第三次拿坡里，之後看心情）；兩份一起上桌、邊吃邊聊、吃完收走。點一樣的時候她會提一句（`my_dish()`、`her_dish()`）。沒有吃東西的動作（用一行旁白帶過）、沒有結帳的系統。
+      - **E18 電影院**：流程固定「平靜 → 明亮 → 緊張 → 平靜」，每一段她小聲說一兩句（句首都是「（小聲）」），你可以小聲回、點點頭、或專心看；電影是抽象的畫面，她說的是顏色和光帶給她的感覺。台詞的 `<<event scene_calm／scene_bright／scene_tense>>` 會等銀幕換好才往下（`CinemaScreen.JumpTo` 本身就是 8 秒的淡入淡出；銀幕自己正在換段時先等它換完）。走完整個 E18，銀幕的平均亮度一秒內最多變 17.1%（上限 25%）。一次大約 32–40 秒。
+      - 為了讓台詞能等，`<<event>>` 改成「可以等的指令」（`DialogueBridge.EventActionAsync`；事件用 `ContinueAfter` 登記要等的工作）。其他事件的動作行為不變。Yarn 的宣告檔 `Homebound/ProjectSettings/Packages/dev.yarnspinner/Homebound.Runtime.generated.ysls.json` 編譯時自動重新產生了（要一起 commit）。
+      - 兩個事件都是每一條路剛好一次 `relate 2 4 3`（測試把每一條路都走過：E17 180 條、E18 1,944 條），所以路線的數學不變。內容規則：沒有任何接觸（電影院很暗，她緊張時也不會抓手、靠過來；你沒有任何「趁暗」的選項）、其他客人和觀眾只是背景、不喝酒不提酒、電影沒有片名劇情角色——測試會掃台詞。台詞我讀過一遍，是草稿，等你有空再看。
+    - ✅ **第六批的總驗收（主專案、有模型，全部合併之後）**：
+      - 編譯沒有錯誤、Console 0 個錯誤；Yarn 重新匯入後 81 個節點、0 個錯誤。**EditMode 438／438、PlayMode 488／488**（沒有失敗、沒有略過、沒有未執行）。
+      - 新的兩個約會（`E17E18DatePlayTests` 8／8，含要她坐下才驗得到的兩個：餐廳面對面、電影院並肩的距離）；`M5DatePlayTests` 12／12。
+      - 機器人玩家（`RouteBot_DefaultSave_PolitePlayer_ReachesTheGoodEnding`）：38 個通勤日到好結局，朋友、曖昧、戀人在第 19／22／28 個通勤日；每日紀錄和第五批的**逐行相同**（`E:\Dev\hb\date-check\route-bot-20261205-batch6-2026-12-09.txt`）。
+      - R17「改壞會失敗」：暫時把 `his_room` 塞進 `go_out` 的替代目的地 → `DateSpotTests` 3 個失敗；還原 → 15／15，`GoOut.asset` 和改之前一樣。
+      - 超解析度、義式機、電影院的臉：見上面各條的「主專案驗過了」。
+      - 餐廳上菜的樣子（真的模型，從你的座位看）：她坐在對面、包包放在腿上、兩份餐點在各自的餐墊上、吊燈照在她臉上。截圖 `E:\Dev\hb\date-check\restaurant_e17_served.png`。
+      - 結束時的狀態：主專案的 Unity 開著（Play Mode 停著、Console 清空）；所有幫手的 Unity 都關了。
+    - ✅ **電車的外觀、進站離站、車門**：你另外開的 session 做完了（回報 `E:\Dev\hb\tools-train\REPORT.md`、截圖 `E:\Dev\hb\train-shots\`），已經合併進主專案。
+      月台：8 節的不鏽鋼通勤電車（一條藍灰色的色帶，取自車內座椅的顏色；沒有文字、不像任何一家的車型），進站、剛好在 `TrainArrived` 那一刻停好、開門；住家站下車後關門、開走。
+      車廂裡：靠月台那一側（車廂的 +X，`TrainExteriorSpec.PlatformSide`）的門到站滑開、開車前關上，門外有一段月台佈景；「下車」只在開門的那一側（8 個 → 4 個）。
+      改了 `CommuteLoop`（只加唯讀的 `SecondsUntilTrain`、`StopSecondsLeft`，和「下車」那一側）、`StationPlatformLocation`、`TrainCarBuilder`、`WindowScenery`；新增 `Scripts/Runtime/Locations/Train/` 9 個檔和兩個測試檔。
+      整列車 12,676 個三角形、16 個 Renderer、1 個材質、沒有即時燈；車廂淨少 19 個 Renderer。
+      主專案（有模型）合併後：`TrainExteriorTests` 8、`TrainOnPlatformPlayTests` 10、`TrainCarPlayTests` 7、`StationPlatformPlayTests` 19、`M5CommuteLoopPlayTests` 9、`M5DepotCarPlayTests` 2，全過。
+    - ✅ **電車的三個後續調整**（幫手做完，已經合併；主專案編譯、測試都過了，見這一條最後）：
+      ① 她等車的位置（`heroine_wait`）搬到列車停的那一側：(3.25, 0, −12.96)、面向 +X（原本在對面的月台邊，列車進站時她背對著車）；
+      ② 車廂裡裝飾用的開關門按鈕搬到會開的那一側（x = +1.388）；
+      ③ 進站改成「你一到月台，列車就已經在進站」：到月台時車頭在停車位置前 93 公尺、15.5 m/s、減速度 1.29 m/s²（原本我規定「到月台時還沒有車、10 秒內開進來」，結果要用 36 m/s 衝進來、3.6 m/s² 急煞，戴頭盔會嚇到）。
+      按鈕換邊之後，舊測試 `M1aInteractionTests` 有一行把玩家傳送到「按鈕的 +X 方向 0.7 公尺」（變成車廂外面），我改成「往車廂中央 0.7 公尺」（`b.x - Mathf.Sign(b.x) * 0.7f`）。
+      截圖：`E:\Dev\hb\train-shots\v2-*.png`；說明書 `E:\Dev\hb\tools-train\BRIEF2.md`。
+      **主專案（有模型）看了之後我再改的一處**：幫手把她放在那道門的 -Z 排隊線 (3.25, 0, −12.96)，從樓梯口（你一到月台的位置）看過去的視線離柱子只有 9 公分，她整個人被柱子擋住。我換到同一道門的 +Z 排隊線 (3.25, 0, −11.86)：柱子在她背後 0.8 公尺，視線離柱子 68 公分，往右前方（約 45 度、4.6 公尺）就看得到她，列車的門照樣停在她正前方。正前方直視時她還是在畫面邊緣外，要稍微往右轉（列車也是從右邊進站）。截圖 `E:\Dev\hb\train-shots\main-wait2-5s-turned.png`。
+      **主專案的測試**：全部 PlayMode 451 個過了 450 個，沒過的是 `TrainOnPlatformPlayTests` 的「來回進出月台、車廂兩次，材質＋貼圖＋網格不能增加」（多 1 到 2 個）。逐步量的結果：多出來的是角色模型的一個材質，**每次載入 Boot 場景（每一次進 Play Mode、每一個測試）會多一份，出現在第二次回到月台的時候，同一次裡之後不再增加**（6 → 7 → 7；開始時那 6 份是前幾次留下來的——離開 Play Mode 也不會被清掉，在 Editor 裡會累積到下次整理資源為止）；沒有任何 Renderer 在用它；乘客（那一組測試沒有乘客）、列車都無關；專案的程式沒有直接複製它，來源沒有追到底（一個材質很小，先記著，不追）。副本沒有角色模型所以幫手沒遇到。測試改成「先暖身一輪，再量之後兩輪」，並且失敗時會說出「哪一種東西多了、誰在用」。
+      改完之後：`TrainOnPlatformPlayTests` 11／11、`StationPlatformPlayTests` 19／19、`M5RoutePlayTests` 14／14、`M1aInteractionTests` 9／9（換了她的位置之後跑的）。
+      上一位另外提的、還沒處理：每一站只停 6 秒，車內的門全開只有約 1.1 秒；門板滑開時有一半會滑到旁邊的窗後面（要改車內的窗才避得掉）；窗外街景比月台佈景晚 1–2 秒才完全停住。
+    - ✅ **餐廳**（幫手做完，已經合併、登記進內容清單）：街角的小洋食餐廳，室內 7.60 × 9.00 公尺；18 個座位，門口 2 個等位的站位。約會桌在西北角的窗邊：她坐靠牆的長椅、你坐靠走道的椅子，面對面相距 1.20 公尺；出菜檯看得到後面的廚房（沒有人）；窗外是夜裡的街道。
+      三種餐點（蛋包飯 828、漢堡排 998、拿坡里義大利麵 1,086 個三角形），`RestaurantService.Serve`／`ClearTable`，上菜、收走重複 10 次資源不增加。MeshRenderer 90、三角形 39,792、即時燈 12 盞（**剛好用滿上限**：之後要加燈得先拿掉一盞）。
+      新增 38 個檔（14 個 .cs、定義檔和 prefab、兩個測試檔），沒有改現有的檔案。截圖 `E:\Dev\hb\restaurant-shots\`。
+    - ✅ **電影院**（幫手做完，已經合併、登記）：平面地板的小放映廳 7.6 × 11.25 × 4.6 公尺，5 排 × 7 = 35 席；約會座位在最後一排靠走道那一端，並肩相距 0.58 公尺；銀幕 5.40 × 2.26 公尺、下緣離地 1.80。
+      `CinemaScreen` 8 段（平靜 4、明亮 2、緊張 2），每段 44–56 秒、換段淡入淡出 8 秒。**不閃**：銀幕平均亮度一秒內最多變 16.5%（上限 25%）。臉上的亮度（測試球，她／你）：明亮 115／145、平靜 84／96、緊張 73／78，整輪最暗 67。MeshRenderer 72、三角形 15,860、即時燈 3 盞。
+      出入口放在東牆最後面（一進門她就在正前方 1.4 公尺）。新增 36 個檔，沒有改現有的檔案。截圖 `E:\Dev\hb\cinema-shots\`。
+    - ✅ **兩個新地點在主專案（有模型）的驗收**：
+      - 測試：EditMode 428／428；`RestaurantPlayTests` 17／17（含要模型的那一個：她的腿放得進桌子底下、臉有照到燈）、`CinemaPlayTests` 22／22。
+      - 她坐下來的樣子：餐廳膝蓋在座墊前緣前面 5.3 公分、電影院 7.3 公分（規則：至少 3 公分）。
+      - R16 低角度檢查（白光模式，只數像素）：餐廳、電影院的內褲（綠）都是站 0／6,930、坐 0／6,370、從旁邊的座位看 0／702 個角度；對照組（端莊模式關）餐廳 8／490、電影院 13／490，檢查是靈的。強制淡出時漏 0 個角度。洋紅（胸罩那一塊，你 12 月 6 日選「維持原樣」的）餐廳 949／767／304、電影院 975／978／214，和車廂的基準同一個量級。
+        紀錄：`E:\Dev\hb\date-check\heroine-restaurant-date-bench-r16-whitelight-2026-12-09.txt`、`heroine-cinema-date-bench-r16-whitelight-2026-12-09.txt`；截圖 `restaurant_date_seat_*.png`、`cinema_date_seat_*.png`。
+      - 電影院的幫手擔心「平面地板，前面有人坐會擋到銀幕」：主專案放了真的乘客母版（19 位觀眾）從你的約會座位看，整個銀幕都看得到，觀眾的頭在銀幕下緣以下（她的出生點 1.2 公尺內不放人，所以正前方兩席是空的）。截圖 `E:\Dev\hb\cinema-shots\main_seatview_bright.png`。
+      - 電影院最暗的時候她看不看得到（真的模型，從你的座位轉頭看她）：緊張的兩段（第 3、7 段，銀幕的燈只有 19–26）她的側臉、耳朵、領口都還看得清楚，頭髮是深藍黑色；明亮的段落更清楚。
+        截圖 `E:\Dev\hb\cinema-shots\main_face_tense7.png`、`main_face_tense3.png`、`main_face_bright1.png`。
+    - ✅ **光線追蹤的副本實驗**（幫手做完；**沒有合併進主專案，等你決定**（§9 第 75 項）。副本 `aquart` 留著）。對照表：`E:\Dev\hb\aquart-shots\sheet_all.png`（五欄：都關／只開反射／只開間接光／都開／便宜做法；六列是六個鏡頭）。
+      - 打得開：Player 的 Scripting Define Symbols（Standalone）加 `URP_SCREEN_SPACE_REFLECTION;SURFACE_CACHE`、`PC_Renderer` 加兩個 Feature（預設關）。這一版沒有「Default Mesh Buffer Target」這個設定（6000.7 才有），不用改。逐項清單：`E:\Dev\hb\tools-aquart\results\rt-settings.md`。
+      - 只照官方步驟打開，畫面幾乎沒變。要另外替水槽的著色器補 DepthNormals、Meta 兩個 pass、把壓克力和透明的東西移出間接光、水槽的發光放大 8 倍，才看得出來。
+      - 畫面：反射（螢幕空間反射，嚴格說不算光線追蹤）讓地板多一層水槽的藍光；間接光（這個才真的用到光線追蹤）讓水槽那一側的長椅、地板、牆染藍。
+      - 代價（1080p，每幀）：都關 1.37–1.56 ms；反射 +0.35–0.45；間接光 +0.6–0.75；都開 +1.0。間接光打開的第一幀要 52–112 ms、20–25 幀才穩定，而且會讓水族館「不閃爍」的測試不通過。
+      - **最大的問題：她照不到。** 角色用的著色器（MToon）收不到間接光，反射裡也沒有她——「把人染上水槽的顏色」這個最想要的效果做不到。
+      - **建置的陷阱**：URP 建置時只保留「打開的」Feature 的著色器變體——「預設關、進水族館才開」在 Editor 裡可以，建置出來的遊戲會沒有效果。
+      - VR：間接光的程式沒有處理兩眼。幫手另外發現**現在的程式沒有讓 VR 切到 Mobile 那一組畫質**：Steam Link 串流跑的是桌面的建置，用的其實是 PC 那一組設定（我之前以為 VR 用的是 `Mobile_*`。我自己查證過：`ProjectSettings/QualitySettings.asset` 的 `Standalone: 1`＝第 1 級「PC」，它的管線資產就是 `PC_RPAsset`；`Assets/Homebound/Scripts` 裡沒有任何地方設 `QualitySettings` 或換管線）。頭盔回來量 VR 效能時要記得這件事：VR 的畫質現在和桌面一樣（MSAA 4×、後製全開）。
+      - 幫手的建議：間接光不採用（官方標示預覽，正式版預計 6.7 LTS）；反射之後可以當桌面的高畫質選項。它另外做了一個不用改全域設定的「便宜做法」（地板調光滑、反射探針調亮、水槽的散光燈 ×1.5；`AquariumLighting.UseCheapGlow`，預設不用）。
+        我看對照表的判斷：便宜做法讓地板變亮、變平，原本地板上會動的水紋反而不明顯，入口還多一個亮點——沒有明顯比現在好，所以也沒有放進主專案。
+      - 測試（副本）：EditMode 398／398；PlayMode 沒通過的和基準線逐一相同。功能關著時，咖啡廳、公園、車廂的畫面和每幀時間跟改之前一樣。
+    - ✅ **超解析度（DLSS／FSR）**（你追加的，§9 第 74 項；同一位幫手做完）：
+      - 有哪些：雙線性、FSR 1.0、STP 是 URP 本來就有的；**DLSS 4、FSR2 這一版也有**，但要在 `Packages/manifest.json` 加 `com.unity.modules.nvidia`、`com.unity.modules.amd`、Player 的符號加 `ENABLE_UPSCALER_FRAMEWORK`、在 `PC_RPAsset` 建三個設定的子資產；這套架構沒有官方文件，算預覽。FSR 3／4、XeSS 沒有官方整合。逐項清單：`E:\Dev\hb\tools-aquart\results\upscale-settings.md`。
+      - 副本裡全部打得開。畫面（`E:\Dev\hb\aquart-shots\upscale\`，`zoom4x_*` 是放大 4 倍的並排）：邊緣都比現在的 MSAA 平滑；STP、FSR2 在咖啡廳的黑板上有暗色的污痕、鏡頭轉動時魚群有殘影，DLSS 沒有。介面（IMGUI）用原生解析度畫，不受影響。
+      - 缺移動向量的著色器（會殘影；還沒補）：`AquariumFish.shader`、水母和發光的面片、角色淡出時用的 MToon10Fade。清單和主專案驗收該看的地方：`upscale-notes.md`。
+      - **每幀時間（重點）**，水族館 4K：都不開 1.57 ms；光線追蹤開 2.73；再開超解析度 → STP 1.94、FSR 1.0 1.85、FSR2 2.21、DLSS 2.50。也就是「開了光線追蹤再放大，接近、但回不到都不開」；DLSS 在這麼輕的畫面沒有賺到。**1080p 時開超解析度反而更慢**（瓶頸在 CPU）。
+        **這些數字要打折看**：副本的 Unity 沒有視窗，量不到顯示卡畫完一整幀的時間，量的是「遊戲迴圈每跑一圈幾毫秒」，而且量的時候同一台電腦還開著別的 Unity（幫手輪流量三輪取中位數）。
+        所以它只能說明「在這台電腦上、這幾個場景，畫面的負擔很輕，超解析度沒有明顯賺到」，不能當成遊戲真正的幀率。超解析度真正用得上的地方是 VR（像素多很多），要等頭盔回來、在有視窗的主專案裡量。
+      - VR：STP、FSR 1.0 可以；DLSS、FSR2 這一版的程式沒有處理兩眼，判斷不支援。
+      - **已經放進主專案的**（不用改全域設定、預設關、沒有人呼叫時畫面和現在一模一樣）：`Scripts/Runtime/Rendering/UpscalingMode.cs`、`UpscalingSettings.cs`、測試 `Tests/PlayMode/UpscalingSettingsTests.cs`（5 個）。
+        除錯面板（`DebugOverlay.cs`）加了 **Shift+F7**：超解析度換下一檔（關 → 品質 0.77 → 平衡 0.67 → 效能 0.5），和 **Ctrl+F7**：換放大的方法（這台機器可用的輪流）；面板上會顯示用的是哪個方法。
+        **主專案現在切得到的只有 STP 和 FSR 1.0**（URP 本來就有的；預設 STP，按一次 Ctrl+F7 換成 FSR 1.0）。你點名的 DLSS 和 FSR2 要先加模組和符號（§9 第 75 項），加了之後這兩個按鍵會自動多出它們。開著的時候切到 VR 會自動還原。
+        （模組在主專案的條件下——沒有 `ENABLE_UPSCALER_FRAMEWORK`——編不編得過：讀過 URP 的原始碼，`upscalerName` 的讀取不在 `#if` 裡、寫入在；模組的寫入也都包在 `#if` 裡。）
+        **主專案驗過了**（2026-12-09 深夜）：編譯通過、`UpscalingSettingsTests` 5／5；實際進遊戲在咖啡廳對著她開 STP 平衡（算圖比例 0.67、MSAA 關）和 FSR 1.0 平衡（0.67、MSAA 4×），畫面正常、她沒有破圖；
+        還原之後設定和原本一樣（`renderScale=1.000 msaa=4 filter=Auto`），`Assets/Settings`、`ProjectSettings`、`Packages` 在 git 裡沒有任何變動。截圖 `E:\Dev\hb\date-check\up_cafe_0off.png`、`up_cafe_1stp_balanced.png`、`up_cafe_2fsr1_balanced.png`。
+        靜止的畫面看不出差別；幫手說的殘影要動起來才看得到，等你自己按按看。
+        兩個按鍵背後的方法也在 Play Mode 實際跑過：Ctrl+F7 → FSR 1.0；Shift+F7 連按四次 → 品質、平衡、效能、關，關掉之後設定還原（真的鍵盤按鍵沒辦法從命令列按，這一步是直接呼叫那兩個方法）。
+      - 等你決定（§9 第 75 項）：要不要在主專案加 DLSS／FSR2 的模組和符號。
+    - ✅ **Strada X、Leva X 的外觀第二輪**（幫手做完，10 個檔案已經合併進主專案；副本 `bar3`，說明書 `E:\Dev\hb\tools-bar3\BRIEF.md`）。做法照磨豆機那一輪：先從照片推回鏡頭，同一個鏡頭算模型、疊上照片的輪廓逐處改（兩台各 6 輪）。
+      - 對照圖（左照片、右模型）：`E:\Dev\hb\bar3-shots\final-strada-x-front.png`、`final-strada-x-side.png`、`final-strada-x-back.png`、`final-leva-x-front.png`、`final-leva-x-angle.png`、`final-leva-x-back.png`；咖啡廳的打光：`final-cafe-operator.png`（操作者看）、`final-cafe-customer.png`（客人那一側看）。
+      - Strada X 整個重寫：霧面深灰的機身被側框的腳架高、水滴形的側框嵌淡藍灰的半透明玻璃、往前伸出去懸空的滴水盤（長條孔的格柵、兩塊放杯子的小平台、底下兩個排水盒）、兩個圓形的沖煮頭蓋子和右側的鍍鉻翼形撥桿、左右的蒸氣管和頂角的翼形撥片、熱水管、頂面架高的溫杯格柵和欄杆、左下的小圓錶。比例表 24／24 項在 ±10% 以內。
+      - Leva X 整個重寫：亮面黑色的側框（大圓環＋斜腳）、不鏽鋼的筒形機身、每個沖煮頭上方的透明機構外殼和側立的鍍鉻圓鼓、V 形張開的鍍鉻扁桿和黑色圓柱握把、沖煮頭左邊的方形小螢幕、左下的旋轉開關、蒸氣撥桿和蒸氣管、三角孔的打孔滴水盤。比例表 20 項有 19 項在 ±10% 以內。
+      - **唯一沒照照片的地方：Leva X 的拉霸休息時往後仰的角度**（照片約 40 度，模型 13 度）。原因：遊戲裡拉霸的行程固定 95 度（`BaristaFeel.leverDownDegrees`），而 VR 的測試要求拉到底時握把不能比軸心高超過 5 公分，所以最多只能仰大約 14 度。要照照片的 40 度，行程得加大到大約 130 度（實機也是從後仰一路拉到接近水平）——這是手感的參數，留到頭盔回來調手感時一起決定（§9 第 76 項）。
+      - 安裝點（細節 `E:\Dev\hb\tools-bar3\mounts.md`）：滴水盤的頂 `TrayY` 0.10 → 0.145（照片裡兩台的滴水盤都比第一輪高，水柱變成 8 公分）；`GroupZ`、`BodyFrontZ` 拆成每台各一組；兩台的兩個沖煮頭都靠得比較近（Strada {0.291, 0.539}、Leva {2.13, 2.37}）；撥桿的握點搬到蓋子右前方的翼片上；秒數、克數的顯示兩台都改成沖煮頭左邊小螢幕上的上下兩行（Leva X 的實機螢幕就在那裡，Strada X 的實機那裡沒有螢幕）。各台的 X 位置、整台佔的範圍、工具的尺寸都沒動。公開尺寸重新查過，和第一輪一樣（Strada X 83 × 69 × 50、Leva X 80 × 64.5 × 77.5）。
+      - 數量：Strada X 7,774 個三角形（上限 14,000）、Leva X 9,474（上限 16,000）；每台不透明的 Renderer 6 個＋半透明 1 個；義式這一半的材質 8 → 11 個（新增霧面深灰、淡藍灰玻璃、格柵的貼圖集）。
+      - 測試（副本）：EditMode 398／398；PlayMode 436 個過 376 個，沒通過的 60 個和基準線逐一相同；新加 2 個（整台佔的範圍、秒數克數從操作者的眼睛看得到）。
+      - 幫手的提醒：① VR 的測試裡，手拿把手從沖煮頭 1 走到敲渣桶會經過沖煮頭 2 的吸住範圍（9 公分）——舊的配置只差 2 公釐、新的差 4 公釐（為了避開，Strada X 的沖煮頭比照片往前 1 公分）；② Leva X 的背面（客人那一側、她坐的位置看到的）是一大片斜的鏡面，要在主專案真正的咖啡廳反射探針下確認不會一片死白；③ E80S 豆倉裡的豆子（順手的那一項）沒做。
+      - **主專案（有模型）合併後**：編譯通過；`BarRefinedEspressoTests` 10、`BarRefinedPourOverTests` 9、`BaristaPlayTests` 38、`VrBaristaTests` 6、`VrPourOverTests` 14、`CafePlayTests` 17、`E14BarShiftTests` 3、`VrBarShiftR13Tests` 1，全過。
+        真正的咖啡廳燈光下截了四張：`E:\Dev\hb\date-check\cafe6_strada_operator.png`、`cafe6_leva_operator.png`、`cafe6_bar_along.png`、`cafe6_from_seating.png`（從客席看：兩台的背面是深灰色，沒有死白）。
+      - 你還沒回覆磨豆機的對照圖。因為你在上班不方便看圖、非 Fable 的額度又夠，義式機我先照同一套做法做了；你看了覺得方向不對，四台一起改。
+    - 記憶體：主專案＋兩個背景 Unity 時可用記憶體只剩 4 GB（2026-12-09 晚上），所以主專案的 Unity 在三個幫手跑的時候關著；要合併、驗收時等有幫手做完再開。
+      2026-12-09 深夜補充：主專案的 Unity 開著時佔 6 到 9 GB；主專案＋兩個背景 Unity 跑全部的 PlayMode 時可用的只剩 2.5 GB。所以驗收完就關主專案，幫手都回來再開。`tools-common\mkcopy.sh` 加了 `LIB_FROM=<副本名稱>`：Library 可以從另一份關著的副本複製，主專案的 Unity 不用為了建副本而關。
+    - 幫手回報的方式改了：工具不讓大部分的幫手另外寫回報檔，所以改成「最後一則訊息 40 行以內」（`tools-common\ENV.md`）。
+
 ## 9. 待你決定（2026-12-06 下午整理）
 
 **這一輪（E1 機率、M5 第三批、VR 基底）**
@@ -1049,6 +1185,18 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
 72. （同上，原話）「另外，可以再搭建個餐廳、電影院等場景」
     → **新的約會去處：餐廳、電影院**（照公園、水族館的做法：地點 → 接進約會地點表 → 事件和台詞 → 有模型的座位和低角度檢查）。
 73. （同上，原話）「台詞等細節我人在上班 遠端不方便確認」→ 台詞維持草稿，等你有空再看（E14、E15、E16 和之前的都是）。
+74. （2026-12-09 晚上，原話；訊息只打到一半）「另外用DLSS/FSR做超分的部分也幫ji」
+    → 我的理解：**超解析度也要做**（用比較低的解析度算圖、再用 DLSS／FSR 放大，把光線追蹤花掉的效能賺回來）。先在光線追蹤的那一份副本裡一起試（§8 第 76 項），結果和光線追蹤一起給你看。理解錯了請跟我說。
+75. ✅ 2026-12-10 你的決定（原話）：「可以做一個開關嗎? 即使預覽的我們也可以實驗性確認。尤其超分抗拒齒還蠻需要的」「主要技術和視覺體驗方面我還是很重視的 擔心造成現有問題就開一個分支研究」。
+    → **開研究分支 `homebound/render-lab`**（從第六批的 commit 開出去；主線 `homebound/m0-m3` 不動）：光線追蹤的間接光、螢幕空間反射、DLSS、FSR2 都做成除錯面板上的開關（預設全關），另外加一檔「原生解析度、只拿來抗鋸齒」；補我們自己的著色器缺的移動向量（減少殘影）；研究角色（MToon）能不能也吃到間接光和反射。做法和驗收寫在 DESIGN.md §5 M5「研究分支：畫面實驗室」。
+    你想試的時候：關掉 Unity → 在 `E:\Dev\TestGame2` 切到那個分支 → 再開 Unity（第一次會重新編譯、匯入幾分鐘）；切回主線就恢復原樣。細節等做好再寫。
+    原本的問題和我當時的建議（留著對照）：光線追蹤的間接光建議不要（她照不到、進場會頓、預覽、VR 不支援）；螢幕空間反射先不要；DLSS／FSR2 先不加（預覽架構、VR 沒有兩眼的處理、著色器缺移動向量、副本量起來沒賺到）。
+76. ⏸ 2026-12-10 你的決定（原話：「可以先pending」）：先擱著。原本的問題：**Leva X 的拉霸要不要改成像實機那樣往後仰 40 度**（現在 13 度；對照圖 `E:\Dev\hb\bar3-shots\final-leva-x-angle.png`）。要改的話，拉霸的行程要從 95 度加大到大約 130 度（從後仰一路拉到接近水平），VR 裡要拉得比較長。我的建議：等頭盔回來，和撥桿、拉霸的手感一起調；現在先維持 13 度。
+77. ✅ 2026-12-10 你的決定（原話：「1. 要」）：第六批一次 commit（雜湊在 §7）；commit 之後刪掉做完的七個副本和分支，`aquart` 留著。原本的問題：**要不要 commit 第六批**（一次；訊息例如「器材照實機重做、電車進站、餐廳和電影院（M5 第六批）」）。內容見 §7 最後一項。commit 之後我會刪掉做完的七個副本和分支（`aquart` 留著）。
+78. **請你有空時看的圖**（都不急）：四台器材的對照圖（`E:\Dev\hb\bar2-shots\final-ek43-views.png`、`final-e80s-views.png`、`E:\Dev\hb\bar3-shots\final-strada-x-*.png`、`final-leva-x-*.png`）——像不像最後由你判斷；餐廳（`E:\Dev\hb\restaurant-shots\`）、電影院（`E:\Dev\hb\cinema-shots\`）；她在月台等車的新位置（`E:\Dev\hb\train-shots\main-wait2-5s-turned.png`）。E17、E18 的台詞和之前的一樣是草稿（§9 第 73 項）。
+79. （2026-12-10，原話）「然後音效部分你能幫忙生成嗎? 目前應該都還沒處理?」
+    → 對，目前遊戲完全沒有聲音（程式裡只有鏡頭上的 AudioListener，沒有任何音效、音源）。我可以做的是**用程式合成**（算出波形）：機械聲、環境聲、提示音這一類很適合（電車的行駛聲和門鈴、門的開關、咖啡機和磨豆機、水族館的低鳴和氣泡、公園的蟲鳴、介面的提示音、腳步聲）；人聲、真實的人群交談、音樂做不好。
+    **我聽不到聲音**：只能用數字檢查（音量、有沒有爆音、循環的接縫、頻率的分布），好不好聽要你戴耳機判斷——所以第一版是草稿，像台詞一樣等你聽過再修。每個聲音都做成可以整個換掉的（之後某幾個想換成錄音的素材，換檔案就好，不用動其他程式）。計畫寫在 DESIGN.md §5 M5「第七批：聲音」。
 
 **上一輪（M5 第一批、第二批）**
 

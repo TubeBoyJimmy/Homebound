@@ -10,6 +10,8 @@ namespace Homebound.Runtime.Locations
     /// 每側 4 道雙開門（門窗、門框、門上螢幕）、門邊的開關門鈕、地板（門區顏色與黃色警示帶）、
     /// 天花板（LED 燈帶、冷氣出風口）、車廂兩端的貫通門，以及燈光與後製（<see cref="CarLighting"/>）。
     /// 只有可以互動的東西（座墊、吊環、扶桿、按鈕、員工證）和地板、牆有碰撞體；裝飾品沒有，避免擋住準心。
+    /// 月台那一側（<see cref="TrainExteriorSpec.PlatformSide"/>）的車門會開：門板合併成兩組會滑的網格（<see cref="CarDoorLeaves"/>），
+    /// 由 <see cref="CarDoors"/> 照通勤流程開關，停站時門外有月台佈景（<see cref="StationSetPiece"/>）。機廠裡的車廂門一直關著。
     /// M5 會改成可以 additive 載入的「地點場景」，屆時可以烘焙光照。
     /// </summary>
     public static class TrainCarBuilder
@@ -35,18 +37,29 @@ namespace Homebound.Runtime.Locations
                 m.Screen.SetColor("_EmissionColor", Color.black);
             }
 
+            // 月台那一側（TrainExteriorSpec.PlatformSide）的門會開：門板做成兩組會滑的網格、牆在門的地方留開口。
+            // 機廠裡的車廂門一直關著，兩側都照原本的樣子建。
+            int openSide = inDepot ? 0 : TrainExteriorSpec.PlatformSide;
             BuildFloor(Group(t, "Floor"), m);
-            BuildSide(Group(t, "SideLeft"), m, -1);
-            BuildSide(Group(t, "SideRight"), m, 1);
+            (Transform minus, Transform plus) leaves = BuildSide(Group(t, "SideLeft"), m, -1, openSide == -1);
+            (Transform minus, Transform plus) right = BuildSide(Group(t, "SideRight"), m, 1, openSide == 1);
+            if (openSide == 1) leaves = right;
             BuildEnd(Group(t, "EndBack"), m, -1);
             BuildEnd(Group(t, "EndFront"), m, 1);
             BuildSeating(Group(t, "Seating"), m);
             BuildHandholds(Group(t, "Handholds"), m);
             BuildCeiling(Group(t, "Ceiling"), m);
+            WindowScenery scenery = null;
             if (inDepot) DepotScenery.Build(t, seed);
-            else WindowScenery.Build(t, seed);
+            else scenery = WindowScenery.Build(t, seed);
             BuildProps(Group(t, "Props"), m);
             CarLighting.Build(t, inDepot);
+            if (!inDepot)
+            {
+                // 開關門（讀通勤流程的狀態；沒有通勤流程時門一直關著）和停站時門外的月台佈景
+                StationSetPiece platform = StationSetPiece.Build(t, openSide);
+                root.AddComponent<CarDoors>().Configure(leaves.minus, leaves.plus, platform, scenery);
+            }
             return root;
         }
 
@@ -69,18 +82,49 @@ namespace Homebound.Runtime.Locations
 
         // ---- 側面：牆、窗、車門 ----
 
-        static void BuildSide(Transform g, CarMaterials m, int s)
+        /// <summary>
+        /// 一側的牆、窗、車門。doorsOpen：這一側的門會開（月台那一側）——牆在門的地方留開口，門板放進兩組會滑的網格（<see cref="CarDoorLeaves"/>），
+        /// 回傳（往 −Z 滑的、往 +Z 滑的）；不會開的那一側照原本的樣子建，回傳兩個 null。
+        /// </summary>
+        static (Transform minus, Transform plus) BuildSide(Transform g, CarMaterials m, int s, bool doorsOpen)
         {
             float wallX = s * (TrainCarSpec.HalfWidth + TrainCarSpec.WallThickness / 2f);
             float length = TrainCarSpec.InteriorLength;
             float bandHeight = TrainCarSpec.WindowTop - TrainCarSpec.WindowBottom;
             float bandY = (TrainCarSpec.WindowBottom + TrainCarSpec.WindowTop) / 2f;
 
-            Box(g, "WallLower", new Vector3(wallX, TrainCarSpec.WindowBottom / 2f, 0f),
-                new Vector3(TrainCarSpec.WallThickness, TrainCarSpec.WindowBottom, length), m.WallLower, collider: true);
-            float upperHeight = TrainCarSpec.CeilingHeight - TrainCarSpec.WindowTop;
-            Box(g, "WallUpper", new Vector3(wallX, TrainCarSpec.WindowTop + upperHeight / 2f, 0f),
-                new Vector3(TrainCarSpec.WallThickness, upperHeight, length), m.Wall, collider: true);
+            if (!doorsOpen)
+            {
+                Box(g, "WallLower", new Vector3(wallX, TrainCarSpec.WindowBottom / 2f, 0f),
+                    new Vector3(TrainCarSpec.WallThickness, TrainCarSpec.WindowBottom, length), m.WallLower, collider: true);
+                float upperHeight = TrainCarSpec.CeilingHeight - TrainCarSpec.WindowTop;
+                Box(g, "WallUpper", new Vector3(wallX, TrainCarSpec.WindowTop + upperHeight / 2f, 0f),
+                    new Vector3(TrainCarSpec.WallThickness, upperHeight, length), m.Wall, collider: true);
+            }
+            else
+            {
+                // 會開的門：牆在門的地方留開口（門板滑進牆的厚度裡，像門袋）。窗下的牆、窗上到門頂的牆在門和門之間；門頂以上整段
+                float doorHalf = TrainCarSpec.DoorWidth / 2f;
+                float cursor0 = -length / 2f;
+                var between = new List<(float a, float b)>();
+                foreach (float door in TrainCarSpec.DoorCenters)
+                {
+                    between.Add((cursor0, door - doorHalf));
+                    cursor0 = door + doorHalf;
+                }
+                between.Add((cursor0, length / 2f));
+                float overDoor = TrainCarSpec.DoorHeight - TrainCarSpec.WindowTop;
+                foreach ((float a, float b) in between)
+                {
+                    Box(g, "WallLower", new Vector3(wallX, TrainCarSpec.WindowBottom / 2f, (a + b) / 2f),
+                        new Vector3(TrainCarSpec.WallThickness, TrainCarSpec.WindowBottom, b - a), m.WallLower, collider: true);
+                    Box(g, "WallUpper", new Vector3(wallX, TrainCarSpec.WindowTop + overDoor / 2f, (a + b) / 2f),
+                        new Vector3(TrainCarSpec.WallThickness, overDoor, b - a), m.Wall, collider: true);
+                }
+                float aboveDoors = TrainCarSpec.CeilingHeight - TrainCarSpec.DoorHeight;
+                Box(g, "WallUpper", new Vector3(wallX, TrainCarSpec.DoorHeight + aboveDoors / 2f, 0f),
+                    new Vector3(TrainCarSpec.WallThickness, aboveDoors, length), m.Wall, collider: true);
+            }
 
             // 窗戶那一段：開口（窗戶和車門）之間補上牆柱
             var windows = new List<(float a, float b)>();
@@ -100,7 +144,8 @@ namespace Homebound.Runtime.Locations
                 Box(g, "Pier", new Vector3(wallX, bandY, (cursor + length / 2f) / 2f), new Vector3(TrainCarSpec.WallThickness, bandHeight, length / 2f - cursor), m.Wall, collider: true);
 
             foreach ((float a, float b) in windows) BuildWindow(g, m, s, a, b);
-            foreach (float door in TrainCarSpec.DoorCenters) BuildDoor(g, m, s, door);
+            foreach (float door in TrainCarSpec.DoorCenters) BuildDoor(g, m, s, door, doorsOpen);
+            return doorsOpen ? CarDoorLeaves.Build(g, s, m.DoorSteel, m.Rubber, m.Glass) : (null, null);
         }
 
         static IEnumerable<(float a, float b)> WindowRanges(TrainCarSpec.BenchLayout bench)
@@ -132,7 +177,11 @@ namespace Homebound.Runtime.Locations
             Box(g, "WindowFrame", new Vector3(frameX, (bottom + top) / 2f, b - f / 2f), new Vector3(0.02f, top - bottom, f), m.Rubber);
         }
 
-        static void BuildDoor(Transform g, CarMaterials m, int s, float door)
+        /// <summary>
+        /// 一道車門。doorsOpen：這一側的門會開——門板在兩組會滑的網格裡（<see cref="CarDoorLeaves"/>），這裡只放門檻；
+        /// 不會開的那一側照原本的樣子放兩片關著的門板。門框、門上的螢幕兩種都一樣。
+        /// </summary>
+        static void BuildDoor(Transform g, CarMaterials m, int s, float door, bool doorsOpen)
         {
             Transform d = Group(g, "Door");
             float halfWidth = TrainCarSpec.DoorWidth / 2f;
@@ -141,25 +190,34 @@ namespace Homebound.Runtime.Locations
             const float windowBottom = 0.95f;
             const float windowTop = 1.75f;
 
-            // 兩片門扇（關著）：下板、上板、兩側框、門窗
-            foreach (int side in new[] { -1, 1 })
+            if (doorsOpen)
             {
-                float leafCenter = door + side * halfWidth / 2f;
-                float leafWidth = halfWidth - 0.01f;
-                Box(d, "DoorLeaf", new Vector3(leafX, windowBottom / 2f, leafCenter), new Vector3(DoorLeafThickness, windowBottom, leafWidth), m.DoorSteel);
-                Box(d, "DoorLeaf", new Vector3(leafX, (windowTop + height) / 2f, leafCenter), new Vector3(DoorLeafThickness, height - windowTop, leafWidth), m.DoorSteel);
-                const float outer = 0.07f;
-                const float inner = 0.05f;
-                float outerZ = leafCenter + side * (leafWidth / 2f - outer / 2f);
-                float innerZ = leafCenter - side * (leafWidth / 2f - inner / 2f);
-                Box(d, "DoorLeaf", new Vector3(leafX, (windowBottom + windowTop) / 2f, outerZ), new Vector3(DoorLeafThickness, windowTop - windowBottom, outer), m.DoorSteel);
-                Box(d, "DoorLeaf", new Vector3(leafX, (windowBottom + windowTop) / 2f, innerZ), new Vector3(DoorLeafThickness, windowTop - windowBottom, inner), m.DoorSteel);
-                float glassWidth = leafWidth - outer - inner;
-                float glassZ = leafCenter + side * ((inner - outer) / 2f);
-                Box(d, "DoorGlass", new Vector3(leafX, (windowBottom + windowTop) / 2f, glassZ), new Vector3(0.01f, windowTop - windowBottom, glassWidth), m.Glass);
+                // 門檻：牆的開口底下（車內地板到車體外面），門打開時踩的地方
+                float sillDepth = TrainExteriorSpec.BodyHalfWidth - TrainCarSpec.HalfWidth;
+                Box(d, "DoorSill", new Vector3(s * (TrainCarSpec.HalfWidth + sillDepth / 2f), -0.005f, door), new Vector3(sillDepth, 0.01f, TrainCarSpec.DoorWidth), m.Stainless);
             }
-            // 兩片門中間的橡膠條
-            Box(d, "DoorGasket", new Vector3(leafX - s * 0.005f, height / 2f, door), new Vector3(DoorLeafThickness, height, 0.02f), m.Rubber);
+            else
+            {
+                // 兩片門扇（關著）：下板、上板、兩側框、門窗
+                foreach (int side in new[] { -1, 1 })
+                {
+                    float leafCenter = door + side * halfWidth / 2f;
+                    float leafWidth = halfWidth - 0.01f;
+                    Box(d, "DoorLeaf", new Vector3(leafX, windowBottom / 2f, leafCenter), new Vector3(DoorLeafThickness, windowBottom, leafWidth), m.DoorSteel);
+                    Box(d, "DoorLeaf", new Vector3(leafX, (windowTop + height) / 2f, leafCenter), new Vector3(DoorLeafThickness, height - windowTop, leafWidth), m.DoorSteel);
+                    const float outer = 0.07f;
+                    const float inner = 0.05f;
+                    float outerZ = leafCenter + side * (leafWidth / 2f - outer / 2f);
+                    float innerZ = leafCenter - side * (leafWidth / 2f - inner / 2f);
+                    Box(d, "DoorLeaf", new Vector3(leafX, (windowBottom + windowTop) / 2f, outerZ), new Vector3(DoorLeafThickness, windowTop - windowBottom, outer), m.DoorSteel);
+                    Box(d, "DoorLeaf", new Vector3(leafX, (windowBottom + windowTop) / 2f, innerZ), new Vector3(DoorLeafThickness, windowTop - windowBottom, inner), m.DoorSteel);
+                    float glassWidth = leafWidth - outer - inner;
+                    float glassZ = leafCenter + side * ((inner - outer) / 2f);
+                    Box(d, "DoorGlass", new Vector3(leafX, (windowBottom + windowTop) / 2f, glassZ), new Vector3(0.01f, windowTop - windowBottom, glassWidth), m.Glass);
+                }
+                // 兩片門中間的橡膠條
+                Box(d, "DoorGasket", new Vector3(leafX - s * 0.005f, height / 2f, door), new Vector3(DoorLeafThickness, height, 0.02f), m.Rubber);
+            }
 
             // 門框（不鏽鋼，凸出車壁一點）
             float frameX = s * (TrainCarSpec.HalfWidth - 0.02f);
@@ -346,11 +404,13 @@ namespace Homebound.Runtime.Locations
 
         static void BuildProps(Transform g, CarMaterials m)
         {
-            // 門邊的「開」「關」按鈕（左側第 2 道門靠車廂中央那一邊的門柱上）
+            // 門邊的「開」「關」按鈕（只是道具，沒有作用）：會開門的那一側（TrainExteriorSpec.PlatformSide，車廂的 +X）第 2 道門
+            // 靠車廂中央那一邊的門柱上。貼在車內的牆面（|x| ≤ 1.40），碰不到滑進牆的厚度裡的門板（1.415–1.445）
+            int s = TrainExteriorSpec.PlatformSide;
             float door = TrainCarSpec.DoorCenters[1];
             float z = door + TrainCarSpec.DoorWidth / 2f + 0.07f;
-            float x = -(TrainCarSpec.HalfWidth - 0.012f);
-            Box(g, "ButtonPanel", new Vector3(-(TrainCarSpec.HalfWidth - 0.004f), 1.14f, z), new Vector3(0.008f, 0.2f, 0.07f), m.ScreenHousing);
+            float x = s * (TrainCarSpec.HalfWidth - 0.012f);
+            Box(g, "ButtonPanel", new Vector3(s * (TrainCarSpec.HalfWidth - 0.004f), 1.14f, z), new Vector3(0.008f, 0.2f, 0.07f), m.ScreenHousing);
             GameObject open = Box(g, "開門鈕", new Vector3(x, 1.2f, z), new Vector3(0.02f, 0.05f, 0.05f), m.ButtonOpen, collider: true);
             open.AddComponent<PressButton>().SetDisplayName("開門鈕");
             GameObject close = Box(g, "關門鈕", new Vector3(x, 1.08f, z), new Vector3(0.02f, 0.05f, 0.05f), m.ButtonClose, collider: true);

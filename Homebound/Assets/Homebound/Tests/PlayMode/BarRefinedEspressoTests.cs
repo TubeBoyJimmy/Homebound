@@ -23,7 +23,7 @@ namespace Homebound.Tests.PlayMode
     {
         const HandSide Hand = HandSide.Right;
         const float Step = 1f / 30f;
-        /// <summary>公開的深度：Strada 69 公分、Leva X 64.5 公分（BaristaLayout 只給了後緣，前緣用後緣減深度）。</summary>
+        /// <summary>公開的深度：Strada X 69 公分、Leva X 64.5 公分（滴水盤的前緣到整台最後面）。</summary>
         const float StradaDepth = 0.69f;
         const float LevaDepth = 0.645f;
 
@@ -249,24 +249,31 @@ namespace Homebound.Tests.PlayMode
             yield return null;
             const float tolerance = 0.015f;
             var report = new StringBuilder("外框：\n");
+            // Strada X、Leva X：機身連休息時（角度 0）的撥桿、拉霸一起量（Leva X 整台最高的地方是拉霸的握把）；深度是滴水盤的前緣到整台最後面
+            Assert.AreEqual(StradaDepth, BaristaLayout.StradaBackZ - BaristaLayout.StradaTrayFrontZ, 1e-4f, "Strada X 的公開深度");
+            Assert.AreEqual(LevaDepth, BaristaLayout.LevaBackZ - BaristaLayout.LevaTrayFrontZ, 1e-4f, "Leva X 的公開深度");
             CheckBox("Strada",
-                new Vector3(BaristaLayout.StradaFromX, 0f, BaristaLayout.StradaBackZ - StradaDepth),
-                new Vector3(BaristaLayout.StradaFromX + BaristaLayout.StradaWidth, BaristaLayout.StradaHeight, BaristaLayout.StradaBackZ), tolerance, report);
+                new Vector3(BaristaLayout.StradaFromX, 0f, BaristaLayout.StradaTrayFrontZ),
+                new Vector3(BaristaLayout.StradaFromX + BaristaLayout.StradaWidth, BaristaLayout.StradaHeight, BaristaLayout.StradaBackZ), tolerance, report,
+                "Strada/Strada 沖煮頭 1 的撥桿", "Strada/Strada 沖煮頭 2 的撥桿");
             CheckBox("Leva",
-                new Vector3(BaristaLayout.LevaFromX, 0f, BaristaLayout.LevaBackZ - LevaDepth),
-                new Vector3(BaristaLayout.LevaFromX + BaristaLayout.LevaWidth, BaristaLayout.LevaHeight, BaristaLayout.LevaBackZ), tolerance, report);
-            // E80S：機身從 GrinderFrontZ 往後 GrinderDepth；出粉口和把手架照安裝點伸到機身前面（GrinderFork 在機身前 9 公分），前緣算到把手架前面 9 公分
+                new Vector3(BaristaLayout.LevaFromX, 0f, BaristaLayout.LevaTrayFrontZ),
+                new Vector3(BaristaLayout.LevaFromX + BaristaLayout.LevaWidth, BaristaLayout.LevaHeight, BaristaLayout.LevaBackZ), tolerance, report,
+                "Leva/Leva 沖煮頭 1 的拉霸", "Leva/Leva 沖煮頭 2 的拉霸");
+            // E80S：整台從托盤的前緣到機身（圓筒）的後緣深 GrinderDepth（第二輪照照片改：出粉口、把手架、托盤都在機身正面的前面）
             CheckBox("E80S GbW",
-                new Vector3(BaristaLayout.GrinderCenterX - BaristaLayout.GrinderWidth / 2f, 0f, BaristaLayout.GrinderFork.z - 0.09f),
-                new Vector3(BaristaLayout.GrinderCenterX + BaristaLayout.GrinderWidth / 2f, BaristaLayout.GrinderHeight, BaristaLayout.GrinderFrontZ + BaristaLayout.GrinderDepth),
+                new Vector3(BaristaLayout.GrinderCenterX - BaristaLayout.GrinderWidth / 2f, 0f, BaristaLayout.GrinderBackZ - BaristaLayout.GrinderDepth),
+                new Vector3(BaristaLayout.GrinderCenterX + BaristaLayout.GrinderWidth / 2f, BaristaLayout.GrinderHeight, BaristaLayout.GrinderBackZ),
                 tolerance, report);
             Debug.Log(report.ToString());
             TestContext.WriteLine(report.ToString());
         }
 
-        void CheckBox(string machine, Vector3 min, Vector3 max, float tolerance, StringBuilder report)
+        void CheckBox(string machine, Vector3 min, Vector3 max, float tolerance, StringBuilder report, params string[] parts)
         {
-            Bounds b = BoundsOf(RenderersOf(VisualOf(Find(machine))));
+            List<Renderer> renderers = RenderersOf(VisualOf(Find(machine)));
+            foreach (string part in parts) renderers.AddRange(RenderersOf(VisualOf(Find(part))));
+            Bounds b = BoundsOf(renderers);
             report.AppendLine($"{machine}：{b.min.ToString("F3")} – {b.max.ToString("F3")}（外框 {min.ToString("F3")} – {max.ToString("F3")}）");
             for (int axis = 0; axis < 3; axis++)
             {
@@ -315,7 +322,7 @@ namespace Homebound.Tests.PlayMode
                 // 拉到底：整支拉霸都在滴水盤的頂面以上，也沒有往後穿進機身
                 Bounds lever = BoundsOf(RenderersOf(VisualOf(pivot)));
                 Assert.GreaterOrEqual(lever.min.y, BaristaLayout.TrayY, $"Leva 拉霸 {i} 拉到底時低於滴水盤的頂面");
-                Assert.LessOrEqual(lever.max.z, BaristaLayout.BodyFrontZ, $"Leva 拉霸 {i} 拉到底時穿進機身");
+                Assert.LessOrEqual(lever.max.z, BaristaLayout.LevaBodyFrontZ, $"Leva 拉霸 {i} 拉到底時穿進機身");
                 hinge.SetAngle(0f);
             }
         }
@@ -328,10 +335,10 @@ namespace Homebound.Tests.PlayMode
             yield return null;
             var machines = new[]
             {
-                (name: "Strada", groups: BaristaLayout.StradaGroupX, part: " 的撥桿"),
-                (name: "Leva", groups: BaristaLayout.LevaGroupX, part: " 的拉霸"),
+                (name: "Strada", groups: BaristaLayout.StradaGroupX, groupZ: BaristaLayout.StradaGroupZ, part: " 的撥桿"),
+                (name: "Leva", groups: BaristaLayout.LevaGroupX, groupZ: BaristaLayout.LevaGroupZ, part: " 的拉霸"),
             };
-            foreach ((string name, float[] groups, string part) in machines)
+            foreach ((string name, float[] groups, float groupZ, string part) in machines)
             {
                 // 機身＋角度 0 的撥桿、拉霸
                 List<Renderer> renderers = RenderersOf(VisualOf(Find(name)));
@@ -340,7 +347,7 @@ namespace Homebound.Tests.PlayMode
                 List<(Vector3, Vector3, Vector3)> triangles = Triangles(renderers);
                 foreach (float gx in groups)
                 {
-                    var centre = new Vector2(gx, BaristaLayout.GroupZ);
+                    var centre = new Vector2(gx, groupZ);
                     AssertEmpty(vertices, centre, 0.06f, BaristaLayout.TrayY + 0.002f, BaristaLayout.GroupSeatY - 0.002f, $"{name} 沖煮頭（x = {gx}）正下方放把手和杯子的空間");
                     float lowest = float.PositiveInfinity;
                     foreach (Vector3 v in vertices)
@@ -501,11 +508,28 @@ namespace Homebound.Tests.PlayMode
 
             Transform paddle1 = VisualOf(Find("Strada/Strada 沖煮頭 1 的撥桿")), paddle2 = VisualOf(Find("Strada/Strada 沖煮頭 2 的撥桿"));
             Transform lever1 = VisualOf(Find("Leva/Leva 沖煮頭 1 的拉霸")), lever2 = VisualOf(Find("Leva/Leva 沖煮頭 2 的拉霸"));
-            int strada = Measure("Strada 機身", 5, VisualOf(Find("Strada"))) + Measure("Strada 撥桿 ×2", 2, paddle1, paddle2);
+            int strada = Measure("Strada 機身", 7, VisualOf(Find("Strada"))) + Measure("Strada 撥桿 ×2", 2, paddle1, paddle2);
             Assert.LessOrEqual(strada, 14000, "Strada（機身＋撥桿）的三角形");
-            int leva = Measure("Leva 機身", 5, VisualOf(Find("Leva"))) + Measure("Leva 拉霸 ×2", 2, lever1, lever2);
+            int leva = Measure("Leva 機身", 7, VisualOf(Find("Leva"))) + Measure("Leva 拉霸 ×2", 2, lever1, lever2);
             Assert.LessOrEqual(leva, 16000, "Leva（機身＋拉霸）的三角形");
+            // 兩台咖啡機不會動的部分：依材質合併，不透明的 ≤ 6 個；半透明的（Strada X 側框的玻璃、Leva X 的透明外殼和圓盤）另外最多 1 個，不投射影子
+            foreach (string machine in new[] { "Strada", "Leva" })
+            {
+                List<Renderer> body = RenderersOf(VisualOf(Find(machine)));
+                List<Renderer> see = body.FindAll(r => r.sharedMaterial.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.Transparent);
+                Assert.LessOrEqual(body.Count - see.Count, 6, $"{machine} 不透明的 Renderer");
+                Assert.LessOrEqual(see.Count, 1, $"{machine} 半透明的 Renderer");
+                foreach (Renderer r in see)
+                    Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, r.shadowCastingMode, $"{machine} 的 {r.name}：半透明的部分不投射影子");
+            }
             Assert.LessOrEqual(Measure("E80S GbW", 5, VisualOf(Find("E80S GbW"))), 6000, "E80S 的三角形");
+            // E80S：不會動的部分依材質合併成 4 個以內，透明的豆倉另外 1 個（不投射影子）
+            List<Renderer> e80s = RenderersOf(VisualOf(Find("E80S GbW")));
+            List<Renderer> clear = e80s.FindAll(r => r.sharedMaterial.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.Transparent);
+            Assert.LessOrEqual(e80s.Count - clear.Count, 4, "E80S 不透明的 Renderer");
+            Assert.LessOrEqual(clear.Count, 1, "E80S 透明的豆倉的 Renderer");
+            foreach (Renderer r in clear)
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, r.shadowCastingMode, $"{r.name}：透明的豆倉不投射影子");
             for (int i = 1; i <= 2; i++)
             {
                 Assert.LessOrEqual(Measure($"Strada 水柱 {i}", 2, VisualOf(Find($"Strada/Strada 沖煮頭 {i} 的水柱"))), 1500, $"Strada 水柱 {i} 的三角形");
@@ -536,7 +560,135 @@ namespace Homebound.Tests.PlayMode
             Debug.Log(report.ToString());
             TestContext.WriteLine(report.ToString());
             Assert.LessOrEqual(total, 45000, "義式這一半全部加起來的三角形");
-            Assert.LessOrEqual(materials.Count, 8, "義式這一半的材質");
+            // 第二輪新增 3 個（Strada X 的霧面深灰、半透明的玻璃、格柵的貼圖集）：最多 11 個
+            Assert.LessOrEqual(materials.Count, 11, "義式這一半的材質");
+        }
+
+        // ---- 6b. 佔的範圍 ----
+
+        /// <summary>
+        /// 兩台咖啡機（含蒸氣管、撥片、側框、腳）佔的範圍：Strada X 在 x 0.00–0.85（右邊 0.90 是填壓器）、Leva X 在 x 1.80–2.68
+        /// （左邊是 EK43 的大豆倉、右邊是馬克杯），兩台的 z 都在 0.00–0.72（不凸出檯面）。撥桿轉過整個範圍都算；
+        /// 拉霸算休息的時候（拉下來的時候本來就是往操作者那邊伸出去）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Machines_StayInsideTheirFootprintsOnTheCounter()
+        {
+            yield return null;
+            var report = new StringBuilder("佔的範圍（吧台座標）：\n");
+            void Check(string label, List<Renderer> renderers, float minX, float maxX)
+            {
+                Bounds b = BoundsOf(renderers);
+                report.AppendLine($"{label}：x {b.min.x:F3}–{b.max.x:F3}、z {b.min.z:F3}–{b.max.z:F3}");
+                Assert.GreaterOrEqual(b.min.x, minX - 1e-4f, $"{label} 往 −X 超出範圍：{b.min.x:F3} < {minX:F2}");
+                Assert.LessOrEqual(b.max.x, maxX + 1e-4f, $"{label} 往 +X 超出範圍：{b.max.x:F3} > {maxX:F2}");
+                Assert.GreaterOrEqual(b.min.z, -1e-4f, $"{label} 凸出檯面的前緣：z {b.min.z:F3}");
+                Assert.LessOrEqual(b.max.z, BaristaLayout.CounterDepth + 1e-4f, $"{label} 凸出檯面的後緣：z {b.max.z:F3}");
+            }
+            List<Renderer> strada = RenderersOf(VisualOf(Find("Strada")));
+            for (int i = 1; i <= 2; i++) strada.AddRange(RenderersOf(VisualOf(Find($"Strada/Strada 沖煮頭 {i} 的撥桿"))));
+            foreach (float angle in new[] { 0f, _feel.paddleMaxDegrees / 2f, _feel.paddleMaxDegrees })
+            {
+                for (int i = 1; i <= 2; i++) Find($"Strada/Strada 沖煮頭 {i} 的撥桿").GetComponent<HingeControl>().SetAngle(angle);
+                Check($"Strada X（撥桿 {angle:F0} 度）", strada, 0.00f, 0.85f);
+            }
+            List<Renderer> leva = RenderersOf(VisualOf(Find("Leva")));
+            for (int i = 1; i <= 2; i++) leva.AddRange(RenderersOf(VisualOf(Find($"Leva/Leva 沖煮頭 {i} 的拉霸"))));
+            Check("Leva X（拉霸休息）", leva, 1.80f, 2.68f);
+            Debug.Log(report.ToString());
+            TestContext.WriteLine(report.ToString());
+        }
+
+        // ---- 6c. 秒數、克數從操作者的眼睛看得到 ----
+
+        /// <summary>
+        /// 每個沖煮頭的秒數、克數（兩台都在沖煮頭左邊的小螢幕上）：從操作者的眼睛（那個沖煮頭的正前方、檯面上方 0.6、檯面邊緣外 0.45 公尺）
+        /// 看向數字的四個角和中心（顯示最寬的數字時），視線上沒有任何機身、沖煮把手（裝在每一個沖煮頭上）、撥桿或拉霸（轉到範圍裡的五個角度）的三角形。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator GroupDisplays_AreVisibleFromTheOperatorsEyes_NotBlockedByTheBodyHandlesOrLevers()
+        {
+            yield return null;
+            var machines = new[]
+            {
+                (name: "Strada", groups: BaristaLayout.StradaGroupX, part: " 的撥桿", max: _feel.paddleMaxDegrees),
+                (name: "Leva", groups: BaristaLayout.LevaGroupX, part: " 的拉霸", max: _feel.leverDownDegrees),
+            };
+            var report = new StringBuilder("秒數、克數的顯示：\n");
+            foreach ((string name, float[] groups, string part, float max) in machines)
+            {
+                // 沖煮把手：原位的那一支（插在這台的第一個沖煮頭上），複製到每一個沖煮頭（左右平移）
+                Portafilter home = null;
+                foreach (Portafilter p in _station.Portafilters)
+                    if (p.SeatedIn != null && p.SeatedIn.transform.parent == Find(name)) home = p;
+                Assert.IsNotNull(home, $"{name} 的第一個沖煮頭上插著沖煮把手");
+                List<(Vector3 a, Vector3 b, Vector3 c)> handle = Triangles(RenderersOf(VisualOf(home.transform)));
+                float homeX = _station.transform.InverseTransformPoint(home.transform.position).x;
+                for (int angleStep = 0; angleStep <= 4; angleStep++)
+                {
+                    float angle = max * angleStep / 4f;
+                    List<Renderer> renderers = RenderersOf(VisualOf(Find(name)));
+                    for (int i = 1; i <= groups.Length; i++)
+                    {
+                        Transform pivot = Find($"{name}/{name} 沖煮頭 {i}{part}");
+                        pivot.GetComponent<HingeControl>().SetAngle(angle);
+                        renderers.AddRange(RenderersOf(VisualOf(pivot)));
+                    }
+                    List<(Vector3 a, Vector3 b, Vector3 c)> triangles = Triangles(renderers);
+                    foreach (float gx in groups)
+                        foreach ((Vector3 a, Vector3 b, Vector3 c) in handle)
+                        {
+                            var shift = new Vector3(gx - homeX, 0f, 0f);
+                            triangles.Add((a + shift, b + shift, c + shift));
+                        }
+                    for (int i = 1; i <= groups.Length; i++)
+                    {
+                        var eye = new Vector3(groups[i - 1], 0.6f, -0.45f);
+                        foreach ((string what, string text) in new[] { ("秒數", "88"), ("克數", "88.8") })
+                        {
+                            SegmentDisplay display = Find($"{name}/{name} 沖煮頭 {i} 的{what}").GetComponent<SegmentDisplay>();
+                            display.Show(text);
+                            Bounds digits = display.GetComponent<MeshFilter>().sharedMesh.bounds;
+                            Assert.Greater(digits.size.x, 0.02f, $"{name} 沖煮頭 {i} 的{what}有東西");
+                            var targets = new List<Vector3> { digits.center };
+                            foreach (float sx in new[] { -1f, 1f })
+                                foreach (float sy in new[] { -1f, 1f })
+                                    targets.Add(digits.center + new Vector3(sx * digits.extents.x * 0.95f, sy * digits.extents.y * 0.95f, 0f));
+                            foreach (Vector3 local in targets)
+                            {
+                                Vector3 target = _station.transform.InverseTransformPoint(display.transform.TransformPoint(local));
+                                Vector3 end = target + (eye - target).normalized * 0.001f;
+                                foreach ((Vector3 a, Vector3 b, Vector3 c) in triangles)
+                                    Assert.IsFalse(SegmentHitsTriangle(eye, end, a, b, c),
+                                        $"{name} 沖煮頭 {i}（{part.Trim()} {angle:F0} 度）：從操作者的眼睛 {eye} 看{what}（{target:F3}）被擋住");
+                            }
+                        }
+                    }
+                }
+                for (int i = 1; i <= groups.Length; i++) Find($"{name}/{name} 沖煮頭 {i}{part}").GetComponent<HingeControl>().SetAngle(0f);
+                report.AppendLine($"{name}：{groups.Length} 個沖煮頭 × 2 個顯示 × 5 個點 × 5 個角度，都沒被擋住");
+            }
+            Debug.Log(report.ToString());
+            TestContext.WriteLine(report.ToString());
+        }
+
+        /// <summary>線段 p→q 有沒有穿過三角形 (a, b, c)（Möller–Trumbore；不分正反面）。</summary>
+        static bool SegmentHitsTriangle(Vector3 p, Vector3 q, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 d = q - p;
+            Vector3 e1 = b - a, e2 = c - a;
+            Vector3 h = Vector3.Cross(d, e2);
+            float det = Vector3.Dot(e1, h);
+            if (Mathf.Abs(det) < 1e-12f) return false;
+            float f = 1f / det;
+            Vector3 s = p - a;
+            float u = f * Vector3.Dot(s, h);
+            if (u < 0f || u > 1f) return false;
+            Vector3 qv = Vector3.Cross(s, e1);
+            float w = f * Vector3.Dot(d, qv);
+            if (w < 0f || u + w > 1f) return false;
+            float t = f * Vector3.Dot(e2, qv);
+            return t > 0f && t < 1f;
         }
 
         // ---- 7. 搭出來再刪掉 ----

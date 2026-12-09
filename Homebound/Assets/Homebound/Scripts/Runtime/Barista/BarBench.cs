@@ -45,20 +45,27 @@ namespace Homebound.Runtime.Barista
 
         static void BuildStrada(BarStation station, IBarVisuals visuals, Material display, Transform root)
         {
-            const float x0 = BaristaLayout.StradaFromX, w = BaristaLayout.StradaWidth, h = BaristaLayout.StradaHeight;
-            float bodyDepth = BaristaLayout.StradaBackZ - BaristaLayout.BodyFrontZ;
+            const float cx = BaristaLayout.StradaCenterX, frame = BaristaLayout.StradaFrameWidth;
+            const float front = BaristaLayout.StradaBodyFrontZ, back = BaristaLayout.StradaBackZ - 0.008f, trayFront = BaristaLayout.StradaTrayFrontZ;
+            const float bottom = BaristaLayout.StradaBodyBottomY, top = BaristaLayout.StradaCupWarmerY;
             Transform machine = Child(root, "Strada");
             visuals.Strada(Visual(machine), station);
-            Solid(machine, "機身", new Vector3(x0 + w / 2f, (h + BaristaLayout.TrayY) / 2f, BaristaLayout.BodyFrontZ + bodyDepth / 2f),
-                new Vector3(w, h - BaristaLayout.TrayY, bodyDepth));
-            Solid(machine, "滴水盤", new Vector3(x0 + w / 2f, BaristaLayout.TrayY / 2f, BaristaLayout.StradaBackZ / 2f + 0.01f),
-                new Vector3(w, BaristaLayout.TrayY, BaristaLayout.StradaBackZ - 0.02f));
+            // 實心的部分照真實的輪廓：被側框架高的機身（頂面是溫杯區）、懸空的滴水盤、側框的四隻腳；
+            // 機身底下（腳和腳之間）、滴水盤底下、沖煮頭底下放杯子的地方都是空的
+            Solid(machine, "機身", new Vector3(cx, (bottom + top) / 2f, (front + back) / 2f), new Vector3(frame, top - bottom, back - front));
+            Solid(machine, "滴水盤", new Vector3(cx, (0.12f + BaristaLayout.TrayY) / 2f, (trayFront + front) / 2f), new Vector3(0.752f, BaristaLayout.TrayY - 0.12f, front - trayFront));
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float x = cx + side * (frame / 2f - 0.015f);
+                Solid(machine, "前腳", new Vector3(x, bottom / 2f, trayFront + 0.235f), new Vector3(0.03f, bottom, 0.11f));
+                Solid(machine, "後腳", new Vector3(x, bottom / 2f, trayFront + 0.640f), new Vector3(0.03f, bottom, 0.08f));
+            }
             BaristaFeel feel = station.Feel;
             for (int i = 0; i < BaristaLayout.StradaGroupX.Length; i++)
             {
                 float gx = BaristaLayout.StradaGroupX[i];
                 string name = $"Strada 沖煮頭 {i + 1}";
-                Transform pivot = Child(machine, name + " 的撥桿", new Vector3(gx, BaristaLayout.PaddlePivotY, BaristaLayout.GroupZ));
+                Transform pivot = Child(machine, name + " 的撥桿", new Vector3(gx, BaristaLayout.PaddlePivotY, BaristaLayout.StradaGroupZ));
                 visuals.StradaPaddle(Visual(pivot), station);
                 Grip(pivot, BaristaLayout.PaddleHandleAtZero, 0.042f);
                 var hinge = pivot.gameObject.AddComponent<HingeControl>();
@@ -66,7 +73,9 @@ namespace Homebound.Runtime.Barista
                     new Vector2(-feel.paddlePointerGain, 0f), feel.mechanismReleaseDistance, "按住左鍵往左拖：加壓；往右拖：收");
                 var paddle = pivot.gameObject.AddComponent<StradaPaddle>();
                 paddle.Setup(station, hinge);
-                BuildGroup(station, visuals, display, machine, name, gx, paddle, 1f, BaristaLayout.GroupDisplayY);
+                // 秒數、克數：沖煮頭左邊的小螢幕上
+                BuildGroup(station, visuals, display, machine, name, gx, BaristaLayout.StradaGroupZ, paddle, 1f,
+                    new Vector3(gx - BaristaLayout.GroupDisplayOffsetX, BaristaLayout.GroupDisplayY, BaristaLayout.StradaBodyFrontZ - 0.003f));
             }
         }
 
@@ -74,14 +83,17 @@ namespace Homebound.Runtime.Barista
 
         static void BuildLeva(BarStation station, IBarVisuals visuals, Material display, Transform root)
         {
-            const float x0 = BaristaLayout.LevaFromX, w = BaristaLayout.LevaWidth;
-            float bodyDepth = BaristaLayout.LevaBackZ - BaristaLayout.BodyFrontZ;
+            const float cx = BaristaLayout.LevaCenterX, w = BaristaLayout.LevaWidth;
+            const float front = BaristaLayout.LevaBodyFrontZ, back = BaristaLayout.LevaBackZ - 0.05f, trayFront = BaristaLayout.LevaTrayFrontZ;
+            const float bottom = 0.085f, top = BaristaLayout.LevaBodyTopY;
             Transform machine = Child(root, "Leva");
             visuals.Leva(Visual(machine), station);
-            Solid(machine, "機身", new Vector3(x0 + w / 2f, (BaristaLayout.LevaBodyTopY + BaristaLayout.TrayY) / 2f, BaristaLayout.BodyFrontZ + bodyDepth / 2f),
-                new Vector3(w, BaristaLayout.LevaBodyTopY - BaristaLayout.TrayY, bodyDepth));
-            Solid(machine, "滴水盤", new Vector3(x0 + w / 2f, BaristaLayout.TrayY / 2f, BaristaLayout.LevaBackZ / 2f + 0.01f),
-                new Vector3(w, BaristaLayout.TrayY, BaristaLayout.LevaBackZ - 0.02f));
+            // 實心的部分照真實的輪廓：被兩側的黑框架高的機身（頂面是溫杯區）、懸空的滴水盤、兩側的框（圓環、腳）；
+            // 機身底下、沖煮頭底下放杯子的地方是空的
+            Solid(machine, "機身", new Vector3(cx, (bottom + top) / 2f, (front + back) / 2f), new Vector3(w - 0.072f, top - bottom, back - front));
+            Solid(machine, "滴水盤", new Vector3(cx, (0.125f + BaristaLayout.TrayY) / 2f, (trayFront + front) / 2f), new Vector3(0.784f, BaristaLayout.TrayY - 0.125f, front - trayFront));
+            foreach (float side in new[] { -1f, 1f })
+                Solid(machine, "側框", new Vector3(cx + side * (w / 2f - 0.018f), 0.215f, trayFront + 0.3725f), new Vector3(0.036f, 0.43f, 0.545f));
             BaristaFeel feel = station.Feel;
             for (int i = 0; i < BaristaLayout.LevaGroupX.Length; i++)
             {
@@ -95,25 +107,31 @@ namespace Homebound.Runtime.Barista
                     new Vector2(0f, -feel.leverPointerGain), feel.mechanismReleaseDistance * 1.3f, "按住左鍵往下拖到底、停一下，放開左鍵就是放手");
                 var lever = pivot.gameObject.AddComponent<LevaLever>();
                 lever.Setup(station, hinge);
-                BuildGroup(station, visuals, display, machine, name, gx, lever, station.Coffee.leverFlowScale, BaristaLayout.LevaDisplayY);
+                // 秒數、克數：沖煮頭左邊那塊方形的小螢幕上（實機的螢幕就在那裡）
+                BuildGroup(station, visuals, display, machine, name, gx, BaristaLayout.LevaGroupZ, lever, station.Coffee.leverFlowScale,
+                    new Vector3(gx - BaristaLayout.LevaDisplayOffsetX, BaristaLayout.LevaDisplayY, BaristaLayout.LevaBodyFrontZ - 0.003f));
             }
         }
 
-        /// <summary>一個沖煮頭：把手的插槽、滴水盤上放杯子的位置、水柱、兩個顯示器。</summary>
-        static void BuildGroup(BarStation station, IBarVisuals visuals, Material display, Transform machine, string name, float gx,
-            IPressureSource source, float flowScale, float displayY)
+        /// <summary>
+        /// 一個沖煮頭：把手的插槽、滴水盤上放杯子的位置、水柱、兩個顯示器（上下兩行：克數那一行的底在 displayAt，秒數在它上面一行）。
+        /// 沖煮頭的中心在 (gx, ·, groupZ)。
+        /// </summary>
+        static void BuildGroup(BarStation station, IBarVisuals visuals, Material display, Transform machine, string name, float gx, float groupZ,
+            IPressureSource source, float flowScale, Vector3 displayAt)
         {
-            ItemSocket seat = Socket(station, machine, name + "（裝把手）", new Vector3(gx, BaristaLayout.GroupSeatY, BaristaLayout.GroupZ),
+            ItemSocket seat = Socket(station, machine, name + "（裝把手）", new Vector3(gx, BaristaLayout.GroupSeatY, groupZ),
                 new Vector3(0.09f, 0.05f, 0.09f), new Vector3(0f, -0.02f, 0f), station.Feel.groupSeatRadius, ItemKind.Portafilter);
-            ItemSocket tray = Socket(station, machine, name + " 的杯位", new Vector3(gx, BaristaLayout.TrayY, BaristaLayout.GroupZ),
+            ItemSocket tray = Socket(station, machine, name + " 的杯位", new Vector3(gx, BaristaLayout.TrayY, groupZ),
                 new Vector3(0.10f, 0.02f, 0.10f), new Vector3(0f, 0.01f, 0f), station.Feel.socketCaptureRadius, ItemKind.Cup);
             tray.Gate = item => item is Cup cup && cup.Height > BaristaLayout.GroupCupClearance ? "這個杯子太高，放不進沖煮頭下面" : null;
 
-            Transform stream = Child(machine, name + " 的水柱", new Vector3(gx, BaristaLayout.SpoutY, BaristaLayout.GroupZ));
+            Transform stream = Child(machine, name + " 的水柱", new Vector3(gx, BaristaLayout.SpoutY, groupZ));
             visuals.GroupStream(Visual(stream), station);
 
-            SegmentDisplay seconds = Display(display, machine, name + " 的秒數", new Vector3(gx - BaristaLayout.GroupDisplayOffsetX, displayY, BaristaLayout.BodyFrontZ - 0.003f), 0.022f, Quaternion.identity);
-            SegmentDisplay grams = Display(display, machine, name + " 的克數", new Vector3(gx + BaristaLayout.GroupDisplayOffsetX, displayY, BaristaLayout.BodyFrontZ - 0.003f), 0.022f, Quaternion.identity);
+            const float digit = 0.018f;
+            SegmentDisplay seconds = Display(display, machine, name + " 的秒數", displayAt + new Vector3(0f, digit + BaristaLayout.GroupDisplayLineGap, 0f), digit, Quaternion.identity);
+            SegmentDisplay grams = Display(display, machine, name + " 的克數", displayAt, digit, Quaternion.identity);
 
             var group = seat.gameObject.AddComponent<EspressoGroup>();
             group.Setup(station, name, seat, tray, source, flowScale, stream, seconds, grams);
@@ -150,8 +168,10 @@ namespace Homebound.Runtime.Barista
             float cx = BaristaLayout.GrinderCenterX;
             Transform machine = Child(root, "E80S GbW");
             visuals.EspressoGrinder(Visual(machine), station);
-            Solid(machine, "機身", new Vector3(cx, BaristaLayout.GrinderHeight / 2f, BaristaLayout.GrinderFrontZ + BaristaLayout.GrinderDepth / 2f),
-                new Vector3(BaristaLayout.GrinderWidth, BaristaLayout.GrinderHeight, BaristaLayout.GrinderDepth));
+            // 實心的部分：機身（正面切平的圓筒）連同上面的豆倉；前面的把手架、托盤是空的（把手要放得進去）
+            float bodyDepth = BaristaLayout.GrinderBackZ - BaristaLayout.GrinderFrontZ;
+            Solid(machine, "機身", new Vector3(cx, BaristaLayout.GrinderHeight / 2f, BaristaLayout.GrinderFrontZ + bodyDepth / 2f),
+                new Vector3(BaristaLayout.GrinderWidth - 0.01f, BaristaLayout.GrinderHeight, bodyDepth));
             ItemSocket fork = Socket(station, machine, "磨豆機的把手架", BaristaLayout.GrinderFork, new Vector3(0.10f, 0.05f, 0.10f), new Vector3(0f, -0.02f, 0f),
                 station.Feel.socketCaptureRadius, ItemKind.Portafilter);
             SegmentDisplay grams = Display(display, machine, "磨豆機的克數", BaristaLayout.GrinderDisplay, 0.026f, Quaternion.identity);
@@ -165,16 +185,27 @@ namespace Homebound.Runtime.Barista
         static void BuildEk43(BarStation station, IBarVisuals visuals, Material display, Transform root)
         {
             float cx = BaristaLayout.Ek43CenterX;
-            float midZ = BaristaLayout.Ek43FrontZ + BaristaLayout.Ek43Depth / 2f;
             Transform machine = Child(root, "EK43");
             visuals.Ek43(Visual(machine), station);
-            Solid(machine, "機身", new Vector3(cx, 0.30f, midZ), new Vector3(BaristaLayout.Ek43Width, 0.60f, BaristaLayout.Ek43Depth));
+            // 實心的部分照真實的輪廓分成幾塊：立柱＋上面的馬達、磨豆室（刻度盤的盤面以後）、底座的兩支臂；
+            // 底座前方的圓形凹槽（放接粉杯）和出粉口下面是空的
+            float back = BaristaLayout.Ek43FrontZ + BaristaLayout.Ek43Depth;
+            float columnFront = BaristaLayout.Ek43ColumnFrontZ;
+            float motorTop = BaristaLayout.Ek43Dial.y + BaristaLayout.Ek43MotorRadius;
+            float chamberBottom = BaristaLayout.Ek43Dial.y - BaristaLayout.Ek43MotorRadius;
+            Solid(machine, "機身", new Vector3(cx, motorTop / 2f, (columnFront + back) / 2f), new Vector3(0.12f, motorTop, back - columnFront));
+            Solid(machine, "磨豆室", new Vector3(cx, (chamberBottom + motorTop) / 2f, (BaristaLayout.Ek43Dial.z + columnFront) / 2f),
+                new Vector3(0.16f, motorTop - chamberBottom, columnFront - BaristaLayout.Ek43Dial.z));
+            float armFront = BaristaLayout.Ek43FrontZ + 0.06f;
+            foreach (float side in new[] { -1f, 1f })
+                Solid(machine, "底座", new Vector3(cx + side * 0.0845f, 0.017f, (armFront + columnFront) / 2f), new Vector3(0.061f, 0.034f, columnFront - armFront));
 
             // 豆倉：拿著豆杯對它按 E
             Vector3 mouth = BaristaLayout.Ek43HopperMouth;
-            Transform hopperObject = Child(machine, "豆倉", new Vector3(mouth.x, (0.60f + mouth.y) / 2f, mouth.z));
+            float hopperBottom = BaristaLayout.Ek43HopperBottomY;
+            Transform hopperObject = Child(machine, "豆倉", new Vector3(mouth.x, (hopperBottom + mouth.y) / 2f, mouth.z));
             var hopperCollider = hopperObject.gameObject.AddComponent<BoxCollider>();
-            hopperCollider.size = new Vector3(BaristaLayout.Ek43HopperRadius * 2f, mouth.y - 0.60f, BaristaLayout.Ek43HopperRadius * 2f);
+            hopperCollider.size = new Vector3(BaristaLayout.Ek43HopperRadius * 2f, mouth.y - hopperBottom, BaristaLayout.Ek43HopperRadius * 2f);
             var hopper = hopperObject.gameObject.AddComponent<Ek43Hopper>();
             Transform hopperMouth = Child(machine, "豆倉的開口", mouth);
 
@@ -197,7 +228,8 @@ namespace Homebound.Runtime.Barista
 
             ItemSocket catchSpot = Socket(station, machine, "出粉口下面", BaristaLayout.CatchCupSpot, new Vector3(0.09f, 0.02f, 0.09f), new Vector3(0f, 0.01f, 0f),
                 station.Feel.socketCaptureRadius, ItemKind.CatchCup);
-            SegmentDisplay grindDisplay = Display(display, machine, "刻度", BaristaLayout.Ek43Display, 0.03f, Quaternion.identity);
+            // 刻度的數字（實機沒有這個顯示）：在立柱正面的中段，字高 2.2 公分（立柱正面約 6 公分寬，「16.0」放得下）
+            SegmentDisplay grindDisplay = Display(display, machine, "刻度", BaristaLayout.Ek43Display, 0.022f, Quaternion.identity);
 
             var grinder = machine.gameObject.AddComponent<Ek43Grinder>();
             grinder.Setup(station, dial, button, catchSpot, hopper, hopperMouth, grindDisplay);

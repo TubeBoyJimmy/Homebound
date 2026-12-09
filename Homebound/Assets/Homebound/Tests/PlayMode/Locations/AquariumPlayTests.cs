@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
@@ -23,6 +24,11 @@ namespace Homebound.Tests.PlayMode
     /// start、heroine_bench 走得到；約會那兩個座位（date_seat_heroine、date_seat_player）是同一張長椅上相鄰的兩格、面向大水槽、離 heroine_bench 1.0 公尺內，
     /// 坐著往前看中間沒有東西；每個座位都對得到準心、站得起來、座面高和深度照她的身材；「離開」的位置（start 正後方）看得到；
     /// 五種魚的 FishMarker 照合約、跟著魚移動、留在水槽裡；沒有跟兒童區或酒有關的東西；來回建、刪不會留下材質、貼圖、網格。
+    /// <para>
+    /// 第二版（2026-12-09，夢幻感的光）：用鏡頭算到 RenderTexture 量亮度（約會座位上的膚色測試球、從座位往前看、從入口往裡看）；
+    /// 會動的光變化很慢（相鄰兩幀幾乎一樣）；水槽的光的 cookie 是會動的水波光影；新加的面片少、便宜、不投影子；
+    /// 來回兩次不留下 RenderTexture；水族館不碰共用的渲染設定（沒有加、也不開關任何 Renderer Feature）。
+    /// </para>
     /// </summary>
     public class AquariumPlayTests
     {
@@ -51,6 +57,10 @@ namespace Homebound.Tests.PlayMode
             foreach (GameObject person in _people)
                 if (person != null) Object.DestroyImmediate(person);
             _people.Clear();
+            if (_measureCamera != null) Object.DestroyImmediate(_measureCamera.gameObject);
+            _measureCamera = null;
+            foreach (Material m in _testMaterials) if (m != null) Object.DestroyImmediate(m);
+            _testMaterials.Clear();
             LocationTestUtil.DestroyAllLocations();
         }
 
@@ -547,7 +557,7 @@ namespace Homebound.Tests.PlayMode
             Light[] lights = _root.GetComponentsInChildren<Light>(true);
             Light[] shadowed = lights.Where(l => l.shadows != LightShadows.None).ToArray();
             CollectionAssert.AreEquivalent(new[] { AquariumLocation.TankLightName }, shadowed.Select(l => l.name), "會投影子的即時燈只有水槽的藍光一盞（上限 2 盞）");
-            Assert.LessOrEqual(lights.Length, 8, "即時燈最多 8 盞（其他靠發光材質）");
+            Assert.LessOrEqual(lights.Length, 10, "即時燈最多 10 盞（其他靠發光材質；第二版從 8 放寬到 10）");
 
             List<Renderer> fish = AquariumFish.Renderers(_root.transform);
             Assert.AreEqual(7, fish.Count, "魚：魚群 1、大動物 5、水母 1");
@@ -701,6 +711,402 @@ namespace Homebound.Tests.PlayMode
             Collider[] colliders = _root.GetComponentsInChildren<Collider>();
             foreach (S.JellyTank t in S.JellyTanks)
                 Assert.IsTrue(colliders.Any(c => c.name == t.Name || c.name == t.Name + AquariumJellyTanks.GlassSuffix), $"{t.Name} 要有碰撞體");
+        }
+
+        // ---- 第二版：夢幻感的光（2026-12-09） ----
+
+        /// <summary>新加的燈：臉上的燈從水槽那一側照兩張臉、不投影子；新加的面片少、便宜、不投影子（交辦：新增的 Renderer ≤ 12 個、三角形 ≤ 3,000）。</summary>
+        [UnityTest]
+        public IEnumerator DreamLights_AreAFewCheapShadowlessRenderers_AndTheFaceLightReachesBothFaces()
+        {
+            yield return null;
+            Transform group = _root.transform.Find(AquariumDreamLights.GroupName);
+            Assert.IsNotNull(group, "要有夢幻感的光的群組");
+            Renderer[] renderers = group.GetComponentsInChildren<Renderer>(true);
+            Assert.That(renderers.Length, Is.InRange(1, 12), "新加的 Renderer 最多 12 個");
+            long triangles = 0;
+            foreach (Renderer r in renderers)
+            {
+                Assert.AreEqual(ShadowCastingMode.Off, r.shadowCastingMode, $"{r.name} 不投影子");
+                Assert.IsFalse(r.receiveShadows, $"{r.name} 不收影子");
+                Assert.AreEqual(1, r.sharedMaterials.Length, $"{r.name} 一個材質（一次繪製）");
+                Assert.AreEqual(AquariumMaterials.GlowShaderName, r.sharedMaterial.shader.name, $"{r.name} 用水的光的著色器（加亮、不用即時燈）");
+                Mesh mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                for (int s = 0; s < mesh.subMeshCount; s++) triangles += mesh.GetIndexCount(s) / 3;
+            }
+            Assert.LessOrEqual(triangles, 3000, "新加的三角形最多 3,000 個");
+            Debug.Log($"水族館：夢幻感的光 {renderers.Length} 個 Renderer、{triangles} 個三角形");
+
+            Light[] lights = _root.GetComponentsInChildren<Light>(true);
+            Light face = lights.Single(l => l.name == AquariumLocation.FaceLightName);
+            Assert.AreEqual(LightShadows.None, face.shadows, "臉上的燈不投影子");
+            Assert.AreEqual(AquariumLighting.FaceLightIntensity, face.intensity, 1e-4f, "臉上的燈的強度照 AquariumLighting 最上面的常數");
+            Assert.AreEqual(AquariumLighting.FaceLightColor, face.color, "臉上的燈的顏色照 AquariumLighting 最上面的常數");
+            foreach (SeatSpot seat in new[] { DateSeat(S.HeroineDateSeatName), DateSeat(S.PlayerDateSeatName) })
+            {
+                Vector3 faceCenter = FaceCenter(seat);
+                Vector3 toFace = faceCenter - face.transform.position;
+                Assert.Greater(face.transform.position.z, faceCenter.z + 1f, $"臉上的燈在 {seat.name} 的臉和水槽之間（從水槽那一側照）");
+                Assert.Less(toFace.magnitude, face.range * 0.8f, $"{seat.name} 的臉在臉上的燈的範圍內");
+                Assert.Less(Vector3.Angle(face.transform.forward, toFace), face.innerSpotAngle * 0.5f, $"{seat.name} 的臉在臉上的燈的內圈");
+            }
+            // 不投影子的燈照不遠：後排的座位、長椅後面的地板在範圍外（不會穿過長椅在後面留一片光）
+            foreach (S.Seat seat in S.Seats.Where(s => s.BenchIndex >= 3))
+                Assert.Greater(Vector3.Distance(face.transform.position, seat.Center + Vector3.up * 1.1f), face.range, "後排在臉上的燈的範圍外");
+        }
+
+        /// <summary>水槽的光的 cookie 是會慢慢流動的水波光影：有亮紋也有底、不同時間圖樣不同、相鄰兩幀幾乎一樣。</summary>
+        [UnityTest]
+        public IEnumerator TankLightCookie_IsAMovingCausticPattern_ThatMovesSlowly()
+        {
+            yield return null;
+            var motion = _root.GetComponentInChildren<AquariumLightMotion>();
+            Assert.IsNotNull(motion, "要有會動的光（AquariumLightMotion）");
+            Light tank = _root.GetComponentsInChildren<Light>(true).Single(l => l.name == AquariumLocation.TankLightName);
+            Assert.AreSame(motion.Cookie, tank.cookie, "水槽的光的 cookie 是會動的水波光影");
+            Assert.AreEqual(AquariumLighting.CausticCookieSize, motion.Cookie.width);
+            var swimmer = _root.GetComponentInChildren<AquariumSwimmer>();
+
+            byte[] a = ReadCookie(motion, swimmer, 30f);
+            byte[] next = ReadCookie(motion, swimmer, 30f + 1f / 90f);
+            byte[] later = ReadCookie(motion, swimmer, 36f);
+            int floor = Mathf.RoundToInt(AquariumLighting.CausticCookieFloor * 255f);
+            Assert.GreaterOrEqual(a.Min(), floor - 2, "亮紋以外留一個底（燈不會整片變暗）");
+            Assert.GreaterOrEqual(a.Max(), 240, "有很亮的水紋");
+            double mean = a.Average(v => (double)v);
+            Assert.That(mean, Is.InRange(floor + 5.0, 220.0), $"cookie 的平均 {mean:F1}");
+            double changedLater = a.Zip(later, (x, y) => System.Math.Abs(x - y)).Average();
+            double changedNext = a.Zip(next, (x, y) => System.Math.Abs(x - y)).Average();
+            Assert.Greater(changedLater, 2.0, $"6 秒之後水紋的圖樣變了（平均差 {changedLater:F2}）");
+            Assert.Less(changedNext, 1.0, $"相鄰兩幀（1/90 秒）水紋幾乎一樣，不閃（平均差 {changedNext:F2}）");
+            Debug.Log($"水族館：cookie 平均 {mean:F1}；相鄰兩幀的平均差 {changedNext:F3}、6 秒後 {changedLater:F2}");
+        }
+
+        static byte[] ReadCookie(AquariumLightMotion motion, AquariumSwimmer swimmer, float time)
+        {
+            swimmer.Advance(time);
+            motion.DrawCookieNow();
+            RenderTexture rt = motion.Cookie;
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, true);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = previous;
+            byte[] red = tex.GetPixels32().Select(p => p.r).ToArray();
+            Object.DestroyImmediate(tex);
+            return red;
+        }
+
+        /// <summary>
+        /// 交辦第 3 節的數字（膚色的測試球：半徑 0.1 m、中心在座面上方 0.70 m、sRGB (224, 172, 150)、標準 Lit）：
+        /// 從玩家的座位（眼睛 1.2 m）轉頭看旁邊那顆球，亮的那一半平均亮度 110–170、紅 ≥ 藍 × 0.75；
+        /// 從玩家的座位往前看水槽，整張平均亮度 55–110；從入口往裡看，最暗的四分之一平均 ≥ 8。
+        /// 亮度是 sRGB 的 Rec.709 加權（0.2126 R + 0.7152 G + 0.0722 B，0–255），960 × 540、後製打開（和遊戲的鏡頭一樣）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Brightness_TheFacesTheTankViewAndTheEntranceView_MeetTheTargets()
+        {
+            yield return null;
+            foreach (SeatSpot seat in new[] { DateSeat(S.HeroineDateSeatName), DateSeat(S.PlayerDateSeatName) }) SkinSphere(seat);
+            Camera camera = MeasureCamera();
+            var swimmer = _root.GetComponentInChildren<AquariumSwimmer>();
+            swimmer.Advance(30f);
+            yield return WarmUp(camera);
+            swimmer.Advance(30f);
+
+            Vector3 seatEye = new Vector3(DateSeat(S.PlayerDateSeatName).SitPosition.x, 1.2f, DateSeat(S.PlayerDateSeatName).SitPosition.z);
+            Vector3 sphere = FaceCenter(DateSeat(S.HeroineDateSeatName));
+            (float lit, float redOverBlue) = MeasureSphere(camera, seatEye, sphere);
+            float forward = Mean(Render(camera, seatEye, seatEye + Vector3.forward * 5f));
+            Vector3 entrance = new Vector3(S.StartSpot.x, 1.5f, S.StartSpot.z);
+            float[] luma = Render(camera, entrance, entrance + Vector3.forward * 5f).Select(Luma).OrderBy(v => v).ToArray();
+            float darkest = (float)luma.Take(luma.Length / 4).Average();
+            Debug.Log($"水族館的亮度：測試球亮的一半 {lit:F1}（紅 ÷ 藍 {redOverBlue:F2}）、座位往前看 {forward:F1}、入口往裡看最暗的四分之一 {darkest:F1}");
+            Assert.That(lit, Is.InRange(110f, 170f), $"約會座位上的臉（測試球）亮的一半平均亮度 {lit:F1}");
+            Assert.GreaterOrEqual(redOverBlue, 0.75f, $"臉不能藍成一片：紅 ÷ 藍 = {redOverBlue:F2}");
+            Assert.That(forward, Is.InRange(55f, 110f), $"從玩家的座位往前看水槽，整張平均亮度 {forward:F1}");
+            Assert.GreaterOrEqual(darkest, 8f, $"從入口往裡看，最暗的四分之一平均亮度 {darkest:F1}（不能有一大片純黑）");
+        }
+
+        /// <summary>
+        /// 會動的光都很慢（之後要在 VR 頭盔裡看，忽明忽暗會不舒服）：
+        /// 水母那一側的燈每幀（1/90 秒）變不到 0.5%；畫出來的臉（測試球）和整張畫面，相鄰兩幀的平均亮度差 &lt; 1（0–255），一秒內 &lt; 6。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator MovingLights_ChangeSlowly_TheFaceAndTheViewDoNotFlicker()
+        {
+            yield return null;
+            const float frame = 1f / 90f;
+            var motion = _root.GetComponentInChildren<AquariumLightMotion>();
+            Assert.Greater(motion.BreathingLightCount, 0);
+            for (float t = 0f; t < AquariumLighting.JellyBreathPeriod; t += 0.05f)
+            {
+                float change = Mathf.Abs(AquariumLightMotion.BreathAt(t + frame, 0f) - AquariumLightMotion.BreathAt(t, 0f));
+                Assert.Less(change, 0.005f, $"t = {t:F2}：水母那一側的燈一幀變了 {change:P2}");
+            }
+            Assert.GreaterOrEqual(AquariumLighting.JellyBreathPeriod, 8f, "起伏的週期至少 8 秒");
+
+            foreach (SeatSpot seat in new[] { DateSeat(S.HeroineDateSeatName), DateSeat(S.PlayerDateSeatName) }) SkinSphere(seat);
+            Camera camera = MeasureCamera();
+            var swimmer = _root.GetComponentInChildren<AquariumSwimmer>();
+            swimmer.Advance(10f);
+            yield return WarmUp(camera);
+            Vector3 seatEye = new Vector3(DateSeat(S.PlayerDateSeatName).SitPosition.x, 1.2f, DateSeat(S.PlayerDateSeatName).SitPosition.z);
+            Vector3 sphere = FaceCenter(DateSeat(S.HeroineDateSeatName));
+            float worstFrame = 0f, worstSecond = 0f;
+            foreach (float t in new[] { 10f, 31.7f, 77.3f })
+            {
+                swimmer.Advance(t);
+                float face0 = MeasureSphere(camera, seatEye, sphere).lit;
+                float view0 = Mean(Render(camera, seatEye, seatEye + Vector3.forward * 5f));
+                swimmer.Advance(t + frame);
+                float face1 = MeasureSphere(camera, seatEye, sphere).lit;
+                float view1 = Mean(Render(camera, seatEye, seatEye + Vector3.forward * 5f));
+                swimmer.Advance(t + 1f);
+                float face2 = MeasureSphere(camera, seatEye, sphere).lit;
+                worstFrame = Mathf.Max(worstFrame, Mathf.Abs(face1 - face0), Mathf.Abs(view1 - view0));
+                worstSecond = Mathf.Max(worstSecond, Mathf.Abs(face2 - face0));
+            }
+            Debug.Log($"水族館：相鄰兩幀的平均亮度差最多 {worstFrame:F2}、一秒內臉的亮度差最多 {worstSecond:F2}");
+            Assert.Less(worstFrame, 1f, $"相鄰兩幀的平均亮度差 {worstFrame:F2}");
+            Assert.Less(worstSecond, 6f, $"一秒內臉的亮度差 {worstSecond:F2}");
+        }
+
+        /// <summary>
+        /// 進出水族館兩次（建、刪，像換地點那樣），所有貼圖（含 RenderTexture，例如水槽的光的 cookie）、網格、材質都沒有增加；
+        /// cookie 跟著地點刪掉；刪掉之後再算圖不會出錯（算圖前的回呼已經拿掉）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EnteringAndLeavingTwice_LeavesNoTexturesRenderTexturesMeshesOrMaterials()
+        {
+            yield return null;
+            // 先在水族館裡算一張：URP 第一次用到 cookie 時才建的東西（cookie 圖集等）先建好，才不會算成水族館留下的
+            Camera camera = MeasureCamera();
+            Render(camera, new Vector3(0f, 1.5f, 1f), new Vector3(0f, 1.5f, 6f), 64, 36);
+            RenderTexture cookie = _root.GetComponentInChildren<AquariumLightMotion>().Cookie;
+            Assert.IsNotNull(cookie);
+            Object.Destroy(_root.gameObject);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(cookie == null, "水槽的光的 cookie（RenderTexture）跟著地點刪掉");
+
+            // URP 的 RenderGraph 會把用過的暫存貼圖留 10 幀才還：先多畫幾幀，數到的才是穩定的
+            yield return Settle(camera);
+            int before = CountAllAssets(), renderTextures = Resources.FindObjectsOfTypeAll<RenderTexture>().Length;
+            for (int i = 0; i < 2; i++)
+            {
+                LocationRoot root = LocationTestUtil.BuildStandalone<AquariumLocation>(definition: _definition);
+                yield return null;
+                Assert.IsTrue(root.IsBuilt);
+                Render(camera, new Vector3(0f, 1.5f, 1f), new Vector3(0f, 1.5f, 6f), 64, 36);
+                Assert.Greater(CountAllAssets(), before, "建好的水族館有自己的貼圖、網格、材質");
+                Object.Destroy(root.gameObject);
+                yield return null;
+                yield return null;
+            }
+            yield return Settle(camera);
+            int after = CountAllAssets();
+            int renderTexturesAfter = Resources.FindObjectsOfTypeAll<RenderTexture>().Length;
+            Assert.LessOrEqual(after, before, $"進出兩次之後，貼圖（含 RenderTexture）＋網格＋材質從 {before} 個變成 {after} 個");
+            Assert.LessOrEqual(renderTexturesAfter, renderTextures, $"RenderTexture 從 {renderTextures} 個變成 {renderTexturesAfter} 個");
+        }
+
+        /// <summary>沒有水族館時連續畫 15 幀（URP 的 RenderGraph 把 10 幀沒用到的暫存貼圖還掉）。</summary>
+        static IEnumerator Settle(Camera camera)
+        {
+            for (int i = 0; i < 15; i++)
+            {
+                Render(camera, new Vector3(0f, 1.5f, 1f), new Vector3(0f, 1.5f, 6f), 64, 36);
+                yield return null;
+            }
+        }
+
+        static int CountAllAssets()
+        {
+            return Resources.FindObjectsOfTypeAll<Texture>().Length + Resources.FindObjectsOfTypeAll<Mesh>().Length
+                + Resources.FindObjectsOfTypeAll<Material>().Length;
+        }
+
+        /// <summary>
+        /// 光線追蹤的兩個功能（Surface Cache GI、螢幕空間反射）這一版要改 Player 設定才編得進來，所以沒有用：
+        /// 桌面（PC_Renderer）和 VR／低畫質（Mobile_Renderer）的渲染設定裡都沒有它們；水族館建好、刪掉都不會加、也不會開關任何 Renderer Feature
+        /// （別的地點的畫面和效能和以前一樣）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheAquarium_LeavesTheSharedRendererFeaturesAlone_AndAddsNoRayTracingFeatures()
+        {
+            yield return null;
+            foreach (string path in new[] { "Assets/Settings/PC_Renderer.asset", "Assets/Settings/Mobile_Renderer.asset" })
+            {
+                var data = LocationTestUtil.LoadAsset<ScriptableObject>(path);
+                Assert.IsNotNull(data, path);
+                foreach (string feature in Features(data))
+                {
+                    Assert.IsFalse(feature.Contains("ScreenSpaceReflection"), $"{path} 不應該有螢幕空間反射：{feature}");
+                    Assert.IsFalse(feature.Contains("SurfaceCache"), $"{path} 不應該有 Surface Cache GI：{feature}");
+                }
+            }
+            LocationTestUtil.DestroyAllLocations();
+            yield return null;
+            List<string> without = ActiveRendererFeatures();
+            LocationRoot root = LocationTestUtil.BuildStandalone<AquariumLocation>(definition: _definition);
+            yield return null;
+            CollectionAssert.AreEqual(without, ActiveRendererFeatures(), "水族館建好之後，共用的 Renderer Feature 和開關都和沒有水族館時一樣");
+            Object.Destroy(root.gameObject);
+            yield return null;
+            yield return null;
+            CollectionAssert.AreEqual(without, ActiveRendererFeatures(), "離開水族館之後，共用的 Renderer Feature 和開關都和以前一樣");
+        }
+
+        /// <summary>目前的渲染管線（畫質設定的 RenderPipelineAsset）每個 Renderer 的每個 Feature：「Renderer/Feature（型別）= 開關」。</summary>
+        static List<string> ActiveRendererFeatures()
+        {
+            var list = new List<string>();
+            RenderPipelineAsset asset = GraphicsSettings.currentRenderPipeline;
+            if (asset == null) return list;
+            FieldInfo field = asset.GetType().GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(field, "URP 的 RenderPipelineAsset 找不到 m_RendererDataList（URP 改版了？）");
+            foreach (object data in (System.Array)field.GetValue(asset))
+                if (data is ScriptableObject so) list.AddRange(Features(so).Select(f => so.name + "/" + f));
+            return list;
+        }
+
+        /// <summary>一個 ScriptableRendererData 的 Feature：「名稱（型別）= 開關」（測試的組件沒有引用 URP，用反射讀）。</summary>
+        static IEnumerable<string> Features(ScriptableObject rendererData)
+        {
+            var features = rendererData.GetType().GetProperty("rendererFeatures")?.GetValue(rendererData) as System.Collections.IList;
+            Assert.IsNotNull(features, $"{rendererData.name} 讀不到 rendererFeatures");
+            foreach (object f in features)
+            {
+                if (!(f is ScriptableObject feature)) continue;
+                object active = f.GetType().GetProperty("isActive")?.GetValue(f);
+                yield return $"{feature.name}（{f.GetType().Name}）= {active}";
+            }
+        }
+
+        // ---- 量亮度的小工具 ----
+
+        Vector3 FaceCenter(SeatSpot seat) => new Vector3(seat.SitPosition.x, S.SeatHeight + 0.70f, seat.SitPosition.z);
+
+        /// <summary>膚色的測試球（半徑 0.1 m、中心在座面上方 0.70 m、sRGB (224, 172, 150)、標準 Lit、不發光）。</summary>
+        void SkinSphere(SeatSpot seat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "【自動測試】膚色的測試球";
+            _people.Add(go);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.position = FaceCenter(seat);
+            go.transform.localScale = Vector3.one * 0.2f;
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "【自動測試】膚色" };
+            material.SetColor("_BaseColor", new Color32(224, 172, 150, 255));
+            go.GetComponent<MeshRenderer>().sharedMaterial = material;
+            _testMaterials.Add(material);
+        }
+
+        /// <summary>測試自己建的材質、量亮度的鏡頭（TearDown 刪掉）。</summary>
+        readonly List<Material> _testMaterials = new List<Material>();
+        Camera _measureCamera;
+
+        /// <summary>和遊戲的鏡頭一樣：視野 60°、近 0.05 m、後製打開（URP 的 UniversalAdditionalCameraData，用反射設定）。</summary>
+        Camera MeasureCamera()
+        {
+            if (_measureCamera != null) return _measureCamera;
+            var go = new GameObject("【自動測試】量亮度的鏡頭");
+            _measureCamera = go.AddComponent<Camera>();
+            _measureCamera.enabled = false;
+            _measureCamera.fieldOfView = 60f;
+            _measureCamera.nearClipPlane = 0.05f;
+            _measureCamera.farClipPlane = 1500f;
+            _measureCamera.clearFlags = CameraClearFlags.SolidColor;
+            _measureCamera.backgroundColor = _root != null ? _root.CameraBackground : Color.black;
+            System.Type type = System.Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
+            Assert.IsNotNull(type, "找不到 URP 的 UniversalAdditionalCameraData");
+            Component data = go.GetComponent(type) ?? go.AddComponent(type);
+            type.GetProperty("renderPostProcessing").SetValue(data, true);
+            return _measureCamera;
+        }
+
+        /// <summary>先畫幾次，等 Editor 把著色器編好（沒編好時是青色的替代品）；一直沒編好就這次不量。</summary>
+        static IEnumerator WarmUp(Camera camera)
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                Render(camera, new Vector3(0f, 1.5f, 1f), new Vector3(0f, 1.5f, 6f), 64, 36);
+                Render(camera, new Vector3(0.3f, 1.2f, 5.6f), new Vector3(0.3f, 1.2f, 10f), 64, 36);
+                yield return null;
+                if (i >= 3 && !ShadersCompiling()) yield break;
+            }
+            Assume.That(!ShadersCompiling(), "著色器還在編譯（Library 是新的），這次不量");
+        }
+
+        static bool ShadersCompiling()
+        {
+#if UNITY_EDITOR
+            return UnityEditor.ShaderUtil.anythingCompiling;
+#else
+            return false;
+#endif
+        }
+
+        const int MeasureWidth = 960, MeasureHeight = 540;
+
+        static Color32[] Render(Camera camera, Vector3 eye, Vector3 target, int width = MeasureWidth, int height = MeasureHeight)
+        {
+            camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye, Vector3.up));
+            camera.aspect = (float)width / height;
+            RenderTexture rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                var request = new RenderPipeline.StandardRequest { destination = rt };
+                if (RenderPipeline.SupportsRenderRequest(camera, request)) RenderPipeline.SubmitRenderRequest(camera, request);
+                else
+                {
+                    camera.targetTexture = rt;
+                    camera.Render();
+                    camera.targetTexture = null;
+                }
+                RenderTexture.active = rt;
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                texture.Apply();
+                Color32[] pixels = texture.GetPixels32();
+                Object.DestroyImmediate(texture);
+                return pixels;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+
+        static float Luma(Color32 p) => 0.2126f * p.r + 0.7152f * p.g + 0.0722f * p.b;
+
+        static float Mean(Color32[] pixels) => (float)pixels.Average(p => (double)Luma(p));
+
+        /// <summary>從 eye 看 sphere（半徑 0.1 m）：球上的像素（每個像素打一條線算有沒有打到球）裡比較亮的那一半，平均亮度和 紅 ÷ 藍。</summary>
+        static (float lit, float redOverBlue) MeasureSphere(Camera camera, Vector3 eye, Vector3 sphere)
+        {
+            Color32[] pixels = Render(camera, eye, sphere);
+            var hits = new List<Color32>();
+            for (int y = 0; y < MeasureHeight; y++)
+            {
+                for (int x = 0; x < MeasureWidth; x++)
+                {
+                    Ray ray = camera.ViewportPointToRay(new Vector3((x + 0.5f) / MeasureWidth, (y + 0.5f) / MeasureHeight, 0f));
+                    Vector3 oc = ray.origin - sphere;
+                    float b = Vector3.Dot(oc, ray.direction);
+                    float disc = b * b - (oc.sqrMagnitude - 0.01f);
+                    if (disc < 0f || -b - Mathf.Sqrt(disc) < 0f) continue;
+                    hits.Add(pixels[y * MeasureWidth + x]);
+                }
+            }
+            Assert.Greater(hits.Count, 1000, "畫面裡看得到測試球");
+            List<Color32> lit = hits.OrderByDescending(Luma).Take(hits.Count / 2).ToList();
+            float red = (float)lit.Average(p => (double)p.r), blue = (float)lit.Average(p => (double)p.b);
+            return ((float)lit.Average(p => (double)Luma(p)), red / Mathf.Max(blue, 1e-3f));
         }
 
         // ---- 小工具 ----

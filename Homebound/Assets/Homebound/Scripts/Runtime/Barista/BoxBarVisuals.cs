@@ -41,68 +41,80 @@ namespace Homebound.Runtime.Barista
         public void Strada(Transform v, BarStation station)
         {
             Ensure(station);
-            const float x0 = BaristaLayout.StradaFromX, w = BaristaLayout.StradaWidth, h = BaristaLayout.StradaHeight;
-            float bodyDepth = BaristaLayout.StradaBackZ - BaristaLayout.BodyFrontZ;
-            Box(v, "機身", new Vector3(x0 + w / 2f, (h + BaristaLayout.TrayY) / 2f, BaristaLayout.BodyFrontZ + bodyDepth / 2f),
-                new Vector3(w, h - BaristaLayout.TrayY, bodyDepth), _steel);
-            Box(v, "滴水盤", new Vector3(x0 + w / 2f, BaristaLayout.TrayY / 2f, BaristaLayout.StradaBackZ / 2f + 0.01f),
-                new Vector3(w, BaristaLayout.TrayY, BaristaLayout.StradaBackZ - 0.02f), _dark);
-            foreach (float gx in BaristaLayout.StradaGroupX) GroupHead(v, gx, BaristaLayout.PaddlePivotY - 0.02f);
+            const float cx = BaristaLayout.StradaCenterX, frame = BaristaLayout.StradaFrameWidth;
+            const float front = BaristaLayout.StradaBodyFrontZ, back = BaristaLayout.StradaBackZ, trayFront = BaristaLayout.StradaTrayFrontZ;
+            const float bottom = BaristaLayout.StradaBodyBottomY, top = BaristaLayout.StradaCupWarmerY;
+            // 被四隻腳架高的機身、懸空的滴水盤、兩個沖煮頭
+            Box(v, "機身", new Vector3(cx, (bottom + top) / 2f, (front + back) / 2f), new Vector3(frame, top - bottom, back - front), _steel);
+            foreach (float side in new[] { -1f, 1f })
+                foreach (float z in new[] { trayFront + 0.235f, trayFront + 0.640f })
+                    Box(v, "腳", new Vector3(cx + side * (frame / 2f - 0.015f), bottom / 2f, z), new Vector3(0.03f, bottom, 0.08f), _dark);
+            Box(v, "滴水盤", new Vector3(cx, (0.12f + BaristaLayout.TrayY) / 2f, (trayFront + front) / 2f), new Vector3(0.752f, BaristaLayout.TrayY - 0.12f, front - trayFront), _dark);
+            foreach (float gx in BaristaLayout.StradaGroupX) GroupHead(v, gx, BaristaLayout.StradaGroupZ, front, BaristaLayout.PaddlePivotY - 0.004f);
         }
 
         public void Leva(Transform v, BarStation station)
         {
             Ensure(station);
             const float x0 = BaristaLayout.LevaFromX, w = BaristaLayout.LevaWidth;
-            float bodyDepth = BaristaLayout.LevaBackZ - BaristaLayout.BodyFrontZ;
+            float bodyDepth = BaristaLayout.LevaBackZ - BaristaLayout.LevaBodyFrontZ;
             // 機身只到沖煮頭的高度；拉霸的機構是立在上面的兩根彈簧筒
-            Box(v, "機身", new Vector3(x0 + w / 2f, (BaristaLayout.LevaBodyTopY + BaristaLayout.TrayY) / 2f, BaristaLayout.BodyFrontZ + bodyDepth / 2f),
+            Box(v, "機身", new Vector3(x0 + w / 2f, (BaristaLayout.LevaBodyTopY + BaristaLayout.TrayY) / 2f, BaristaLayout.LevaBodyFrontZ + bodyDepth / 2f),
                 new Vector3(w, BaristaLayout.LevaBodyTopY - BaristaLayout.TrayY, bodyDepth), _steel);
             Box(v, "滴水盤", new Vector3(x0 + w / 2f, BaristaLayout.TrayY / 2f, BaristaLayout.LevaBackZ / 2f + 0.01f),
                 new Vector3(w, BaristaLayout.TrayY, BaristaLayout.LevaBackZ - 0.02f), _dark);
             foreach (float gx in BaristaLayout.LevaGroupX)
             {
-                GroupHead(v, gx, BaristaLayout.GroupSeatY + 0.10f);
+                GroupHead(v, gx, BaristaLayout.LevaGroupZ, BaristaLayout.LevaBodyFrontZ, BaristaLayout.GroupSeatY + 0.10f);
                 Cyl(v, "彈簧筒", new Vector3(gx, (BaristaLayout.GroupSeatY + 0.10f + BaristaLayout.LeverPivotY) / 2f, BaristaLayout.LeverPivotZ),
                     0.045f, BaristaLayout.LeverPivotY - BaristaLayout.GroupSeatY - 0.10f + 0.06f, _steel);
             }
         }
 
-        void GroupHead(Transform v, float gx, float topY)
+        void GroupHead(Transform v, float gx, float groupZ, float frontZ, float topY)
         {
             float height = topY - BaristaLayout.GroupSeatY;
-            Cyl(v, "沖煮頭", new Vector3(gx, BaristaLayout.GroupSeatY + height / 2f, BaristaLayout.GroupZ), 0.045f, height, _steel);
-            Box(v, "沖煮頭的頸", new Vector3(gx, BaristaLayout.GroupSeatY + height / 2f, (BaristaLayout.GroupZ + BaristaLayout.BodyFrontZ) / 2f),
-                new Vector3(0.07f, height * 0.8f, BaristaLayout.BodyFrontZ - BaristaLayout.GroupZ), _steel);
+            Cyl(v, "沖煮頭", new Vector3(gx, BaristaLayout.GroupSeatY + height / 2f, groupZ), 0.045f, height, _steel);
+            Box(v, "沖煮頭的頸", new Vector3(gx, BaristaLayout.GroupSeatY + height / 2f, (groupZ + frontZ) / 2f),
+                new Vector3(0.07f, height * 0.8f, frontZ - groupZ), _steel);
         }
 
         public void EspressoGrinder(Transform v, BarStation station)
         {
             Ensure(station);
             float cx = BaristaLayout.GrinderCenterX;
-            float midZ = BaristaLayout.GrinderFrontZ + BaristaLayout.GrinderDepth / 2f;
-            Box(v, "機身", new Vector3(cx, BaristaLayout.GrinderHeight * 0.36f, midZ),
-                new Vector3(BaristaLayout.GrinderWidth, BaristaLayout.GrinderHeight * 0.72f, BaristaLayout.GrinderDepth), _dark);
-            Cyl(v, "豆倉", new Vector3(cx, BaristaLayout.GrinderHeight * 0.86f, midZ), 0.085f, BaristaLayout.GrinderHeight * 0.28f, _steel);
+            float front = BaristaLayout.GrinderFrontZ, back = BaristaLayout.GrinderBackZ;
+            float top = BaristaLayout.GrinderBodyTopY;
+            float midZ = (front + back) / 2f;
+            // 機身（圓筒）、上面的豆倉、正面的出粉口和把手架、最下面往前凸的托盤
+            Box(v, "機身", new Vector3(cx, top / 2f, midZ), new Vector3(BaristaLayout.GrinderWidth - 0.01f, top, back - front), _dark);
+            Cyl(v, "豆倉", new Vector3(cx, (top + BaristaLayout.GrinderHeight) / 2f, back - 0.115f), 0.10f, BaristaLayout.GrinderHeight - top, _steel);
             Vector3 fork = BaristaLayout.GrinderFork;
-            Box(v, "出粉口", new Vector3(cx, fork.y + 0.07f, (fork.z + BaristaLayout.GrinderFrontZ) / 2f + 0.02f),
-                new Vector3(0.05f, 0.05f, BaristaLayout.GrinderFrontZ - fork.z + 0.04f), _dark);
-            Box(v, "把手架", new Vector3(cx, fork.y - BaristaLayout.BasketDepth - 0.012f, (fork.z + BaristaLayout.GrinderFrontZ) / 2f),
-                new Vector3(0.085f, 0.008f, BaristaLayout.GrinderFrontZ - fork.z + 0.06f), _steel);
+            Box(v, "出粉口", new Vector3(cx, fork.y + 0.07f, (fork.z + front) / 2f), new Vector3(0.03f, 0.04f, front - fork.z), _dark);
+            Box(v, "把手架", new Vector3(cx, fork.y - BaristaLayout.BasketDepth - 0.012f, (fork.z + front) / 2f + 0.01f),
+                new Vector3(0.10f, 0.008f, front - fork.z + 0.02f), _steel);
+            Cyl(v, "托盤", new Vector3(cx, 0.02f, back - BaristaLayout.GrinderDepth + 0.095f), 0.095f, 0.04f, _dark);
         }
 
         public void Ek43(Transform v, BarStation station)
         {
             Ensure(station);
             float cx = BaristaLayout.Ek43CenterX;
-            float midZ = BaristaLayout.Ek43FrontZ + BaristaLayout.Ek43Depth / 2f;
-            Box(v, "底座", new Vector3(cx, 0.17f, midZ), new Vector3(BaristaLayout.Ek43Width, 0.34f, BaristaLayout.Ek43Depth), _dark);
-            Box(v, "磨豆室", new Vector3(cx, 0.47f, midZ - 0.03f), new Vector3(BaristaLayout.Ek43Width * 0.9f, 0.26f, BaristaLayout.Ek43Depth - 0.06f), _dark);
+            float back = BaristaLayout.Ek43FrontZ + BaristaLayout.Ek43Depth;
+            float columnFront = BaristaLayout.Ek43ColumnFrontZ;
+            float axisY = BaristaLayout.Ek43Dial.y, motor = BaristaLayout.Ek43MotorRadius;
+            // 底座（前方的凹槽放接粉杯，空著）、立柱、橫躺的馬達和磨豆室、豆倉、出粉口
+            Box(v, "底座", new Vector3(cx, 0.017f, (columnFront + back) / 2f), new Vector3(BaristaLayout.Ek43Width, 0.034f, back - columnFront), _dark);
+            Box(v, "立柱", new Vector3(cx, axisY / 2f, (columnFront + back - 0.06f) / 2f), new Vector3(0.13f, axisY, back - 0.06f - columnFront), _dark);
+            Box(v, "磨豆室", new Vector3(cx, axisY, (BaristaLayout.Ek43Dial.z + back) / 2f), new Vector3(2f * motor, 2f * motor, back - BaristaLayout.Ek43Dial.z), _dark);
             Vector3 mouth = BaristaLayout.Ek43HopperMouth;
-            Cyl(v, "豆倉", new Vector3(mouth.x, (0.60f + mouth.y) / 2f, mouth.z), BaristaLayout.Ek43HopperRadius, mouth.y - 0.60f, _steel);
+            float hopperBottom = BaristaLayout.Ek43HopperBottomY;
+            Cyl(v, "豆倉", new Vector3(mouth.x, (hopperBottom + mouth.y) / 2f, mouth.z), BaristaLayout.Ek43HopperRadius, mouth.y - hopperBottom, _steel);
             Vector3 spout = BaristaLayout.Ek43Spout;
-            Box(v, "出粉口", new Vector3(spout.x, spout.y + 0.04f, (spout.z + BaristaLayout.Ek43FrontZ) / 2f),
-                new Vector3(0.06f, 0.09f, BaristaLayout.Ek43FrontZ - spout.z + 0.02f), _steel);
+            float chamberBottom = axisY - motor;
+            Box(v, "出粉口", new Vector3(spout.x, (spout.y + chamberBottom) / 2f, spout.z), new Vector3(0.025f, chamberBottom - spout.y, 0.025f), _steel);
+            Vector3 cup = BaristaLayout.CatchCupSpot;
+            Cyl(v, "托盤", new Vector3(cup.x, cup.y / 2f, cup.z), BaristaLayout.CatchCupRadius + 0.012f, cup.y, _dark);
         }
 
         public void TampStation(Transform v, BarStation station)

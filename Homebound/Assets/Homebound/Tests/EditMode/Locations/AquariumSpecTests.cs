@@ -348,6 +348,47 @@ namespace Homebound.Tests.EditMode
             }
         }
 
+        /// <summary>
+        /// 第二版的光（2026-12-09）：臉上的燈（水槽的反光）從水槽那一側照兩張臉、不會藍到像生病、照不到後排；
+        /// 會動的光很慢、幅度小；光點不貼在約會座位上的眼前；空氣裡的藍不會蓋過近的人。數字都在 AquariumLighting 最上面。
+        /// </summary>
+        [Test]
+        public void DreamyLights_FaceLightComesFromTheTank_IsNotTooBlue_AndEverythingThatMovesIsSlow()
+        {
+            Color face = AquariumLighting.FaceLightColor;
+            Assert.GreaterOrEqual(face.r / face.b, 0.75f, "臉上的燈：紅 ÷ 藍 ≥ 0.75（膚色不能藍到像生病）");
+            Assert.Greater(face.b, face.r, "臉上的燈是水槽映過來的光：偏青白，不是暖色");
+            Assert.That(AquariumLighting.FaceLightIntensity, Is.InRange(0.5f, S.TankLightIntensity), "臉上的燈比水槽的藍光弱");
+            Vector3 light = AquariumLighting.FaceLightPosition;
+            Vector3 axis = (AquariumLighting.FaceLightTarget - light).normalized;
+            foreach (S.Seat seat in new[] { S.HeroineDateSeat, S.PlayerDateSeat })
+            {
+                var faceCenter = new Vector3(seat.Center.x, S.SeatHeight + 0.70f, seat.Center.z);
+                Vector3 toFace = faceCenter - light;
+                Assert.Greater(light.z, faceCenter.z + 1f, "從水槽那一側照");
+                Assert.Less(light.z, S.AcrylicFaceZ, "燈在廳裡（壓克力的這一側）");
+                Assert.Less(toFace.magnitude, AquariumLighting.FaceLightRange * 0.8f, $"{seat.Name} 的臉在範圍內");
+                Assert.Less(Vector3.Angle(axis, toFace), AquariumLighting.FaceLightAngle * 0.25f, $"{seat.Name} 的臉在光錐的內圈");
+            }
+            foreach (S.Seat seat in S.Seats.Where(s => s.BenchIndex >= 3))
+                Assert.Greater(Vector3.Distance(light, seat.Center + Vector3.up * 1.1f), AquariumLighting.FaceLightRange, "後排在臉上的燈的範圍外（這盞燈不投影子）");
+
+            // 會動的光：週期很長、幅度小
+            Assert.GreaterOrEqual(AquariumLighting.JellyBreathPeriod, 8f);
+            Assert.LessOrEqual(AquariumLighting.JellyBreathAmplitude, 0.2f);
+            Assert.That(AquariumLighting.CausticCookieFloor, Is.InRange(0.3f, 0.8f), "cookie 留一個底：水槽的光不會整片忽明忽暗");
+            Assert.LessOrEqual(AquariumLighting.BloomIntensity, 1.5f, "泛光比其他地點強一點，但不是一片白");
+
+            // 光點不貼在約會座位上的眼前（含飄動的範圍）
+            foreach (S.Seat seat in new[] { S.HeroineDateSeat, S.PlayerDateSeat })
+                Assert.IsFalse(AquariumDreamLights.HallMoteAllowed(seat.SitPosition + Vector3.up * 1.15f), "光點不會放在約會座位上的眼睛旁邊");
+            Assert.GreaterOrEqual(AquariumDreamLights.MoteClearanceFromSeatedEyes, 0.5f);
+
+            // 空氣裡的藍：坐在旁邊的人（0.6 m）幾乎不受影響，從座位到水槽的壓克力（3.9 m）不到兩成
+            Assert.Less(0.6f / AquariumLighting.HazeEnd, 0.03f);
+            Assert.Less((S.AcrylicFaceZ - S.FrontRowZ) / AquariumLighting.HazeEnd, 0.2f);
+        }
+
         // ---- 魚 ----
 
         [Test]

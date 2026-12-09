@@ -29,6 +29,8 @@ namespace Homebound.Runtime.Locations
         public float speed = 18f;
 
         readonly List<Transform> _segments = new List<Transform>();
+        // 兩側（-X、+X）鐵道旁的東西：圍牆、電車線桿、街燈。停站時月台那一側換成月台佈景（StationSetPiece），要先藏起來，不然會穿過月台
+        readonly List<Renderer>[] _trackside = { new List<Renderer>(), new List<Renderer>() };
 
         /// <summary>目前的各段（測試用）。</summary>
         public IReadOnlyList<Transform> Segments => _segments;
@@ -41,11 +43,28 @@ namespace Homebound.Runtime.Locations
             Materials m = Materials.Create(seed);
             for (int i = 0; i < SegmentCount; i++)
             {
-                Transform segment = BuildSegment(root.transform, m, new System.Random(seed * 31 + i), i);
+                Transform segment = BuildSegment(root.transform, m, new System.Random(seed * 31 + i), i, scenery._trackside);
                 segment.localPosition = new Vector3(0f, 0f, (i - (SegmentCount - 1) / 2f) * SegmentLength);
                 scenery._segments.Add(segment);
             }
             return scenery;
+        }
+
+        /// <summary>
+        /// side（±1，車廂座標的 ±X）那一側鐵道旁的圍牆、電車線桿、街燈畫不畫（停站時門外的月台佈景出現在那一側時藏起來，見 CarDoors）。
+        /// </summary>
+        public void SetTracksideVisible(int side, bool visible)
+        {
+            foreach (Renderer r in _trackside[side > 0 ? 1 : 0])
+                if (r != null) r.enabled = visible;
+        }
+
+        /// <summary>side 那一側鐵道旁的東西是不是都畫出來。</summary>
+        public bool IsTracksideVisible(int side)
+        {
+            foreach (Renderer r in _trackside[side > 0 ? 1 : 0])
+                if (r != null && !r.enabled) return false;
+            return true;
         }
 
         void Update()
@@ -63,7 +82,7 @@ namespace Homebound.Runtime.Locations
 
         // ---- 一段街景 ----
 
-        static Transform BuildSegment(Transform parent, Materials m, System.Random random, int index)
+        static Transform BuildSegment(Transform parent, Materials m, System.Random random, int index, List<Renderer>[] trackside)
         {
             var segment = new GameObject("Segment" + index).transform;
             segment.SetParent(parent, false);
@@ -71,12 +90,14 @@ namespace Homebound.Runtime.Locations
 
             var buildings = new MeshBuilder();
             var aviation = new MeshBuilder();
-            var concrete = new MeshBuilder();
-            var lamps = new MeshBuilder();
-            var wall = new MeshBuilder();
+            // 鐵道旁的東西兩側分開（[0] 是 -X、[1] 是 +X），停站時月台那一側才藏得起來
+            MeshBuilder[] concrete = { new MeshBuilder(), new MeshBuilder() };
+            MeshBuilder[] lamps = { new MeshBuilder(), new MeshBuilder() };
+            MeshBuilder[] wall = { new MeshBuilder(), new MeshBuilder() };
 
             foreach (int s in new[] { -1, 1 })
             {
+                int k = s > 0 ? 1 : 0;
                 // 建築：近、中、遠三排
                 AddBuildingRow(buildings, aviation, random, s, -half, half, 20f, 45f, 8f, 20f, 4f, 14f);
                 AddBuildingRow(buildings, aviation, random, s, -half, half, 50f, 120f, 15f, 35f, 15f, 48f);
@@ -85,19 +106,19 @@ namespace Homebound.Runtime.Locations
                 // 電車線桿（每 50 公尺）：柱子和伸向軌道上方的橫臂
                 for (float z = -half; z < half; z += 50f)
                 {
-                    concrete.AddBox(new Vector3(s * 3.6f, GroundY + 3.5f, z), new Vector3(0.3f, 7f, 0.3f));
-                    concrete.AddBox(new Vector3(s * 1.9f, GroundY + 6.6f, z), new Vector3(3.4f, 0.16f, 0.16f));
+                    concrete[k].AddBox(new Vector3(s * 3.6f, GroundY + 3.5f, z), new Vector3(0.3f, 7f, 0.3f));
+                    concrete[k].AddBox(new Vector3(s * 1.9f, GroundY + 6.6f, z), new Vector3(3.4f, 0.16f, 0.16f));
                 }
 
                 // 鐵道旁的水泥圍牆（接縫每 2 公尺，會快速掠過）
-                wall.AddBox(new Vector3(s * 6f, GroundY + 0.75f, 0f), new Vector3(0.2f, 1.5f, SegmentLength), uvScale: new Vector2(1f / 2f, 1f / 1.5f));
+                wall[k].AddBox(new Vector3(s * 6f, GroundY + 0.75f, 0f), new Vector3(0.2f, 1.5f, SegmentLength), uvScale: new Vector2(1f / 2f, 1f / 1.5f));
 
                 // 街燈：圍牆外的路邊每 25 公尺一盞，燈高約 4.5 公尺（從車窗看得到）
                 for (float z = -half + 10f; z < half; z += 25f)
                 {
                     float x = s * 12f;
-                    concrete.AddBox(new Vector3(x, GroundY + 2.25f, z), new Vector3(0.14f, 4.5f, 0.14f));
-                    lamps.AddBox(new Vector3(x - s * 0.45f, GroundY + 4.5f, z), new Vector3(0.8f, 0.12f, 0.28f));
+                    concrete[k].AddBox(new Vector3(x, GroundY + 2.25f, z), new Vector3(0.14f, 4.5f, 0.14f));
+                    lamps[k].AddBox(new Vector3(x - s * 0.45f, GroundY + 4.5f, z), new Vector3(0.8f, 0.12f, 0.28f));
                 }
             }
 
@@ -108,9 +129,13 @@ namespace Homebound.Runtime.Locations
 
             AddMesh(segment, "Buildings", buildings.Build("Buildings"), m.Facade);
             AddMesh(segment, "AviationLights", aviation.Build("AviationLights"), m.Aviation);
-            AddMesh(segment, "Poles", concrete.Build("Poles"), m.Concrete);
-            AddMesh(segment, "StreetLamps", lamps.Build("StreetLamps"), m.Lamp);
-            AddMesh(segment, "TrackWall", wall.Build("TrackWall"), m.Wall);
+            for (int k = 0; k < 2; k++)
+            {
+                string side = k == 0 ? "Left" : "Right";
+                trackside[k].Add(AddMesh(segment, "Poles" + side, concrete[k].Build("Poles" + side), m.Concrete));
+                trackside[k].Add(AddMesh(segment, "StreetLamps" + side, lamps[k].Build("StreetLamps" + side), m.Lamp));
+                trackside[k].Add(AddMesh(segment, "TrackWall" + side, wall[k].Build("TrackWall" + side), m.Wall));
+            }
             return segment;
         }
 
@@ -149,7 +174,7 @@ namespace Homebound.Runtime.Locations
             return min + (float)random.NextDouble() * (max - min);
         }
 
-        static void AddMesh(Transform parent, string name, Mesh mesh, Material material)
+        static MeshRenderer AddMesh(Transform parent, string name, Mesh mesh, Material material)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -158,6 +183,7 @@ namespace Homebound.Runtime.Locations
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            return renderer;
         }
 
         // ---- 材質與貼圖 ----

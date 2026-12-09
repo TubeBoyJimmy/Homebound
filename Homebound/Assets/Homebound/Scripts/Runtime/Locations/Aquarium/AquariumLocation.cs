@@ -28,7 +28,11 @@ namespace Homebound.Runtime.Locations
         public const string TankLightName = "AquariumTankLight";
         public const string TankFillName = "AquariumTankFill";
         public const string DateFillName = "AquariumDateFill";
+        /// <summary>臉上的燈（水槽映過來的光，照約會長椅上兩個人的臉；顏色、亮度在 <see cref="AquariumLighting.FaceLightColor"/> 那一段）。</summary>
+        public const string FaceLightName = "AquariumFaceLight";
         public const string CorridorLightName = "AquariumCorridorLight";
+        /// <summary>入口附近天花板正中間的小崁燈（很暗的暖白，見 <see cref="AquariumLighting.EntranceDownlightColor"/>）。</summary>
+        public const string EntranceDownlightName = "AquariumEntranceDownlight";
         public const string JellyLightName = "AquariumJellyLight";
 
         const int Seed = 20261210;
@@ -86,10 +90,15 @@ namespace Homebound.Runtime.Locations
             corridorParts.Flush(corridor, "Merged");
 
             AquariumTank.Build(root.transform, interior, owned, m, random);
-            AquariumFish.Build(root.transform, owned, m, random);
+            AquariumSwimmer swimmer = AquariumFish.Build(root.transform, owned, m, random);
+            // 夢幻感的光（天花板和牆上的水波光、漂浮的光點、窗口落下的光柱）：自己一個群組
+            AquariumDreamLights.Build(root.transform, owned, m);
 
             Transform lighting = ApartmentParts.Group(root.transform, LightingGroupName);
-            ReflectionProbe probe = AquariumLighting.Build(lighting, owned);
+            ReflectionProbe probe = AquariumLighting.Build(lighting, owned, m, out AquariumLightMotion motion);
+            // 會動的光和魚用同一個時間（AquariumSwimmer.Advance 一起推進）
+            swimmer.SetLights(motion);
+            swimmer.Advance(swimmer.SwimTime);
 
             root.SetWalkable(S.CreateWalkable());
             root.CameraBackground = AquariumLighting.Background;

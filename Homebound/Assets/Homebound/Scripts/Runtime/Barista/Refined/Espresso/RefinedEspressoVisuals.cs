@@ -9,8 +9,8 @@ namespace Homebound.Runtime.Barista
     /// <c>BarBench.Build(..., new BarVisuals(new RefinedEspressoVisuals(), 手沖那一半))</c>。
     /// <list type="bullet">
     /// <item>全部用程式產生網格（<see cref="RefinedEspressoMesh"/>），每個方法只在拿到的「外觀」底下加 MeshFilter、MeshRenderer，沒有碰撞體、沒有腳本。</item>
-    /// <item>每台機器不會動的部分，每種材質合併成一個 Renderer；會動的零件（撥桿、拉霸）和工具各自 2–3 個。</item>
-    /// <item>材質整個吧台共用一套 8 個（<see cref="RefinedEspressoMaterials"/>），用 <see cref="BarStation.Own"/> 登記；網格、貼圖用 <see cref="BarStation.OwnAsset"/> 登記，吧台刪掉時一起釋放。</item>
+    /// <item>每台機器不會動的部分，每種材質合併成一個 Renderer（半透明的玻璃、外殼另外一個，不投射影子）；會動的零件（撥桿、拉霸）和工具各自 2–3 個。</item>
+    /// <item>材質整個吧台共用一套 11 個（<see cref="RefinedEspressoMaterials"/>），用 <see cref="BarStation.Own"/> 登記；網格、貼圖用 <see cref="BarStation.OwnAsset"/> 登記，吧台刪掉時一起釋放。</item>
     /// <item>重複出現的零件（兩支撥桿、兩支拉霸、兩支把手、四個杯子、四道水柱）共用同一份網格。</item>
     /// <item>沒有任何文字、商標、品牌的標誌：壓力錶只有刻度線和指針，顯示器的數字是功能零件畫的。</item>
     /// <item>外形照官方型錄、產品頁的照片（輪廓和特徵），尺寸、安裝點照 <see cref="BaristaLayout"/>。</item>
@@ -78,18 +78,22 @@ namespace Homebound.Runtime.Barista
 
         public void Strada(Transform visual, BarStation station)
         {
-            Build(visual, station, "Strada", RefinedEspressoStrada.Body);
+            // 側框上的半透明玻璃不投射影子
+            Ensure(station);
+            Build(visual, station, "Strada", RefinedEspressoStrada.Body, _m.Glass);
         }
 
         public void Leva(Transform visual, BarStation station)
         {
-            Build(visual, station, "Leva", RefinedEspressoLeva.Body);
+            // 拉霸機構的透明外殼、圓鼓的透明圓盤不投射影子
+            Ensure(station);
+            Build(visual, station, "Leva", RefinedEspressoLeva.Body, _m.Hopper);
         }
 
         public void EspressoGrinder(Transform visual, BarStation station)
         {
             Ensure(station);
-            Build(visual, station, "E80S", RefinedEspressoGrinder.Body, _m.Smoke);
+            Build(visual, station, "E80S", RefinedEspressoGrinder.Body, _m.Hopper);
         }
 
         public void TampStation(Transform visual, BarStation station)

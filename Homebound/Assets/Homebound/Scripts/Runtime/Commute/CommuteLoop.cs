@@ -32,7 +32,7 @@ namespace Homebound.Runtime.Commute
         HomePlatform,
         /// <summary>
         /// 在約會的地點（她答應一起去的那一天）。名稱沿用 M5 第四批的「咖啡廳」，M5 第五批之後代表約會地點表（<see cref="DateSpots"/>）裡的
-        /// 任何一個地點：咖啡廳、公園、水族館，三個走同一套流程。
+        /// 任何一個地點：咖啡廳、公園、水族館、餐廳、電影院（第六批加了後兩個），都走同一套流程。
         /// </summary>
         Cafe,
         /// <summary>送她到路口（住家街道的 T 字路口；從咖啡廳出來之後，M5 第四批）。</summary>
@@ -188,6 +188,34 @@ namespace Homebound.Runtime.Commute
         public Timetable Timetable => _timetable;
         public CommuteSchedule HeroineSchedule => _heroineSchedule;
 
+        /// <summary>
+        /// 出發的月台上，還有幾秒電車進站（現實時間，只是把已經有的時間算出來給畫面用：月台上的列車什麼時候開始進站，見 PlatformTrain）。
+        /// 已經進站是 0；不在出發的月台等車時是無限大。事件或對話進行中時間停住，這個值也停住。
+        /// </summary>
+        public float SecondsUntilTrain
+        {
+            get
+            {
+                if (Phase != CommutePhase.OriginPlatform || Plan == null) return float.PositiveInfinity;
+                if (TrainArrived) return 0f;
+                return Mathf.Max(0f, (Plan.Departure.departureMinute - CommuteMinute) * RealSecondsPerGameMinute - _realSeconds);
+            }
+        }
+
+        /// <summary>
+        /// 搭乘中停在站上時，這一站還停幾秒（現實時間，只是把已經有的時間算出來給畫面用：車廂裡的門什麼時候關，見 CarDoors）。
+        /// 住家站要等你下車，是無限大；不在站上是 0。事件或對話進行中時間停住，這個值也停住。
+        /// </summary>
+        public float StopSecondsLeft
+        {
+            get
+            {
+                if (Phase != CommutePhase.Riding || !AtStation || Plan == null) return 0f;
+                if (Station == Plan.HomeStation) return float.PositiveInfinity;
+                return Mathf.Max(0f, _stopTimer);
+            }
+        }
+
         public void Init(GameRoot root)
         {
             _root = root;
@@ -213,6 +241,9 @@ namespace Homebound.Runtime.Commute
                     DateSpots.WhyNotDestination(id, root.Content != null ? root.Content.FindLocation(id) : null, period);
                 root.Dialogue.HeldDrinkProvider = () => ParkDrinkCan.HeldBy(root.Router);
                 root.Dialogue.WatchingProvider = () => FishGaze.Watching(PlayerCamera());
+                // M5 第六批（餐廳、電影院）：台詞讀場景的事實用一個通用的提供者（my_dish、her_dish：進行中的 E17 兩個人點了什麼；
+                // screen_mood：這個地點的銀幕現在的氣氛），見 DateSpots.SceneFact
+                root.Dialogue.SceneFactProvider = name => DateSpots.SceneFact(name, root.Events != null ? root.Events.ActiveScript : null, LocationRoot.Current);
             }
         }
 
@@ -574,7 +605,7 @@ namespace Homebound.Runtime.Commute
                     Say(Accompanied ? "她和你一起下車了。出站：樓梯在月台中間。" : "出站：樓梯在月台中間。");
                     break;
                 case CommutePhase.Cafe:
-                    // 約會的地點（約會地點表）：出口在 start 正後方（三個地點同一個合約）；提示照地點說（咖啡廳是對面，長椅是旁邊）
+                    // 約會的地點（約會地點表）：出口在 start 正後方（表裡每個地點同一個合約）；提示照地點說（咖啡廳、餐廳是對面，長椅、電影院是旁邊）
                     AddExit("離開", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnLeaveCafe);
                     Say(SpotOrCafe(location).ArrivalHint, StreetHintSeconds);
                     break;
@@ -636,7 +667,7 @@ namespace Homebound.Runtime.Commute
         DateSpot CurrentDateSpot() => SpotOrCafe(_root.Location);
 
         /// <summary>
-        /// 約會的地點（約會地點表：咖啡廳、公園、水族館）：你在那個地點的 date_seat_player 坐下（咖啡廳是她對面，長椅是她旁邊），
+        /// 約會的地點（約會地點表：咖啡廳、公園、水族館、餐廳、電影院）：你在那個地點的 date_seat_player 坐下（咖啡廳是她對面，長椅是她旁邊），
         /// 那個地點的約會事件就開始（只試一次；她不在場、或事件開始不了時不會卡住，照樣可以離開）。
         /// </summary>
         void UpdateCafe()
@@ -771,14 +802,15 @@ namespace Homebound.Runtime.Commute
         {
             LocationRoot location = _root.Location;
             if (location == null || location.Definition == null || location.Definition.id != CarId) return;
-            foreach (int side in new[] { -1, 1 })
-                foreach (float door in TrainCarSpec.DoorCenters)
-                {
-                    Vector3 center = new Vector3(side * (TrainCarSpec.HalfWidth - 0.12f), 1.0f, door);
-                    LocationExit exit = LocationExit.Create(location.transform, "下車", center, new Vector3(0.2f, 1.9f, TrainCarSpec.DoorWidth - 0.1f));
-                    exit.Pressed += Alight;
-                    _exits.Add(exit);
-                }
+            // 只有月台那一側的門會開（TrainExteriorSpec.PlatformSide），「下車」只放在那一側的門
+            int side = TrainExteriorSpec.PlatformSide;
+            foreach (float door in TrainCarSpec.DoorCenters)
+            {
+                Vector3 center = new Vector3(side * (TrainCarSpec.HalfWidth - 0.12f), 1.0f, door);
+                LocationExit exit = LocationExit.Create(location.transform, "下車", center, new Vector3(0.2f, 1.9f, TrainCarSpec.DoorWidth - 0.1f));
+                exit.Pressed += Alight;
+                _exits.Add(exit);
+            }
         }
 
         void AddBedExit(LocationRoot location)

@@ -101,7 +101,8 @@ namespace Homebound.Tests.PlayMode
         {
             var button = Object.FindAnyObjectByType<PressButton>();
             Vector3 b = button.transform.position;
-            Teleport(new Vector3(b.x + 0.7f, 0f, b.z - 0.3f));
+            // 站在按鈕往車廂中央 0.7 公尺的地方（按鈕在哪一側的牆上都可以：2026-12-09 按鈕搬到會開門的那一側）
+            Teleport(new Vector3(b.x - Mathf.Sign(b.x) * 0.7f, 0f, b.z - 0.3f));
             Player.FaceTowards(b);
             yield return null;
 

@@ -44,6 +44,13 @@ namespace Homebound.Runtime.Dialogue
         /// <summary>對話的 <c>watching()</c>：玩家現在看著哪一種魚（sardines、ray、shark、turtle、jellyfish；沒有就是空字串）。由通勤流程設定。</summary>
         public Func<string> WatchingProvider { get; set; }
 
+        /// <summary>
+        /// 台詞讀場景的事實（M5 第六批）：名稱 → 值，例如 <c>my_dish()</c>、<c>her_dish()</c>（餐廳的約會兩個人點了什麼）、
+        /// <c>screen_mood()</c>（電影院的銀幕現在的氣氛）。一個通用的提供者，之後再加這種函式不用多一個屬性；不認得的名稱回傳 null。
+        /// 由通勤流程設定；沒有設定時這些函式都是空字串。
+        /// </summary>
+        public Func<string, string> SceneFactProvider { get; set; }
+
         public bool HasProject => _runner != null;
         public bool IsRunning => _runner != null && _runner.IsDialogueRunning;
 
@@ -80,7 +87,7 @@ namespace Homebound.Runtime.Dialogue
 
             _stop = new CancellationTokenSource();
             var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token, PeriodProvider,
-                DestinationCheck, HeldDrinkProvider, WatchingProvider);
+                DestinationCheck, HeldDrinkProvider, WatchingProvider, SceneFactProvider);
             DialogueBridge.Current = bridge;
             try
             {

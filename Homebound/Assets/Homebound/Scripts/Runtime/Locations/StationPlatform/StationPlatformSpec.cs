@@ -524,11 +524,15 @@ namespace Homebound.Runtime.Locations
         public const float FromTrainYaw = -90f;
 
         /// <summary>
-        /// heroine_wait：她平常等車的地方。1 號線第 2 節車廂第 2 道門（z ≈ -12.41）的排隊線、靠柱子那一邊，
-        /// 離月台邊緣 1.75 公尺、離柱子約 1.3 公尺，面向軌道。
+        /// heroine_wait：她平常等車的地方。2 號線（列車停靠、她和你搭的那一側，見 <see cref="TrainExteriorSpec.TrackX"/>）
+        /// 第 2 節車廂第 2 道門（z ≈ -12.41）的排隊線（+Z 那一列，靠樓梯口這一邊）：離月台邊緣 1.75 公尺（比排第一個的人往內 0.4 公尺），
+        /// 柱子就在她背後約 0.8 公尺，面向 2 號線的軌道。列車停好時那道車門就在她正前方 1.8 公尺（她站在門寬的範圍內）。
+        /// 2026-12-09 從 1 號線搬過來（原本列車進站時她背對著列車，站在月台的另一側）。
+        /// 同一天再從 -Z 那一列換到 +Z 這一列：在 -Z 那一列時，從 start（樓梯口）看過去的視線離柱子只有 0.09 公尺，她整個人被柱子擋住；
+        /// 這一列的視線離柱子 0.68 公尺，一到月台往右前方就看得到她（離 start 4.6 公尺）。
         /// </summary>
-        public static Vector3 HeroineWaitPosition => new Vector3(-(PlatformHalfWidth - 1.75f), 0f, DoorZ(1, 1) - QueueLineOffset);
-        public const float HeroineWaitYaw = -90f;
+        public static Vector3 HeroineWaitPosition => new Vector3(PlatformHalfWidth - 1.75f, 0f, DoorZ(1, 1) + QueueLineOffset);
+        public const float HeroineWaitYaw = 90f;
 
         /// <summary>
         /// heroine_alight（M5 第四批）：她答應一起走的那一天，在住家站和你一起下車之後站的位置：你（from_train）的左前方約 1.35 公尺，面向你。
@@ -540,7 +544,10 @@ namespace Homebound.Runtime.Locations
 
         // ---- 乘客會站的位置 ----
 
-        /// <summary>有乘客排隊的門位：(側，車廂，第幾道門)。避開樓梯旁的窄通道、她的門位（1 號線 -12.41）和 from_train 的門位（2 號線 -22.77）。</summary>
+        /// <summary>
+        /// 有乘客排隊的門位：(側，車廂，第幾道門)。避開樓梯旁的窄通道、她的門位（2 號線 -12.41）和 from_train 的門位（2 號線 -22.77）。
+        /// （2026-12-09 她從 1 號線搬到 2 號線：她的新門位本來就不在清單裡，門位不用換；離她最近的是 2 號線 -17.23 那一組，約 3.7 公尺。）
+        /// </summary>
         public static readonly (int side, int car, int door)[] QueueDoors =
         {
             (-1, 0, 1), (-1, 0, 3), (-1, 3, 0),

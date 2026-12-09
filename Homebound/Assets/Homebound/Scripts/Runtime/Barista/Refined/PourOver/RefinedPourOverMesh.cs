@@ -416,6 +416,90 @@ namespace Homebound.Runtime.Barista
         }
 
         /// <summary>
+        /// 水平的簡單多邊形（可以是凹的，例如 EK43 前面開口的 U 形底座）：outline 是 XZ 平面上的點（從上面看逆時針），高度 y，
+        /// 正面朝上（up）或朝下。用耳切法切成三角形；貼圖從上面投影（uvMeters 公尺 = 整個 uv 範圍）。
+        /// </summary>
+        public void FlatPolygon(Material material, IList<Vector2> outline, float y, bool up, Rect uv = default, float uvMeters = 0.25f)
+        {
+            int n = outline.Count;
+            if (n < 3) return;
+            Batch b = For(material);
+            Vector3 normal = up ? Vector3.up : Vector3.down;
+            int start = b.Vertices.Count;
+            foreach (Vector2 p in outline)
+                Vertex(b, new Vector3(p.x, y, p.y), normal, Map(uv, new Vector2(p.x / uvMeters, p.y / uvMeters)));
+            List<int> triangles = EarClip(outline);
+            for (int t = 0; t < triangles.Count; t += 3)
+            {
+                // 耳切法的三角形從上面看是逆時針（Cross 朝 −Y）：朝上要反過來
+                if (up) Tri(b, start + triangles[t], start + triangles[t + 2], start + triangles[t + 1]);
+                else Tri(b, start + triangles[t], start + triangles[t + 1], start + triangles[t + 2]);
+            }
+        }
+
+        /// <summary>耳切法：簡單多邊形（逆時針，從 +X 轉向 +Z）切成三角形，回傳頂點索引（每個三角形照逆時針排）。</summary>
+        static List<int> EarClip(IList<Vector2> polygon)
+        {
+            var result = new List<int>();
+            int n = polygon.Count;
+            var index = new List<int>(n);
+            float area = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = polygon[i], c = polygon[(i + 1) % n];
+                area += a.x * c.y - c.x * a.y;
+            }
+            for (int i = 0; i < n; i++) index.Add(area > 0f ? i : n - 1 - i);
+            int guard = 0;
+            while (index.Count > 3 && guard++ < 4 * n * n)
+            {
+                bool clipped = false;
+                for (int i = 0; i < index.Count && !clipped; i++)
+                {
+                    int ia = index[(i - 1 + index.Count) % index.Count], ib = index[i], ic = index[(i + 1) % index.Count];
+                    Vector2 a = polygon[ia], bb = polygon[ib], c = polygon[ic];
+                    if (Cross2(bb - a, c - bb) <= 1e-12f) continue;
+                    bool inside = false;
+                    foreach (int j in index)
+                    {
+                        if (j == ia || j == ib || j == ic) continue;
+                        Vector2 p = polygon[j];
+                        if (Cross2(bb - a, p - a) >= -1e-12f && Cross2(c - bb, p - bb) >= -1e-12f && Cross2(a - c, p - c) >= -1e-12f)
+                        {
+                            inside = true;
+                            break;
+                        }
+                    }
+                    if (inside) continue;
+                    result.Add(ia);
+                    result.Add(ib);
+                    result.Add(ic);
+                    index.RemoveAt(i);
+                    clipped = true;
+                }
+                if (clipped) continue;
+                // 找不到耳朵：拿掉共線的點再試
+                for (int i = 0; i < index.Count && !clipped; i++)
+                {
+                    Vector2 a = polygon[index[(i - 1 + index.Count) % index.Count]], bb = polygon[index[i]], c = polygon[index[(i + 1) % index.Count]];
+                    if (Mathf.Abs(Cross2(bb - a, c - bb)) > 1e-12f) continue;
+                    index.RemoveAt(i);
+                    clipped = true;
+                }
+                if (!clipped) break;
+            }
+            if (index.Count == 3)
+            {
+                result.Add(index[0]);
+                result.Add(index[1]);
+                result.Add(index[2]);
+            }
+            return result;
+        }
+
+        static float Cross2(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+
+        /// <summary>
         /// 中間有圓洞的板子（木頭的手沖架）：外形是圓角長方形（中心 centre、半寬 half，在 XZ 平面上），從 y0 到 y1；
         /// 洞的半徑 holeRadius。貼圖從上面投影，uvMeters 公尺 = 整個 uv 範圍，v 沿著 X（木紋順著長邊）。
         /// </summary>

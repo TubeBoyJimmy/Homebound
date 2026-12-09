@@ -457,6 +457,12 @@ namespace Homebound.Tests.EditMode
             Assert.LessOrEqual(nearestColumn, 1.5f, "heroine_wait 靠著柱子");
             Vector3 heroineFacing = Quaternion.Euler(0f, S.HeroineWaitYaw, 0f) * Vector3.forward;
             Assert.Greater(heroineFacing.x * Mathf.Sign(heroine.x), 0.99f, "她面向軌道等車");
+            // 2026-12-09：她等的是列車停靠的那一側（2 號線，和下車的 from_train 同一側），第 2 節車廂第 2 道門的排隊線
+            Assert.AreEqual(Mathf.Sign(TrainExteriorSpec.TrackX), Mathf.Sign(heroine.x), "heroine_wait 在列車停靠的那一側（2 號線）");
+            Assert.AreEqual(Mathf.Sign(fromTrain.x), Mathf.Sign(heroine.x), "和 from_train 同一側");
+            Assert.AreEqual(S.QueueLineOffset, Mathf.Abs(heroine.z - S.DoorZ(1, 1)), 0.05f, "第 2 節車廂第 2 道門的排隊線");
+            Assert.That(S.PlatformHalfWidth - Mathf.Abs(heroine.x), Is.InRange(S.QueueHeadFromEdge, S.QueueLineStartFromEdge + S.QueueLineLength),
+                "站在排隊線上、排第一個的人後面（不在警示磚上）");
         }
 
         [Test]
@@ -502,6 +508,16 @@ namespace Homebound.Tests.EditMode
             for (int i = 0; i < spots.Count; i++)
                 for (int j = i + 1; j < spots.Count; j++)
                     Assert.GreaterOrEqual(Vector3.Distance(spots[i].position, spots[j].position), 0.7f, "兩個乘客不重疊");
+
+            // 有乘客排隊的門位避開她的門位和 from_train 的門位（同一側、同一道門）
+            Vector3 her = S.HeroineWaitPosition, fromTrain = S.FromTrainPosition;
+            foreach ((int side, int car, int door) in S.QueueDoors)
+            {
+                float z = S.DoorZ(car, door);
+                Assert.IsFalse(side == (int)Mathf.Sign(her.x) && Mathf.Abs(Mathf.Abs(z - her.z) - S.QueueLineOffset) < 0.05f,
+                    $"({side}, {car}, {door}) 是她等車的門位");
+                Assert.IsFalse(side == (int)Mathf.Sign(fromTrain.x) && Mathf.Abs(z - fromTrain.z) < 0.05f, $"({side}, {car}, {door}) 是 from_train 的門位");
+            }
         }
     }
 }

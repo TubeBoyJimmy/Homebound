@@ -10,6 +10,7 @@ namespace Homebound.Runtime.Locations
     /// <item>魚群的中心和形狀（<see cref="AquariumSpec.SchoolCenterAt"/>、<see cref="AquariumSpec.SchoolShapeAt"/>）交給魚群的材質，魚群的 FishMarker 放在中心。</item>
     /// <item>大的動物（5 隻）沿著自己的封閉路線（<see cref="AquariumSwimLoop"/>）：設定位置和方向（FishMarker 在牠們身上，跟著動）。</item>
     /// <item>每個水母水槽的 FishMarker 跟著整群一起上下漂（和著色器同一個式子 <see cref="AquariumSpec.JellyDrift"/>）。</item>
+    /// <item>會動的光（<see cref="AquariumLightMotion"/>：水槽的光的水波光影、水母那一側的燈）用同一個時間。</item>
     /// </list>
     /// 不用任何 GPU 緩衝區（ComputeBuffer／GraphicsBuffer）：魚群和水母是合成好的網格，所以也沒有要釋放的緩衝區。
     /// </summary>
@@ -21,6 +22,7 @@ namespace Homebound.Runtime.Locations
 
         Material _school;
         Transform _schoolMarker;
+        AquariumLightMotion _lights;
         readonly List<(Transform body, AquariumSwimLoop loop)> _animals = new List<(Transform, AquariumSwimLoop)>();
         readonly List<(Transform marker, Vector3 home, float phase)> _jellyGroups = new List<(Transform, Vector3, float)>();
         float _time;
@@ -39,6 +41,12 @@ namespace Homebound.Runtime.Locations
         public void AddAnimal(Transform body, AquariumSwimLoop loop)
         {
             _animals.Add((body, loop));
+        }
+
+        /// <summary>會動的光：每次 <see cref="Advance"/> 一起推進到同一個時間。</summary>
+        public void SetLights(AquariumLightMotion lights)
+        {
+            _lights = lights;
         }
 
         /// <summary>水母水槽的標記：home 是整群在不漂的時候的中心。</summary>
@@ -74,6 +82,7 @@ namespace Homebound.Runtime.Locations
                 (Transform marker, Vector3 home, float phase) = _jellyGroups[i];
                 if (marker != null) marker.localPosition = home + Vector3.up * AquariumSpec.JellyDrift(time, phase);
             }
+            if (_lights != null) _lights.Advance(time);
         }
     }
 }

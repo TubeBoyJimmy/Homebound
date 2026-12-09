@@ -290,6 +290,9 @@ namespace Homebound.Runtime.Locations
             return d.Build("AquariumWaterSurface");
         }
 
+        /// <summary>光束的寬度倍數（第二版加寬，從長椅看比較明顯；亂數的用法不變，魚的位置不受影響）。</summary>
+        public const float ShaftWidthScale = 1.3f;
+
         /// <summary>
         /// 六道光束：從水面斜斜往下（光從後上方來），上窄下寬；每一道自己的相位（uv1.x），合成一個網格一次畫完。
         /// uv：x 是橫的 0–1、y 從下（0）到上（1）。
@@ -301,7 +304,7 @@ namespace Homebound.Runtime.Locations
             foreach (float x in xs)
             {
                 float z = 11.2f + 3.8f * (float)random.NextDouble();
-                float width = 0.8f + 0.6f * (float)random.NextDouble();
+                float width = (0.8f + 0.6f * (float)random.NextDouble()) * ShaftWidthScale;
                 float phase = (float)random.NextDouble() * 2f * Mathf.PI;
                 var top = new Vector3(x, S.WaterSurfaceY, z);
                 var bottom = new Vector3(x + 0.55f, 0.75f, z - 0.75f);

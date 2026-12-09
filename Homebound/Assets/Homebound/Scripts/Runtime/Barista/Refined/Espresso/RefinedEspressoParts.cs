@@ -10,7 +10,7 @@ namespace Homebound.Runtime.Barista
     internal static class RefinedEspressoParts
     {
         /// <summary>沖煮頭的秒數、克數顯示一位數的高度（<see cref="BarBench"/> 建顯示器時用的數字）：面板照它的大小做。</summary>
-        public const float GroupDigitHeight = 0.022f;
+        public const float GroupDigitHeight = 0.018f;
 
         /// <summary>
         /// 滴水盤：x 從 x0 到 x1、前緣在 zFront、往後伸到機身下面的 zBack；頂面（格柵的頂）剛好在 <see cref="BaristaLayout.TrayY"/>，
@@ -51,12 +51,11 @@ namespace Homebound.Runtime.Barista
         }
 
         /// <summary>
-        /// 蒸氣管：從機身正面（x, y）伸出來、往前彎下去，管口在 tipY。outward = −1 往左歪一點、+1 往右歪一點（左右兩支對稱）。
+        /// 蒸氣管：從機身正面（z = front 的平面上的 x, y）伸出來、往前彎下去，管口在 tipY。outward = −1 往左歪一點、+1 往右歪一點（左右兩支對稱）。
         /// 根部有一顆球形的接頭，管口有一段比較粗的噴嘴。
         /// </summary>
-        public static void SteamWand(RefinedEspressoMesh b, RefinedEspressoMaterials m, float x, float y, float tipY, float outward)
+        public static void SteamWand(RefinedEspressoMesh b, RefinedEspressoMaterials m, float front, float x, float y, float tipY, float outward)
         {
-            const float front = BaristaLayout.BodyFrontZ;
             b.Use(m.Chrome);
             b.Sphere(new Vector3(x, y, front - 0.004f), 0.0115f, 16, 8);
             Vector3 bend = new Vector3(x, y, front - 0.050f);
@@ -70,20 +69,18 @@ namespace Homebound.Runtime.Barista
             b.Pop();
         }
 
-        /// <summary>閥門的旋鈕：一顆黑色的圓球，用一根短短的鍍鉻桿接到機身正面。</summary>
-        public static void Knob(RefinedEspressoMesh b, RefinedEspressoMaterials m, Vector3 ball, float radius)
+        /// <summary>閥門的旋鈕：一顆黑色的圓球，用一根短短的鍍鉻桿接到機身正面（z = front）。</summary>
+        public static void Knob(RefinedEspressoMesh b, RefinedEspressoMaterials m, float front, Vector3 ball, float radius)
         {
-            const float front = BaristaLayout.BodyFrontZ;
             b.Use(m.Chrome);
             b.Tube(new[] { new Vector3(ball.x, ball.y - 0.010f, front + 0.004f), new Vector3(ball.x, ball.y - 0.003f, (front + ball.z) / 2f), ball }, 0.0042f, 10, false, false);
             b.Use(m.Black);
             b.Sphere(ball, radius, 18, 10);
         }
 
-        /// <summary>熱水出口：從機身正面（x, y）伸出來、彎下去，出口在 tipY。</summary>
-        public static void HotWater(RefinedEspressoMesh b, RefinedEspressoMaterials m, float x, float y, float tipY)
+        /// <summary>熱水出口：從機身正面（z = front 的平面上的 x, y）伸出來、彎下去，出口在 tipY。</summary>
+        public static void HotWater(RefinedEspressoMesh b, RefinedEspressoMaterials m, float front, float x, float y, float tipY)
         {
-            const float front = BaristaLayout.BodyFrontZ;
             b.Use(m.Chrome);
             b.Push(new Vector3(x, y, front), Quaternion.FromToRotation(Vector3.up, Vector3.back));
             b.Lathe(new[] { new Vector2(0.012f, 0f), new Vector2(0.012f, 0.003f), new Vector2(0.009f, 0.006f), new Vector2(0f, 0.006f) }, 16);
@@ -122,10 +119,10 @@ namespace Homebound.Runtime.Barista
         }
 
         /// <summary>
-        /// 圓形的壓力錶（Strada MP 每個沖煮頭一個）：鍍鉻的錶框、白色的錶面、黑色的刻度線和指針。沒有數字、沒有字。
+        /// 圓形的壓力錶：鍍鉻的錶框、白色（或暗色，darkFace）的錶面、刻度線和指針。沒有數字、沒有字。
         /// center 是錶背貼著機身正面的中心；錶面朝 −Z。
         /// </summary>
-        public static void Gauge(RefinedEspressoMesh b, RefinedEspressoMaterials m, Vector3 center, float radius)
+        public static void Gauge(RefinedEspressoMesh b, RefinedEspressoMaterials m, Vector3 center, float radius, bool darkFace = false)
         {
             // 座標框的 +Y 朝操作的人（−Z）；X 還是右邊，Z 是上面
             b.Push(center, Quaternion.FromToRotation(Vector3.up, Vector3.back));
@@ -136,9 +133,10 @@ namespace Homebound.Runtime.Barista
                 new Vector2(radius, 0f), new Vector2(radius, 0.0065f), new Vector2(radius - 0.0015f, 0.0095f), new Vector2(radius - 0.0035f, 0.0100f),
                 new Vector2(face, 0.0088f), new Vector2(face, 0.0080f),
             }, 28);
-            b.Use(m.Ceramic);
+            b.Use(darkFace ? m.Screen : m.Ceramic);
             b.Lathe(new[] { new Vector2(face, 0.0080f), new Vector2(0f, 0.0080f) }, 28);
-            b.Use(m.Black);
+            // 刻度、指針：白的錶面用黑色，暗的錶面用鍍鉻
+            b.Use(darkFace ? m.Chrome : m.Black);
             // 刻度：270 度，從左下（225 度）順時針到右下（−45 度）；長短交替
             for (int i = 0; i <= 8; i++)
             {

@@ -10,7 +10,7 @@ namespace Homebound.Runtime.Barista
     /// <para>
     /// 規則照 <see cref="IBarVisuals"/>：每個方法只在拿到的「外觀」底下加網格（MeshFilter＋MeshRenderer），沒有碰撞體、沒有腳本、
     /// 沒有文字和商標；外形不超出 <see cref="BaristaLayout"/> 的外框、不擋住放置點和握點。
-    /// 材質整個吧台共用 8 個（<see cref="RefinedPourOverMaterials"/>）；同一種材質合併成一個 renderer；網格和貼圖都登記給吧台，吧台刪掉時一起釋放。
+    /// 材質整個吧台共用 10 個（<see cref="RefinedPourOverMaterials"/>）；同一種材質合併成一個 renderer；網格和貼圖都登記給吧台，吧台刪掉時一起釋放。
     /// 兩個馬克杯共用同一份網格。外形的細節見 <see cref="RefinedPourOverEk43"/>、<see cref="RefinedPourOverStand"/>、<see cref="RefinedPourOverTools"/>。
     /// </para>
     /// </summary>

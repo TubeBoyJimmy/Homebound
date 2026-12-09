@@ -45,10 +45,11 @@ namespace Homebound.Runtime.Dialogue
 
         /// <summary>
         /// <c>&lt;&lt;event take_seat&gt;&gt;</c>：請目前的事件做它自己的動作（例如讓座時「你站起來、她坐下」）。
-        /// 每個事件能用哪些名稱，寫在該事件腳本的說明裡。
+        /// 每個事件能用哪些名稱，寫在該事件腳本的說明裡。大部分的動作當下就做完；要花時間的動作（例如電影院換段，
+        /// <c>&lt;&lt;event scene_bright&gt;&gt;</c>）做完了台詞才往下（見 <see cref="DialogueBridge.EventActionAsync"/>）。
         /// </summary>
         [YarnCommand("event")]
-        public static void EventAction(string name) => Require("event")?.EventAction(name);
+        public static Task EventAction(string name) => Require("event")?.EventActionAsync(name) ?? Task.CompletedTask;
 
         /// <summary><c>&lt;&lt;face Happy&gt;&gt;</c>：換她的表情。</summary>
         [YarnCommand("face")]
@@ -119,6 +120,20 @@ namespace Homebound.Runtime.Dialogue
         /// <summary><c>watching()</c>：你現在看著哪一種魚（sardines、ray、shark、turtle、jellyfish；沒有就是空字串）。水族館的約會（E16）用。</summary>
         [YarnFunction("watching")]
         public static string Watching() => DialogueBridge.Current?.Watching ?? string.Empty;
+
+        /// <summary>
+        /// <c>my_dish()</c>：餐廳的約會（E17）你點了什麼（omurice 蛋包飯、hamburg 漢堡排、pasta 拿坡里義大利麵；還沒點、不是餐廳的約會是空字串）。
+        /// </summary>
+        [YarnFunction("my_dish")]
+        public static string MyDish() => DialogueBridge.Current?.SceneFact(DialogueBridge.MyDishFact) ?? string.Empty;
+
+        /// <summary><c>her_dish()</c>：餐廳的約會（E17）她點了什麼（同 my_dish() 的名稱；還沒點是空字串）。</summary>
+        [YarnFunction("her_dish")]
+        public static string HerDish() => DialogueBridge.Current?.SceneFact(DialogueBridge.HerDishFact) ?? string.Empty;
+
+        /// <summary><c>screen_mood()</c>：電影院的銀幕現在是什麼氣氛（calm 平靜、bright 明亮、tense 緊張；不在電影院是空字串）。電影院的約會（E18）用。</summary>
+        [YarnFunction("screen_mood")]
+        public static string ScreenMood() => DialogueBridge.Current?.SceneFact(DialogueBridge.ScreenMoodFact) ?? string.Empty;
 
         static DialogueBridge Require(string command)
         {

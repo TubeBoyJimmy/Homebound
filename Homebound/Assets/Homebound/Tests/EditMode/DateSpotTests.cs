@@ -27,6 +27,7 @@ namespace Homebound.Tests.EditMode
     /// <item>表裡每個地點都有登記的事件、事件腳本、台詞的開始節點；通勤流程到了那裡都是「約會 → 道別」。</item>
     /// <item>E15、E16 的每一條路都剛好加一次分（relate 2 4 3，和咖啡廳一樣：路線的數學不用重算）。</item>
     /// </list>
+    /// M5 第六批加了餐廳、電影院（表裡五個地點）：這兩個地點自己的檢查在 <see cref="E17E18DateTests"/>。
     /// </summary>
     public class DateSpotTests
     {
@@ -84,7 +85,9 @@ namespace Homebound.Tests.EditMode
             List<ConsentRequestDefinition> requests = Library().ConsentDefinitions();
             ConsentRequestDefinition goOut = requests.Single(r => r.id == "go_out");
             Assert.AreEqual(CommuteLoop.CafeId, goOut.companionDestination, "go_out 的主要目的地維持咖啡廳");
-            CollectionAssert.AreEqual(new[] { ParkSpec.LocationId, AquariumSpec.LocationId }, goOut.alternativeDestinations);
+            // M5 第六批：公園、水族館之後加了餐廳、電影院（順序和約會地點表、邀約的選項一樣）
+            CollectionAssert.AreEqual(new[] { ParkSpec.LocationId, AquariumSpec.LocationId, RestaurantSpec.LocationId, CinemaSpec.LocationId },
+                goOut.alternativeDestinations);
             ConsentRequestDefinition firstDate = requests.Single(r => r.id == "first_date");
             Assert.AreEqual(CommuteLoop.CafeId, firstDate.companionDestination);
             CollectionAssert.IsEmpty(firstDate.alternativeDestinations, "第一次約會固定是咖啡廳（台詞講的就是那家店）");
@@ -95,16 +98,19 @@ namespace Homebound.Tests.EditMode
 
         // ---- 約會地點表 ----
 
+        /// <summary>M5 第六批：原本的三個地點（ThreeSpots）之後加了餐廳、電影院，改成五個地點（咖啡廳一定在第一個）。</summary>
         [Test]
-        public void DateSpotTable_ThreeSpots_EachWithARegisteredEvent_AScript_AndAYarnStartNode()
+        public void DateSpotTable_FiveSpots_CafeFirst_EachWithARegisteredEvent_AScript_AndAYarnStartNode()
         {
             ContentLibrary library = Library();
-            CollectionAssert.AreEqual(new[] { CommuteLoop.CafeId, ParkSpec.LocationId, AquariumSpec.LocationId }, DateSpots.All.Select(s => s.LocationId),
-                "三個地點，咖啡廳在第一個");
-            CollectionAssert.AreEqual(new[] { E12CafeDate.EventId, E15ParkDate.EventId, E16AquariumDate.EventId }, DateSpots.All.Select(s => s.EventId));
+            CollectionAssert.AreEqual(new[] { CommuteLoop.CafeId, ParkSpec.LocationId, AquariumSpec.LocationId, RestaurantSpec.LocationId, CinemaSpec.LocationId },
+                DateSpots.All.Select(s => s.LocationId), "五個地點，咖啡廳在第一個");
+            CollectionAssert.AreEqual(new[] { E12CafeDate.EventId, E15ParkDate.EventId, E16AquariumDate.EventId, E17RestaurantDate.EventId, E18CinemaDate.EventId },
+                DateSpots.All.Select(s => s.EventId));
             var startNodes = new Dictionary<string, string>
             {
                 { E12CafeDate.EventId, E12CafeDate.Node }, { E15ParkDate.EventId, E15ParkDate.Node }, { E16AquariumDate.EventId, E16AquariumDate.Node },
+                { E17RestaurantDate.EventId, E17RestaurantDate.Node }, { E18CinemaDate.EventId, E18CinemaDate.Node },
             };
             List<EventDefinition> events = library.EventDefinitions();
             Assert.IsNotNull(library.dialogue, "內容清單沒有對話專案");
@@ -114,7 +120,7 @@ namespace Homebound.Tests.EditMode
                 Assert.IsNotNull(location, $"{spot.LocationId} 沒有登記在內容清單裡");
                 Assert.AreEqual(LocationPrivacy.Public, location.privacy, $"{spot.LocationId} 一定要是 Public");
                 Assert.IsTrue(location.hasPassengers, $"{spot.LocationId} 有背景人物");
-                Assert.AreEqual(DateSpots.HeroineSeatName, spot.HeroineSeatName, "三個地點的座位名稱是同一個合約");
+                Assert.AreEqual(DateSpots.HeroineSeatName, spot.HeroineSeatName, "每個地點的座位名稱是同一個合約");
                 Assert.AreEqual(DateSpots.PlayerSeatName, spot.PlayerSeatName);
 
                 EventDefinition e = events.SingleOrDefault(x => x.id == spot.EventId);
@@ -143,7 +149,7 @@ namespace Homebound.Tests.EditMode
             CollectionAssert.AreEqual(new[] { E13Visit.EventId }, CommuteLoop.EventsAfterCompanion(CommuteLoop.RoomId), "你的住處和原本一樣");
             CollectionAssert.IsEmpty(CommuteLoop.EventsAfterCompanion("【自動測試】不認得的地點"));
 
-            // 不管選哪裡，之後都會到道別的事件：告白的兩步路（再約一次 → 道別時問）三個地點都走得到
+            // 不管選哪裡，之後都會到道別的事件：告白的兩步路（再約一次 → 道別時問）每個地點都走得到
             ConsentRequestDefinition goOut = Library().ConsentDefinitions().Single(r => r.id == "go_out");
             foreach (string place in new[] { goOut.companionDestination }.Concat(goOut.alternativeDestinations))
                 CollectionAssert.Contains(CommuteLoop.EventsAfterCompanion(place), E9Farewell.EventId, place);
@@ -216,16 +222,22 @@ namespace Homebound.Tests.EditMode
             (GameState state, EventSession session) = AcceptedGoOut(library);
             DeparturePeriod period = DeparturePeriod.OnTime;
             DialogueBridge bridge = Bridge(session, library, () => period);
-            Assert.AreEqual(3, bridge.OpenSpots, "準時下班：咖啡廳、公園、水族館");
+            // M5 第六批加了餐廳（末班車之後打烊）、電影院（都開）：準時 5 個、加班 4 個、末班車 3 個
+            Assert.AreEqual(5, bridge.OpenSpots, "準時下班：咖啡廳、公園、水族館、餐廳、電影院");
             Assert.IsTrue(bridge.CanGo(CommuteLoop.CafeId));
             Assert.IsTrue(bridge.CanGo(ParkSpec.LocationId));
             Assert.IsTrue(bridge.CanGo(AquariumSpec.LocationId));
+            Assert.IsTrue(bridge.CanGo(RestaurantSpec.LocationId));
+            Assert.IsTrue(bridge.CanGo(CinemaSpec.LocationId));
             foreach (DeparturePeriod late in new[] { DeparturePeriod.Overtime, DeparturePeriod.LastTrain })
             {
                 period = late;
-                Assert.AreEqual(2, bridge.OpenSpots, $"{late}：水族館關了");
+                Assert.AreEqual(late == DeparturePeriod.Overtime ? 4 : 3, bridge.OpenSpots,
+                    late == DeparturePeriod.Overtime ? "加班：水族館關了" : "末班車：水族館、餐廳都關了");
                 Assert.IsFalse(bridge.CanGo(AquariumSpec.LocationId), late.ToString());
                 Assert.IsTrue(bridge.CanGo(ParkSpec.LocationId), late.ToString());
+                Assert.AreEqual(late == DeparturePeriod.Overtime, bridge.CanGo(RestaurantSpec.LocationId), $"餐廳：{late}");
+                Assert.IsTrue(bridge.CanGo(CinemaSpec.LocationId), $"電影院有午夜場：{late}");
             }
             Assert.IsFalse(bridge.CanGo(CommuteLoop.RoomId), "你的住處不在 go_out 的清單裡");
             Assert.AreEqual(CommuteLoop.CafeId, bridge.GoingTo);

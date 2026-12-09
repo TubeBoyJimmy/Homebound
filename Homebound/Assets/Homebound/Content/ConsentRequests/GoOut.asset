@@ -25,3 +25,5 @@ MonoBehaviour:
     alternativeDestinations:
     - park
     - aquarium
+    - restaurant
+    - cinema

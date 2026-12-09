@@ -69,6 +69,26 @@ namespace Homebound.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DoorButtons_AreBesideTheSecondDoor_OnTheSideThatOpens_AndCanBeAimedAt()
+        {
+            yield return null;
+            // 2026-12-09：開門鈕、關門鈕（沒有作用的道具）搬到會開門的那一側（TrainExteriorSpec.PlatformSide，車廂的 +X）
+            Transform car = GameObject.Find("TrainCar").transform;
+            PressButton[] buttons = Object.FindObjectsByType<PressButton>();
+            Assert.AreEqual(2, buttons.Length, "門邊的開門鈕、關門鈕");
+            float doorEdge = TrainCarSpec.DoorCenters[1] + TrainCarSpec.DoorWidth / 2f;
+            foreach (PressButton button in buttons)
+            {
+                Bounds b = button.GetComponent<Collider>().bounds;
+                Vector3 local = car.InverseTransformPoint(b.center);
+                Assert.AreEqual(TrainExteriorSpec.PlatformSide, (int)Mathf.Sign(local.x), $"{button.InteractableName} 在會開門的那一側");
+                Assert.LessOrEqual(Mathf.Abs(local.x) + b.extents.x, TrainCarSpec.HalfWidth + 1e-3f, $"{button.InteractableName} 貼在車內的牆面上（碰不到滑進牆裡的門板）");
+                Assert.That(local.z - b.extents.z, Is.InRange(doorEdge, doorEdge + 0.15f), $"{button.InteractableName} 在第 2 道門旁邊的門柱上（門的開口外面）");
+                Assert.IsTrue(LocationAudit.CanAimAt(_root.Location.Walkable, button), $"從走得到的地方對得到{button.InteractableName}");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Straps_HangAtARealisticHeight()
         {
             yield return null;
@@ -135,8 +155,12 @@ namespace Homebound.Tests.PlayMode
             float total = WindowScenery.SegmentLength * WindowScenery.SegmentCount;
             Transform rear = scenery.Segments.OrderBy(s => s.localPosition.z).First();
             rear.localPosition = new Vector3(0f, 0f, -total / 2f + 0.01f);
+            // 至少兩幀、而且至少走 0.05 秒的遊戲時間（約 0.9 公尺）才看：沒有視窗的 Editor 一幀可能不到 0.2 毫秒，
+            // 兩幀走不完這 1 公分（2026-12-09 實測：按鈕改回原位也一樣時過時不過），檢查的內容不變
+            float placedAt = Time.time;
             yield return null;
             yield return null;
+            while (Time.time - placedAt < 0.05f) yield return null;
             Assert.Greater(rear.localPosition.z, 0f, "最後面那段應該移到最前面");
         }
 

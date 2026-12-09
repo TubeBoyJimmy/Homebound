@@ -176,7 +176,7 @@ namespace Homebound.Tests.PlayMode
             Assert.LessOrEqual(max.x, BaristaLayout.Ek43CenterX + half + FrameTolerance, bounds);
             Assert.GreaterOrEqual(min.y, -0.001f, bounds);
             Assert.LessOrEqual(max.y, BaristaLayout.Ek43Height + FrameTolerance, bounds);
-            Assert.GreaterOrEqual(min.z, 0.19f, "正面最多凸出到 z = 0.19：" + bounds);
+            Assert.GreaterOrEqual(min.z, BaristaLayout.Ek43FrontZ, "機身不超出整台的最前面（刻度盤握把的正面，z = 0.19）：" + bounds);
             Assert.LessOrEqual(max.z, BaristaLayout.Ek43FrontZ + BaristaLayout.Ek43Depth + FrameTolerance, bounds);
             Assert.Greater(max.y, BaristaLayout.Ek43Height - 0.01f, "高高的一台：豆倉的杯口在外框的高度：" + bounds);
         }
@@ -261,7 +261,8 @@ namespace Homebound.Tests.PlayMode
             Vector3 kettleHome = BaristaLayout.KettleHome;
             var zones = new List<(string name, Vector3 centre, float radius, float y0, float y1)>
             {
-                ("接粉杯的位置上方（到出粉口下面）", BaristaLayout.CatchCupSpot, BaristaLayout.CatchCupRadius + 0.005f, 0.001f, BaristaLayout.Ek43Spout.y - 0.005f),
+                // 接粉杯放在底座凹槽裡的托盤上（盤面在 CatchCupSpot.y）：盤面以上到出粉口下面要空著
+                ("接粉杯的位置上方（到出粉口下面）", BaristaLayout.CatchCupSpot, BaristaLayout.CatchCupRadius + 0.005f, BaristaLayout.CatchCupSpot.y + 0.001f, BaristaLayout.Ek43Spout.y - 0.005f),
                 ("豆杯的位置上方", BaristaLayout.BeanCupHome, BaristaLayout.BeanCupRadius + 0.005f, 0.001f, BaristaLayout.BeanCupHeight + 0.03f),
                 ("下壺的空間（秤的頂面到濾杯底下）", BaristaLayout.ScaleTop, 0.06f, BaristaLayout.ScaleTop.y + 0.001f, 0.15f),
                 ("濾杯杯口上方（注水的路）", BaristaLayout.DripperCentre, BaristaLayout.DripperRimRadius - 0.004f, BaristaLayout.DripperRimY + 0.001f, BaristaLayout.DripperRimY + 0.45f),
@@ -283,10 +284,10 @@ namespace Homebound.Tests.PlayMode
                 }
             }
 
-            // 三個數字顯示的前面（朝操作者那一側 8 公分內）沒有東西擋著
+            // 三個數字顯示的前面（朝操作者那一側 8 公分內）沒有東西擋著（EK43 的刻度：字高 2.2 公分，「16.0」寬約 5.3 公分）
             var displays = new List<(Transform display, float halfWidth, float height)>
             {
-                (_station.Ek43.transform.Find("刻度"), 0.04f, 0.03f),
+                (_station.Ek43.transform.Find("刻度"), 0.03f, 0.022f),
                 (_station.PourOver.transform.Find("秤的克數"), 0.02f, 0.016f),
                 (_station.PourOver.transform.Find("秤的碼表"), 0.02f, 0.016f),
             };
@@ -302,6 +303,75 @@ namespace Homebound.Tests.PlayMode
                     }
                 }
             }
+        }
+
+        // ---- 4b. 刻度的數字從操作者的眼睛看得到 ----
+
+        /// <summary>
+        /// EK43 的刻度顯示（實機沒有，第二輪放在立柱正面的中段）：從操作者的眼睛（機器的中心線上、檯面上方 0.6、檯面邊緣外 0.45 公尺）
+        /// 看向數字的四個角和中心，視線上沒有任何 EK43（機身、刻度盤、開關）和接粉杯（放在原位、裡面有粉）的三角形。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Ek43GrindDisplay_IsVisibleFromTheOperatorsEyes_NotBlockedByTheBodyOrTheCatchCup()
+        {
+            yield return null;
+            _station.CatchCup.AddGrounds(15f, 9f);
+            _station.Ek43.SetGrind(16f);
+            Transform display = _station.Ek43.transform.Find("刻度");
+            Assert.IsNotNull(display);
+            var eye = new Vector3(BaristaLayout.Ek43CenterX, 0.6f, -0.45f);
+            // 數字的範圍（「16.0」：最寬的時候），換到吧台座標
+            Bounds digits = display.GetComponent<MeshFilter>().sharedMesh.bounds;
+            Assert.Greater(digits.size.x, 0.04f, "數字顯示有東西（「16.0」）");
+            var targets = new List<Vector3> { digits.center };
+            foreach (float sx in new[] { -1f, 1f })
+                foreach (float sy in new[] { -1f, 1f })
+                    targets.Add(digits.center + new Vector3(sx * digits.extents.x * 0.95f, sy * digits.extents.y * 0.95f, 0f));
+
+            var triangles = new List<(Vector3 a, Vector3 b, Vector3 c, string owner)>();
+            foreach (Transform visual in new[] { Ek43Visual, DialVisual, SwitchVisual, VisualOf(_station.CatchCup) })
+            {
+                foreach (MeshFilter filter in visual.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (filter.sharedMesh == null) continue;
+                    Matrix4x4 toBar = _station.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                    Vector3[] v = filter.sharedMesh.vertices;
+                    int[] t = filter.sharedMesh.triangles;
+                    for (int i = 0; i < t.Length; i += 3)
+                        triangles.Add((toBar.MultiplyPoint3x4(v[t[i]]), toBar.MultiplyPoint3x4(v[t[i + 1]]), toBar.MultiplyPoint3x4(v[t[i + 2]]), filter.name));
+                }
+            }
+            Assert.Greater(triangles.Count, 1000);
+            foreach (Vector3 local in targets)
+            {
+                Vector3 target = _station.transform.InverseTransformPoint(display.TransformPoint(local));
+                // 停在數字前面 1 公釐（數字後面的面板不算）
+                Vector3 end = target + (eye - target).normalized * 0.001f;
+                foreach (var (a, b, c, owner) in triangles)
+                    Assert.IsFalse(SegmentHitsTriangle(eye, end, a, b, c), $"從操作者的眼睛 {eye} 看刻度的數字（{target:F3}），被 {owner} 擋住");
+            }
+            string message = $"EK43 的刻度顯示：數字的範圍 {digits.size.x * 100f:F1} × {digits.size.y * 100f:F1} 公分，從眼睛看過去 {targets.Count} 個點都沒被擋住";
+            Debug.Log(message);
+            TestContext.WriteLine(message);
+        }
+
+        /// <summary>線段 p→q 有沒有穿過三角形 (a, b, c)（Möller–Trumbore；不分正反面）。</summary>
+        static bool SegmentHitsTriangle(Vector3 p, Vector3 q, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 d = q - p;
+            Vector3 e1 = b - a, e2 = c - a;
+            Vector3 h = Vector3.Cross(d, e2);
+            float det = Vector3.Dot(e1, h);
+            if (Mathf.Abs(det) < 1e-12f) return false;
+            float f = 1f / det;
+            Vector3 s = p - a;
+            float u = f * Vector3.Dot(s, h);
+            if (u < 0f || u > 1f) return false;
+            Vector3 qv = Vector3.Cross(s, e1);
+            float w = f * Vector3.Dot(d, qv);
+            if (w < 0f || u + w > 1f) return false;
+            float t = f * Vector3.Dot(e2, qv);
+            return t > 0f && t < 1f;
         }
 
         // ---- 5. 支點 ----
@@ -403,13 +473,19 @@ namespace Homebound.Tests.PlayMode
 
             // EK43（含刻度盤、開關）
             int ek43 = Triangles(Ek43Visual) + Triangles(DialVisual) + Triangles(SwitchVisual);
-            int bodyRenderers = Ek43Visual.GetComponentsInChildren<Renderer>(true).Length;
+            // 機身不會動的部分依材質合併成 4 個以內，透明的豆倉可以另外多 1 個（不投射影子）
+            Renderer[] body = Ek43Visual.GetComponentsInChildren<Renderer>(true);
+            int bodyRenderers = body.Count(r => r.sharedMaterial.renderQueue < (int)UnityEngine.Rendering.RenderQueue.Transparent);
+            Renderer[] hopper = body.Where(r => r.sharedMaterial.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.Transparent).ToArray();
             int dialRenderers = DialVisual.GetComponentsInChildren<Renderer>(true).Length;
             int switchRenderers = SwitchVisual.GetComponentsInChildren<Renderer>(true).Length;
             report.AppendLine($"EK43：三角形 {ek43}（機身 {Triangles(Ek43Visual)}、刻度盤 {Triangles(DialVisual)}、開關 {Triangles(SwitchVisual)}）；" +
-                $"Renderer 機身 {bodyRenderers}、刻度盤 {dialRenderers}、開關 {switchRenderers}");
+                $"Renderer 機身 {bodyRenderers}＋透明的豆倉 {hopper.Length}、刻度盤 {dialRenderers}、開關 {switchRenderers}");
             Check("EK43 的三角形", ek43, 9000);
-            Check("EK43 機身的 Renderer", bodyRenderers, 4);
+            Check("EK43 機身（不透明）的 Renderer", bodyRenderers, 4);
+            Check("EK43 透明的豆倉的 Renderer", hopper.Length, 1);
+            foreach (Renderer r in hopper)
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) failures.Add($"{r.name}：透明的豆倉不能投射影子");
             Check("刻度盤的 Renderer", dialRenderers, 2);
             Check("開關的 Renderer", switchRenderers, 2);
             total += ek43;
@@ -456,7 +532,8 @@ namespace Homebound.Tests.PlayMode
                     materials.Add(r.sharedMaterial);
             report.AppendLine($"全部：三角形 {total}、材質 {materials.Count} 個（{string.Join("、", materials.Select(m => m.name).OrderBy(n => n))}）");
             Check("手沖這一半的三角形", total, 25000);
-            Check("手沖這一半的材質", materials.Count, 8);
+            // 第二輪新增 EK43 透明豆倉、亮面鍍鉻兩個材質（說明書：兩台磨豆機合計最多新增 3 個）
+            Check("手沖這一半的材質", materials.Count, 10);
 
             Debug.Log(report.ToString());
             TestContext.WriteLine(report.ToString());
@@ -468,7 +545,9 @@ namespace Homebound.Tests.PlayMode
         [UnityTest]
         public IEnumerator BuildingAndDestroyingTwice_LeavesNoMeshesMaterialsOrTextures()
         {
-            yield return null;
+            // 先空轉幾幀：剛重新編譯後跑的第一個測試，URP 會在頭幾幀才建立自己的暫存貼圖和材質，
+            // 不等的話會被算成「多出來的」（2026-12-09 在主專案第一次跑時多了 3 個，重跑就沒有）
+            for (int warm = 0; warm < 15; warm++) yield return null;
             // 精修外觀自己產生的材質、網格、貼圖：刪掉吧台之後都不在了
             var mine = new List<UnityEngine.Object>();
             foreach (Transform visual in PourOverVisuals())
