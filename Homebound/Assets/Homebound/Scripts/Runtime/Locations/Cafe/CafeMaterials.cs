@@ -20,6 +20,8 @@ namespace Homebound.Runtime.Locations
         public Material CounterWood, CounterTop, Stainless, Chrome, Black, Dark, Ceramic, Copper, ShowcaseGlass, ShowcaseGlow, HopperGlass, Tile;
         // 小東西
         public Material Palette, Leaf, Soil, Pot, MenuBoard, Picture, PictureFrame, Paper, Curtain;
+        // 客人桌上的東西（第八批）：調色盤（飲料、甜點、書、手機；吧台上的點單也用）、冰飲的玻璃杯和冰塊、筆電亮著的螢幕
+        public Material TablePalette, IcedGlass, TableScreen;
         // 燈
         public Material LampShade, LampGlow, Downlight, CeilingLamp, Sconce;
         // 窗外
@@ -121,6 +123,10 @@ namespace Homebound.Runtime.Locations
             m.Facade.SetTexture("_EmissionMap", facadeLights);
             m.Facade.SetColor("_EmissionColor", Color.white * 1.0f);
             m.VendingGlow = ApartmentMaterials.Emissive(owned, "CafeVendingGlow", new Color(0.92f, 0.96f, 1f), 1.5f, VendingTexture(owned, random));
+            // 客人桌上的東西：調色盤稍微有一點光澤（液面、瓷器的反光由白瓷的材質負責）；玻璃杯半透明；筆電的螢幕是很淡的冷白光（沒有任何畫面）
+            m.TablePalette = ApartmentMaterials.Lit(owned, "CafeTablePalette", Color.white, 0.42f, 0f, CafeTablePalette.Texture(owned));
+            m.IcedGlass = ApartmentMaterials.Translucent(owned, "CafeIcedGlass", new Color(0.84f, 0.90f, 0.93f, 0.28f), 0.92f);
+            m.TableScreen = ApartmentMaterials.Emissive(owned, "CafeTableScreen", new Color(0.78f, 0.86f, 1f), 0.55f);
             return m;
         }
 

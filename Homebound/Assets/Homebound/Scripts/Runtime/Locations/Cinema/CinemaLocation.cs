@@ -4,16 +4,18 @@ using S = Homebound.Runtime.Locations.CinemaSpec;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 電影院（地點 cinema，Public，有背景觀眾）：住家站附近一間迷你戲院的單廳放映廳，晚上的場次，永遠是放映中。尺寸與配置見 <see cref="CinemaSpec"/>。
-    /// 內容：平面地板的小廳（5 排 × 7 席的劇場椅，<see cref="CinemaSeating"/>）、高高掛著的銀幕和布幔、後牆的放映窗和一道很淡的放映光束、
-    /// 東端的出入口（遮光的門簾、轉彎的前室）和上方的出口指示燈（<see cref="CinemaHall"/>）；銀幕放程式產生的抽象畫面（<see cref="CinemaScreen"/>），
-    /// 銀幕的光照到觀眾臉上（<see cref="CinemaScreenLight"/>、<see cref="CinemaLighting"/>）。
+    /// 電影院（地點 cinema，Public，有背景觀眾）：住家站附近一間電影院的小廳（70 席），晚上的場次，永遠是放映中。尺寸與配置見 <see cref="CinemaSpec"/>。
+    /// 內容：階梯式的觀眾席（5 排 × 14 席的劇場椅，中間和兩側有走道，<see cref="CinemaSeating"/>）、幾乎佔滿正面牆的 1.85:1 銀幕和布幔、
+    /// 後牆的放映窗和一道很淡的放映光束、後牆正中間的出入口（遮光的門簾、轉彎的前室）和上方的出口指示燈（<see cref="CinemaHall"/>）；
+    /// 銀幕放程式產生的抽象畫面（<see cref="CinemaScreen"/>），銀幕的光照到觀眾臉上（<see cref="CinemaScreenLight"/>、<see cref="CinemaLighting"/>）。
+    /// 走到下面幾排時玩家的高度、坐在下面幾排的觀眾的腳，由 <see cref="CinemaTiers"/> 放到階梯上。
     /// <para>
     /// 內容規則：沒有任何文字、標誌、品牌（銀幕上也沒有）；沒有電影海報、沒有人像；沒有酒；沒有任何和兒童有關的東西；沒有監視器、鏡子；沒有 3D 眼鏡；
     /// 杯架上只有素色的紙杯、紙桶。沒有聲音（之後另外做）。
     /// </para>
     /// 座位都是一般高度的 SeatSpot：約會那兩個的物件名稱是 <see cref="CinemaSpec.HeroineDateSeatName"/>、<see cref="CinemaSpec.PlayerDateSeatName"/>，
-    /// 她的出生點是 <see cref="CinemaSpec.HeroineRowSpawnId"/>（第一個）；第二個 <see cref="CinemaSpec.HeroineAisleSpawnId"/> 讓約會座位正前方的兩個座位空著。裝飾零件依材質合併；牆、地板、舞台、銀幕、椅背、座椅的側板有不可見的碰撞體（都在 Solids 群組）。
+    /// 她的出生點是 <see cref="CinemaSpec.HeroineRowSpawnId"/>（第一個）；第二個 <see cref="CinemaSpec.HeroineAisleSpawnId"/> 讓走道對面的兩個座位空著。
+    /// 裝飾零件依材質合併（座墊也是：座位本身是看不見、只有碰撞體的 SeatSpot）；每一層地板、牆、舞台、銀幕、椅背、座椅的側板有不可見的碰撞體（都在 Solids 群組）。
     /// <para>
     /// 自己的著色器（銀幕、光束、光暈）：prefab 上這個元件引用一個範本材質（Content/Locations/Cinema/CinemaScreen.mat），
     /// 定義檔 → prefab → 範本材質 → 著色器，建置出來的遊戲一定帶著它。沒有範本時（測試直接建地點）用 Shader.Find（Editor 裡一定找得到）。
@@ -46,6 +48,8 @@ namespace Homebound.Runtime.Locations
         public CinemaScreen Screen { get; private set; }
         /// <summary>跟著銀幕變的燈（建好之後才有）。</summary>
         public CinemaScreenLight ScreenLight { get; private set; }
+        /// <summary>把玩家、下面幾排的觀眾放到階梯上的元件（建好之後才有）。</summary>
+        public CinemaTiers Tiers { get; private set; }
 
         public override void Build(LocationRoot root)
         {
@@ -79,6 +83,8 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(S.HeroineRowSpawnId, S.HeroineRowSpot, S.HeroineRowYaw);
             root.AddSpawn(S.HeroineAisleSpawnId, S.HeroineAisleSpot, S.HeroineAisleYaw);
             root.AddPassengerSpot(PassengerPose.Stand, S.StandingSpot, S.StandingYaw);
+            Tiers = root.gameObject.AddComponent<CinemaTiers>();
+            Tiers.Setup(root);
             probe.RenderProbe();
         }
     }

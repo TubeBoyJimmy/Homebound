@@ -16,7 +16,8 @@ namespace Homebound.Runtime.Audio
     /// 住家站：門要關之前響提示音、開始關時響關門聲，開走時響發車的馬達聲。</item>
     /// <item>營運中的車廂（不是機廠的那一節）：行駛聲和停站的低鳴交叉淡接，照窗外街景的速度（就是你看到的速度）；
     /// 到站前 <see cref="ArrivalDipSeconds"/> 秒行駛聲慢慢變小、變低；到站前 <see cref="ArrivalChimeLeadSeconds"/> 秒響「快到站」的提示音。
-    /// 停站時門要開、要關之前響提示音（車內 2D），門開始開、開始關時在離你最近的兩道門響開關門聲。</item>
+    /// 停站時門要開、要關之前響提示音（從離你最近的那道門上方的喇叭，3D；2026-12-10 以前是 2D），門開始開、開始關時在離你最近的兩道門響開關門聲。
+    /// 「快到站」的提示音從你頭上的天花板喇叭來（3D）。</item>
     /// </list>
     /// 換地點時，上一個地點的聲音由 <see cref="AudioService"/> 跟著畫面淡出、地點換掉時停掉（這裡的循環都屬於地點）。
     /// 時間直接跳過去（測試、除錯鍵）時不補響：門直接開著就不響開門聲，一下跳過好幾站也不會連響好幾次。
@@ -300,7 +301,7 @@ namespace Homebound.Runtime.Audio
                     int next = loop.Station + 1;
                     if (_arrivalChimeFor != next && secondsLeft <= ArrivalChimeLeadSeconds && secondsLeft > 0.5f)
                     {
-                        _audio.Play(Sounds.CarArrival);
+                        _audio.PlayAt(Sounds.CarArrival, CeilingSpeaker());
                         _arrivalChimeFor = next;
                     }
                 }
@@ -337,27 +338,27 @@ namespace Homebound.Runtime.Audio
                 if (!_carOpenChimed && doors <= 0f && _doors.PlatformInView && !_doors.PlatformStopped
                     && Time.time - _arrivedAt >= X.SetPieceArriveSeconds - OpenChimeLeadSeconds)
                 {
-                    _audio.Play(Sounds.DoorChime);
+                    PlayAtNearestCarDoor(Sounds.DoorChime, 1, ChimeSpeakerHeight);
                     _carOpenChimed = true;
                 }
                 // 門開始開（直接開著的不算）
                 if (_lastCarDoors <= 0f && doors > 0f && doors < 0.5f)
                 {
-                    if (!_carOpenChimed) _audio.Play(Sounds.DoorChime);
+                    if (!_carOpenChimed) PlayAtNearestCarDoor(Sounds.DoorChime, 1, ChimeSpeakerHeight);
                     _carOpenChimed = true;
                     PlayAtNearestCarDoor(Sounds.DoorOpen, 2);
                 }
                 // 門要關：這一站剩下 DoorCloseLead 秒時開始關 → 再早 CloseChimeLeadSeconds 秒響提示音
                 if (!_carCloseChimed && doors >= 0.999f && loop.StopSecondsLeft <= X.DoorCloseLead + CloseChimeLeadSeconds)
                 {
-                    _audio.Play(Sounds.DoorChime);
+                    PlayAtNearestCarDoor(Sounds.DoorChime, 1, ChimeSpeakerHeight);
                     _carCloseChimed = true;
                 }
             }
             // 門開始關（時間直接跳過一站時 CarDoors 讓門一下變 0：那不是在關，不響）
             if (_lastCarDoors >= 0.999f && doors < _lastCarDoors && doors > 0f)
             {
-                if (!_carCloseChimed) _audio.Play(Sounds.DoorChime);
+                if (!_carCloseChimed) PlayAtNearestCarDoor(Sounds.DoorChime, 1, ChimeSpeakerHeight);
                 _carCloseChimed = true;
                 PlayAtNearestCarDoor(Sounds.DoorClose, 2);
             }
@@ -366,14 +367,29 @@ namespace Homebound.Runtime.Audio
             _lastStation = station;
         }
 
-        /// <summary>在車廂裡會開的那一側（月台側）離你最近的 count 道門播（3D）。</summary>
-        void PlayAtNearestCarDoor(string id, int count)
+        /// <summary>在車廂裡會開的那一側（月台側）離你最近的 count 道門播（3D）；height：離車廂地板多高（門的聲音在門的中間、提示音在門上方的喇叭）。</summary>
+        void PlayAtNearestCarDoor(string id, int count, float height = DoorSoundHeight)
         {
             _doorPoints.Clear();
             Transform frame = _location.transform;
             foreach (float door in TrainCarSpec.DoorCenters)
-                _doorPoints.Add(frame.TransformPoint(new Vector3(X.PlatformSide * CarDoorLeaves.LeafX, DoorSoundHeight, door)));
+                _doorPoints.Add(frame.TransformPoint(new Vector3(X.PlatformSide * CarDoorLeaves.LeafX, height, door)));
             PlayAtNearest(id, count);
+        }
+
+        /// <summary>車內的開關門提示音從門上方的喇叭來：門的上緣再往上 0.15 公尺（TrainCarSpec.DoorHeight）。</summary>
+        static float ChimeSpeakerHeight => TrainCarSpec.DoorHeight + 0.15f;
+
+        /// <summary>
+        /// 「快到站」的提示音的位置：你頭上的天花板（車廂的中線、天花板下 0.1 公尺，前後位置是你的位置夾在車廂裡）——車內廣播的喇叭沿著天花板裝了一排，
+        /// 聽到的是最近的那一個。
+        /// </summary>
+        Vector3 CeilingSpeaker()
+        {
+            Transform frame = _location.transform;
+            Vector3 local = frame.InverseTransformPoint(ListenerPosition());
+            float z = Mathf.Clamp(local.z, -TrainCarSpec.HalfLength + 1f, TrainCarSpec.HalfLength - 1f);
+            return frame.TransformPoint(new Vector3(0f, TrainCarSpec.CeilingHeight - 0.1f, z));
         }
 
         /// <summary>_doorPoints 裡離聽的人最近的 count 個點各播一次（第二個小聲一點）。</summary>

@@ -368,7 +368,7 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(seen.Any(l => l.Contains("販賣機")), "沒買飲料也沒關係：她提一句那台販賣機。" + string.Join("／", seen));
             Assert.IsTrue(State.Relationships.HasFlag(Heroine, "park_1"), "第一次的公園話題");
             Assert.AreEqual(trust + 3, Her.trust, "守約：信任 +3（和咖啡廳一樣）");
-            Assert.AreEqual(affection + 4, Her.affection);
+            Assert.AreEqual(affection, Her.affection, "第八批：約會的事件本身不加好感（離開時照約會的評分給）");
             Assert.AreEqual(wariness, Her.wariness, "整個 E15 跑完，戒心沒有變");
             Assert.AreEqual(incidents, Root.PersonalSpace.IncidentCount, "沒有侵入個人空間");
 
@@ -395,7 +395,7 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(seen.Any(l => l.Contains("你在看哪一隻")), "有「一起看魚」那一段：" + string.Join("／", seen));
             Assert.IsTrue(State.Relationships.HasFlag(Heroine, "aqua_1"));
             Assert.AreEqual(trust + 3, Her.trust);
-            Assert.AreEqual(affection + 4, Her.affection);
+            Assert.AreEqual(affection, Her.affection, "第八批：約會的事件本身不加好感（離開時照約會的評分給）");
             Assert.AreEqual(wariness, Her.wariness, "整個 E16 跑完，戒心沒有變");
             Assert.AreEqual(incidents, Root.PersonalSpace.IncidentCount);
 

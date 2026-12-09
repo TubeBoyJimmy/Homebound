@@ -10,8 +10,12 @@ namespace Homebound.Core
     [Serializable]
     public sealed class SaveData
     {
-        /// <summary>第 2 版（M5 第四批）：多了路線（結局）、手機的訊息、通勤筆記；關係多了戒心、躲你的次數和天數。</summary>
-        public const int CurrentVersion = 2;
+        /// <summary>
+        /// 第 2 版（M5 第四批）：多了路線（結局）、手機的訊息、通勤筆記；關係多了戒心、躲你的次數和天數。
+        /// 第 3 版（第八批）：多了她的事（<see cref="story"/>：知道的事、聊過的話題、錢和收支、回憶、去過的去處、禮物、星期六的約）；
+        /// 關係多了「好感裡從禮物來的有多少」。
+        /// </summary>
+        public const int CurrentVersion = 3;
 
         public int version = CurrentVersion;
         public int seed;
@@ -22,6 +26,7 @@ namespace Homebound.Core
         public RouteSaveData route = new RouteSaveData();
         public List<PhoneMessage> phoneMessages = new List<PhoneMessage>();
         public List<RideRecord> rides = new List<RideRecord>();
+        public StorySaveData story = new StorySaveData();
     }
 
     /// <summary>存檔的序列化介面。Core 只定義介面，實作在 Runtime（JsonUtility）。</summary>
@@ -50,6 +55,15 @@ namespace Homebound.Core
                 data.rides = new List<RideRecord>();
                 data.version = 2;
             }
+            if (data.version == 2)
+            {
+                // 第 2 版沒有她的事：什麼都還不知道、沒有回憶、錢包是一開始的錢；好感裡從禮物來的是 0（關係裡沒有這個欄位就是 0）
+                data.story = new StorySaveData { money = StoryRules.DefaultStartingMoney };
+                if (data.relationships != null)
+                    foreach (RelationshipState r in data.relationships)
+                        if (r != null) r.giftAffection = 0;
+                data.version = 3;
+            }
 
             if (data.relationships == null) data.relationships = new List<RelationshipState>();
             foreach (var r in data.relationships)
@@ -58,6 +72,18 @@ namespace Homebound.Core
             if (data.route == null) data.route = new RouteSaveData();
             if (data.phoneMessages == null) data.phoneMessages = new List<PhoneMessage>();
             if (data.rides == null) data.rides = new List<RideRecord>();
+            if (data.story == null) data.story = new StorySaveData();
+            StorySaveData story = data.story;
+            if (story.facts == null) story.facts = new List<KnownFactRecord>();
+            if (story.topics == null) story.topics = new List<TopicChatRecord>();
+            if (story.smallTalk == null) story.smallTalk = new List<TopicChatRecord>();
+            if (story.memories == null) story.memories = new List<MemoryRecord>();
+            if (story.callbacks == null) story.callbacks = new List<TopicChatRecord>();
+            if (story.ledger == null) story.ledger = new List<MoneyRecord>();
+            if (story.dates == null) story.dates = new List<DateRecord>();
+            if (story.gifts == null) story.gifts = new List<GiftRecord>();
+            if (story.inventory == null) story.inventory = new List<string>();
+            if (story.saturdayVenue == null) story.saturdayVenue = string.Empty;
             return data;
         }
     }

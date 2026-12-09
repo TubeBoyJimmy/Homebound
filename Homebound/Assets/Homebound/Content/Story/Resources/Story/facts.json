@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "facts": [
+    { "id": "likes_hot_cocoa", "category": "Like", "depth": 1, "minStage": 1, "note": "最喜歡的飲料是熱可可。", "tags": ["drink", "sweet", "warm"], "learn": ["topic", "observe", "date"] },
+    { "id": "likes_window_seat", "category": "Like", "depth": 1, "minStage": 1, "note": "坐哪裡都想靠窗：看得到外面，才知道自己在哪。", "tags": ["window", "quiet"], "learn": ["topic", "observe"] },
+    { "id": "likes_aquarium", "category": "Like", "depth": 1, "minStage": 2, "note": "喜歡水族館，整個水槽一起看，腦袋就會放空。", "tags": ["sea", "fish", "quiet"], "learn": ["topic", "date"] },
+    { "id": "likes_bright_coffee", "category": "Like", "depth": 1, "minStage": 2, "note": "咖啡喜歡偏清爽、帶一點酸的，不加糖。", "tags": ["coffee", "drink"], "learn": ["topic", "event"] },
+    { "id": "likes_napolitan", "category": "Like", "depth": 1, "minStage": 2, "note": "最喜歡拿坡里義大利麵，番茄醬炒的那種。", "tags": ["food", "tomato"], "learn": ["topic", "date", "event"] },
+    { "id": "favorite_sweater", "category": "Like", "depth": 1, "minStage": 3, "note": "最喜歡一件芥末黃的毛衣，第一份薪水買的。", "tags": ["yellow", "warm", "clothes"], "learn": ["topic", "event"] },
+    { "id": "likes_bookstore_corner", "category": "Like", "depth": 1, "minStage": 2, "note": "逛百貨一定會去書店角，看書腰上的文案。", "tags": ["book", "quiet"], "learn": ["topic", "date"] },
+    { "id": "likes_lit_windows", "category": "Like", "depth": 1, "minStage": 2, "note": "喜歡看亮著燈的窗，猜那一家晚餐吃什麼。", "tags": ["view", "night"], "learn": ["topic", "observe", "date"] },
+    { "id": "likes_gentle_films", "category": "Like", "depth": 1, "minStage": 2, "note": "喜歡看完會覺得「明天沒那麼討厭」的電影。", "tags": ["film", "warm"], "learn": ["topic", "date", "event"] },
+    { "id": "likes_dusk_ferris_wheel", "category": "Like", "depth": 2, "minStage": 3, "note": "最喜歡傍晚的摩天輪，看城市的燈一盞盞亮起來。", "tags": ["view", "dusk", "height"], "learn": ["topic", "date"] },
+
+    { "id": "dislikes_noisy_crowds", "category": "Dislike", "depth": 1, "minStage": 1, "note": "人擠人又吵的地方會讓她很累，累的時候更是。", "tags": ["crowd", "noisy"], "learn": ["topic", "date"] },
+    { "id": "bad_at_cooking", "category": "Dislike", "depth": 1, "minStage": 2, "note": "不太會煮飯，做漢堡排整塊散掉。", "tags": ["cooking"], "learn": ["topic", "date", "event"] },
+    { "id": "sensitive_to_cold", "category": "Dislike", "depth": 1, "minStage": 2, "note": "很怕冷，手一年四季都是冰的。", "tags": ["cold", "warm"], "learn": ["topic", "observe", "date"] },
+    { "id": "weak_stamina", "category": "Dislike", "depth": 1, "minStage": 3, "note": "體力很差，住三樓沒電梯，每天爬到家都會喘。", "tags": ["stamina"], "learn": ["topic", "date"] },
+    { "id": "dislikes_thrill_rides", "category": "Dislike", "depth": 1, "minStage": 3, "note": "怕太刺激的設施，雲霄飛車只敢在下面看。", "tags": ["thrill"], "learn": ["topic", "date"] },
+    { "id": "afraid_of_small_spaces", "category": "Dislike", "depth": 1, "minStage": 3, "note": "有點怕看不到外面的小空間，會開始數數字。", "tags": ["closed"], "learn": ["topic", "event", "date"] },
+
+    { "id": "works_product_planning", "category": "Daily", "depth": 1, "minStage": 1, "note": "在做文具和生活雜貨的公司當商品企劃。", "tags": ["work", "stationery"], "learn": ["topic"] },
+    { "id": "counts_stations", "category": "Daily", "depth": 1, "minStage": 1, "note": "累的時候會在心裡數站，數到第七站就算撐過今天。", "tags": ["train", "tired"], "learn": ["topic", "observe"] },
+    { "id": "neighborhood_cat", "category": "Daily", "depth": 1, "minStage": 3, "note": "大頭貼是巷口的橘貓，她偷偷叫牠「課長」。", "tags": ["cat", "cute"], "learn": ["topic", "event"] },
+    { "id": "friday_pudding", "category": "Daily", "depth": 1, "minStage": 2, "note": "星期五搭末班車的夜裡，會買一個布丁當獎勵。", "tags": ["sweet", "schedule"], "learn": ["topic", "date"] },
+    { "id": "birthday", "category": "Daily", "depth": 1, "minStage": 3, "note": "生日在第 8 週的星期三，剛好是準時下班日。", "tags": ["birthday"], "learn": ["topic", "event"] },
+    { "id": "coffee_videos", "category": "Daily", "depth": 2, "minStage": 3, "note": "睡前會看別人沖咖啡的影片；名詞都懂，只會泡即溶。", "tags": ["coffee", "sleep"], "learn": ["topic", "date"] },
+    { "id": "project_rejected", "category": "Daily", "depth": 2, "minStage": 3, "note": "新的手帳企劃被退了四次，課長一直問「賣點在哪」。", "tags": ["work"], "learn": ["topic", "event"] },
+    { "id": "homebound_notebook", "category": "Daily", "depth": 2, "minStage": 5, "note": "新企劃改成「回家路上，一天一行」的手帳，過了。", "tags": ["work", "stationery"], "learn": ["topic"] },
+    { "id": "thought_of_quitting", "category": "Daily", "depth": 3, "minStage": 4, "note": "想過辭職回老家；辭職信寫好了，還存在手機裡。", "tags": ["work", "home"], "learn": ["topic"] },
+    { "id": "transfer_offer", "category": "Daily", "depth": 3, "minStage": 4, "note": "公司要她考慮調去外地分公司，第 12 週星期五前回覆。", "tags": ["work", "deadline"], "learn": ["topic", "event"] },
+
+    { "id": "moved_alone", "category": "Past", "depth": 1, "minStage": 1, "note": "兩年前一個人搬來這個城市，這裡沒有認識的人。", "tags": ["city", "alone"], "learn": ["topic"] },
+    { "id": "hometown_tea", "category": "Past", "depth": 1, "minStage": 2, "note": "老家在山裡的小鎮，家裡種茶。", "tags": ["tea", "mountain", "family"], "learn": ["topic", "date", "event"] },
+    { "id": "shark_keychain", "category": "Past", "depth": 1, "minStage": 2, "note": "鑰匙圈是褪色的小鯊魚，大學第一次去水族館買的。", "tags": ["shark", "sea", "cute"], "learn": ["topic", "observe", "date"] },
+    { "id": "cocoa_first_winter", "category": "Past", "depth": 2, "minStage": 3, "note": "第一個冬天的末班車夜裡，巷口販賣機的熱可可救了她。", "tags": ["drink", "warm"], "learn": ["topic"] },
+    { "id": "napolitan_old_shop", "category": "Past", "depth": 2, "minStage": 3, "note": "剛搬來時常去公司樓下的老洋食店；那家店去年收了。", "tags": ["food"], "learn": ["topic", "event"] },
+    { "id": "first_product_shelf", "category": "Past", "depth": 2, "minStage": 3, "note": "第一年做的布面筆記本，現在還擺在百貨的架上。", "tags": ["work", "stationery"], "learn": ["topic", "date"] },
+    { "id": "came_to_prove", "category": "Past", "depth": 3, "minStage": 3, "note": "來這個城市，是想證明自己一個人也做得到。", "tags": ["city", "alone"], "learn": ["topic"] },
+    { "id": "why_she_counts", "category": "Past", "depth": 3, "minStage": 4, "note": "數站的習慣，是第一年在末班車上哭著數出來的。", "tags": ["train", "tired"], "learn": ["topic"] },
+    { "id": "never_a_bother", "category": "Past", "depth": 3, "minStage": 4, "note": "從小就是「不用操心的那個」，什麼都習慣自己扛。", "tags": ["family", "alone"], "learn": ["topic"] },
+
+    { "id": "wants_jelly_exhibit", "category": "Wish", "depth": 1, "minStage": 2, "note": "想去看水族館的水母特展，車站的海報看了好幾次。", "tags": ["jellyfish", "sea"], "learn": ["topic", "observe"] },
+    { "id": "wants_dusk_film", "category": "Wish", "depth": 1, "minStage": 3, "note": "在等一部「整部都是傍晚顏色」的新片上映。", "tags": ["film", "dusk"], "learn": ["topic", "observe"] },
+    { "id": "wants_matching_scarf", "category": "Wish", "depth": 2, "minStage": 4, "note": "想要一條和那件毛衣同色的圍巾，一直捨不得買。", "tags": ["yellow", "warm", "clothes"], "learn": ["topic", "observe"] },
+    { "id": "wants_sunset_sea", "category": "Wish", "depth": 2, "minStage": 3, "note": "想看一次太陽沉進海裡；老家的太陽都落在山後。", "tags": ["sea", "dusk"], "learn": ["topic", "date"] },
+    { "id": "wants_jelly_nightlight", "category": "Wish", "depth": 2, "minStage": 3, "note": "睡不著的晚上很多；想要一盞水母的小夜燈。", "tags": ["jellyfish", "sleep", "cute"], "learn": ["topic", "date"] },
+    { "id": "wants_pour_over", "category": "Wish", "depth": 2, "minStage": 4, "note": "想學會自己手沖咖啡，不想一直只會泡即溶。", "tags": ["coffee"], "learn": ["topic", "event"] },
+    { "id": "wish_place_to_return", "category": "Wish", "depth": 3, "minStage": 5, "note": "她想要的不是哪個城市，是一個想回去的地方。", "tags": ["home"], "learn": ["topic"] },
+
+    { "id": "noticed_you_early", "category": "AboutYou", "depth": 1, "minStage": 2, "note": "她早就注意到你：你總是站在同一扇門邊。", "tags": ["you"], "learn": ["topic", "event"] },
+    { "id": "easy_silence", "category": "AboutYou", "depth": 2, "minStage": 4, "note": "她說跟你在一起時，不說話也不會尷尬。", "tags": ["you", "quiet"], "learn": ["topic"] },
+    { "id": "waits_for_your_train", "category": "AboutYou", "depth": 2, "minStage": 4, "note": "她會在公司多待十分鐘，好搭上你那一班。", "tags": ["you", "schedule"], "learn": ["topic", "event"] },
+    { "id": "keeps_notes_on_you", "category": "AboutYou", "depth": 2, "minStage": 5, "note": "她的手機裡，也有一頁專門記你的事。", "tags": ["you"], "learn": ["topic"] },
+    { "id": "looks_forward_to_evenings", "category": "AboutYou", "depth": 3, "minStage": 5, "note": "她說，第一次期待下班，是因為車上有你。", "tags": ["you"], "learn": ["topic"] }
+  ]
+}

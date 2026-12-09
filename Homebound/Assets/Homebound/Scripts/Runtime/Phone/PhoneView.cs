@@ -15,11 +15,32 @@ namespace Homebound.Runtime.Phone
     /// <item>通勤筆記：每個星期幾、每一班車，搭過幾次、其中幾次遇到她。從第一天就有，幫你摸出她的習慣。</item>
     /// </list>
     /// 用 IMGUI 畫（和對話框、除錯面板一樣是暫時的樣式）；VR 的版本之後再做。資料在 Core 的 <see cref="PhoneLog"/>，會存檔。
+    /// <para>
+    /// 第八批多兩頁（開著時按 ← → 換頁）：「筆記本」（她的事照六類列出來，不知道的顯示「？？？」和那一類還有幾件）、
+    /// 「相簿」（回憶：標題、那一句話、哪一天；照片之後另一位會接）。錢包顯示在每一頁的標題旁邊（選班次的畫面也有）。資料在 Core 的 StoryState。
+    /// </para>
     /// </summary>
     public sealed class PhoneView : MonoBehaviour
     {
         public const Key ToggleKey = Key.Tab;
+        public const Key PreviousPageKey = Key.LeftArrow;
+        public const Key NextPageKey = Key.RightArrow;
         const int MessagesShown = 8;
+
+        /// <summary>手機的頁：訊息和通勤筆記、筆記本（她的事）、相簿。</summary>
+        public enum Page { Messages, Notebook, Album }
+        static readonly string[] PageNames = { "訊息", "筆記本", "相簿" };
+
+        /// <summary>筆記本的六類（順序就是顯示的順序）和名稱。</summary>
+        public static readonly (FactCategory category, string name)[] NotebookSections =
+        {
+            (FactCategory.Like, "喜歡的"), (FactCategory.Dislike, "不喜歡、不擅長的"), (FactCategory.Daily, "她的日常"),
+            (FactCategory.Past, "她的過去"), (FactCategory.Wish, "她的願望"), (FactCategory.AboutYou, "和你有關的"),
+        };
+
+        /// <summary>現在顯示哪一頁。</summary>
+        public Page CurrentPage { get; private set; }
+        Vector2 _scroll;
 
         GameRoot _root;
         GUIStyle _panelStyle;
@@ -38,8 +59,66 @@ namespace Homebound.Runtime.Phone
         void Update()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb[ToggleKey].wasPressedThisFrame) Toggle();
+            if (kb == null) return;
+            if (kb[ToggleKey].wasPressedThisFrame) Toggle();
+            if (!IsOpen) return;
+            if (kb[NextPageKey].wasPressedThisFrame) ShowPage((Page)(((int)CurrentPage + 1) % PageNames.Length));
+            if (kb[PreviousPageKey].wasPressedThisFrame) ShowPage((Page)(((int)CurrentPage + PageNames.Length - 1) % PageNames.Length));
         }
+
+        /// <summary>換到這一頁（測試也用這個）。</summary>
+        public void ShowPage(Page page)
+        {
+            CurrentPage = page;
+            _scroll = Vector2.zero;
+        }
+
+        /// <summary>
+        /// 筆記本那一頁的文字：六類，每一類列出知道的事（你記下來的那一句），不知道的寫「？？？（還有幾件）」。測試也用這個檢查。
+        /// 沒有她的事的資料時說一句還沒有內容。
+        /// </summary>
+        public string BuildNotebookText()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            StoryState story = _root.State.Story;
+            if (!story.Catalog.HasStoryLayer) return "（還沒有她的事的資料）";
+            var sb = new StringBuilder();
+            sb.AppendLine($"知道 {story.KnownCount} 件（深的 {story.KnownDeepCount} 件）");
+            foreach ((FactCategory category, string name) in NotebookSections)
+            {
+                int total = story.Catalog.CountIn(category);
+                if (total == 0) continue;
+                int known = 0;
+                sb.AppendLine($"【{name}】");
+                foreach (KnownFactRecord record in story.KnownFacts)
+                {
+                    FactInfo fact = story.Catalog.Fact(record.id);
+                    if (fact == null || fact.Category != category) continue;
+                    known++;
+                    sb.AppendLine("・" + (fact.Note.Length > 0 ? fact.Note : fact.Id) + (record.uses > 0 ? "（用上過）" : string.Empty));
+                }
+                if (total > known) sb.AppendLine($"・？？？（還有 {total - known} 件）");
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>相簿那一頁的文字：每一筆回憶的哪一天、標題、那一句話（舊的在上面）。測試也用這個檢查。</summary>
+        public string BuildAlbumText()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            IReadOnlyList<MemoryRecord> memories = _root.State.Story.Memories;
+            if (memories.Count == 0) return "（還沒有回憶。一起去個地方吧）";
+            var sb = new StringBuilder();
+            foreach (MemoryRecord m in memories)
+            {
+                sb.AppendLine($"第 {m.day + 1} 天　{(m.title.Length > 0 ? m.title : m.id)}");
+                if (m.text.Length > 0) sb.AppendLine("　" + m.text);
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>每一頁標題旁邊的那一行：錢包。</summary>
+        public string WalletLine() => _root != null && _root.State != null ? "錢包 " + CommuteLoop.Yen(_root.State.Story.Money) : string.Empty;
 
         public void Toggle()
         {
@@ -114,8 +193,18 @@ namespace Homebound.Runtime.Phone
             float inner = width - 32f;
             float cursor = y + 14f;
 
-            GUI.Label(new Rect(x + 16f, cursor, inner, 30f), "手機　（Tab 關閉）", _titleStyle);
+            GUI.Label(new Rect(x + 16f, cursor, inner, 30f), $"手機・{PageNames[(int)CurrentPage]}　{WalletLine()}　（← → 換頁　Tab 關閉）", _titleStyle);
             cursor += 38f;
+            if (CurrentPage != Page.Messages)
+            {
+                string text = CurrentPage == Page.Notebook ? BuildNotebookText() : BuildAlbumText();
+                float th = _textStyle.CalcHeight(new GUIContent(text), inner - 16f);
+                Rect view = new Rect(x + 16f, cursor, inner, y + height - cursor - 14f);
+                _scroll = GUI.BeginScrollView(view, _scroll, new Rect(0f, 0f, inner - 16f, th));
+                GUI.Label(new Rect(0f, 0f, inner - 16f, th), text, _textStyle);
+                GUI.EndScrollView();
+                return;
+            }
 
             GUI.Label(new Rect(x + 16f, cursor, inner, 26f), "訊息", _titleStyle);
             cursor += 30f;

@@ -1,0 +1,135 @@
+// 日曆上的日子（第八批）：資料在 Content/Story/Resources/Story/calendar.json。
+// 她的生日（第 8 週的星期三）分三種：
+//   1. 你知道，而且有準備：手上拿著禮物（gift_held() 不是空字串），或今天已經約好要一起去哪裡（going_to() 不是空字串）→ 留下回憶 her_birthday。
+//   2. 你知道，但沒有準備 → 她很高興你記得；不留回憶。
+//   3. 你不知道 → 那天什麼都不會發生（Day_her_birthday 不會被叫到）。隔天由程式叫 Day_her_birthday_after：她很淡地提一句，你就知道了。
+//   （calendar.json 的格式沒有「隔天」這一欄，Day_her_birthday_after 要由程式另外接；見 tools-story 的回報。）
+// 禮物合不合用 gift_fit()；她說過想要的三樣東西（wishFact）有自己的一段。禮物只影響好感（程式算），不影響她答不答應任何事。
+// 水母特展（第 6 週，一整個禮拜，在水族館）、那部電影上映（第 10 週的星期六，在電影院）：在那個去處、那幾天，約會時叫。
+
+title: Day_her_birthday
+---
+<<use "birthday">>
+<<if gift_held() != "">>
+    <<jump Day_her_birthday_gift>>
+<<elseif going_to() != "">>
+    <<jump Day_her_birthday_plan>>
+<<else>>
+    <<jump Day_her_birthday_words>>
+<<endif>>
+===
+
+title: Day_her_birthday_gift
+---
+（你把準備好的禮物遞給她。）
+<<face Surprised>>
+她: ……今天是我的生日。你記得？
+<<if gift_held() == "mustard_scarf" and knows("wants_matching_scarf")>>
+    <<use "wants_matching_scarf">>
+    她: 這個顏色……跟那件毛衣一樣。
+    她: 我只說過一次，說我捨不得買。……你記得。
+<<elseif gift_held() == "jelly_nightlight" and knows("wants_jelly_nightlight")>>
+    <<use "wants_jelly_nightlight">>
+    她: 會慢慢變色的……水母的小夜燈。我說過想要的那個。
+    她: 今天晚上，我一定睡得著。
+<<elseif gift_held() == "pour_over_kit" and knows("wants_pour_over")>>
+    <<use "wants_pour_over">>
+    她: 手沖的……整組都有。
+    她: 我說想學，你就真的讓我開始了。第一杯，給你喝。
+<<elseif gift_held() == "mountain_tea_box">>
+    <<face Surprised>>
+    她: 高山茶……我家就是種茶的耶。
+    <<face Happy>>
+    她: 不過，別人送的茶，好像特別好喝。謝謝你。
+    <<learn "hometown_tea">>
+<<elseif gift_fit(gift_held()) >= 2>>
+    <<face Happy>>
+    她: ……好喜歡。你怎麼知道我會喜歡這個。
+<<elseif gift_fit(gift_held()) >= 0>>
+    <<face Happy>>
+    她: 謝謝你。……光是你記得今天，我就很開心了。
+<<else>>
+    她: 謝謝。……你記得今天，比什麼都重要。真的。
+<<endif>>
+<<memory "her_birthday">>
+-> 生日快樂。
+    她: ……嗯。今年的生日，不是普通的一天了。
+-> 明年也想陪你過。
+    <<face Happy>>
+    她: ……明年。好。說好了喔。
+===
+
+title: Day_her_birthday_plan
+---
+<<face Surprised>>
+她: ……今天要去的地方，是你特地挑的？
+她: 因為今天是我的生日？……你記得。
+<<memory "her_birthday">>
+-> 生日快樂。今天交給我。
+    <<face Happy>>
+    她: ……好。今天全部交給你。
+-> 本來想保密的。
+    <<face Happy>>
+    她: 保密失敗。……可是我好開心。
+她: 我以為這個年紀的生日，就是普通的一天。……原來不是。
+===
+
+title: Day_her_birthday_words
+---
+她: 今天也辛苦了。……今天是星期三，準時下班日呢。
+-> 生日快樂。
+    <<face Surprised>>
+    她: ……你記得？
+    <<face Happy>>
+    她: 我只說過一次耶。……謝謝。光是有人記得，今天就不是普通的一天了。
+-> 今天是特別的星期三吧。
+    她: ……被你發現了。對，今天是我的生日。
+    <<face Happy>>
+    她: 你真的記得啊。……謝謝。
+===
+
+title: Day_her_birthday_after
+---
+她: ……昨天啊，其實是我的生日。
+她: 沒什麼。只是突然想跟誰說一下。
+<<learn "birthday">>
+-> 生日快樂。晚了一天。
+    她: 嗯。……晚一天的，也很好。謝謝。
+-> 早知道就好了。
+    她: 不用啦。是我自己沒說。……現在你知道了，就好。
+===
+
+title: Day_jelly_exhibit
+---
+（水母特展的展廳很暗。一整面牆的水槽裡，水母像一盞一盞的燈，慢慢地一收一放。）
+<<face Surprised>>
+她: ……好多。
+-> 你看了那張海報那麼多次。今天終於來了。 <<if knows("wants_jelly_exhibit")>>
+    <<use "wants_jelly_exhibit">>
+    <<face Happy>>
+    她: ……你記得。我還以為，只有我自己在數日子。
+-> 好漂亮。
+    她: 嗯。……比海報上還要漂亮。
+她: 像在看一個很慢很慢的呼吸。看著看著，我也跟著慢下來了。
+<<memory "jelly_exhibit">>
+-> 慢慢看。今天不趕。
+    她: ……嗯。今天不趕。
+-> （陪她站著，一起看）
+    她: ……謝謝你帶我來。這個禮拜，我等好久了。
+===
+
+title: Day_film_premiere
+---
+（今天是那部電影上映的第一天。放映廳裡，比平常多了一些人。）
+<<use "wants_dusk_film">>
+她: （小聲）……你記得今天上映。
+她: （小聲）我本來想自己一個人來看的。……還好沒有。
+-> （小聲）傍晚的顏色，一起看。
+    她: （小聲）嗯。
+-> （小聲）你等這部好久了。
+    她: （小聲）好久。……從看到海報的那天就開始等了。
+（燈暗了。銀幕上的天空從淡淡的橘色，一點一點變成深藍，街上的燈一盞一盞亮了起來。）
+她: （小聲）……原來下班的顏色，是這個樣子。
+<<memory "film_premiere">>
+她: （小聲）我會記得今天。很久很久。
+===

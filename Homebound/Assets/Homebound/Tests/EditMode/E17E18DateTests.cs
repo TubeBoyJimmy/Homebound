@@ -25,7 +25,7 @@ namespace Homebound.Tests.EditMode
     /// （約會地點表的兩筆、換段挑哪一段、台詞讀場景的事實、會等的 <c>&lt;&lt;event&gt;&gt;</c>）。
     /// <list type="bullet">
     /// <item>餐廳末班車之後打烊、電影院都開；背景人物多寡、提示、晚上的訊息照表。</item>
-    /// <item>E17、E18 的每一條路都剛好加一次分（relate 2 4 3，照 <see cref="DateSpotTests"/> 數 relate 的做法）；
+    /// <item>E17、E18 的每一條路都剛好加一次分（第八批起是 relate 2 0 3：好感改在離開時照約會的評分給；照 <see cref="DateSpotTests"/> 數 relate 的做法）；
     /// 每一條路都是「你點 → 她點 → 上菜 → 收走」、「平靜 → 明亮 → 緊張 → 平靜」。</item>
     /// <item>台詞裡沒有酒、沒有任何接觸、沒有「被看到」；電影院裡她說的話都是小聲的。</item>
     /// <item>邀約（E11）的去處選項：咖啡廳、公園、水族館、餐廳、電影院，咖啡廳在第一個。</item>
@@ -119,7 +119,7 @@ namespace Homebound.Tests.EditMode
         // ---- 台詞：每一條路都剛好加一次分，流程的指令順序對 ----
 
         [Test]
-        public void RestaurantAndCinemaDates_EveryPathRelatesExactlyOnce_2_4_3()
+        public void RestaurantAndCinemaDates_EveryPathRelatesExactlyOnce_2_0_3()
         {
             foreach ((string file, string start, int minimumPaths) in new[] { (RestaurantYarn, E17RestaurantDate.Node, 100), (CinemaYarn, E18CinemaDate.Node, 1000) })
             {
@@ -130,9 +130,9 @@ namespace Homebound.Tests.EditMode
                 foreach (List<string> relates in paths)
                 {
                     Assert.AreEqual(1, relates.Count, $"{file}：有一條路加了 {relates.Count} 次分（{string.Join("、", relates)}）");
-                    Assert.AreEqual("2 4 3", relates[0], $"{file}：每次約會的加分和其他約會一樣是 2 4 3");
+                    Assert.AreEqual(DateSpotTests.DateRelate, relates[0], $"{file}：每次約會的加分和其他約會一樣是 {DateSpotTests.DateRelate}（第八批：好感改在離開時照評分給）");
                 }
-                Debug.Log($"[約會的去處] {file}：{paths.Count} 條路，每條都剛好 relate 2 4 3 一次");
+                Debug.Log($"[約會的去處] {file}：{paths.Count} 條路，每條都剛好 relate {DateSpotTests.DateRelate} 一次");
             }
         }
 
@@ -175,7 +175,7 @@ namespace Homebound.Tests.EditMode
             Assert.GreaterOrEqual(paths.Count, 100);
             foreach (List<string> sequence in paths)
             {
-                List<string> actions = sequence.Where(s => s != "2 4 3").ToList();
+                List<string> actions = sequence.Where(s => s != DateSpotTests.DateRelate).ToList();
                 CollectionAssert.AreEqual(new[] { "0 0 1", "0 0 2", "0 0 3", "0 0 4" }, actions,
                     "每一條路：你點一道 → 她點一道 → 兩份一起上 → 吃完收走（各一次）：" + string.Join("、", sequence));
             }
@@ -212,10 +212,10 @@ namespace Homebound.Tests.EditMode
             Assert.GreaterOrEqual(paths.Count, 1000);
             foreach (List<string> sequence in paths)
             {
-                List<string> scenes = sequence.Where(s => s != "2 4 3").ToList();
+                List<string> scenes = sequence.Where(s => s != DateSpotTests.DateRelate).ToList();
                 CollectionAssert.AreEqual(new[] { "0 0 1", "0 0 2", "0 0 3", "0 0 1" }, scenes,
                     "每一條路：電影開始（平靜）→ 明亮 → 緊張 → 散場前回到平靜：" + string.Join("、", sequence));
-                Assert.AreEqual("2 4 3", sequence.Last(), "聊完剛才的電影才加分（散場前的那一段之後）");
+                Assert.AreEqual(DateSpotTests.DateRelate, sequence.Last(), "聊完剛才的電影才加分（散場前的那一段之後）");
             }
 
             string yarn = YarnFile(CinemaYarn);

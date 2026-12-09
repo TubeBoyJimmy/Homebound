@@ -24,6 +24,48 @@ namespace Homebound.Runtime.Characters
         /// <summary>視線、眨眼的隨機種子（純外觀，不影響遊戲結果）。</summary>
         public int seed = 1;
 
+        // ---- 開發者模式的「在遊戲裡試穿」（Scripts/Runtime/DevMode/HeroineTryOn）----
+
+        /// <summary>角色 id → 暫時改用的模型檔（完整路徑）。只在記憶體裡：不存檔、不改定義檔。</summary>
+        static readonly Dictionary<string, string> ModelOverrides = new Dictionary<string, string>();
+
+        /// <summary>每次進 Play Mode 清掉（專案關掉了「進 Play Mode 時重新載入程式」，靜態欄位會留著）。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetModelOverrides()
+        {
+            ModelOverrides.Clear();
+        }
+
+        /// <summary>
+        /// 開發者模式的試穿：這個角色暫時改用另一個模型檔（完整路徑，可以在 StreamingAssets 以外）。
+        /// 之後生成這個角色時都走同一條載入的路（授權、虛化、裙襬封口、表情、眨眼、視線照樣掛上），
+        /// 直到 <see cref="ClearModelOverride"/>（開發者模式在換場景、重開遊戲時也會清掉）。沒有設定時，載入的行為和原本一模一樣。
+        /// </summary>
+        public static void SetModelOverride(string characterId, string fullPath)
+        {
+            if (string.IsNullOrEmpty(characterId)) throw new ArgumentException("沒有角色 id", nameof(characterId));
+            if (string.IsNullOrEmpty(fullPath)) throw new ArgumentException("沒有模型檔的路徑", nameof(fullPath));
+            ModelOverrides[characterId] = Path.GetFullPath(fullPath);
+        }
+
+        /// <summary>取消試穿的覆寫，回到定義檔的模型。原本有覆寫時回傳 true。</summary>
+        public static bool ClearModelOverride(string characterId)
+        {
+            return characterId != null && ModelOverrides.Remove(characterId);
+        }
+
+        /// <summary>這個角色現在的試穿覆寫（完整路徑）；沒有時是 null。</summary>
+        public static string ModelOverrideFor(string characterId)
+        {
+            return characterId != null && ModelOverrides.TryGetValue(characterId, out string path) ? path : null;
+        }
+
+        /// <summary>這個定義檔現在要載入的模型檔（完整路徑）：有試穿的覆寫時用覆寫，否則是 StreamingAssets 底下的 vrmFile。</summary>
+        public static string ModelPathFor(CharacterDefinition definition)
+        {
+            return ModelOverrideFor(definition.characterId) ?? Path.Combine(Application.streamingAssetsPath, definition.vrmFile);
+        }
+
         /// <summary>
         /// 生成一個角色，位置和朝向以這個物件為基準。回傳 null 代表沒有生成（定義檔沒通過檢查）。
         /// </summary>
@@ -41,7 +83,9 @@ namespace Homebound.Runtime.Characters
                 return null;
             }
 
-            string path = Path.Combine(Application.streamingAssetsPath, definition.vrmFile);
+            string path = ModelPathFor(definition);
+            if (ModelOverrideFor(definition.characterId) != null)
+                Debug.Log($"[角色] 開發者模式的試穿：{definition.name} 暫時改用 {Path.GetFileName(path)}（換回原本的、換場景或重開遊戲就回到定義檔的模型）");
             if (!File.Exists(path))
             {
                 Debug.Log($"[角色] 找不到模型檔 {path}，改用膠囊佔位。");
@@ -68,7 +112,7 @@ namespace Homebound.Runtime.Characters
             }
             try
             {
-                return SetUp(instance, definition, license, localPosition, yawDegrees);
+                return SetUp(instance, definition, license, Path.GetFileName(path), localPosition, yawDegrees);
             }
             catch (Exception e)
             {
@@ -80,7 +124,7 @@ namespace Homebound.Runtime.Characters
             }
         }
 
-        CharacterActor SetUp(Vrm10Instance instance, CharacterDefinition definition, ModelLicense license, Vector3 localPosition, float yawDegrees)
+        CharacterActor SetUp(Vrm10Instance instance, CharacterDefinition definition, ModelLicense license, string modelFileName, Vector3 localPosition, float yawDegrees)
         {
             // 一定要在移動或旋轉之前建立 Runtime：UniVRM 的控制骨架會記下這時每根骨頭的世界旋轉。
             // 如果等 Vrm10Instance.Start() 才建立（那時已經轉了 180 度），所有動畫都會變成鏡像（2026-12-06 實測）。
@@ -121,7 +165,8 @@ namespace Homebound.Runtime.Characters
             var gaze = go.AddComponent<CharacterGaze>();
             gaze.Init(animator, instance, viewer, seed + 1);
 
-            List<string> warnings = ModelLicenseReader.Report(license, Path.GetFileName(definition.vrmFile));
+            // 檔名：沒有試穿的覆寫時就是定義檔的 vrmFile 的檔名（和原本一樣）
+            List<string> warnings = ModelLicenseReader.Report(license, modelFileName);
             var actor = go.AddComponent<CharacterActor>();
             actor.InitModel(definition, instance, license, warnings, body, face, gaze, blink);
             return actor;

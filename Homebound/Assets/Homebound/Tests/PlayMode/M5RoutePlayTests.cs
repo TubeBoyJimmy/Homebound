@@ -340,11 +340,17 @@ namespace Homebound.Tests.PlayMode
             yield return WaitForEvent(E12CafeDate.EventId);
             yield return PlayDialogue(seen, "我也是第一次來。", "是好的不一樣嗎？");
             Assert.AreEqual(trust + 3, Her.trust, "守約：信任增加");
-            Assert.AreEqual(affection + 4, Her.affection);
+            Assert.AreEqual(affection, Her.affection, "第八批：約會的事件本身不加好感（離開時照約會的評分給）");
             Assert.IsTrue(State.Relationships.HasFlag(Heroine, "date_1"));
 
             // 離開 → 送她到路口：道別的事件自己開始
             yield return Press("離開");
+            // 第八批：離開時約會結束、評分（沒有她的事的資料時只看新鮮感和心情）：好感照等級加，那一句話照等級說
+            DateScore score = State.Story.LastDate;
+            Assert.IsNotNull(score, "離開咖啡廳時約會結束、評分");
+            Assert.AreEqual(CommuteLoop.CafeId, score.VenueId);
+            Assert.AreEqual(State.Story.Rules.noveltyFirstVisit, score.PointsOf("新鮮感"), "第一次來：新鮮感");
+            Assert.GreaterOrEqual(Her.affection, affection + score.Affection, "評分的好感加上去了");
             Assert.AreEqual(CommutePhase.Farewell, Loop.Phase);
             Assert.AreEqual(CommuteLoop.StreetId, Root.Location.Id);
             Assert.Less(FlatDistance(Root.Rig.Body.position, HomeStreetSpec.JunctionSpot), 0.3f, "你站在路口");
@@ -458,7 +464,8 @@ namespace Homebound.Tests.PlayMode
         {
             RequireCafe();
             var seen = new List<string>();
-            // 好感 18：這一趟邀約 +1、咖啡廳 +4、路口 +1 之後是 24，還不到告白要的 26；下一趟就夠了
+            // 好感 18：這一趟邀約 +1、咖啡廳（第八批：離開時照評分給，第一次來是普通 +2）、路口 +1 之後是 22，還不到告白要的 26；
+            // 下一趟（邀約 +1、咖啡廳又是普通 +2、路口 +1）是 26，就夠了
             SetHer(RelationshipStage.Dating, 20, 18, trust: 12);
 
             // 第一次：好感還不夠 → 還不到時候

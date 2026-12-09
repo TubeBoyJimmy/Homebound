@@ -432,7 +432,7 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(0, service.ServedCount, "事件結束：桌上沒有餐點");
             Assert.IsTrue(State.Relationships.HasFlag(Heroine, "rest_1"), "第一次的餐廳話題");
             Assert.AreEqual(trust + 3, Her.trust, "守約：信任 +3（和其他約會一樣）");
-            Assert.AreEqual(affection + 4, Her.affection);
+            Assert.AreEqual(affection, Her.affection, "第八批：約會的事件本身不加好感（離開時照約會的評分給）");
             Assert.AreEqual(wariness, Her.wariness, "整個 E17 跑完，戒心沒有變");
             Assert.AreEqual(incidents, Root.PersonalSpace.IncidentCount, "沒有侵入個人空間");
             Assert.AreEqual(string.Empty, Root.Dialogue.SceneFactProvider(DialogueBridge.MyDishFact), "事件結束之後 my_dish() 是空字串");
@@ -645,7 +645,7 @@ namespace Homebound.Tests.PlayMode
             AssertNoFlicker(recorder, "第一次的電影院約會");
             Assert.IsTrue(State.Relationships.HasFlag(Heroine, "cine_1"), "第一次的電影院話題");
             Assert.AreEqual(trust + 3, Her.trust, "守約：信任 +3");
-            Assert.AreEqual(affection + 4, Her.affection);
+            Assert.AreEqual(affection, Her.affection, "第八批：約會的事件本身不加好感（離開時照約會的評分給）");
             Assert.AreEqual(wariness, Her.wariness, "整個 E18 跑完，戒心沒有變（很暗、並肩坐，沒有任何接觸）");
             Assert.AreEqual(incidents, Root.PersonalSpace.IncidentCount, "個人空間的事件數沒有增加");
 

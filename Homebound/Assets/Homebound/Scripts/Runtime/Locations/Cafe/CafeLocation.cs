@@ -114,7 +114,12 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(S.HeroineTableSpawnId, S.HeroineTableSpot, S.HeroineTableYaw);
             root.AddSpawn(S.HeroineBarSpawnId, S.HeroineBarSpot, S.HeroineBarYaw);
             // 咖啡吧台：器材和工具建在吧台西段的檯面上（要在反射探針算圖之前建好）
-            root.gameObject.AddComponent<CafeBar>().Setup(root, interior, gate, gateSolid);
+            var bar = root.gameObject.AddComponent<CafeBar>();
+            bar.Setup(root, interior, gate, gateSolid);
+            // 客人桌上的東西（跟著背景客人坐的位置擺）和吧台的點單循環（第八批）
+            var tables = root.gameObject.AddComponent<CafeTables>();
+            tables.Setup(root, interior, owned, m);
+            root.gameObject.AddComponent<CafeOrders>().Setup(bar, tables, owned, m);
             foreach (Vector3 spot in S.WaitingSpots) root.AddPassengerSpot(PassengerPose.Stand, spot, S.WaitingYaw);
             probe.RenderProbe();
         }
@@ -371,12 +376,10 @@ namespace Homebound.Runtime.Locations
             // 每張桌子靠邊放糖罐和紙巾架（放在離走道遠的那一側，桌子中間留空）
             foreach (S.TableSet t in S.Tables)
             {
-                Vector3 edge = t.TableCenter - t.GapDirection * (S.TableWidth / 2f - 0.09f) + Vector3.up * S.TableHeight;
-                Vector3 along = t.BanquetteFacing;
-                Vector3 jar = edge - along * 0.06f;
+                // 位置和客人桌上的東西（CafeTables）共用同一個計算，擺東西時才避得開
+                S.Condiments(t, out Vector3 jar, out Vector3 napkin, out Vector3 along);
                 parts.For(m.Ceramic).AddCylinder(jar, jar + Vector3.up * 0.065f, 0.030f, 14);
                 parts.Disc(m.Chrome, jar + Vector3.up * 0.070f, Vector3.up, 0.031f, 0.010f, 14);
-                Vector3 napkin = edge + along * 0.07f;
                 Quaternion rot = Quaternion.LookRotation(along, Vector3.up);
                 parts.Box(m.Iron, napkin + Vector3.up * 0.006f, new Vector3(0.05f, 0.012f, 0.11f), rot);
                 foreach (float s in new[] { -1f, 1f })

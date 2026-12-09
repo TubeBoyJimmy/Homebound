@@ -18,7 +18,7 @@ namespace Homebound.Runtime.Locations
 
         // 食物調色盤的顏色（索引同 RestaurantTextures.FoodColors）
         const int Egg = 0, Ketchup = 1, Parsley = 2, Lettuce = 3, Tomato = 4, Patty = 5, DemiGlace = 6, Carrot = 7, Broccoli = 8,
-            Fries = 9, Corn = 10, Napolitan = 11, Pepper = 12, Sausage = 13, Onion = 14, Cheese = 15;
+            Fries = 9, Corn = 10, Napolitan = 11, Pepper = 12, Sausage = 13, Onion = 14, Cheese = 15, ChickenRice = 17;
 
         static Vector2 Uv(int color) => RestaurantTextures.FoodUv(color);
 
@@ -48,30 +48,56 @@ namespace Homebound.Runtime.Locations
         {
             var plate = new RestaurantMeshKit();
             var food = new RestaurantMeshKit();
+            BuildInto(dish, EatenState.Fresh, plate, food, PlacematLift);
+            return (plate.Build("RestaurantDishPlate_" + dish), food.Build("RestaurantDishFood_" + dish));
+        }
+
+        /// <summary>
+        /// 把一道餐點畫進兩個網格工具（盤子、食物）：lift 是盤底離原點多高（約會桌上放在餐墊上是 <see cref="PlacematLift"/>；
+        /// 客人桌上的東西由擺的人自己決定高度，給 0）。state：剛上桌、吃了一半、吃完（盤子上剩一點醬汁）。
+        /// 座標同 <see cref="Build"/>：+Z 朝向坐在那裡的人。
+        /// </summary>
+        public static void BuildInto(RestaurantDish dish, EatenState state, RestaurantMeshKit plate, RestaurantMeshKit food, float lift)
+        {
             switch (dish)
             {
                 case RestaurantDish.Omurice:
-                    plate.Lathe(Vector3.up * PlacematLift, Quaternion.identity, PlateProfile, 22, Vector2.zero, 1.08f, 0.86f);
-                    Omurice(food);
+                    plate.Lathe(Vector3.up * lift, Quaternion.identity, PlateProfile, 22, Vector2.zero, 1.08f, 0.86f);
+                    if (state == EatenState.Fresh) Omurice(food, lift);
+                    else if (state == EatenState.Half) OmuriceHalf(food, lift);
+                    else Leftovers(food, lift + PlateWell, Ketchup, 1.3f, 0.7f);
                     break;
                 case RestaurantDish.HamburgSteak:
-                    plate.Lathe(Vector3.up * PlacematLift, Quaternion.identity, PlateProfile, 22, Vector2.zero);
-                    Hamburg(food);
+                    plate.Lathe(Vector3.up * lift, Quaternion.identity, PlateProfile, 22, Vector2.zero);
+                    if (state == EatenState.Fresh) Hamburg(food, lift);
+                    else if (state == EatenState.Half) HamburgHalf(food, lift);
+                    else Leftovers(food, lift + PlateWell, DemiGlace, 1.15f, 0.9f);
                     break;
                 default:
-                    plate.Lathe(Vector3.up * PlacematLift, Quaternion.identity, PastaPlateProfile, 20, Vector2.zero);
-                    Pasta(food);
+                    plate.Lathe(Vector3.up * lift, Quaternion.identity, PastaPlateProfile, 20, Vector2.zero);
+                    if (state == EatenState.Fresh) Pasta(food, lift, 1f, 5);
+                    else if (state == EatenState.Half) Pasta(food, lift, 0.62f, 3);
+                    else Leftovers(food, lift + PastaPlateWell, Napolitan, 1.0f, 0.85f);
                     break;
             }
-            return (plate.Build("RestaurantDishPlate_" + dish), food.Build("RestaurantDishFood_" + dish));
+        }
+
+        /// <summary>吃完的盤子：一片淡淡的醬汁（扁的橢圓片）和一點巴西里。</summary>
+        static void Leftovers(RestaurantMeshKit k, float y0, int sauce, float scaleX, float scaleZ)
+        {
+            k.Lathe(new Vector3(-0.010f, y0, 0.006f), Quaternion.Euler(0f, 25f, 0f),
+                new[] { new Vector2(0.052f, 0f), new Vector2(0.048f, 0.0012f), new Vector2(0f, 0.0012f) }, 14, Uv(sauce), scaleX, scaleZ);
+            k.Lathe(new Vector3(0.036f, y0, -0.022f), Quaternion.identity,
+                new[] { new Vector2(0.016f, 0f), new Vector2(0.014f, 0.0012f), new Vector2(0f, 0.0012f) }, 10, Uv(sauce), 1.2f, 0.7f);
+            k.Ellipsoid(new Vector3(-0.060f, y0 + 0.004f, -0.030f), new Vector3(0.009f, 0.006f, 0.009f), Quaternion.identity, 6, 4, -Mathf.PI / 2f, Mathf.PI / 2f, Uv(Parsley));
         }
 
         // ---- 蛋包飯 ----
 
         /// <summary>蛋包（長 18、寬 10、高 4 公分的橢圓體）、上面一條鋸齒狀的番茄醬；左邊一片生菜和一顆小番茄，右邊一小撮巴西里。</summary>
-        static void Omurice(RestaurantMeshKit k)
+        static void Omurice(RestaurantMeshKit k, float lift)
         {
-            float y0 = PlacematLift + PlateWell;
+            float y0 = lift + PlateWell;
             var center = new Vector3(0f, y0, 0f);
             var radii = new Vector3(0.092f, 0.040f, 0.050f);
             k.Ellipsoid(center, radii, Quaternion.identity, 18, 7, -0.15f, Mathf.PI / 2f, Uv(Egg));
@@ -95,6 +121,32 @@ namespace Homebound.Runtime.Locations
                 k.Ellipsoid(p + Vector3.up * (y0 + 0.006f), new Vector3(0.010f, 0.007f, 0.010f), Quaternion.identity, 6, 4, -Mathf.PI / 2f, Mathf.PI / 2f, Uv(Parsley));
         }
 
+        /// <summary>
+        /// 吃了一半的蛋包飯：蛋包剩靠右的一段（從 −X 那一端吃起），切開的地方露出番茄炒飯；番茄醬剩後半段；配菜照舊。
+        /// </summary>
+        static void OmuriceHalf(RestaurantMeshKit k, float lift)
+        {
+            float y0 = lift + PlateWell;
+            var center = new Vector3(0.030f, y0, 0f);
+            var radii = new Vector3(0.056f, 0.036f, 0.047f);
+            k.Ellipsoid(center, radii, Quaternion.identity, 16, 6, -0.15f, Mathf.PI / 2f, Uv(Egg));
+            // 切開的那一面：豎著的一片番茄炒飯，和掉在盤子上的一小撮
+            k.Ellipsoid(new Vector3(center.x - radii.x + 0.004f, y0 + 0.016f, 0f), new Vector3(0.006f, 0.019f, 0.036f), Quaternion.identity, 10, 5,
+                -Mathf.PI / 2f, Mathf.PI / 2f, Uv(ChickenRice));
+            k.Ellipsoid(new Vector3(-0.042f, y0 + 0.002f, 0.010f), new Vector3(0.022f, 0.009f, 0.020f), Quaternion.Euler(0f, 20f, 0f), 10, 4,
+                0f, Mathf.PI / 2f, Uv(ChickenRice));
+            var ketchup = new List<Vector3>();
+            for (int i = 0; i < 5; i++)
+            {
+                float x = Mathf.Lerp(0.000f, 0.062f, i / 4f);
+                float z = (i % 2 == 0 ? 1f : -1f) * 0.014f;
+                ketchup.Add(new Vector3(x, SurfaceY(center, radii, x, z) + 0.0035f, z));
+            }
+            k.Tube(ketchup, 0.0052f, 5, Uv(Ketchup));
+            k.Box(new Vector3(-0.114f, y0 + 0.006f, 0.018f), Quaternion.Euler(-12f, 25f, 6f), new Vector3(0.046f, 0.004f, 0.032f), Uv(Lettuce));
+            k.Ellipsoid(new Vector3(-0.114f, y0 + 0.020f, 0.0f), new Vector3(0.013f, 0.012f, 0.013f), Quaternion.identity, 8, 5, -Mathf.PI / 2f, Mathf.PI / 2f, Uv(Tomato));
+        }
+
         /// <summary>橢圓體頂上 (x, z) 那一點的高度。</summary>
         static float SurfaceY(Vector3 center, Vector3 radii, float x, float z)
         {
@@ -107,9 +159,9 @@ namespace Homebound.Runtime.Locations
         /// <summary>
         /// 漢堡排（13 × 10 公分、厚 2.7 公分）：上半淋了深褐色的多蜜醬汁，下面一圈醬汁；後面（遠離你的那一側）是糖煮紅蘿蔔兩塊、綠花椰兩朵、薯條四根。
         /// </summary>
-        static void Hamburg(RestaurantMeshKit k)
+        static void Hamburg(RestaurantMeshKit k, float lift)
         {
-            float y0 = PlacematLift + PlateWell;
+            float y0 = lift + PlateWell;
             // 盤子上的一圈醬汁（扁的橢圓片）
             k.Lathe(new Vector3(0f, y0, 0.012f), Quaternion.identity,
                 new[] { new Vector2(0.078f, 0f), new Vector2(0.074f, 0.0025f), new Vector2(0f, 0.0025f) }, 20, Uv(DemiGlace), 1.15f, 0.95f);
@@ -144,6 +196,33 @@ namespace Homebound.Runtime.Locations
                 k.Box(p, Quaternion.Euler(0f, 20f, 0f), new Vector3(0.007f, 0.006f, 0.007f), Uv(Corn));
         }
 
+        /// <summary>吃了一半的漢堡排：剩靠右的一半（切開的那一面是褐色的肉）、醬汁還在；配菜剩紅蘿蔔一塊、綠花椰一朵、薯條兩根。</summary>
+        static void HamburgHalf(RestaurantMeshKit k, float lift)
+        {
+            float y0 = lift + PlateWell;
+            k.Lathe(new Vector3(0.006f, y0, 0.012f), Quaternion.identity,
+                new[] { new Vector2(0.070f, 0f), new Vector2(0.066f, 0.0022f), new Vector2(0f, 0.0022f) }, 18, Uv(DemiGlace), 1.15f, 0.95f);
+            var center = new Vector3(0.026f, y0 + 0.0022f, 0.012f);
+            var radii = new Vector3(0.036f, 0.026f, 0.048f);
+            k.Ellipsoid(center, radii, Quaternion.identity, 14, 3, -0.25f, 0.55f, Uv(Patty));
+            k.Ellipsoid(center, radii, Quaternion.identity, 14, 4, 0.55f, Mathf.PI / 2f, Uv(DemiGlace));
+            // 切面：豎著的一片褐色
+            k.Ellipsoid(new Vector3(center.x - radii.x + 0.003f, y0 + 0.012f, 0.012f), new Vector3(0.004f, 0.013f, 0.040f), Quaternion.identity, 10, 5,
+                -Mathf.PI / 2f, Mathf.PI / 2f, Uv(Patty));
+            k.Lathe(new Vector3(0.078f, y0, -0.050f), Quaternion.identity, new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0.0125f, 0f), new Vector2(0.0115f, 0.016f), new Vector2(0.006f, 0.024f), new Vector2(0f, 0.025f),
+            }, 8, Uv(Carrot));
+            var b = new Vector3(-0.060f, y0, -0.060f);
+            k.Cylinder(b, b + Vector3.up * 0.016f, 0.006f, 6, Uv(Lettuce));
+            k.Ellipsoid(b + new Vector3(-0.006f, 0.022f, 0.004f), new Vector3(0.016f, 0.012f, 0.015f), Quaternion.identity, 7, 4, -Mathf.PI / 2f, Mathf.PI / 2f, Uv(Broccoli));
+            for (int i = 0; i < 2; i++)
+            {
+                var p = new Vector3(0.004f + 0.012f * i, y0 + 0.006f, -0.088f + 0.004f * i);
+                k.Box(p, Quaternion.Euler(i == 0 ? 4f : -5f, (i == 0 ? -20f : 18f) + 90f, 0f), new Vector3(0.009f, 0.009f, 0.060f), Uv(Fries));
+            }
+        }
+
         // ---- 拿坡里義大利麵 ----
 
         /// <summary>麵堆的輪廓（半徑, 高度）：由外往中心（只有頂面，底面埋在盤子裡）。</summary>
@@ -157,15 +236,23 @@ namespace Homebound.Runtime.Locations
         /// <summary>
         /// 拿坡里義大利麵：一團橘紅色的麵（扁的圓丘）、上面繞著幾條麵、三個青椒圈、三片香腸、幾條洋蔥、一點起司粉和巴西里。
         /// </summary>
-        static void Pasta(RestaurantMeshKit k)
+        static void Pasta(RestaurantMeshKit k, float lift, float scale, int strands)
         {
-            float y0 = PlacematLift + PastaPlateWell;
+            float y0 = lift + PastaPlateWell;
+            if (scale < 0.999f)
+            {
+                // 吃了一半：整盤麵照比例縮小（以麵堆的底部中心為準），麵條少幾條
+                var full = new RestaurantMeshKit();
+                Pasta(full, -PastaPlateWell, 1f, strands);
+                k.Append(full, new Vector3(0.012f, y0, -0.008f), Quaternion.Euler(0f, 35f, 0f), scale);
+                return;
+            }
             var origin = new Vector3(0f, y0, 0f);
             k.Lathe(origin, Quaternion.identity, MoundProfile, 18, Uv(Napolitan), 1f, MoundScaleZ);
 
             // 麵條：從盤緣繞過頂上再下到另一邊，中間有一點彎
             var random = new System.Random(52);
-            for (int s = 0; s < 5; s++)
+            for (int s = 0; s < strands; s++)
             {
                 float start = s * 72f * Mathf.Deg2Rad + 0.3f;
                 float sweep = (150f + 20f * (float)random.NextDouble()) * Mathf.Deg2Rad;

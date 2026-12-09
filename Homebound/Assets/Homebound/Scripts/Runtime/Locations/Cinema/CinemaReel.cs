@@ -93,30 +93,36 @@ namespace Homebound.Runtime.Locations
 
         const float A = CinemaSpec.ScreenAspect;
 
+        /// <summary>
+        /// 橫向的位置用「銀幕寬的幾分之幾」寫（2026-12-10 銀幕從 2.39:1 改成 1.85:1：構圖照比例縮過來，形狀的大小用銀幕的高當單位、不變，所以圓還是圓、不會被拉扁）。
+        /// </summary>
+        static float X(float fraction) => fraction * A;
+
         // ---- 0 潮（平靜）：深藍綠的漸層，幾團藍綠色的光慢慢漂，水面一樣的圓環慢慢擴散 ----
 
         static void Tide(CinemaPicture p, float t)
         {
             p.Background(C(0.010f, 0.035f, 0.065f), C(0.020f, 0.085f, 0.110f), new Vector2(A / 2f, 0f), new Vector2(A / 2f, 1f));
-            p.Blob(new Vector2(0.95f + 0.30f * Mathf.Sin(0.11f * t), 0.55f + 0.10f * Mathf.Sin(0.07f * t + 1.0f)), 0.75f, 0.42f,
+            p.Blob(new Vector2(X(0.40f) + X(0.125f) * Mathf.Sin(0.11f * t), 0.55f + 0.10f * Mathf.Sin(0.07f * t + 1.0f)), 0.75f, 0.42f,
                 0.25f * Mathf.Sin(0.05f * t), C(0.030f, 0.130f, 0.150f));
-            p.Blob(new Vector2(1.62f + 0.28f * Mathf.Sin(0.09f * t + 2.0f), 0.40f + 0.12f * Mathf.Sin(0.13f * t)), 0.42f, C(0.025f, 0.115f, 0.135f));
-            p.Blob(new Vector2(0.45f + 0.18f * Mathf.Sin(0.06f * t + 4.0f), 0.74f + 0.06f * Mathf.Sin(0.08f * t)), 0.55f, C(0.015f, 0.045f, 0.120f));
-            p.Bar(new Vector2(1.20f + 0.20f * Mathf.Sin(0.04f * t), 0.30f + 0.05f * Mathf.Sin(0.08f * t)), 1.60f, 0.09f,
+            p.Blob(new Vector2(X(0.68f) + X(0.117f) * Mathf.Sin(0.09f * t + 2.0f), 0.40f + 0.12f * Mathf.Sin(0.13f * t)), 0.42f, C(0.025f, 0.115f, 0.135f));
+            p.Blob(new Vector2(X(0.19f) + X(0.075f) * Mathf.Sin(0.06f * t + 4.0f), 0.74f + 0.06f * Mathf.Sin(0.08f * t)), 0.55f, C(0.015f, 0.045f, 0.120f));
+            p.Bar(new Vector2(X(0.50f) + X(0.084f) * Mathf.Sin(0.04f * t), 0.30f + 0.05f * Mathf.Sin(0.08f * t)), X(0.67f), 0.09f,
                 0.03f * Mathf.Sin(0.05f * t), C(0.020f, 0.060f, 0.060f));
             for (int k = 0; k < 2; k++)
             {
                 float phase = Frac((t + 7f * k) / 14f);
                 float radius = 0.10f + 0.75f * phase;
                 float envelope = Mathf.Sin(Mathf.PI * phase);
-                Vector2 center = k == 0 ? new Vector2(1.30f, 0.46f) : new Vector2(0.75f, 0.62f);
+                Vector2 center = k == 0 ? new Vector2(X(0.54f), 0.46f) : new Vector2(X(0.31f), 0.62f);
                 p.Ring(center, radius, radius * 0.55f, 0f, 0.10f, C(0.030f, 0.090f, 0.090f) * envelope);
             }
         }
 
         // ---- 1 午後（明亮）：暖色的斜向漸層，左上一團暖光慢慢呼吸，柔和的光斑往上飄，一道金色的光帶斜斜掃過 ----
 
-        static readonly float[] BokehX = { 0.35f, 0.85f, 1.35f, 1.80f, 2.15f };
+        /// <summary>光斑的橫向位置（銀幕寬的幾分之幾）。</summary>
+        static readonly float[] BokehX = { 0.146f, 0.356f, 0.565f, 0.753f, 0.900f };
         static readonly float[] BokehSpeed = { 0.030f, 0.022f, 0.026f, 0.020f, 0.028f };
         static readonly float[] BokehRadius = { 0.16f, 0.12f, 0.20f, 0.14f, 0.18f };
         static readonly Color[] BokehColor =
@@ -127,16 +133,16 @@ namespace Homebound.Runtime.Locations
 
         static void Afternoon(CinemaPicture p, float t)
         {
-            p.Background(C(0.30f, 0.16f, 0.05f), C(0.42f, 0.24f, 0.11f), new Vector2(0.2f, 0f), new Vector2(2.2f, 1f));
-            p.Blob(new Vector2(0.55f + 0.08f * Mathf.Sin(0.05f * t), 0.80f), 1.00f, 0.75f, 0f, C(0.20f, 0.13f, 0.05f) * (0.9f + 0.1f * Mathf.Sin(0.35f * t)));
-            // 光帶從畫面左邊外面掃到右邊外面（24 秒一次），繞回來的時候整條都在畫面外
-            float sweep = -0.95f + 4.30f * Frac(t / 24f);
+            p.Background(C(0.30f, 0.16f, 0.05f), C(0.42f, 0.24f, 0.11f), new Vector2(X(0.084f), 0f), new Vector2(X(0.92f), 1f));
+            p.Blob(new Vector2(X(0.23f) + X(0.033f) * Mathf.Sin(0.05f * t), 0.80f), 1.00f, 0.75f, 0f, C(0.20f, 0.13f, 0.05f) * (0.9f + 0.1f * Mathf.Sin(0.35f * t)));
+            // 光帶從畫面左邊外面掃到右邊外面（24 秒一次），繞回來的時候整條都在畫面外（光帶橫向最多伸出 0.8）
+            float sweep = -0.95f + (A + 1.91f) * Frac(t / 24f);
             p.Bar(new Vector2(sweep, 0.5f), 1.20f, 0.28f, 1.10f, C(0.12f, 0.09f, 0.035f));
             // 光斑從下面外面飄到上面外面，繞回來的時候在畫面外
             for (int k = 0; k < BokehX.Length; k++)
             {
                 float y = -0.35f + 1.70f * Frac(0.17f * k + BokehSpeed[k] * t / 1.70f);
-                p.Disc(new Vector2(BokehX[k] + 0.06f * Mathf.Sin(0.2f * t + k), y), BokehRadius[k], 0.35f, BokehColor[k]);
+                p.Disc(new Vector2(X(BokehX[k]) + X(0.025f) * Mathf.Sin(0.2f * t + k), y), BokehRadius[k], 0.35f, BokehColor[k]);
             }
         }
 
@@ -145,17 +151,17 @@ namespace Homebound.Runtime.Locations
         static void Lake(CinemaPicture p, float t)
         {
             p.Background(C(0.012f, 0.045f, 0.075f), C(0.008f, 0.020f, 0.060f), new Vector2(A / 2f, 0f), new Vector2(A / 2f, 1f));
-            var light = new Vector2(1.70f, 0.72f + 0.03f * Mathf.Sin(0.05f * t));
+            var light = new Vector2(X(0.71f), 0.72f + 0.03f * Mathf.Sin(0.05f * t));
             p.Blob(light, 0.42f, C(0.050f, 0.070f, 0.110f));
             p.Disc(light, 0.13f, 0.25f, C(0.30f, 0.34f, 0.40f));
-            p.Bar(new Vector2(1.70f, 0.24f), 0.24f, 0.07f, Mathf.PI / 2f, C(0.10f, 0.12f, 0.15f) * (0.85f + 0.15f * Mathf.Sin(0.42f * t)));
-            p.Bar(new Vector2(1.20f, 0.44f), 1.70f, 0.07f, 0f, C(0.020f, 0.040f, 0.055f));
-            p.Blob(new Vector2(0.60f + 0.25f * Mathf.Sin(0.05f * t), 0.18f), 0.60f, 0.15f, 0f, C(0.020f, 0.060f, 0.065f));
+            p.Bar(new Vector2(X(0.71f), 0.24f), 0.24f, 0.07f, Mathf.PI / 2f, C(0.10f, 0.12f, 0.15f) * (0.85f + 0.15f * Mathf.Sin(0.42f * t)));
+            p.Bar(new Vector2(X(0.50f), 0.44f), X(0.71f), 0.07f, 0f, C(0.020f, 0.040f, 0.055f));
+            p.Blob(new Vector2(X(0.25f) + X(0.105f) * Mathf.Sin(0.05f * t), 0.18f), 0.60f, 0.15f, 0f, C(0.020f, 0.060f, 0.065f));
             for (int k = 0; k < 2; k++)
             {
                 float phase = Frac((t + 9f * k) / 18f);
                 float radius = 0.10f + 0.55f * phase;
-                Vector2 center = k == 0 ? new Vector2(0.80f, 0.22f) : new Vector2(1.25f, 0.30f);
+                Vector2 center = k == 0 ? new Vector2(X(0.335f), 0.22f) : new Vector2(X(0.523f), 0.30f);
                 p.Ring(center, radius, radius * 0.45f, 0f, 0.10f, C(0.040f, 0.080f, 0.090f) * Mathf.Sin(Mathf.PI * phase));
             }
         }
@@ -167,15 +173,15 @@ namespace Homebound.Runtime.Locations
             p.Background(C(0.030f, 0.018f, 0.030f), C(0.016f, 0.012f, 0.026f), new Vector2(A / 2f, 0f), new Vector2(A / 2f, 1f));
             for (int k = 0; k < 3; k++)
             {
-                p.Blob(new Vector2(0.50f + 0.70f * k + 0.25f * Mathf.Sin(0.07f * t + 2.1f * k), 0.60f + 0.20f * Mathf.Sin(0.05f * t + k)), 0.55f, 0.40f,
+                p.Blob(new Vector2(X(0.209f + 0.293f * k) + X(0.105f) * Mathf.Sin(0.07f * t + 2.1f * k), 0.60f + 0.20f * Mathf.Sin(0.05f * t + k)), 0.55f, 0.40f,
                     0.30f * Mathf.Sin(0.04f * t + k), C(0.040f, 0.014f, 0.060f));
             }
             float red = Pulse(t, 8f, 9f, 6f, 11f);
-            p.Blob(new Vector2(1.25f, -0.05f + 0.30f * red), 1.00f, 0.55f, 0f, C(0.32f, 0.020f, 0.018f) * red);
+            p.Blob(new Vector2(X(0.523f), -0.05f + 0.30f * red), 1.00f, 0.55f, 0f, C(0.32f, 0.020f, 0.018f) * red);
             float white = Pulse(t, 28f, 7f, 3f, 9f);
-            p.Blob(new Vector2(1.85f, 0.78f), 0.30f, C(0.30f, 0.30f, 0.33f) * white);
-            p.Disc(new Vector2(1.85f, 0.78f), 0.11f, 0.40f, C(0.35f, 0.35f, 0.38f) * white);
-            p.Bar(new Vector2(1.00f + 0.30f * Mathf.Sin(0.03f * t), 0.50f), 0.90f, 0.08f, 0.60f + 0.10f * Mathf.Sin(0.05f * t), C(0.040f, 0.022f, 0.020f));
+            p.Blob(new Vector2(X(0.774f), 0.78f), 0.30f, C(0.30f, 0.30f, 0.33f) * white);
+            p.Disc(new Vector2(X(0.774f), 0.78f), 0.11f, 0.40f, C(0.35f, 0.35f, 0.38f) * white);
+            p.Bar(new Vector2(X(0.418f) + X(0.126f) * Mathf.Sin(0.03f * t), 0.50f), 0.90f, 0.08f, 0.60f + 0.10f * Mathf.Sin(0.05f * t), C(0.040f, 0.022f, 0.020f));
         }
 
         // ---- 5 花（明亮）：暖粉到暖紫的斜向漸層，五個顏色不同的圓慢慢繞著中心轉，中間一個金色的圓環慢慢呼吸 ----
@@ -191,7 +197,7 @@ namespace Homebound.Runtime.Locations
         static void Flowers(CinemaPicture p, float t)
         {
             p.Background(C(0.40f, 0.20f, 0.15f), C(0.30f, 0.19f, 0.24f), new Vector2(0f, 1f), new Vector2(A, 0f));
-            var center = new Vector2(1.20f, 0.50f);
+            var center = new Vector2(X(0.50f), 0.50f);
             for (int k = 0; k < OrbitRadius.Length; k++)
             {
                 float angle = 2f * Mathf.PI * (k / (float)OrbitRadius.Length + t / 40f);
@@ -210,17 +216,17 @@ namespace Homebound.Runtime.Locations
             p.Background(C(0.015f, 0.045f, 0.035f), C(0.022f, 0.075f, 0.060f), new Vector2(A / 2f, 0f), new Vector2(A / 2f, 1f));
             for (int k = 0; k < 3; k++)
             {
-                p.Bar(new Vector2(1.20f + 0.40f * Mathf.Sin(0.03f * t + k), 0.22f + 0.25f * k + 0.04f * Mathf.Sin(0.06f * t + 2f * k)), 1.90f, 0.10f,
+                p.Bar(new Vector2(X(0.502f) + X(0.167f) * Mathf.Sin(0.03f * t + k), 0.22f + 0.25f * k + 0.04f * Mathf.Sin(0.06f * t + 2f * k)), X(0.795f), 0.10f,
                     0.02f * Mathf.Sin(0.05f * t + k), C(0.025f, 0.055f, 0.045f));
             }
             for (int k = 0; k < 2; k++)
             {
                 float breath = 0.75f + 0.25f * Mathf.Sin(0.25f * t + 1.7f * k);
-                p.Bar(new Vector2(0.70f + 0.90f * k + 0.10f * Mathf.Sin(0.04f * t + k), 0.65f), 0.55f, 0.09f, -1.25f + 0.05f * Mathf.Sin(0.03f * t),
+                p.Bar(new Vector2(X(0.293f + 0.377f * k) + X(0.042f) * Mathf.Sin(0.04f * t + k), 0.65f), 0.55f, 0.09f, -1.25f + 0.05f * Mathf.Sin(0.03f * t),
                     C(0.060f, 0.080f, 0.050f) * breath);
             }
             for (int k = 0; k < 2; k++)
-                p.Blob(new Vector2(0.90f + 0.50f * k + 0.15f * Mathf.Sin(0.05f * t + k), 0.55f + 0.10f * Mathf.Sin(0.07f * t + k)), 0.30f, C(0.030f, 0.070f, 0.045f));
+                p.Blob(new Vector2(X(0.377f + 0.209f * k) + X(0.063f) * Mathf.Sin(0.05f * t + k), 0.55f + 0.10f * Mathf.Sin(0.07f * t + k)), 0.30f, C(0.030f, 0.070f, 0.045f));
         }
 
         // ---- 6 雲（平靜）：藍綠的夜空，四片拉長的雲慢慢飄，下面一道淡淡的光 ----
@@ -230,11 +236,11 @@ namespace Homebound.Runtime.Locations
             p.Background(C(0.022f, 0.050f, 0.070f), C(0.010f, 0.022f, 0.050f), new Vector2(A / 2f, 0f), new Vector2(A / 2f, 1f));
             for (int k = 0; k < 4; k++)
             {
-                p.Blob(new Vector2(0.40f + 0.50f * k + 0.15f * Mathf.Sin(0.04f * t + k), 0.62f + 0.12f * Mathf.Sin(0.05f * t + 1.3f * k)), 0.55f, 0.16f,
+                p.Blob(new Vector2(X(0.167f + 0.209f * k) + X(0.063f) * Mathf.Sin(0.04f * t + k), 0.62f + 0.12f * Mathf.Sin(0.05f * t + 1.3f * k)), 0.55f, 0.16f,
                     0.05f * Mathf.Sin(0.03f * t + k), C(0.035f, 0.065f, 0.085f));
             }
-            p.Blob(new Vector2(1.50f + 0.20f * Mathf.Sin(0.03f * t), 0.15f), 1.20f, 0.25f, 0f, C(0.030f, 0.070f, 0.070f));
-            p.Bar(new Vector2(1.20f, 0.33f + 0.03f * Mathf.Sin(0.06f * t)), 1.80f, 0.08f, 0f, C(0.020f, 0.045f, 0.050f));
+            p.Blob(new Vector2(X(0.628f) + X(0.084f) * Mathf.Sin(0.03f * t), 0.15f), X(0.50f), 0.25f, 0f, C(0.030f, 0.070f, 0.070f));
+            p.Bar(new Vector2(X(0.50f), 0.33f + 0.03f * Mathf.Sin(0.06f * t)), X(0.753f), 0.08f, 0f, C(0.020f, 0.045f, 0.050f));
         }
 
         // ---- 7 遠方的燈（緊張）：幾乎全黑；中間一個白光慢慢亮起來、停一下、再慢慢暗掉，兩側的暗紅慢慢一明一暗，一道淡淡的光慢慢轉 ----
@@ -252,7 +258,7 @@ namespace Homebound.Runtime.Locations
                 p.Blob(new Vector2(0.10f + (A - 0.20f) * k, 0.45f), 0.55f, 0.70f, 0f, C(0.16f, 0.010f, 0.010f) * glow);
             }
             p.Bar(center, 1.40f, 0.08f, 0.40f + 0.08f * t, C(0.035f, 0.035f, 0.045f) * (0.3f + 0.7f * light));
-            p.Bar(new Vector2(1.20f, 0.12f), 1.80f, 0.09f, 0f, C(0.020f, 0.018f, 0.025f));
+            p.Bar(new Vector2(X(0.50f), 0.12f), X(0.753f), 0.09f, 0f, C(0.020f, 0.018f, 0.025f));
         }
     }
 }

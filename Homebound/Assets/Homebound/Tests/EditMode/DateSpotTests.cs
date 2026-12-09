@@ -25,12 +25,18 @@ namespace Homebound.Tests.EditMode
     /// <list type="bullet">
     /// <item>每個替代目的地都是登記過的 Public 地點、在約會地點表裡；主要目的地是 Private 的請求（come_over）沒有替代目的地（R17）。</item>
     /// <item>表裡每個地點都有登記的事件、事件腳本、台詞的開始節點；通勤流程到了那裡都是「約會 → 道別」。</item>
-    /// <item>E15、E16 的每一條路都剛好加一次分（relate 2 4 3，和咖啡廳一樣：路線的數學不用重算）。</item>
+    /// <item>E15、E16 的每一條路都剛好加一次分（第八批起是 relate 2 0 3：好感改在離開時照約會的評分給，熟悉度和守約的信任照舊）。</item>
     /// </list>
     /// M5 第六批加了餐廳、電影院（表裡五個地點）：這兩個地點自己的檢查在 <see cref="E17E18DateTests"/>。
     /// </summary>
     public class DateSpotTests
     {
+        /// <summary>
+        /// 每個約會的事件每一條路都剛好一次的 relate（熟悉度 好感 信任）。第八批從 2 4 3 改成 2 0 3：好感改在離開約會的地點時照評分給
+        /// （Core 的 StoryState.FinishDate），不然乾等的路還是走得通。規則核心的機器人玩家（Tests/EditMode/Story/RouteSim）用的是同一組數字。
+        /// </summary>
+        public const string DateRelate = "2 0 3";
+
         const string LibraryPath = "Assets/Homebound/Content/ContentLibrary.asset";
         const string DialogueFolder = "Assets/Homebound/Dialogue";
         const string Heroine = CharacterIds.Heroine;
@@ -348,7 +354,7 @@ namespace Homebound.Tests.EditMode
         // ---- 台詞：每一條路都剛好加一次分 ----
 
         [Test]
-        public void ParkAndAquariumDates_EveryPathRelatesExactlyOnce_2_4_3()
+        public void ParkAndAquariumDates_EveryPathRelatesExactlyOnce_2_0_3()
         {
             foreach ((string file, string start, int minimumPaths) in new[] { ("E15_ParkDate.yarn", E15ParkDate.Node, 50), ("E16_AquariumDate.yarn", E16AquariumDate.Node, 50) })
             {
@@ -359,9 +365,9 @@ namespace Homebound.Tests.EditMode
                 foreach (List<string> relates in paths)
                 {
                     Assert.AreEqual(1, relates.Count, $"{file}：有一條路加了 {relates.Count} 次分（{string.Join("、", relates)}）");
-                    Assert.AreEqual("2 4 3", relates[0], $"{file}：每次約會的加分和咖啡廳一樣是 2 4 3");
+                    Assert.AreEqual(DateRelate, relates[0], $"{file}：每次約會的加分和咖啡廳一樣是 {DateRelate}（第八批：好感改在離開時照評分給）");
                 }
-                Debug.Log($"[約會的去處] {file}：{paths.Count} 條路，每條都剛好 relate 2 4 3 一次");
+                Debug.Log($"[約會的去處] {file}：{paths.Count} 條路，每條都剛好 relate {DateRelate} 一次");
             }
         }
 

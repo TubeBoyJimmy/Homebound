@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "lines": [
+    { "id": "office_aircon", "minStage": 1, "where": ["platform", "train", "overtime"], "node": "SmallTalk_office_aircon" },
+    { "id": "train_announcer", "minStage": 1, "where": ["train", "overtime"], "node": "SmallTalk_train_announcer" },
+    { "id": "umbrellas_at_office", "minStage": 1, "where": ["platform", "train", "date"], "node": "SmallTalk_umbrellas_at_office" },
+    { "id": "newspaper_man", "minStage": 1, "where": ["platform", "train"], "node": "SmallTalk_newspaper_man" },
+    { "id": "dinner_tonight", "minStage": 1, "where": ["platform", "train", "overtime"], "node": "SmallTalk_dinner_tonight" },
+
+    { "id": "bakery_croissant", "minStage": 2, "where": ["platform", "train", "date"], "node": "SmallTalk_bakery_croissant" },
+    { "id": "lunch_today", "minStage": 2, "where": ["platform", "train", "overtime"], "node": "SmallTalk_lunch_today" },
+    { "id": "station_detour", "minStage": 2, "where": ["platform", "train"], "node": "SmallTalk_station_detour" },
+    { "id": "vending_new_drink", "minStage": 2, "where": ["platform", "train"], "node": "SmallTalk_vending_new_drink" },
+    { "id": "phone_battery", "minStage": 2, "where": ["train", "overtime"], "node": "SmallTalk_phone_battery" },
+
+    { "id": "senior_cookies", "minStage": 3, "where": ["platform", "train", "overtime", "date"], "node": "SmallTalk_senior_cookies" },
+    { "id": "weekend_seven_am", "minStage": 3, "where": ["platform", "train", "date"], "node": "SmallTalk_weekend_seven_am" },
+    { "id": "cold_morning", "minStage": 3, "where": ["platform", "train", "date"], "node": "SmallTalk_cold_morning" },
+    { "id": "cat_yawn", "minStage": 3, "where": ["platform", "train", "date"], "node": "SmallTalk_cat_yawn" },
+    { "id": "overtime_moon", "minStage": 3, "where": ["overtime"], "node": "SmallTalk_overtime_moon" },
+    { "id": "meeting_marathon", "minStage": 3, "where": ["train", "overtime"], "node": "SmallTalk_meeting_marathon" },
+
+    { "id": "sweet_potato", "minStage": 4, "where": ["platform", "train", "date"], "node": "SmallTalk_sweet_potato" },
+    { "id": "typo_to_boss", "minStage": 4, "where": ["train", "overtime", "date"], "node": "SmallTalk_typo_to_boss" },
+    { "id": "late_snack", "minStage": 4, "where": ["train", "overtime"], "node": "SmallTalk_late_snack" },
+    { "id": "no_headphones", "minStage": 4, "where": ["platform", "train"], "node": "SmallTalk_no_headphones" },
+    { "id": "bangs_trim", "minStage": 4, "where": ["platform", "train", "date"], "node": "SmallTalk_bangs_trim" },
+    { "id": "newspaper_tie", "minStage": 4, "where": ["platform", "train"], "node": "SmallTalk_newspaper_tie" },
+
+    { "id": "mom_noticed", "minStage": 5, "where": ["train", "overtime", "date"], "node": "SmallTalk_mom_noticed" },
+    { "id": "slept_well", "minStage": 5, "where": ["platform", "train", "date"], "node": "SmallTalk_slept_well" },
+    { "id": "saturday_list", "minStage": 5, "where": ["platform", "train", "overtime", "date"], "node": "SmallTalk_saturday_list" },
+    { "id": "forgot_counting", "minStage": 5, "where": ["train", "overtime"], "node": "SmallTalk_forgot_counting" }
+  ]
+}

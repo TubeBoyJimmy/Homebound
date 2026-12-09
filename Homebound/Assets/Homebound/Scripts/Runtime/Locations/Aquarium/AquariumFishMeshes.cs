@@ -154,6 +154,55 @@ namespace Homebound.Runtime.Locations
             return owned.Add(d.Build("AquariumSardineSchool", bounds));
         }
 
+        /// <summary>
+        /// 小魚缸的小魚（收尾的走廊，四個魚缸合成一個網格、一個材質、一次繪製）：範本是縮小的沙丁魚，頂點色乘上每個魚缸自己的顏色。
+        /// 著色器用魚群的算法（_Mode 1），每條魚的 uv2.xyz 是它那個魚缸的中心（材質的魚群中心是 0、形狀固定），所以每一群繞著自己的魚缸游。
+        /// 半徑、上下的範圍都很小，整群留在 0.6 × 0.8 × 1.2 公尺的魚缸裡（AquariumSpecTests 檢查）。
+        /// </summary>
+        public static Mesh ReefSchools(ApartmentOwnedAssets owned, System.Random random)
+        {
+            AquariumMeshData template = Sardine(S.ReefFishLength);
+            var d = new AquariumMeshData();
+            Bounds all = default;
+            for (int t = 0; t < S.ReefTanks.Length; t++)
+            {
+                S.ReefTank tank = S.ReefTanks[t];
+                Bounds water = tank.Water;
+                all = t == 0 ? water : Encapsulate(all, water);
+                Vector4 center = new Vector4(water.center.x, ReefSchoolCenterY(tank), water.center.z, 0f);
+                for (int i = 0; i < S.ReefFishPerTank; i++)
+                {
+                    float radius = Mathf.Lerp(ReefLaneMin, ReefLaneMax, Mathf.Sqrt((float)random.NextDouble()));
+                    float angle = (float)random.NextDouble() * 2f * Mathf.PI;
+                    float height = ((float)random.NextDouble() * 2f - 1f) * ReefHalfHeight;
+                    float speed = Mathf.Lerp(0.10f, 0.20f, (float)random.NextDouble()) * (random.NextDouble() < 0.5 ? -1f : 1f);
+                    float scale = 0.85f + 0.3f * (float)random.NextDouble();
+                    d.Append(template, Matrix4x4.Scale(Vector3.one * scale), Quaternion.identity, new Vector4(radius, angle, height, speed), center, tank.Tint);
+                }
+            }
+            all.Expand(0.3f);
+            return owned.Add(d.Build("AquariumReefSchools", all));
+        }
+
+        /// <summary>小魚繞圈的半徑範圍、上下的範圍（公尺）；材質的魚群形狀固定是 (<see cref="ReefShapeX"/>, 1, 1, 0)：前後（往牆裡）的半徑縮小。</summary>
+        public const float ReefLaneMin = 0.08f;
+        public const float ReefLaneMax = 0.24f;
+        public const float ReefHalfHeight = 0.10f;
+        public const float ReefShapeX = 0.45f;
+
+        /// <summary>每一群小魚的中心高度：魚缸的中間。</summary>
+        public static float ReefSchoolCenterY(S.ReefTank tank) => tank.Water.center.y;
+
+        /// <summary>一群小魚在任何時間的最外圍（保守的估計，給測試用）：中心 ± 半徑 × 呼吸 × 形狀、上下 ± (高度 + 波動)，再加半條魚。</summary>
+        public static Bounds ReefSchoolExtent(S.ReefTank tank)
+        {
+            Bounds w = tank.Water;
+            float half = S.ReefFishLength * 0.6f;
+            float r = ReefLaneMax * 1.1f;
+            var center = new Vector3(w.center.x, ReefSchoolCenterY(tank), w.center.z);
+            return new Bounds(center, new Vector3(2f * (r * ReefShapeX + half), 2f * (ReefHalfHeight + 0.12f + half), 2f * (r + half)));
+        }
+
         // ---- 鯊魚 ----
 
         /// <summary>
@@ -567,7 +616,7 @@ namespace Homebound.Runtime.Locations
             float y = Mathf.Lerp(w.min.y + below, w.max.y - above, (float)random.NextDouble());
             if (tank.IsColumn)
             {
-                float maxR = S.JellyColumnRadius - radius - 0.04f - margin;
+                float maxR = tank.Radius - radius - 0.04f - margin;
                 float r = maxR * Mathf.Sqrt((float)random.NextDouble());
                 float a = (float)random.NextDouble() * 2f * Mathf.PI;
                 return new Vector3(w.center.x + Mathf.Cos(a) * r, y, w.center.z + Mathf.Sin(a) * r);

@@ -31,6 +31,11 @@ namespace Homebound.Tests.PlayMode
     /// <item>事件照機率自動發生；E1 的員工證會撿起來還她。</item>
     /// </list>
     /// 結果寫到 <c>Homebound/Logs/route-bot-種子.txt</c>（每天一行：搭哪班、有沒有遇到她、發生的事件、階段和數值）。
+    /// <para>
+    /// 第八批：這個測試用真的「她的事」的資料（Content/Story；全域設定預設給的是空的，這裡改回讀 Resources）。話題的選單第一個是系統擺的話題，
+    /// 所以它會聊；但它只去咖啡廳、不找她聊、不送禮物——有資料時應該走不到戀人（停在曖昧，缺的是回憶；規則核心的機器人玩家 RouteSim 的 PoliteBot 是同一個人）。
+    /// 沒有資料時（例如還沒合併內容的副本）照第七批的規則：好結局。
+    /// </para>
     /// </summary>
     public class M5RouteBotTests
     {
@@ -49,6 +54,7 @@ namespace Homebound.Tests.PlayMode
             _savePath = Path.Combine(Application.temporaryCachePath, "【自動測試】routebot_" + System.Guid.NewGuid().ToString("N") + ".json");
             SaveSlot.PathOverride = _savePath;
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
+            StoryContent.Override = null; // 用真的她的事的資料（有的話）
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
             float deadline = Time.realtimeSinceStartup + 30f;
             while (CharacterActor.FindIncludingInactive(Heroine) == null && Time.realtimeSinceStartup < deadline) yield return null;
@@ -61,11 +67,15 @@ namespace Homebound.Tests.PlayMode
             if (File.Exists(_savePath)) File.Delete(_savePath);
             SaveSlot.PathOverride = null;
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
+            StoryContent.Override = StoryCatalog.Empty;
         }
 
-        /// <summary>預設的存檔種子：有禮貌的玩家從第 1 天玩到結局，應該是好結局，而且中間沒有任何錯誤。</summary>
+        /// <summary>
+        /// 預設的存檔種子：有禮貌的玩家從第 1 天玩到結局，中間沒有任何錯誤。有她的事的資料時走不到戀人（第八批：乾等到不了）；
+        /// 沒有資料時照第七批的規則是好結局。
+        /// </summary>
         [UnityTest, Explicit, Timeout(3600000)]
-        public IEnumerator RouteBot_DefaultSave_PolitePlayer_ReachesTheGoodEnding()
+        public IEnumerator RouteBot_DefaultSave_PolitePlayer_PlaysToAnEnding()
         {
             var report = new StringBuilder();
             report.AppendLine($"種子 {State.Seed}｜有禮貌的機器人｜期限第 {State.Route.Settings.deadlineWeek} 週星期五（第 {State.Route.Settings.DeadlineDay + 1} 天）");
@@ -92,6 +102,7 @@ namespace Homebound.Tests.PlayMode
                 report.AppendLine($"第 {day + 1} 天 星期{"一二三四五六日"[(int)GameClock.WeekdayOf(day)]} {pick} " +
                     $"{(Loop.HeroineOnTrain ? "同車" : "沒遇到")}｜{(events.Count == 0 ? "-" : string.Join(" ", events))}｜" +
                     $"{CommuteLoop.StageName(r.stage)} 熟 {r.familiarity} 好 {r.affection} 信 {r.trust} 戒 {r.wariness}" +
+                    $"｜事 {State.Story.KnownCount} 回憶 {State.Story.MemoryCount} 錢 {State.Story.Money}" +
                     (ending != Ending.None ? $"｜結局：{ending}" : ""));
                 Loop.ContinueToNextDay();
             }
@@ -103,7 +114,11 @@ namespace Homebound.Tests.PlayMode
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, report.ToString(), Encoding.UTF8);
             Debug.Log("[路線機器人] 報告：" + path + "\n" + report);
-            Assert.AreEqual(Ending.Good, ending, report.ToString());
+            if (State.Story.RequirementsActive)
+            {
+                Assert.AreEqual(Ending.Normal, ending, $"有她的事的資料：只會乾等走不到戀人（告白還缺 {State.Story.MissingFor("confess")}）。" + report);
+            }
+            else Assert.AreEqual(Ending.Good, ending, "沒有她的事的資料：照第七批的規則。" + report);
         }
 
         /// <summary>照她的訊息選班次；沒有訊息就搭準時的慣用班次（18:40）。</summary>

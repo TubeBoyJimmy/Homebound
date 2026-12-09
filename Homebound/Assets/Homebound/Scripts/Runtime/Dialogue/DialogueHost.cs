@@ -51,6 +51,12 @@ namespace Homebound.Runtime.Dialogue
         /// </summary>
         public Func<string, string> SceneFactProvider { get; set; }
 
+        /// <summary>
+        /// 話題的選單（第八批，StoryMenus.yarn 的 TopicMenu）在這個事件裡算哪裡（platform、overtime、train、date）和去處。由事件執行器設定；
+        /// 沒有設定、或不是會聊天的事件時，選單什麼都不擺。
+        /// </summary>
+        public Func<EventSession, (string place, string venue)> TopicPlaceProvider { get; set; }
+
         public bool HasProject => _runner != null;
         public bool IsRunning => _runner != null && _runner.IsDialogueRunning;
 
@@ -87,7 +93,10 @@ namespace Homebound.Runtime.Dialogue
 
             _stop = new CancellationTokenSource();
             var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token, PeriodProvider,
-                DestinationCheck, HeldDrinkProvider, WatchingProvider, SceneFactProvider);
+                DestinationCheck, HeldDrinkProvider, WatchingProvider, SceneFactProvider,
+                currentNode: () => _runner != null ? _runner.Dialogue.CurrentNode : null,
+                topicPlace: TopicPlaceProvider != null ? () => TopicPlaceProvider(session) : (Func<(string, string)>)null,
+                nodeExists: name => Project != null && Project.NodeNames.Contains(name));
             DialogueBridge.Current = bridge;
             try
             {

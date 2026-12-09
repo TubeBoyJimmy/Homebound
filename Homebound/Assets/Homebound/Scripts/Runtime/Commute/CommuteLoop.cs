@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Threading;
 using UnityEngine;
@@ -11,6 +12,7 @@ using Homebound.Runtime.Characters;
 using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
+using Homebound.Runtime.Menu;
 using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Phone;
 using Homebound.Runtime.Player;
@@ -160,6 +162,10 @@ namespace Homebound.Runtime.Commute
         bool _dateLeaveHinted;
         /// <summary>今天去了約會地點表的哪個地點（出站時決定；她晚上的訊息用）。沒有去就是 null。</summary>
         string _dateSpotToday;
+        /// <summary>準心正對著車上的她、可以找她聊（第八批：畫面上提示「[E] 找她聊天」）。</summary>
+        bool _trainChatAimed;
+        /// <summary>今天的約會的評分（離開約會的地點時算；當天總結用）。沒有約會是 null。</summary>
+        DateScore _dateScoreToday;
 
         public CommutePhase Phase { get; private set; } = CommutePhase.Off;
         /// <summary>事件會不會照機率自動發生。測試只看流程時關掉（不用靠骰子），除錯觸發不受影響。</summary>
@@ -313,9 +319,9 @@ namespace Homebound.Runtime.Commute
             foreach (DepartureData d in _timetable.Departures)
             {
                 ids.Add(d.id);
-                labels.Add($"{PeriodName(d.period)}　{GameClock.Format(d.departureMinute)} 發車{NotebookNote(clock.Weekday, d.id)}");
+                labels.Add($"{PeriodName(d.period)}　{GameClock.Format(d.departureMinute)} 發車　收入 {Yen(_root.State.Story.Rules.IncomeFor(d.period))}{NotebookNote(clock.Weekday, d.id)}");
             }
-            Say($"第 {clock.Day + 1} 天（第 {clock.Day / 7 + 1} 週星期{WeekdayName(clock.Weekday)}）：今天搭哪一班回家？（數字鍵選擇）");
+            Say($"第 {clock.Day + 1} 天（第 {clock.Day / 7 + 1} 週星期{WeekdayName(clock.Weekday)}）：今天搭哪一班回家？（數字鍵選擇；錢包 {Yen(_root.State.Story.Money)}）");
             _choosing?.Cancel();
             _choosing = new CancellationTokenSource();
             int choice;
@@ -379,6 +385,7 @@ namespace Homebound.Runtime.Commute
             _visitTried = false;
             _sheIsLeaving = false;
             _dateSpotToday = null;
+            _dateScoreToday = null;
             EndingOnScreen = Ending.None;
             CommuteMinute = Math.Max(0, Plan.Departure.departureMinute - PlatformLeadMinutes);
             // 一天的開始直接設定時鐘（新遊戲開機時時鐘是 18:40，選了 18:40 的車要回到 18:37 在月台等）；之後時間只往前走
@@ -415,6 +422,7 @@ namespace Homebound.Runtime.Commute
                     break;
                 case CommutePhase.Riding:
                     UpdateRide();
+                    UpdateTrainChat();
                     break;
                 case CommutePhase.Cafe:
                     UpdateCafe();
@@ -658,6 +666,7 @@ namespace Homebound.Runtime.Commute
                     // 約會的地點（約會地點表）：出口在 start 正後方（表裡每個地點同一個合約）；提示照地點說（咖啡廳、餐廳是對面，長椅、電影院是旁邊）
                     AddExit("離開", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnLeaveCafe);
                     Say(SpotOrCafe(location).ArrivalHint, StreetHintSeconds);
+                    BeginDateHere(location);
                     break;
                 case CommutePhase.Farewell:
                     // 道別的事件在 UpdateFarewell 開始（等換地點結束、她站好）；事件結束之後才有「回家」
@@ -748,8 +757,52 @@ namespace Homebound.Runtime.Commute
         void StartDate()
         {
             _dateTried = true;
+            // 第八批：你坐下就是做了這個去處的那件事（咖啡廳是幫她點；StoryHooks 的對照表），約會離開時一起評分
+            StoryState story = _root.State.Story;
+            if (story.CurrentDate != null) story.DoActivity(StoryHooks.MainActivity(story.CurrentDate.VenueId));
             if (!_root.Events.TryStartIgnoringChance(CurrentDateSpot().EventId, out string why))
                 Say("（約會的事件沒有開始：" + why + "）");
+        }
+
+        /// <summary>
+        /// 到了約會的地點、她也在（同行）：開始一次約會（Core 的 StoryState.BeginDate：付這個去處的錢，不夠就她請客；選這個地方本身算用上她喜歡這裡的事）。
+        /// 一天一次；沒有同行（例如除錯換過來）時不算約會。
+        /// </summary>
+        void BeginDateHere(LocationRoot location)
+        {
+            StoryState story = _root.State.Story;
+            if (!Accompanied || location == null || story.CurrentDate != null || _dateScoreToday != null) return;
+            DateSession date = story.BeginDate(location.Id, Plan.Day);
+            if (date.SheTreated) Say($"（錢不夠付這裡的錢：她說今天她請客。錢包 {Yen(story.Money)}）", StreetHintSeconds);
+        }
+
+        /// <summary>
+        /// 約會結束（離開約會的地點；一天結束時還沒離開也算）：評分、加好感、留回憶、揭曉做過的事（Core 的 StoryState.FinishDate），
+        /// 畫面上說一句結果（照等級：普通、開心、難忘）。沒有進行中的約會時什麼都不做。
+        /// </summary>
+        void FinishDateIfAny()
+        {
+            DateScore score = _root.State.Story.FinishDate();
+            if (score == null) return;
+            _dateScoreToday = score;
+            Say(DateResultLine(score), StreetHintSeconds);
+        }
+
+        /// <summary>約會結束時的那一句話（照等級；多了回憶、多知道了她的事也說）。測試也用這個檢查。</summary>
+        public string DateResultLine(DateScore score)
+        {
+            if (score == null) return string.Empty;
+            string line = score.Tier == DateTier.Unforgettable ? "今天的事，她大概會記很久。"
+                : score.Tier == DateTier.Happy ? "她今天很開心。" : "她今天看起來很放鬆。";
+            StoryState story = _root.State.Story;
+            var notes = new List<string>();
+            foreach (string id in score.NewMemories)
+            {
+                MemoryInfo memory = story.Catalog.Memory(id);
+                notes.Add("相簿多了一張：" + (memory != null && memory.Title.Length > 0 ? memory.Title : id));
+            }
+            if (score.Revealed.Count > 0) notes.Add($"筆記本多了 {score.Revealed.Count} 件她的事");
+            return notes.Count == 0 ? line : line + "（" + string.Join("；", notes) + "）";
         }
 
         void OnLeaveCafe()
@@ -765,7 +818,8 @@ namespace Homebound.Runtime.Commute
                 Say(CurrentDateSpot().WaitHint);
                 return;
             }
-            // 離開約會的地點：路人的人數回到這個時段平常的樣子
+            // 離開約會的地點：約會結束、評分（第八批）；路人的人數回到這個時段平常的樣子
+            FinishDateIfAny();
             _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
             // 有同行才有「送她到路口」；沒有的話（例如除錯跳過）直接回到街上
             if (Accompanied) Go(CommutePhase.Farewell, StreetId, HomeStreetSpec.JunctionSpawnId);
@@ -965,6 +1019,9 @@ namespace Homebound.Runtime.Commute
             ClearExits();
             int day = Plan.Day;
             GameState state = _root.State;
+            // 第八批：約會還沒結束就一起結束（評分）；今天的收入照下班的時段入帳
+            FinishDateIfAny();
+            state.Story.EarnWorkday(day, Plan.Period);
             // 同行只在當天有效（R11）；通勤筆記記下今天搭哪班、有沒有遇到她；更新戒心、檢查結局；她晚上的訊息
             state.Company.End();
             state.Phone.RecordRide(day, Plan.Departure.id, HeroineOnTrain);
@@ -1056,12 +1113,63 @@ namespace Homebound.Runtime.Commute
             else if (avoidance == Avoidance.OtherTrain) sb.AppendLine("她好像在躲你：改搭別的班次了。");
             RelationshipState r = _root.State.Relationships.Get(CharacterIds.Heroine);
             sb.AppendLine($"她：{StageName(r.stage)}　熟悉度 {r.familiarity}　好感 {r.affection}　信任 {r.trust}");
+            AppendStorySummary(sb);
             int events = 0;
             foreach (EventFireRecord record in _root.State.Events.History)
                 if (record.day == Plan.Day) events++;
             sb.Append($"今天發生的事件：{events} 個");
             return sb.ToString();
         }
+
+        /// <summary>當天總結的第八批那幾行：今天的收支和錢包、約會的結果、多知道的她的事、相簿多的回憶。</summary>
+        void AppendStorySummary(StringBuilder sb)
+        {
+            DayReport report = _root.State.Story.ReportFor(Plan.Day);
+            sb.AppendLine($"錢：今天收入 +{Yen(report.Income)}　支出 −{Yen(report.Spent)}　錢包 {Yen(report.Balance)}");
+            if (_dateScoreToday != null)
+            {
+                VenueInfo venue = _root.State.Story.Catalog.Venue(_dateScoreToday.VenueId);
+                string name = venue != null && venue.Name.Length > 0 ? venue.Name : _dateScoreToday.VenueId;
+                sb.AppendLine($"約會：{name}——{DateScore.TierName(_dateScoreToday.Tier)}（{DateResultLine(_dateScoreToday)}）");
+            }
+            if (report.NewFacts.Count > 0) sb.AppendLine($"筆記本：今天多知道了 {report.NewFacts.Count} 件她的事（{string.Join("、", report.NewFacts)}）");
+            if (report.NewMemories.Count > 0) sb.AppendLine($"相簿：{string.Join("、", report.NewMemories)}");
+        }
+
+        /// <summary>錢的寫法（例如 2,000 圓）。</summary>
+        public static string Yen(int amount) => amount.ToString("N0", CultureInfo.InvariantCulture) + " 圓";
+
+        // ---- 車上聊天（第八批）----
+
+        /// <summary>
+        /// 車上聊天：她在車上、聊得來以上、今天還沒在車上聊過（<see cref="TrainChat.WhyNotNow"/>），準心對著她、兩手空空時，
+        /// 畫面上出現「[E] 找她聊天」，按 E 開始。不是碰她：只是一段對話的入口（R13 的白名單照舊；路由器那邊空手對著她按 E 還是沒有動作）。
+        /// </summary>
+        void UpdateTrainChat()
+        {
+            _trainChatAimed = false;
+            if (Busy() || GamePause.BlocksGameplayInput || _root.Events.ActiveScript != null) return;
+            DesktopInput desktop = _root.Desktop;
+            if (desktop == null || !desktop.IsCursorLocked || desktop.InDialogue) return;
+            if (!(desktop.Aimed is ICharacterTarget target) || target.CharacterId != CharacterIds.Heroine) return;
+            if (_root.Router.HeldIn(HandSide.Right) != null || _root.Router.HeldIn(HandSide.Left) != null) return;
+            if (TrainChat.WhyNotNow(_root.Events) != null) return;
+            _trainChatAimed = true;
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.eKey.wasPressedThisFrame) TryStartTrainChat(out _);
+        }
+
+        /// <summary>車上找她聊（按 E 的那一下；測試直接呼叫）。不能聊時回傳 false 和原因。</summary>
+        public bool TryStartTrainChat(out string why)
+        {
+            why = Phase != CommutePhase.Riding ? "不在搭乘中" : null;
+            if (why != null) return false;
+            _trainChatAimed = false;
+            return _root.Events.TryStartTrainChat(out why);
+        }
+
+        /// <summary>準心正對著車上的她、可以找她聊（畫面上有「[E] 找她聊天」）。</summary>
+        public bool TrainChatPromptVisible => _trainChatAimed;
 
         /// <summary>進入隔天（總結畫面按 E；測試直接呼叫）。</summary>
         public void ContinueToNextDay()
@@ -1441,6 +1549,13 @@ namespace Homebound.Runtime.Commute
 
         void OnGUI()
         {
+            if (_trainChatAimed && Phase == CommutePhase.Riding)
+            {
+                Vector2 s = UiScale.Apply();
+                var prompt = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 18 };
+                prompt.normal.textColor = Color.white;
+                GUI.Label(new Rect(s.x / 2f - 300f, s.y / 2f + 20f, 600f, 30f), "[E] 找她聊天", prompt);
+            }
             if (Phase != CommutePhase.DaySummary || string.IsNullOrEmpty(Summary)) return;
             Vector2 screen = UiScale.Apply();
             var style = new GUIStyle(GUI.skin.box)

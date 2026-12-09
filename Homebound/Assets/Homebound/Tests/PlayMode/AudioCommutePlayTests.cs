@@ -482,7 +482,7 @@ namespace Homebound.Tests.PlayMode
             session.End();
             Object.Destroy(host.gameObject);
 
-            // 腳步：桌面的玩家往前走（真的走路的程式），每 0.7 公尺一步；停下來不響
+            // 腳步：桌面的玩家往前走（真的走路的程式），每 0.8 公尺一步（1.6 m/s）；每一步是腳跟＋前腳掌兩個請求；停下來收一次腳，之後不響
             FirstPersonController player = Root.PlayerController;
             Assert.IsNotNull(player);
             FootstepAudio steps = Audio.GetComponent<FootstepAudio>();
@@ -494,6 +494,7 @@ namespace Homebound.Tests.PlayMode
             yield return Advance(0.3f);
             int stepRequests = Audio.RequestCount(Sounds.StepHard);
             int stepCount = steps.Steps;
+            int settleCount = steps.Settles;
             Vector3 from = body.position;
             float walked = 0f;
             Vector3 last = from;
@@ -507,14 +508,20 @@ namespace Homebound.Tests.PlayMode
             int taken = steps.Steps - stepCount;
             Assert.Greater(walked, 2.5f, $"走了 {walked:F2} 公尺（3 秒 × 1.6 m/s，可能被牆擋住一點）");
             int expectedSteps = Mathf.FloorToInt((walked + FootstepAudio.StepLength * 0.5f) / FootstepAudio.StepLength);
-            Assert.That(taken, Is.InRange(expectedSteps - 1, expectedSteps + 1), $"走了 {walked:F2} 公尺響了 {taken} 步（約每 0.7 公尺一步）");
-            Assert.AreEqual(stepRequests + taken, Audio.RequestCount(Sounds.StepHard), "每一步都是一個 step_hard 的請求");
+            Assert.That(taken, Is.InRange(expectedSteps - 1, expectedSteps + 1), $"走了 {walked:F2} 公尺響了 {taken} 步（約每 {FootstepAudio.StepLength} 公尺一步）");
+            // 走路中被擋住停下來的話也會收腳（steps.Settles）：一起算
+            Assert.AreEqual(stepRequests + 2 * taken + (steps.Settles - settleCount), Audio.RequestCount(Sounds.StepHard),
+                "每一步都是 step_hard 的兩個請求（腳跟、前腳掌；月台是硬地板）");
+            Assert.AreEqual(GroundSurface.Hard, steps.LastSurface, "月台：磁磚、水泥");
             walk.Move = Vector2.zero;
             // 這一幀的 Update 已經走了最後一小段（腳步在 LateUpdate 才算）：等一幀再開始數
             yield return null;
+            int settlesBeforeStop = steps.Settles;
+            yield return Advance(0.6f);
+            Assert.AreEqual(settlesBeforeStop + 1, steps.Settles, "停下來：另一隻腳跟上來收腳（一次）");
             int stopped = Audio.RequestCount(Sounds.StepHard);
             yield return Advance(1.5f);
-            Assert.AreEqual(stopped, Audio.RequestCount(Sounds.StepHard), "停下來不響");
+            Assert.AreEqual(stopped, Audio.RequestCount(Sounds.StepHard), "收完腳之後不響");
             player.SetMotionInput(Root.Desktop);
         }
 

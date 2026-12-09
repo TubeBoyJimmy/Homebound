@@ -1,7 +1,9 @@
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using Homebound.Core;
 using Homebound.Runtime.Audio;
+using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Settings;
 
 /// <summary>
@@ -16,6 +18,8 @@ using Homebound.Runtime.Settings;
 /// <item>靜音：<see cref="AudioService.SilentForTests"/>（請求照樣記帳、音源照樣在播，實際音量是 0），另外把 AudioListener.volume 設成 0 當保險
 /// （這台電腦接著喇叭；沒有視窗的 Unity 也會真的輸出聲音）。跑完 AudioListener.volume 還原；SilentForTests 留著是開的——
 /// 最後一個測試的場景在離開 Play Mode 之前還會跑幾幀，這時還原就會出聲；下一次進 Play Mode 時 AudioService 自己會關掉它。</item>
+/// <item>她的事（第八批）：開機一律用一套空的資料（<see cref="StoryContent.Override"/>）——現有的測試照第七批的規則跑，
+/// 不會因為合併了真的內容（Content/Story）而改變結果；要測這一層的測試自己給假資料，跑完設回空的。</item>
 /// </list>
 /// VR 的測試組件有它自己的一個（VR/GlobalTestSetupVr.cs）。
 /// </summary>
@@ -31,6 +35,7 @@ public sealed class GlobalTestSetup
         _listenerVolume = AudioListener.volume;
         AudioService.SilentForTests = true;
         AudioListener.volume = 0f;
+        StoryContent.Override = StoryCatalog.Empty;
     }
 
     [OneTimeTearDown]
@@ -39,6 +44,7 @@ public sealed class GlobalTestSetup
         AudioListener.volume = _listenerVolume;
         GameSettings.PathOverride = null;
         GameSettings.TestMode = false;
+        StoryContent.Override = null;
     }
 }
 
@@ -58,6 +64,7 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(GameSettings.TestMode, "遊戲設定在測試模式（不碰真正的設定檔、螢幕、音量）");
             Assert.IsTrue(AudioService.SilentForTests, "聲音在測試的靜音狀態");
             Assert.AreEqual(0f, AudioListener.volume, "保險：AudioListener 的音量是 0");
+            Assert.AreSame(StoryCatalog.Empty, StoryContent.Override, "她的事：開機用一套空的資料（現有的測試照第七批的規則跑）");
         }
     }
 }

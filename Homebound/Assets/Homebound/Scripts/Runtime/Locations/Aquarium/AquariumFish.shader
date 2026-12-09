@@ -87,7 +87,7 @@ Shader "Homebound/Aquarium Fish"
             half4 color : COLOR;
             float2 uv0 : TEXCOORD0;  // x：沿著身體（0 尾巴、1 頭）
             float4 uv1 : TEXCOORD1;  // 魚群：x 繞圈的半徑、y 起始角度、z 上下的位置、w 游速（負的是反方向繞）
-            float4 uv2 : TEXCOORD2;  // 海龜：x 部位（0 身體、1 左前鰭、2 右前鰭、3 左後鰭、4 右後鰭、5 頭）、yzw 關節的位置
+            float4 uv2 : TEXCOORD2;  // 海龜：x 部位（0 身體、1 左前鰭、2 右前鰭、3 左後鰭、4 右後鰭、5 頭）、yzw 關節的位置；魚群：xyz 這一群自己的中心（加在 _SchoolCenter 上）
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
 
@@ -127,7 +127,8 @@ Shader "Homebound/Aquarium Fish"
                 // 擺尾：越靠近尾巴擺得越大，每條魚的節奏不一樣
                 float rate = _SwimFrequency * (0.8 + 0.4 * frac(a0 * 7.13));
                 p.x += sin(t * rate + a0 * 11.0 - along * _SwimWave) * _SwimAmplitude * tail * tail;
-                positionWS = schoolCenter.xyz + offset + right * p.x + up * p.y + forward * p.z;
+                // uv2.xyz：這條魚那一群自己的中心（小魚缸的小魚：四群合成一個網格，各自繞著自己的魚缸；大水槽的魚群是 0）
+                positionWS = schoolCenter.xyz + v.uv2.xyz + offset + right * p.x + up * p.y + forward * p.z;
                 normalWS = normalize(right * n.x + up * n.y + forward * n.z);
                 return;
             }

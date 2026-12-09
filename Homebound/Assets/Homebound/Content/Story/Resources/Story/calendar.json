@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "days": [
+    { "id": "jelly_exhibit_mon", "kind": "Exhibit", "week": 6, "weekday": 1, "venue": "aquarium", "revealFact": "", "memory": "jelly_exhibit", "node": "Day_jelly_exhibit" },
+    { "id": "jelly_exhibit_tue", "kind": "Exhibit", "week": 6, "weekday": 2, "venue": "aquarium", "revealFact": "", "memory": "jelly_exhibit", "node": "Day_jelly_exhibit" },
+    { "id": "jelly_exhibit_wed", "kind": "Exhibit", "week": 6, "weekday": 3, "venue": "aquarium", "revealFact": "", "memory": "jelly_exhibit", "node": "Day_jelly_exhibit" },
+    { "id": "jelly_exhibit_thu", "kind": "Exhibit", "week": 6, "weekday": 4, "venue": "aquarium", "revealFact": "", "memory": "jelly_exhibit", "node": "Day_jelly_exhibit" },
+    { "id": "jelly_exhibit_fri", "kind": "Exhibit", "week": 6, "weekday": 5, "venue": "aquarium", "revealFact": "", "memory": "jelly_exhibit", "node": "Day_jelly_exhibit" },
+    { "id": "jelly_exhibit_sat", "kind": "Exhibit", "week": 6, "weekday": 6, "venue": "aquarium", "revealFact": "", "memory": "jelly_exhibit", "node": "Day_jelly_exhibit" },
+    { "id": "her_birthday", "kind": "Birthday", "week": 8, "weekday": 3, "venue": "", "revealFact": "birthday", "memory": "her_birthday", "node": "Day_her_birthday" },
+    { "id": "film_premiere", "kind": "Premiere", "week": 10, "weekday": 6, "venue": "cinema", "revealFact": "wants_dusk_film", "memory": "film_premiere", "node": "Day_film_premiere" }
+  ]
+}

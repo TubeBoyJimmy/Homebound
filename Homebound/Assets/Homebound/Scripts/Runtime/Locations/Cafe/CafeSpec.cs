@@ -494,6 +494,27 @@ namespace Homebound.Runtime.Locations
         public const float BarFootrestFromCounter = 0.12f;
         public const float BarFootrestRadius = 0.014f;
 
+        // ---- 每張桌子上本來就有的糖罐和紙巾架（CafeLocation 建；客人桌上的東西要避開它們） ----
+
+        /// <summary>糖罐和紙巾架那一排離桌緣（走道相反的那一側）多遠。</summary>
+        public const float CondimentInset = 0.09f;
+        /// <summary>糖罐、紙巾架沿著卡座方向離桌子中線多遠（糖罐靠卡座那一側、紙巾架靠椅子那一側）。</summary>
+        public const float JarOffset = 0.06f;
+        public const float NapkinOffset = 0.07f;
+        /// <summary>糖罐的半徑、高（蓋子多 1 公釐）；紙巾架的寬（離走道方向）、長（沿著卡座方向）。</summary>
+        public const float JarRadius = 0.031f;
+        public const float JarHeight = 0.075f;
+        public static readonly Vector2 NapkinHolderSize = new Vector2(0.05f, 0.11f);
+
+        /// <summary>這張桌子的糖罐、紙巾架的位置（桌面上的點），和「沿著卡座」的方向（紙巾架的長邊）。</summary>
+        public static void Condiments(TableSet t, out Vector3 jar, out Vector3 napkin, out Vector3 along)
+        {
+            Vector3 edge = t.TableCenter - t.GapDirection * (TableWidth / 2f - CondimentInset) + Vector3.up * TableHeight;
+            along = t.BanquetteFacing;
+            jar = edge - along * JarOffset;
+            napkin = edge + along * NapkinOffset;
+        }
+
         /// <summary>
         /// 所有實心的家具（碰撞體的名字就是 <see cref="Footprint.Name"/>；可走範圍扣掉它們）：三段卡座、花台、吧台各段，再加上每組桌椅。
         /// </summary>

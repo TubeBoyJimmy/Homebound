@@ -12,7 +12,7 @@ namespace Homebound.Runtime.Locations
     /// 淡入淡出還沒做完又換段時，畫面最多疊三段（再多就把最淡的那一段拿掉），不會跳。</item>
     /// <item>不能閃：所有亮度的變化都是慢的（整個銀幕的平均亮度一秒內的變化遠小於最大亮度的 25%，CinemaPlayTests 檢查整個循環）。</item>
     /// <item><see cref="AverageColor"/> 是現在畫面的平均顏色（照到觀眾的燈跟著它變，見 <see cref="CinemaScreenLight"/>）。
-    /// 每 1/30 秒（遊戲的時間）算一次：48 × 20 個取樣點，每一點用和著色器同一套數學（<see cref="CinemaPicture"/>）。</item>
+    /// 每 1/30 秒（遊戲的時間）算一次：37 × 20 個取樣點（1.85:1，正方形的格子），每一點用和著色器同一套數學（<see cref="CinemaPicture"/>）。</item>
     /// </list>
     /// 畫面本身由著色器（Homebound/Cinema Screen）照這裡每一幀交出去的形狀畫（全域的著色器變數；同一時間只有一個電影院）。
     /// </summary>

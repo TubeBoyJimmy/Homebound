@@ -52,12 +52,26 @@ namespace Homebound.Core
         public RelationshipStage Stage => _state.Relationships.StageOf(CharacterId);
         public Mood Mood => _state.Relationships.Get(CharacterId).mood;
 
-        /// <summary>玩家現在能不能提出這個請求（對話選項要不要出現）。</summary>
+        /// <summary>
+        /// 玩家現在能不能提出這個請求（對話選項要不要出現）。第八批：里程碑多出來的條件（知道她幾件事、回憶幾筆、好感、信任；
+        /// <see cref="StoryState.MissingFor"/>）也在這裡：還不到時這個選項不出現。這些條件只決定能不能開口（R4），
+        /// 她答不答應照舊只由同意閘門決定。
+        /// </summary>
         public bool CanAsk(string requestId)
         {
             RequireActive();
-            return _state.Consent.CanAsk(InstanceId, _state.ConsentRequests.Get(requestId), CharacterId, PlayerCondition, CharacterCondition);
+            return _state.Consent.CanAsk(InstanceId, _state.ConsentRequests.Get(requestId), CharacterId, PlayerCondition, CharacterCondition)
+                && MissingFor(requestId).Length == 0;
         }
+
+        /// <summary>
+        /// 這個請求還缺什麼才能開口（facts、memories、affection、trust，或空字串；第八批）。對話用 confess_missing() 讀，
+        /// 拿來挑「你心裡的那一句話」（還想再多了解她一點／我們一起做過的事還不多）。不是她拒絕你的理由（R4）。
+        /// </summary>
+        public string MissingFor(string requestId) => CharacterId == _state.Story.CharacterId ? _state.Story.MissingFor(requestId) : string.Empty;
+
+        /// <summary>「她的事」這一層（第八批）：對話的 learn、use、memory、spend 和選話題都經過這裡。</summary>
+        public StoryState Story => _state.Story;
 
         /// <summary>
         /// 玩家詢問她；她依關係與心情回答（R9：同一天問過幾次不影響她的判斷）。她拒絕時：今天第一次 → 記下來；
@@ -88,12 +102,16 @@ namespace Homebound.Core
             return resolution;
         }
 
-        /// <summary>她主動提出邀請；她不會提出時回傳 null。回傳的邀請要等玩家用 <see cref="Answer"/> 回答。</summary>
+        /// <summary>
+        /// 她主動提出邀請；她不會提出時回傳 null。回傳的邀請要等玩家用 <see cref="Answer"/> 回答。
+        /// 里程碑多出來的條件還不到時（第八批），她也不會提出（R4：數值只決定她會不會提出、你能不能開口）。
+        /// </summary>
         public ConsentOffer Offer(string requestId)
         {
             RequireActive();
-            return _state.Consent.CharacterOffers(InstanceId, _state.ConsentRequests.Get(requestId),
-                CharacterId, PlayerCondition, CharacterCondition);
+            ConsentRequestDefinition request = _state.ConsentRequests.Get(requestId);
+            if (MissingFor(requestId).Length > 0) return null;
+            return _state.Consent.CharacterOffers(InstanceId, request, CharacterId, PlayerCondition, CharacterCondition);
         }
 
         /// <summary>玩家回答她的邀請。答應和婉拒都是正常路線（R6）。</summary>

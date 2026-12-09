@@ -93,6 +93,8 @@ namespace Homebound.Runtime.Locations
             PlayerDishSpot = DishSpot(dateTable, S.PlayerDishSpotName, S.PlayerDishSpot);
             Transform served = ApartmentParts.Group(interior, RestaurantService.ServedGroupName);
             root.gameObject.AddComponent<RestaurantService>().Setup(new[] { HeroineDishSpot, PlayerDishSpot }, served, owned, m.Ceramic, m.Food);
+            // 客人桌上的東西（第八批）：跟著背景客人坐的位置擺；沒人坐的位置是本來的餐巾和刀叉（約會桌的在 RestaurantProps 裡，固定不動）
+            root.gameObject.AddComponent<RestaurantTables>().Setup(root, interior, owned, m);
 
             ReflectionProbe probe = BuildLighting(interior, owned);
             foreach (Light light in exterior.GetComponentsInChildren<Light>()) _lights.Add(light);

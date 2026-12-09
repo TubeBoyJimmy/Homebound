@@ -65,6 +65,9 @@ namespace Homebound.Runtime.Audio
         [Tooltip("屬於地點的聲音：換地點時（畫面淡出時）一起淡出、地點換掉時停掉。介面、腳步不屬於地點")]
         public bool followsLocation = true;
 
+        [Tooltip("不進版本控制的長循環（超過 20 秒的環境聲，比照背景音樂）：檔案可能還沒產生（Homebound／聲音／重新產生全部），那時這一筆就安靜、不算錯")]
+        public bool untracked;
+
         [Tooltip("合成的方法（產生器寫的說明，只給人看）")]
         [TextArea(1, 4)] public string note;
     }
@@ -131,8 +134,10 @@ namespace Homebound.Runtime.Audio
                 if (e.clips == null || e.clips.Count == 0) problems.Add($"{who}：沒有檔");
                 else
                 {
-                    for (int c = 0; c < e.clips.Count; c++)
-                        if (e.clips[c] == null) problems.Add($"{who}：第 {c + 1} 個檔是空的");
+                    // 不進版本控制的長循環：檔案還沒產生是正常的（列在 MissingClips，不算錯）
+                    if (!e.untracked)
+                        for (int c = 0; c < e.clips.Count; c++)
+                            if (e.clips[c] == null) problems.Add($"{who}：第 {c + 1} 個檔是空的");
                     if (e.loop && e.clips.Count != 1) problems.Add($"{who}：循環的聲音只能有一個檔");
                 }
                 if (float.IsNaN(e.volume) || e.volume < 0f || e.volume > 1f) problems.Add($"{who}：音量 {e.volume} 不在 0–1");
@@ -145,6 +150,22 @@ namespace Homebound.Runtime.Audio
             foreach (string id in Sounds.All)
                 if (!ids.Contains(id)) problems.Add($"{id}：聲音表裡沒有這一筆（Sounds.All 裡的每一個都要有）");
             return problems;
+        }
+
+        /// <summary>還沒產生的檔（不進版本控制的長循環；除錯、產生器的摘要用）：每一筆「id」。</summary>
+        public List<string> MissingClips()
+        {
+            var missing = new List<string>();
+            foreach (SoundEntry e in entries)
+            {
+                if (e == null || string.IsNullOrEmpty(e.id)) continue;
+                bool any = false;
+                if (e.clips != null)
+                    foreach (AudioClip c in e.clips)
+                        if (c == null) any = true;
+                if (any || e.clips == null || e.clips.Count == 0) missing.Add(e.id);
+            }
+            return missing;
         }
     }
 }

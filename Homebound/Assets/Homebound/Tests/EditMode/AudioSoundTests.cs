@@ -34,6 +34,16 @@ namespace Homebound.Tests.EditMode
 
         static string FullPath(string assetPath) => Path.Combine(Path.GetDirectoryName(Application.dataPath), assetPath);
 
+        /// <summary>不進版本控制的長循環還沒產生（新的電腦上跑「重新產生全部」之前）：這種時候改用記憶體裡現場合成的取樣檢查內容。</summary>
+        static bool NotGeneratedYet(SoundRecipe recipe, int variant) => recipe.Untracked && !File.Exists(FullPath(SoundBuilder.ClipPath(recipe, variant)));
+
+        static float[] Rendered(SoundRecipe recipe, int variant, out int channels)
+        {
+            SynthClip clip = recipe.Render(variant);
+            channels = clip.Channels;
+            return clip.Samples.Select(v => (float)v).ToArray();
+        }
+
         /// <summary>
         /// 讀出一個檔的取樣：Decompress On Load 的用 AudioClip.GetData（Unity 實際載入的資料）。
         /// Compressed In Memory 的（長的循環）Unity 不給 GetData（實測回傳 false、全是 0），改讀 WAV 原檔。
@@ -41,6 +51,12 @@ namespace Homebound.Tests.EditMode
         static float[] ReadSamples(SoundRecipe recipe, int variant, out int channels, out int rate, out string source)
         {
             string path = SoundBuilder.ClipPath(recipe, variant);
+            if (NotGeneratedYet(recipe, variant))
+            {
+                rate = Synth.SampleRate;
+                source = "還沒產生（不進版本控制的長循環）：記憶體裡現場合成";
+                return Rendered(recipe, variant, out channels);
+            }
             var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
             Assert.IsNotNull(clip, $"{path} 沒有匯入成 AudioClip");
             if (clip.loadType == AudioClipLoadType.DecompressOnLoad)
@@ -77,8 +93,12 @@ namespace Homebound.Tests.EditMode
                 SoundRecipe recipe = SoundRecipes.Find(id);
                 Assert.AreEqual(recipe.Variants, entry.clips.Count, $"{id}：檔案數和變化數一樣");
                 Assert.AreEqual(recipe.Loop, entry.loop, $"{id}：循環的設定和合成的一樣");
+                Assert.AreEqual(recipe.Untracked, entry.untracked, $"{id}：不進版本控制的長循環要標記（檔案可能還沒產生）");
                 for (int v = 0; v < recipe.Variants; v++)
+                {
+                    if (NotGeneratedYet(recipe, v)) continue;
                     Assert.AreEqual(SoundBuilder.ClipPath(recipe, v), AssetDatabase.GetAssetPath(entry.clips[v]), $"{id}：第 {v + 1} 個檔");
+                }
                 Assert.IsFalse(string.IsNullOrEmpty(entry.note), $"{id}：備註寫了合成的方法");
             }
         }
@@ -129,6 +149,30 @@ namespace Homebound.Tests.EditMode
         public void Positional_SoundsAre3D_WithSensibleDistances_UiAndAmbience2D()
         {
             SoundBank bank = Bank();
+            // 2026-12-10 聲音第三輪：腳步（在腳的位置）、坐下站起（在座位）、車內的提示音（門上、天花板的喇叭）、電影院的配樂（銀幕後面）改成 3D
+            foreach (string id in Sounds.Steps.Concat(new[] { Sounds.SeatSit, Sounds.SeatStand, Sounds.CarArrival }))
+            {
+                SoundEntry e = bank.Find(id);
+                Assert.IsTrue(e.spatial, $"{id}：3D");
+                Assert.That(e.minDistance, Is.InRange(1.4f, 2.5f), $"{id}：最近距離（腳在聽者下方約 1.5 公尺、座位、頭上的喇叭都在這個距離以內，不衰減）");
+                Assert.That(e.maxDistance, Is.InRange(10f, 30f), $"{id}：最遠距離");
+            }
+            foreach (string id in new[] { Sounds.AmbCinemaCalmL, Sounds.AmbCinemaCalmR, Sounds.AmbCinemaBrightL, Sounds.AmbCinemaBrightR, Sounds.AmbCinemaTenseL, Sounds.AmbCinemaTenseR })
+            {
+                SoundEntry e = bank.Find(id);
+                Assert.IsTrue(e.spatial, $"{id}：銀幕後面的 3D 音源");
+                Assert.That(e.minDistance, Is.InRange(5f, 12f), $"{id}：最近距離（整個廳差不多一樣大）");
+                Assert.IsTrue(e.followsLocation, $"{id}：屬於電影院");
+                Assert.AreEqual(SoundGroup.Ambience, e.group, $"{id}：環境聲（不是背景音樂）");
+            }
+            foreach (string id in new[] { Sounds.AmbCafeChatter, Sounds.AmbCafeCrowd, Sounds.AmbCafeRoom, Sounds.AmbRestaurantChatter, Sounds.AmbRestaurantCrowd, Sounds.AmbRestaurantRoom, Sounds.AmbAquarium })
+            {
+                SoundEntry e = bank.Find(id);
+                Assert.IsFalse(e.spatial, $"{id}：2D 的環境底（自己帶著房間）");
+                Assert.IsTrue(e.followsLocation, $"{id}：屬於地點");
+                Assert.AreEqual(SoundGroup.Ambience, e.group, $"{id}：環境聲");
+                Assert.IsTrue(e.loop, $"{id}：循環");
+            }
             foreach (string id in new[] { Sounds.TrainRoll, Sounds.TrainBrake, Sounds.TrainDepart })
             {
                 SoundEntry e = bank.Find(id);
@@ -143,10 +187,9 @@ namespace Homebound.Tests.EditMode
                 Assert.That(e.minDistance, Is.InRange(0.5f, 2f), $"{id}：最近距離（門 1–15 公尺這個量級）");
                 Assert.That(e.maxDistance, Is.InRange(8f, 25f), $"{id}：最遠距離");
             }
-            foreach (string id in new[] { Sounds.AmbTrainRun, Sounds.AmbTrainIdle, Sounds.AmbPlatform, Sounds.CarArrival, Sounds.StepHard,
-                         Sounds.UiAdvance, Sounds.UiChoice, Sounds.PhoneMessage })
+            foreach (string id in new[] { Sounds.AmbTrainRun, Sounds.AmbTrainIdle, Sounds.AmbPlatform, Sounds.UiAdvance, Sounds.UiChoice, Sounds.PhoneMessage })
                 Assert.IsFalse(bank.Find(id).spatial, $"{id}：2D");
-            foreach (string id in new[] { Sounds.StepHard, Sounds.UiAdvance, Sounds.UiChoice, Sounds.PhoneMessage })
+            foreach (string id in Sounds.Steps.Concat(new[] { Sounds.SeatSit, Sounds.SeatStand, Sounds.UiAdvance, Sounds.UiChoice, Sounds.PhoneMessage }))
                 Assert.IsFalse(bank.Find(id).followsLocation, $"{id}：不屬於地點（換地點不會被切掉）");
         }
 
@@ -173,7 +216,9 @@ namespace Homebound.Tests.EditMode
         {
             foreach (SoundRecipe recipe in SoundRecipes.All.Where(r => r.Loop))
             {
-                float[] samples = WavFile.Decode(File.ReadAllBytes(FullPath(SoundBuilder.ClipPath(recipe, 0))), out int channels, out int rate);
+                int channels, rate = Synth.SampleRate;
+                float[] samples = NotGeneratedYet(recipe, 0) ? Rendered(recipe, 0, out channels)
+                    : WavFile.Decode(File.ReadAllBytes(FullPath(SoundBuilder.ClipPath(recipe, 0))), out channels, out rate);
                 SoundMetrics m = SoundMetrics.Measure(samples, channels, rate);
                 Assert.IsTrue(m.SeamOk, $"{recipe.Id}：接縫差 {m.SeamJump:E2}、斜率差 {m.SeamSlope:E2}");
                 Assert.Less(System.Math.Abs(m.SeamLevelDb), 4.0, $"{recipe.Id}：接縫前後 50 毫秒的音量差 {m.SeamLevelDb:F2} dB");
@@ -189,16 +234,29 @@ namespace Homebound.Tests.EditMode
                 { Sounds.TrainBrake, (2.2, 2.8) }, { Sounds.TrainDepart, (4.5, 5.5) }, { Sounds.DoorChime, (1.4, 1.8) },
                 { Sounds.DoorOpen, (TrainExteriorSpec.DoorOpenSeconds + 0.1, TrainExteriorSpec.DoorOpenSeconds + 0.5) },
                 { Sounds.DoorClose, (TrainExteriorSpec.DoorCloseSeconds + 0.2, TrainExteriorSpec.DoorCloseSeconds + 0.6) },
-                // 腳步：2026-12-09 重做（交辦的人轉達使用者「step 聽起來很假」），多了很短的室內反射，0.30 秒（原本 0.14–0.16 秒）
+                // 腳步：2026-12-09 重做（交辦的人轉達使用者「step 聽起來很假」），多了很短的室內反射，0.30 秒（原本 0.14–0.16 秒）；
+                // 2026-12-10 聲音第三輪：腳跟、前腳掌分開的乾的檔，0.28–0.36 秒（碎石的「沙沙」長一點）
                 { Sounds.CarArrival, (1.0, 1.4) }, { Sounds.StepHard, (0.25, 0.35) }, { Sounds.UiAdvance, (0.03, 0.0999) },
                 { Sounds.UiChoice, (0.05, 0.1499) }, { Sounds.PhoneMessage, (0.4, 0.6) },
+                { Sounds.StepTrain, (0.25, 0.4) }, { Sounds.StepWood, (0.25, 0.4) }, { Sounds.StepCarpet, (0.25, 0.4) }, { Sounds.StepAsphalt, (0.25, 0.4) },
+                { Sounds.StepGravel, (0.25, 0.4) }, { Sounds.StepElevator, (0.25, 0.4) }, { Sounds.SeatSit, (0.5, 0.9) }, { Sounds.SeatStand, (0.5, 0.9) },
+                // 交談聲：說明書「長度至少 40 秒」；底噪 16 秒；電影院的配樂 64 秒
+                { Sounds.AmbCafeChatter, (40, 90) }, { Sounds.AmbCafeCrowd, (40, 90) }, { Sounds.AmbRestaurantChatter, (40, 90) }, { Sounds.AmbRestaurantCrowd, (40, 90) },
+                { Sounds.AmbCafeRoom, (12, 20) }, { Sounds.AmbRestaurantRoom, (12, 20) }, { Sounds.AmbAquarium, (15, 20.5) },
+                { Sounds.AmbCinemaCalmL, (40, 90) }, { Sounds.AmbCinemaCalmR, (40, 90) }, { Sounds.AmbCinemaBrightL, (40, 90) }, { Sounds.AmbCinemaBrightR, (40, 90) },
+                { Sounds.AmbCinemaTenseL, (40, 90) }, { Sounds.AmbCinemaTenseR, (40, 90) },
             };
             foreach (SoundRecipe recipe in SoundRecipes.All)
             {
                 for (int v = 0; v < recipe.Variants; v++)
                 {
-                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(SoundBuilder.ClipPath(recipe, v));
                     (double min, double max) = expected[recipe.Id];
+                    if (NotGeneratedYet(recipe, v))
+                    {
+                        Assert.That(recipe.Render(v).Seconds, Is.InRange(min, max), $"{recipe.FileName(v)} 的長度（還沒產生：現場合成）");
+                        continue;
+                    }
+                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(SoundBuilder.ClipPath(recipe, v));
                     Assert.That(clip.length, Is.InRange(min, max), $"{recipe.FileName(v)} 的長度");
                 }
             }
@@ -227,7 +285,7 @@ namespace Homebound.Tests.EditMode
         public void OneShots_StartWithRoomForThePlaybackFadeIn()
         {
             // 播放時有至少 20 毫秒的淡入（AudioService.MinStartFade）：敲擊類的短音開頭先留一點空白，敲擊的瞬間才不會被削掉
-            foreach (string id in new[] { Sounds.StepHard, Sounds.UiAdvance, Sounds.UiChoice })
+            foreach (string id in Sounds.Steps.Concat(new[] { Sounds.SeatSit, Sounds.SeatStand, Sounds.UiAdvance, Sounds.UiChoice }))
             {
                 SoundRecipe recipe = SoundRecipes.Find(id);
                 for (int v = 0; v < recipe.Variants; v++)
@@ -249,6 +307,11 @@ namespace Homebound.Tests.EditMode
             byte[] first = SoundBuilder.Encode(recipe, variant);
             byte[] second = SoundBuilder.Encode(recipe, variant);
             Assert.IsTrue(first.SequenceEqual(second), $"{recipe.FileName(variant)}：同一個合成函式跑兩次，結果要逐位元組相同");
+            if (NotGeneratedYet(recipe, variant))
+            {
+                Debug.Log($"{recipe.FileName(variant)}：不進版本控制的長循環還沒產生，只檢查重跑相同（Homebound／聲音／重新產生全部 之後會比對檔案）");
+                return;
+            }
             byte[] onDisk = File.ReadAllBytes(FullPath(SoundBuilder.ClipPath(recipe, variant)));
             Assert.IsTrue(first.SequenceEqual(onDisk), $"{recipe.FileName(variant)}：專案裡的檔和產生器算出來的不一樣（改了合成函式要重新產生：Homebound／聲音／重新產生全部）");
         }
@@ -337,6 +400,7 @@ namespace Homebound.Tests.EditMode
                 SoundEntry entry = bank.Find(recipe.Id);
                 for (int v = 0; v < recipe.Variants; v++)
                 {
+                    if (NotGeneratedYet(recipe, v)) continue;
                     string path = SoundBuilder.ClipPath(recipe, v);
                     var importer = (AudioImporter)AssetImporter.GetAtPath(path);
                     var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);

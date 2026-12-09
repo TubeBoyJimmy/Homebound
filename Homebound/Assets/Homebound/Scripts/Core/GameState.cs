@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Homebound.Core
 {
     /// <summary>
-    /// 遊戲狀態的總入口：持有時間、訊號、關係、同意閘門、同意請求清單、事件導演、同行、路線、手機，並負責存檔與讀檔。
+    /// 遊戲狀態的總入口：持有時間、訊號、關係、同意閘門、同意請求清單、事件導演、同行、路線、手機、她的事（第八批），並負責存檔與讀檔。
     /// Runtime 的 GameRoot 會建立一個，再把它交給各個系統。
     /// </summary>
     public sealed class GameState
@@ -28,9 +28,14 @@ namespace Homebound.Core
         public RouteDirector Route { get; }
         /// <summary>手機：訊息、通勤筆記（M5 第四批）。</summary>
         public PhoneLog Phone { get; } = new PhoneLog();
+        /// <summary>
+        /// 她的事、話題、錢、約會的評分、禮物、回憶、里程碑多出來的條件（第八批）。資料（<see cref="StoryCatalog"/>）沒有給時是空的：
+        /// 遊戲照第七批的規則走（里程碑多出來的條件不算）。
+        /// </summary>
+        public StoryState Story { get; }
 
         public GameState(int seed, IEnumerable<EventDefinition> events, IEnumerable<ConsentRequestDefinition> consentRequests = null,
-            RouteSettings routeSettings = null)
+            RouteSettings routeSettings = null, StoryCatalog story = null, StoryRules storyRules = null)
         {
             Seed = seed;
             Clock = new GameClock();
@@ -40,6 +45,7 @@ namespace Homebound.Core
             ConsentRequests = new ConsentCatalog(consentRequests);
             Events = new EventDirector(events, Relationships);
             Route = new RouteDirector(Relationships, routeSettings);
+            Story = new StoryState(seed, Relationships, story, storyRules);
         }
 
         /// <summary>
@@ -75,19 +81,22 @@ namespace Homebound.Core
                 route = Route.Capture(),
                 phoneMessages = Phone.CaptureMessages(),
                 rides = Phone.CaptureRides(),
+                story = Story.Capture(),
             };
         }
 
         public static GameState Restore(SaveData data, IEnumerable<EventDefinition> events,
-            IEnumerable<ConsentRequestDefinition> consentRequests = null, RouteSettings routeSettings = null)
+            IEnumerable<ConsentRequestDefinition> consentRequests = null, RouteSettings routeSettings = null,
+            StoryCatalog story = null, StoryRules storyRules = null)
         {
             data = SaveMigrator.Upgrade(data ?? throw new ArgumentNullException(nameof(data)));
-            var state = new GameState(data.seed, events, consentRequests, routeSettings);
+            var state = new GameState(data.seed, events, consentRequests, routeSettings, story, storyRules);
             state.Clock.Set(data.day, data.minuteOfDay);
             state.Relationships.Restore(data.relationships);
             state.Events.RestoreHistory(data.firedEvents);
             state.Route.Restore(data.route);
             state.Phone.Restore(data.phoneMessages, data.rides);
+            state.Story.Restore(data.story);
             return state;
         }
     }

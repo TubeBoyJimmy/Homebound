@@ -132,40 +132,154 @@ namespace Homebound.Tests.EditMode
             Assert.Greater(before, 0.05, "（這個例子在結尾還在響：沒有淡出的話會是一個「喀」）");
         }
 
-        [Test]
-        public void Steps_AreEightVariants_LeftAndRight_HeelThenToe_AndEquallyAudible()
+        /// <summary>腳跟、前腳掌照遊戲裡的間隔接起來（FootstepAudio.HeelToToe：1.6 m/s 約 80 毫秒），看起來像一步。</summary>
+        static double[] HeelPlusToe(SoundRecipe recipe, int heel, int toe, double gap)
         {
-            SoundRecipe recipe = SoundRecipes.Find(Sounds.StepHard);
-            Assert.AreEqual(8, recipe.Variants, "至少 6 個變化（左右腳各 4 個）");
-            var clickRms = new List<double>();
-            for (int v = 0; v < recipe.Variants; v++)
+            double[] h = recipe.Render(heel).Samples, t = recipe.Render(toe).Samples;
+            var x = new double[Math.Max(h.Length, Synth.Frames(gap) + t.Length)];
+            for (int i = 0; i < h.Length; i++) x[i] += h[i];
+            int o = Synth.Frames(gap);
+            for (int i = 0; i < t.Length; i++) x[o + i] += t[i];
+            return x;
+        }
+
+        /// <summary>
+        /// 腳跟（第一個起音，2 毫秒一格）和前腳掌（腳跟之後 36 毫秒起，4 毫秒一格的包絡裡第一個比前 12 毫秒的最低點大 1.5 倍的地方）相隔幾秒；找不到回傳 -1。
+        /// 前腳掌用 4 毫秒一格：木板的兩個共振（約 110、220 Hz）疊起來，2 毫秒一格的包絡會有 100 Hz 的起伏，會被誤認成第二下。
+        /// </summary>
+        static double HeelToToeOnsets(double[] x, out double heelAt)
+        {
+            List<double> Envelope(double seconds)
             {
-                SynthClip clip = recipe.Render(v);
-                double[] x = clip.Samples;
-                // 前 20 毫秒是給播放淡入的空白
-                Assert.Less(x.Take(Synth.Frames(0.010)).Max(Math.Abs), 0.005, $"第 {v + 1} 個：開頭留了空白");
-                // 包絡（2 毫秒）找兩個起音：腳跟（約 20 毫秒）和前腳掌（再 55–85 毫秒）
-                int w = Synth.Frames(0.002);
-                var env = new List<double>();
-                for (int i = 0; i + w <= x.Length; i += w) env.Add(Math.Sqrt(x.Skip(i).Take(w).Sum(s => s * s) / w));
-                int heel = Enumerable.Range(0, env.Count).First(i => env[i] > 0.1 * env.Max());
-                Assert.That(heel * 0.002, Is.InRange(0.016, 0.026), $"第 {v + 1} 個：腳跟在 20 毫秒附近");
-                int toe = -1;
-                for (int i = heel + 20; i < env.Count - 1; i++)
-                    if (env[i] > 1.6 * env[i - 3] && env[i] > 0.04 * env.Max()) { toe = i; break; }
-                Assert.GreaterOrEqual(toe, 0, $"第 {v + 1} 個：有前腳掌的第二下");
-                // 設計是 55–85 毫秒；摩擦的「沙」比前腳掌早 4 毫秒開始、包絡是 2 毫秒一格，量到的會早一點
-                Assert.That((toe - heel) * 0.002, Is.InRange(0.040, 0.095), $"第 {v + 1} 個：腳跟到前腳掌（{(toe - heel) * 2} 毫秒）");
-                // 高頻的細節（鞋跟的「叩」、摩擦的「沙」），結尾淡到 0（不會被切斷）
-                Assert.GreaterOrEqual(HighShare(x, 5000), 0.4, $"第 {v + 1} 個：5 kHz 以上的能量");
-                Assert.AreEqual(0.0, x[x.Length - 1], 1e-12);
-                var probe = (double[])x.Clone();
-                Biquad h1 = Biquad.HighPass(700, 0.7), h2 = Biquad.HighPass(700, 0.7);
-                for (int i = 0; i < probe.Length; i++) probe[i] = h2.Process(h1.Process(probe[i]));
-                clickRms.Add(Synth.GainToDb(Synth.Rms(probe)));
-                Assert.LessOrEqual(Synth.GainToDb(Synth.Peak(x)), -3.0, "最大值在 -3 dBFS 以下");
+                int w = Synth.Frames(seconds);
+                var e = new List<double>();
+                for (int i = 0; i + w <= x.Length; i += w) e.Add(Math.Sqrt(x.Skip(i).Take(w).Sum(s => s * s) / w));
+                return e;
             }
-            Assert.LessOrEqual(clickRms.Max() - clickRms.Min(), 2.5, $"每個變化聽得到的那一段差不多大（只有力度的變化）：{string.Join("、", clickRms.Select(d => d.ToString("F1")))}");
+            List<double> fine = Envelope(0.002), coarse = Envelope(0.004);
+            double max = fine.Max();
+            int heel = Enumerable.Range(0, fine.Count).First(i => fine[i] > 0.1 * max);
+            heelAt = heel * 0.002;
+            int from = (int)Math.Ceiling((heelAt + 0.036) / 0.004);
+            double cmax = coarse.Max();
+            for (int i = Math.Max(3, from); i < coarse.Count - 1; i++)
+            {
+                double low = Math.Min(coarse[i - 1], Math.Min(coarse[i - 2], coarse[i - 3]));
+                if (coarse[i] > 1.5 * low && coarse[i] > 0.04 * cmax) return i * 0.004 - heelAt;
+            }
+            return -1;
+        }
+
+        [Test]
+        public void Steps_SevenSurfaces_SixteenFilesEach_HeelThenToe_LeftAndRight_AndEquallyAudible()
+        {
+            // 2026-12-10 聲音第三輪：七種地面，每一種 16 個檔（變化編號 % 4：0 左腳跟、1 右腳跟、2 前腳掌、3 收腳），乾的（空間感交給地點的殘響）
+            CollectionAssert.AreEquivalent(Sounds.Steps, StepRecipes.SurfaceIds(), "七種地面");
+            // 5 kHz 以上至少要有的細節（%）：硬的地面有鞋跟的「叩」、碎石有「沙沙」；地毯、地墊、電梯本來就悶
+            var minHigh = new Dictionary<string, double>
+            {
+                { Sounds.StepHard, 0.4 }, { Sounds.StepWood, 0.3 }, { Sounds.StepAsphalt, 0.4 }, { Sounds.StepGravel, 2.0 },
+                { Sounds.StepTrain, 0.01 }, { Sounds.StepCarpet, 0.01 }, { Sounds.StepElevator, 0.01 },
+            };
+            foreach (string id in Sounds.Steps)
+            {
+                SoundRecipe recipe = SoundRecipes.Find(id);
+                Assert.AreEqual(16, recipe.Variants, $"{id}：16 個檔（左右腳跟、前腳掌、收腳各 4 個）");
+                var energy = new Dictionary<int, List<double>>();
+                for (int v = 0; v < recipe.Variants; v++)
+                {
+                    double[] x = recipe.Render(v).Samples;
+                    Assert.Less(x.Take(Synth.Frames(0.010)).Max(Math.Abs), 0.005, $"{id} 第 {v + 1} 個：開頭留了空白（播放的淡入）");
+                    Assert.AreEqual(0.0, x[x.Length - 1], 1e-12, $"{id} 第 {v + 1} 個：結尾淡到 0");
+                    Assert.LessOrEqual(Synth.GainToDb(Synth.Peak(x)), -3.0, $"{id} 第 {v + 1} 個：最大值在 -3 dBFS 以下");
+                    int kind = v % StepRecipes.Kinds;
+                    if (!energy.ContainsKey(kind)) energy[kind] = new List<double>();
+                    energy[kind].Add(AudioAnalysis.AEnergyDb(x));
+                }
+                // 同一種檔「聽得到的大小」差不多（只有力度的變化）：A 加權的能量差 ≤ 2.5 dB
+                foreach (KeyValuePair<int, List<double>> e in energy)
+                    Assert.LessOrEqual(e.Value.Max() - e.Value.Min(), 2.5, $"{id}：第 {e.Key} 種的大小 {string.Join("、", e.Value.Select(d => d.ToString("F1")))}");
+                // 左右腳跟一樣大（不會一輕一重）
+                Assert.AreEqual(energy[0].Average(), energy[1].Average(), 1.5, $"{id}：左右腳跟的大小");
+                // 腳跟＋前腳掌照 1.6 m/s 的間隔接起來：兩個起音，間隔在 50–130 毫秒（設計是 80 毫秒，包絡 2 毫秒一格）
+                double gap = FootstepAudio.HeelToToe(FootstepAudio.WalkSpeed);
+                double[] step = HeelPlusToe(recipe, 0, 2, gap);
+                double interval = HeelToToeOnsets(step, out double heelAt);
+                Assert.That(heelAt, Is.InRange(0.016, 0.028), $"{id}：腳跟在 20 毫秒附近");
+                if (id != Sounds.StepGravel && id != Sounds.StepCarpet)
+                    Assert.That(interval, Is.InRange(0.05, 0.13), $"{id}：腳跟到前腳掌（{interval * 1000:F0} 毫秒）");
+                Assert.GreaterOrEqual(HighShare(step, 5000), minHigh[id], $"{id}：5 kHz 以上的能量（%）");
+            }
+            // 地面之間的大小差是刻意的：地毯最小、磁磚最大（A 加權的能量，腳跟）
+            double hard = AudioAnalysis.AEnergyDb(SoundRecipes.Find(Sounds.StepHard).Render(0).Samples);
+            double carpet = AudioAnalysis.AEnergyDb(SoundRecipes.Find(Sounds.StepCarpet).Render(0).Samples);
+            double train = AudioAnalysis.AEnergyDb(SoundRecipes.Find(Sounds.StepTrain).Render(0).Samples);
+            Assert.Greater(hard - carpet, 8.0, "地毯比磁磚小很多");
+            Assert.Greater(hard - train, 3.0, "電車的地墊比磁磚悶、小");
+        }
+
+        // ---- 交談聲、電影院的配樂（不進版本控制的長循環：直接在記憶體裡合成來量，不依賴檔案存在）----
+
+        static readonly Dictionary<string, SynthClip> Rendered = new Dictionary<string, SynthClip>();
+
+        static SynthClip Render(string id)
+        {
+            if (!Rendered.TryGetValue(id, out SynthClip clip))
+            {
+                clip = SoundRecipes.Find(id).Render(0);
+                Rendered[id] = clip;
+            }
+            return clip;
+        }
+
+        [Test]
+        public void Chatter_IsDistantSpeech_SyllableRhythmPeakIn3To6Hz_SpeechLikeSpectrum_Wide_AndSeamless()
+        {
+            foreach (string id in new[] { Sounds.AmbCafeChatter, Sounds.AmbRestaurantChatter, Sounds.AmbCafeCrowd, Sounds.AmbRestaurantCrowd })
+            {
+                SynthClip clip = Render(id);
+                Assert.GreaterOrEqual(clip.Seconds, 40.0, $"{id}：至少 40 秒");
+                double[] mono = AudioAnalysis.Mono(clip.Samples, 2);
+                var mod = AudioAnalysis.ModulationSpectrum(mono);
+                (double hz, double db) syllable = AudioAnalysis.ModulationPeak(mod, 1.5, 16.0);
+                double rhythm = AudioAnalysis.ModulationMean(mod, 3.0, 6.0), fast = AudioAnalysis.ModulationMean(mod, 12.0, 24.0);
+                bool near = id == Sounds.AmbCafeChatter || id == Sounds.AmbRestaurantChatter;
+                // 說話的節奏：近的兩桌在 1.5–16 Hz 裡的峰落在 3–6 Hz（音節）；遠的（人多、殘響多）比較平，至少比 12–24 Hz 高
+                if (near) Assert.That(syllable.hz, Is.InRange(3.0, 6.0), $"{id}：調變頻譜的峰在 {syllable.hz:F2} Hz");
+                Assert.Greater(rhythm, fast + 3.0, $"{id}：3–6 Hz（{rhythm:F1} dB）比 12–24 Hz（{fast:F1} dB）明顯");
+                // 長時間平均頻譜：和語音（LTASS）一樣低頻多、高頻少；4 kHz 以上比 LTASS 少（隔著一段距離），但不是悶到沒有
+                double[] bands = AudioAnalysis.ThirdOctaveDb(mono);
+                int b500 = Array.IndexOf(AudioAnalysis.ThirdOctaveCenters, 500.0), b2k = Array.IndexOf(AudioAnalysis.ThirdOctaveCenters, 2000.0),
+                    b4k = Array.IndexOf(AudioAnalysis.ThirdOctaveCenters, 4000.0);
+                double rel2k = bands[b2k] - bands[b500], ltass2k = AudioAnalysis.LtassBandDb(b2k) - AudioAnalysis.LtassBandDb(b500);
+                double rel4k = bands[b4k] - bands[b500], ltass4k = AudioAnalysis.LtassBandDb(b4k) - AudioAnalysis.LtassBandDb(b500);
+                Assert.That(rel2k - ltass2k, Is.InRange(-8.0, 8.0), $"{id}：2 kHz（相對 500 Hz）{rel2k:F1} dB，LTASS {ltass2k:F1} dB");
+                Assert.That(rel4k - ltass4k, Is.InRange(-20.0, 0.0), $"{id}：4 kHz（相對 500 Hz）{rel4k:F1} dB，LTASS {ltass4k:F1} dB：比較悶（遠）");
+                // 立體聲：有寬度、不是相位相反
+                double corr = AudioAnalysis.Correlation(AudioAnalysis.Channel(clip.Samples, 2, 0), AudioAnalysis.Channel(clip.Samples, 2, 1));
+                Assert.That(corr, Is.InRange(0.05, 0.85), $"{id}：左右相關 {corr:F2}");
+                // 循環的接縫：在全檔的「相鄰 0.25 秒的音量差」裡不特別
+                Assert.Less(AudioAnalysis.SeamLevelPercentile(mono), 0.98, $"{id}：接縫前後的音量差");
+            }
+        }
+
+        [Test]
+        public void CinemaScore_ThreeMoods_MuffledLowFrequency_MostEnergyBelow400Hz_LeftRightDiffer()
+        {
+            foreach (string mood in new[] { "calm", "bright", "tense" })
+            {
+                SynthClip left = Render($"amb_cinema_{mood}_l"), right = Render($"amb_cinema_{mood}_r");
+                Assert.AreEqual(1, left.Channels, "單聲道（3D 的音源）");
+                Assert.That(left.Seconds, Is.InRange(40.0, 90.0));
+                var sum = new double[left.Samples.Length];
+                for (int i = 0; i < sum.Length; i++) sum[i] = 0.5 * (left.Samples[i] + right.Samples[i]);
+                double below = AudioAnalysis.ShareBelow(sum, 400.0);
+                Assert.GreaterOrEqual(below, 0.8, $"{mood}：400 Hz 以下 {below * 100:F1}%（說明書：大部分的能量在 400 Hz 以下）");
+                Assert.Less(AudioAnalysis.ShareAbove(sum, 4000.0), 0.005, $"{mood}：4 kHz 以上只剩一點點");
+                double corr = AudioAnalysis.Correlation(left.Samples, right.Samples);
+                Assert.Less(corr, 0.98, $"{mood}：左右不是同一個聲音（{corr:F2}）");
+                Assert.Greater(corr, 0.0, $"{mood}：左右不是相位相反（{corr:F2}）");
+            }
         }
 
         [Test]

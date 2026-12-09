@@ -395,9 +395,52 @@ namespace Homebound.Runtime.Locations
             new Color(0.74f, 0.33f, 0.26f), // 13 香腸的紅褐
             new Color(0.93f, 0.89f, 0.78f), // 14 洋蔥的白
             new Color(0.98f, 0.92f, 0.66f), // 15 起司粉的淡黃
+            // 第八批：客人桌上的其他餐點、配菜、飲料、甜點（RestaurantMealPieces）
+            new Color(0.96f, 0.95f, 0.90f), // 16 白飯
+            new Color(0.86f, 0.40f, 0.18f), // 17 番茄炒飯（蛋包飯切開的裡面）
+            new Color(0.50f, 0.30f, 0.10f), // 18 咖哩
+            new Color(0.36f, 0.19f, 0.06f), // 19 咖哩（深）
+            new Color(0.95f, 0.82f, 0.48f), // 20 馬鈴薯
+            new Color(0.40f, 0.21f, 0.12f), // 21 燉牛肉的肉塊
+            new Color(0.74f, 0.14f, 0.18f), // 22 福神漬（紅色的醬菜）
+            new Color(0.87f, 0.60f, 0.24f), // 23 炸的麵衣
+            new Color(0.70f, 0.44f, 0.15f), // 24 炸的麵衣（深）
+            new Color(0.90f, 0.30f, 0.16f), // 25 蝦尾
+            new Color(0.84f, 0.92f, 0.64f), // 26 高麗菜絲
+            new Color(0.98f, 0.88f, 0.30f), // 27 檸檬
+            new Color(0.96f, 0.93f, 0.78f), // 28 塔塔醬
+            new Color(0.93f, 0.72f, 0.33f), // 29 焗烤的起司
+            new Color(0.60f, 0.36f, 0.13f), // 30 焗烤的焦色
+            new Color(0.97f, 0.94f, 0.85f), // 31 白醬
+            new Color(0.97f, 0.85f, 0.50f), // 32 玉米濃湯
+            new Color(0.85f, 0.62f, 0.30f), // 33 麵包丁
+            new Color(0.92f, 0.86f, 0.70f), // 34 沙拉醬
+            new Color(0.38f, 0.60f, 0.24f), // 35 小黃瓜
+            new Color(0.80f, 0.52f, 0.22f), // 36 小餐包
+            new Color(0.13f, 0.07f, 0.04f), // 37 咖啡
+            new Color(0.52f, 0.22f, 0.06f), // 38 紅茶
+            new Color(0.96f, 0.56f, 0.10f), // 39 柳橙汁
+            new Color(0.62f, 0.30f, 0.09f), // 40 冰紅茶
+            new Color(0.98f, 0.84f, 0.44f), // 41 布丁
+            new Color(0.40f, 0.15f, 0.04f), // 42 焦糖
+            new Color(0.98f, 0.97f, 0.93f), // 43 鮮奶油
+            new Color(0.97f, 0.94f, 0.83f), // 44 香草冰淇淋
+            new Color(0.88f, 0.70f, 0.40f), // 45 威化餅
+            new Color(0.78f, 0.06f, 0.10f), // 46 櫻桃
+            new Color(0.34f, 0.15f, 0.07f), // 47 盤子上剩下的醬汁
+            new Color(0.64f, 0.12f, 0.08f), // 48 盤子上剩下的番茄醬
+            new Color(0.80f, 0.36f, 0.12f), // 49 盤子上剩下的拿坡里醬
+            new Color(0.80f, 0.62f, 0.36f), // 50 碎屑
+            new Color(0.36f, 0.22f, 0.12f), // 51 杯底的咖啡漬
+            new Color(0.97f, 0.97f, 0.95f), // 52 湯匙上的白（奶精）
+            new Color(0.96f, 0.80f, 0.40f), // 53 蛋糕體
+            new Color(0.85f, 0.10f, 0.15f), // 54 草莓
+            new Color(0.30f, 0.16f, 0.08f), // 55 巧克力
+            new Color(0.95f, 0.92f, 0.74f), // 56 奶油
         };
 
-        public const int FoodCells = 4;
+        /// <summary>食物調色盤一邊有幾格（2026-12-10 從 4 格加到 8 格：多了第八批的餐點和飲料的顏色；原本的 16 個顏色索引不變）。</summary>
+        public const int FoodCells = 8;
 
         /// <summary>食物調色盤上第 index 個顏色的 UV（格子正中間）。</summary>
         public static Vector2 FoodUv(int index)

@@ -33,6 +33,8 @@ namespace Homebound.Runtime.Locations
         /// <summary>水槽深處（沙地附近）的水色，和靠近水面的水色：遠的東西會混進這兩個顏色之間的漸層。</summary>
         public static readonly Color WaterDeep = new Color(0.045f, 0.17f, 0.33f);
         public static readonly Color WaterShallow = new Color(0.22f, 0.64f, 0.78f);
+        /// <summary>入口通道、小魚缸的走廊天花板的自發光（很淡的藍）。</summary>
+        public static readonly Color PassageCeilingGlow = new Color(0.022f, 0.036f, 0.055f);
         /// <summary>水的濁度（每公尺）：在水裡看 7 公尺遠（後壁），1 − e^(−0.28 × 7) ≈ 86% 是水的顏色；3 公尺遠（大動物游的前半圈）約 57%。</summary>
         public const float WaterFogDensity = 0.28f;
         /// <summary>最深處的亮度（水面是 1）。第二版從 0.35 提高：沙地和岩石不會沉到黑。</summary>
@@ -40,21 +42,31 @@ namespace Homebound.Runtime.Locations
         /// <summary>水裡的光從哪裡來（往光源的方向）：上方、稍微偏觀眾這一側。</summary>
         public static readonly Vector4 WaterLightDirection = new Vector4(0.15f, 1.0f, -0.30f, 0f);
 
-        // 展示廳
+        // 大水槽廳
         public Material Floor, Wall, TankWall, Ceiling, Trim, Baseboard, Duct;
-        // 長椅
+        // 水母廳（比大水槽廳暗、帶一點紫）
+        public Material JellyFloor, JellyWall, JellyStar;
+        // 長凳
         public Material BenchWood, BenchFabric, BenchToe;
         // 水母的水槽、壓克力
         public Material ColumnBase, JellyGlass, Acrylic, JellyWater, JellyTankSide, JellyTopLight;
-        // 小燈、解說牌、走廊
+        // 小燈、解說牌、入口外面（很暗）
         public Material FootLight, Downlight, Fixture, SpotLens, InfoPanel, CorridorWall, CorridorFloor, CorridorGlow;
+        // 入口通道、小魚缸的走廊（暗，但不是黑：深藍灰的牆、地磚、天花板，被崁燈、水波光照得出形狀）
+        public Material PassageWall, PassageFloor, PassageCeiling, ReefTankSide;
+        // 入口通道的水波光（比大水槽廳的亮：通道沒有大水槽的光，靠它和腳邊的導引燈把人帶進去）
+        public Material CorridorCeilingCaustics, CorridorWallCaustics;
+        // 紀念品店（關著的門、空白的門牌）
+        public Material ShopDoor, ShopSign;
+        // 小魚缸：發光的背板、上緣的燈、缸裡的沙地和岩石（水下的著色器）、小魚（魚的著色器）
+        public Material ReefWater, ReefTopLight, ReefUnderwater, ReefFish;
         // 水槽裡（自己的著色器）
         public Material Underwater, School, Jelly, GodRays, FloorCaustics, WaterSurface;
         public Material[] Sharks, Rays, Turtles;
         // 夢幻感的光（水的光的著色器）：水槽的光的 cookie（畫到 RenderTexture）、天花板的水波光、漂浮的光點、窗口落下的光柱
         public Material CausticCookie, CeilingCaustics, WallCaustics, Motes, HallBeams;
         // 貼圖
-        public Texture2D Caustics, Silhouettes, JellyBackdrop;
+        public Texture2D Caustics, Silhouettes, JellyBackdrop, ReefBackdrop;
 
         /// <summary>四個著色器的範本材質（prefab 上的引用；沒有時是 null）。</summary>
         public struct Templates
@@ -77,6 +89,7 @@ namespace Homebound.Runtime.Locations
                 Caustics = CausticTexture(owned, random),
                 Silhouettes = SilhouetteTexture(owned),
                 JellyBackdrop = BackdropGradient(owned),
+                ReefBackdrop = ReefGradient(owned),
             };
 
             // 展示廳：暗色、低反光；地板是有一點光澤的深色地磚（映出水槽的藍光，反射探針只在建好時拍一次）。
@@ -85,9 +98,22 @@ namespace Homebound.Runtime.Locations
             m.Wall = ApartmentMaterials.Lit(owned, "AquariumWall", new Color(0.17f, 0.20f, 0.25f), 0.10f, 0f, plaster, new Vector2(2f, 2f));
             m.TankWall = ApartmentMaterials.Lit(owned, "AquariumTankWall", new Color(0.15f, 0.17f, 0.21f), 0.20f, 0f, plaster, new Vector2(2f, 2f));
             m.Ceiling = NoReflections(ApartmentMaterials.Lit(owned, "AquariumCeiling", new Color(0.16f, 0.17f, 0.20f), 0.05f));
-            m.Trim = ApartmentMaterials.Lit(owned, "AquariumTrim", new Color(0.10f, 0.11f, 0.12f), 0.50f, 0.6f);
-            m.Baseboard = ApartmentMaterials.Lit(owned, "AquariumBaseboard", new Color(0.04f, 0.045f, 0.05f), 0.30f);
+            // 窗框、門框、踢腳板到處都有（反射探針只蓋大水槽廳）：不反射環境，不然入口通道、水母廳裡的會映出一片灰白
+            m.Trim = NoReflections(ApartmentMaterials.Lit(owned, "AquariumTrim", new Color(0.10f, 0.11f, 0.12f), 0.50f, 0.6f));
+            m.Baseboard = NoReflections(ApartmentMaterials.Lit(owned, "AquariumBaseboard", new Color(0.04f, 0.045f, 0.05f), 0.30f));
             m.Duct = ApartmentMaterials.Lit(owned, "AquariumCeilingDuct", new Color(0.05f, 0.055f, 0.06f), 0.25f, 0.3f);
+            // 水母廳：比大水槽廳暗一點、帶一點紫（反射探針的範圍外：不反射環境）
+            m.JellyFloor = NoReflections(ApartmentMaterials.Lit(owned, "AquariumJellyHallFloor", new Color(0.13f, 0.12f, 0.16f), 0.35f, 0f, tiles, new Vector2(1f / 0.6f, 1f / 0.6f)));
+            m.JellyWall = NoReflections(ApartmentMaterials.Lit(owned, "AquariumJellyHallWall", new Color(0.16f, 0.14f, 0.22f), 0.10f, 0f, plaster, new Vector2(2f, 2f)));
+            // 入口通道、小魚缸的走廊：和大水槽廳的牆差不多深（反射率 2–4%），不是入口外面那種近黑色
+            m.PassageWall = NoReflections(ApartmentMaterials.Lit(owned, "AquariumPassageWall", new Color(0.24f, 0.26f, 0.32f), 0.10f, 0f, plaster, new Vector2(2f, 2f)));
+            m.PassageFloor = NoReflections(ApartmentMaterials.Lit(owned, "AquariumPassageFloor", new Color(0.19f, 0.19f, 0.21f), 0.30f, 0f, tiles, new Vector2(1f / 0.6f, 1f / 0.6f)));
+            // 通道的天花板：很淡的藍色自發光（像在水面下；天花板朝下，只吃得到很弱的環境光，不發光的話水波光的亮紋之間是一片黑）
+            m.PassageCeiling = NoReflections(ApartmentMaterials.Lit(owned, "AquariumPassageCeiling", new Color(0.22f, 0.24f, 0.29f), 0.05f));
+            m.PassageCeiling.EnableKeyword("_EMISSION");
+            m.PassageCeiling.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.PassageCeiling.SetColor("_EmissionColor", PassageCeilingGlow);
+            m.JellyStar = ApartmentMaterials.Emissive(owned, "AquariumJellyHallStar", new Color(0.80f, 0.70f, 1.00f), 1.1f, baseColor: Color.black);
 
             m.BenchWood = ApartmentMaterials.Lit(owned, "AquariumBenchWood", new Color(0.32f, 0.23f, 0.16f), 0.40f, 0f, wood, new Vector2(2f, 2f));
             m.BenchFabric = ApartmentMaterials.Lit(owned, "AquariumBenchFabric", new Color(0.17f, 0.28f, 0.35f), 0.15f, 0f, fabric, new Vector2(10f, 10f));
@@ -106,7 +132,7 @@ namespace Homebound.Runtime.Locations
             // 腳邊的導引燈（很淡的暖色，和水的藍對比）、天花板的小崁燈、補光燈的燈具
             m.FootLight = ApartmentMaterials.Emissive(owned, "AquariumFootLight", new Color(1.00f, 0.80f, 0.58f), 0.85f, baseColor: Color.black);
             m.Downlight = ApartmentMaterials.Emissive(owned, "AquariumDownlight", new Color(1.00f, 0.86f, 0.66f), 1.4f, baseColor: Color.black);
-            m.Fixture = ApartmentMaterials.Lit(owned, "AquariumFixture", new Color(0.05f, 0.05f, 0.055f), 0.40f, 0.5f);
+            m.Fixture = NoReflections(ApartmentMaterials.Lit(owned, "AquariumFixture", new Color(0.05f, 0.05f, 0.055f), 0.40f, 0.5f));
             m.SpotLens = ApartmentMaterials.Emissive(owned, "AquariumSpotLens", new Color(1.00f, 0.86f, 0.70f), 2.2f, baseColor: Color.black);
             // 解說牌：背光的魚的剪影（沒有文字），亮度不高
             m.InfoPanel = ApartmentMaterials.Emissive(owned, "AquariumInfoPanel", Color.white, 0.42f, m.Silhouettes, Vector2.one, new Color(0.15f, 0.15f, 0.15f));
@@ -114,6 +140,13 @@ namespace Homebound.Runtime.Locations
             m.CorridorWall = NoReflections(ApartmentMaterials.Lit(owned, "AquariumCorridorWall", new Color(0.055f, 0.065f, 0.085f), 0.10f, 0f, plaster, new Vector2(2f, 2f)));
             m.CorridorFloor = NoReflections(ApartmentMaterials.Lit(owned, "AquariumCorridorFloor", new Color(0.09f, 0.095f, 0.11f), 0.20f, 0f, tiles, new Vector2(1f / 0.6f, 1f / 0.6f)));
             m.CorridorGlow = NoReflections(ApartmentMaterials.Emissive(owned, "AquariumCorridorGlow", new Color(0.10f, 0.20f, 0.40f), 0.22f, baseColor: Color.black));
+            // 紀念品店：深色木頭的雙開門（關著）、空白的門牌（比牆淺一點的灰，沒有任何文字或圖形）
+            m.ShopDoor = NoReflections(ApartmentMaterials.Lit(owned, "AquariumShopDoor", new Color(0.20f, 0.15f, 0.11f), 0.30f, 0f, wood, new Vector2(1f, 3f)));
+            m.ShopSign = NoReflections(ApartmentMaterials.Lit(owned, "AquariumShopSignBlank", new Color(0.22f, 0.24f, 0.27f), 0.25f));
+            // 小魚缸：發光的背板（上淺下深的青藍）、上緣一條燈
+            m.ReefWater = NoReflections(ApartmentMaterials.Emissive(owned, "AquariumReefWater", Color.white, 1.0f, m.ReefBackdrop, Vector2.one, Color.black));
+            m.ReefTopLight = NoReflections(ApartmentMaterials.Emissive(owned, "AquariumReefTopLight", new Color(0.85f, 0.95f, 1.0f), 1.1f, baseColor: Color.black));
+            m.ReefTankSide = NoReflections(ApartmentMaterials.Emissive(owned, "AquariumReefTankSide", new Color(0.04f, 0.15f, 0.19f), 0.6f, baseColor: Color.black));
 
             // 水槽裡：自己的著色器
             m.Underwater = FromTemplate(owned, templates.Underwater, UnderwaterShaderName, "AquariumUnderwater");
@@ -122,21 +155,40 @@ namespace Homebound.Runtime.Locations
 
             m.School = Fish(owned, templates.Fish, "AquariumSardines", m.Caustics, mode: 1, phase: 0f, frequency: 9f, amplitude: 0.016f, wave: 4.5f,
                 specular: 0.9f, specularPower: 18f, caustic: 0.5f);
-            m.Sharks = new Material[2];
+            m.Sharks = new Material[AquariumSpec.AnimalCount(AquariumSpec.SharkId)];
             for (int i = 0; i < m.Sharks.Length; i++)
                 m.Sharks[i] = Fish(owned, templates.Fish, "AquariumShark" + (i + 1), m.Caustics, mode: 0, phase: 1.7f * i, frequency: 2.6f, amplitude: 0.09f,
                     wave: 3.6f, specular: 0.12f, specularPower: 20f, caustic: 0.7f);
-            m.Rays = new Material[2];
+            m.Rays = new Material[AquariumSpec.AnimalCount(AquariumSpec.RayId)];
             for (int i = 0; i < m.Rays.Length; i++)
             {
                 m.Rays[i] = Fish(owned, templates.Fish, "AquariumRay" + (i + 1), m.Caustics, mode: 2, phase: 2.3f * i, frequency: 1.5f + 0.2f * i, amplitude: 0.17f,
                     wave: 3.0f, specular: 0.08f, specularPower: 16f, caustic: 0.9f);
                 m.Rays[i].SetFloat("_HalfSpan", AquariumSpec.RayDiscWidth / 2f);
             }
-            m.Turtles = new Material[1];
-            m.Turtles[0] = Fish(owned, templates.Fish, "AquariumTurtle", m.Caustics, mode: 3, phase: 0.4f, frequency: 1.25f, amplitude: 0f,
-                wave: 0f, specular: 0.25f, specularPower: 24f, caustic: 0.9f);
-            m.Turtles[0].SetFloat("_FlipperStroke", 0.55f);
+            m.Turtles = new Material[AquariumSpec.AnimalCount(AquariumSpec.TurtleId)];
+            for (int i = 0; i < m.Turtles.Length; i++)
+            {
+                m.Turtles[i] = Fish(owned, templates.Fish, "AquariumTurtle" + (i + 1), m.Caustics, mode: 3, phase: 0.4f + 1.9f * i, frequency: 1.25f - 0.1f * i, amplitude: 0f,
+                    wave: 0f, specular: 0.25f, specularPower: 24f, caustic: 0.9f);
+                m.Turtles[i].SetFloat("_FlipperStroke", 0.55f);
+            }
+
+            // 小魚缸的小魚：魚群的算法，材質的中心固定在 0（每一群的中心在網格的 uv2）、形狀固定（往牆裡的半徑縮小）。
+            // 魚缸在東牆上（水往 +X），水的霧照「整段視線都在水裡」算（_WaterPlaneZ 設得很遠），濁度調低；上下的亮度照小魚缸的高度
+            m.ReefFish = Fish(owned, templates.Fish, "AquariumReefFish", m.Caustics, mode: 1, phase: 0f, frequency: 13f, amplitude: 0.006f, wave: 5.0f,
+                specular: 0.7f, specularPower: 18f, caustic: 0.35f);
+            SetReefWater(m.ReefFish);
+            m.ReefFish.SetVector("_SchoolCenter", Vector4.zero);
+            m.ReefFish.SetVector("_SchoolCenterPrev", Vector4.zero);
+            var reefShape = new Vector4(AquariumFishMeshes.ReefShapeX, 1f, 1f, 0f);
+            m.ReefFish.SetVector("_SchoolShape", reefShape);
+            m.ReefFish.SetVector("_SchoolShapePrev", reefShape);
+            m.ReefUnderwater = FromTemplate(owned, templates.Underwater, UnderwaterShaderName, "AquariumReefUnderwater");
+            ApplyWater(m.ReefUnderwater, m.Caustics);
+            SetReefWater(m.ReefUnderwater);
+            m.ReefUnderwater.SetFloat("_CausticStrength", 1.2f);
+            m.ReefUnderwater.SetFloat("_CausticScale", 2.4f);
 
             m.Jelly = FromTemplate(owned, templates.Jelly, JellyShaderName, "AquariumJellyfish");
             // 淡淡的藕紫色（水母水槽是紫色的點綴）
@@ -168,6 +220,12 @@ namespace Homebound.Runtime.Locations
             m.WallCaustics = Glow(owned, templates.Glow, "AquariumWallRipples", m.Caustics, 1, new Color(0.06f, 0.13f, 0.17f));
             m.WallCaustics.SetFloat("_CausticScale", 0.42f);
             m.WallCaustics.renderQueue = (int)RenderQueue.Transparent + 10;
+            m.CorridorCeilingCaustics = Glow(owned, templates.Glow, "AquariumCorridorCeilingRipples", m.Caustics, 1, new Color(0.15f, 0.30f, 0.40f));
+            m.CorridorCeilingCaustics.SetFloat("_CausticScale", 0.55f);
+            m.CorridorCeilingCaustics.renderQueue = (int)RenderQueue.Transparent + 10;
+            m.CorridorWallCaustics = Glow(owned, templates.Glow, "AquariumCorridorWallRipples", m.Caustics, 1, new Color(0.11f, 0.23f, 0.31f));
+            m.CorridorWallCaustics.SetFloat("_CausticScale", 0.55f);
+            m.CorridorWallCaustics.renderQueue = (int)RenderQueue.Transparent + 10;
             m.Motes = Glow(owned, templates.Glow, "AquariumFloatingMotes", m.Caustics, 4, new Color(0.62f, 0.86f, 1.00f));
             m.Motes.SetFloat("_Sway", 0.30f);
             m.Motes.SetFloat("_Twinkle", 0.45f);
@@ -226,6 +284,18 @@ namespace Homebound.Runtime.Locations
             m.SetFloat("_WaterSurfaceY", AquariumSpec.WaterSurfaceY);
             m.SetFloat("_FogDensity", WaterFogDensity);
             m.SetFloat("_DeepLight", WaterDeepLight);
+        }
+
+        /// <summary>小魚缸的水：水從哪裡開始設得很遠（整段視線都算在水裡；魚缸在東牆上、不是 z 的平面）、濁度低、上下的亮度照魚缸的高度。</summary>
+        static void SetReefWater(Material m)
+        {
+            m.SetFloat("_WaterPlaneZ", -1000f);
+            m.SetFloat("_FogDensity", 0.10f);
+            m.SetFloat("_WaterFloorY", AquariumSpec.ReefTankBottom);
+            m.SetFloat("_WaterSurfaceY", AquariumSpec.ReefTankTop + 0.15f);
+            m.SetFloat("_DeepLight", 0.80f);
+            m.SetColor("_DeepColor", new Color(0.10f, 0.32f, 0.42f));
+            m.SetColor("_ShallowColor", new Color(0.30f, 0.70f, 0.78f));
         }
 
         static Material Fish(ApartmentOwnedAssets owned, Material template, string name, Texture2D caustics, int mode, float phase, float frequency,
@@ -351,6 +421,27 @@ namespace Homebound.Runtime.Locations
             {
                 float v = (y + 0.5f) / height;
                 Color c = v < 0.55f ? Color.Lerp(bottom, middle, v / 0.55f) : Color.Lerp(middle, top, (v - 0.55f) / 0.45f);
+                for (int x = 0; x < width; x++) pixels[y * width + x] = c;
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>小魚缸的背板：下面深青、中間青藍、上面明亮的淺青（4 × 128）。像打了燈的熱帶小魚缸。</summary>
+        public static Texture2D ReefGradient(ApartmentOwnedAssets owned)
+        {
+            const int width = 4;
+            const int height = 128;
+            Texture2D tex = NewTexture(owned, "AquariumReefBackdrop", width, height, linear: false, TextureWrapMode.Clamp);
+            var pixels = new Color32[width * height];
+            var bottom = new Color(0.03f, 0.13f, 0.18f);
+            var middle = new Color(0.07f, 0.30f, 0.40f);
+            var top = new Color(0.30f, 0.62f, 0.70f);
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                Color c = v < 0.5f ? Color.Lerp(bottom, middle, v / 0.5f) : Color.Lerp(middle, top, (v - 0.5f) / 0.5f);
                 for (int x = 0; x < width; x++) pixels[y * width + x] = c;
             }
             tex.SetPixels32(pixels);

@@ -1,0 +1,678 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Homebound.Core;
+
+namespace Homebound.Tests.EditMode.StoryLayer
+{
+    /// <summary>
+    /// 【自動測試】路線的模擬（第八批的機器人玩家）：只用規則核心，一天一天把路線從第 1 天玩到結局。
+    /// <para>
+    /// 照現在的遊戲走（CommuteLoop、事件腳本、對話）：她的行程（真的班表和通勤習慣）、事件照機率在月台和每兩站之間擲（真的事件定義檔）、
+    /// 同意由真的同意閘門回答；對話的效果照 .yarn 的寫法（relate 的數字、哪裡會問什麼、哪裡會叫出話題的選單），寫在這個類別的
+    /// 每一個事件的方法裡——對話改了，這裡也要跟著改（DateRelate 等常數，有 EditMode 測試和 .yarn 對照）。
+    /// </para>
+    /// <para>星期六的流程、新的去處、禮品樓層、拍照是第三波：這裡只走平日（下班後的約會是現有的五個去處）。</para>
+    /// </summary>
+    public sealed class RouteSim
+    {
+        // ---- 對話裡的數字（和 .yarn 對照；改了 .yarn 要一起改）----
+
+        /// <summary>約會的事件（E12、E15–E18）每一條路的 relate：熟悉度、好感、信任（第八批：好感改由評分給，這裡是 0）。</summary>
+        public static readonly (int f, int a, int t) DateRelate = (2, 0, 3);
+        /// <summary>E9 送她到路口：一開始的 relate。</summary>
+        public static readonly (int f, int a, int t) FarewellRelate = (0, 1, 0);
+        /// <summary>E9 告白，她答應。</summary>
+        public static readonly (int f, int a, int t) ConfessRelate = (2, 5, 3);
+        /// <summary>E13 來你家。</summary>
+        public static readonly (int f, int a, int t) VisitRelate = (2, 3, 2);
+        /// <summary>E14 一日店長（煮了至少一杯）。</summary>
+        public static readonly (int f, int a, int t) BarShiftRelate = (1, 2, 1);
+        /// <summary>E11 約好了（E11_Going 最後）。</summary>
+        public static readonly (int f, int a, int t) InviteRelate = (1, 1, 0);
+
+        public const string PlatformId = "station_platform";
+        public const string CarId = "train_car";
+        public const string E1 = "E1_dropped_badge";
+        public const string E4 = "E4_overtime_meet";
+        public const string E8 = "E8_exchange_contacts";
+        public const string E10 = "E10_platform_meet";
+        public const string E11 = "E11_after_work_invite";
+        public const string E9 = "E9_farewell";
+        public const string E13 = "E13_visit";
+        public const string TrainChat = "E19_train_chat";
+        static readonly HashSet<string> AutoEvents = new HashSet<string> { E1, E10, E4, E8, E11 };
+        /// <summary>現有的五個約會的去處（DateSpots 的順序：咖啡廳在第一個）、各自在什麼時段之後開著、坐下時做的那件事。</summary>
+        public static readonly (string venue, DeparturePeriod[] open, string activity)[] DateSpots =
+        {
+            ("cafe", new[] { DeparturePeriod.OnTime, DeparturePeriod.Overtime, DeparturePeriod.LastTrain }, "order_for_her"),
+            ("park", new[] { DeparturePeriod.OnTime, DeparturePeriod.Overtime, DeparturePeriod.LastTrain }, "bench"),
+            ("aquarium", new[] { DeparturePeriod.OnTime }, "big_tank"),
+            ("restaurant", new[] { DeparturePeriod.OnTime, DeparturePeriod.Overtime }, "choose_dishes"),
+            ("cinema", new[] { DeparturePeriod.OnTime, DeparturePeriod.Overtime, DeparturePeriod.LastTrain }, "pick_film"),
+        };
+
+        public sealed class World
+        {
+            public TimetableData Timetable;
+            public CommuteScheduleData HeroineSchedule;
+            public List<EventDefinition> Events;
+            public List<ConsentRequestDefinition> ConsentRequests;
+            public RouteSettings Route;
+            public StoryCatalog Story;
+            public StoryRules Rules;
+        }
+
+        /// <summary>機器人玩家的做法。</summary>
+        public abstract class Bot
+        {
+            public abstract string Name { get; }
+            /// <summary>選單上選第幾個（0 是「只是隨便聊聊」，1 以後是擺出來的話題）。</summary>
+            public abstract int ChooseTopic(RouteSim sim, IReadOnlyList<TopicInfo> offer);
+            /// <summary>她答應之後去哪裡（options 是現在開著、付得起的去處，咖啡廳在第一個）。</summary>
+            public abstract string ChooseVenue(RouteSim sim, IReadOnlyList<string> options);
+            /// <summary>車上會不會走到她旁邊找她聊。</summary>
+            public virtual bool TalksOnTrain => false;
+            /// <summary>一日店長會不會真的煮。</summary>
+            public virtual bool MakesCoffee => false;
+            /// <summary>曖昧的時候，告白還不能開口時，會不會問要不要來你家（有禮貌的機器人：第一個能選的選項）。</summary>
+            public virtual bool AsksComeOverBeforeConfessing => true;
+            /// <summary>約會前要不要買一樣禮物帶去（回傳 item 的 id，或 null）。</summary>
+            public virtual string GiftFor(RouteSim sim, string venue) => null;
+        }
+
+        public readonly World W;
+        public readonly Bot Player;
+        public readonly GameState State;
+        readonly Timetable _timetable;
+        readonly CommuteSchedule _schedule;
+        readonly EventDefinition _trainChat;
+        readonly StringBuilder _log = new StringBuilder();
+        public readonly List<string> DayLines = new List<string>();
+
+        /// <summary>每個階段第一次走到是第幾天（遊戲的第幾天，從 0 算；沒走到是 -1）。</summary>
+        public readonly int[] StageDay = { 0, -1, -1, -1, -1, -1 };
+        public int CommuteDaysPlayed;
+        public int Day { get; private set; }
+        public Ending Ending { get; private set; }
+        /// <summary>話題第一次「沒有可以聊的了」是哪一天（月台、車上、約會都擺不出新的話題）；還沒有是 -1。</summary>
+        public int TopicsExhaustedDay = -1;
+        public int DatesHad;
+        public readonly Dictionary<string, int> DatesAt = new Dictionary<string, int>();
+        public readonly Dictionary<DateTier, int> Tiers = new Dictionary<DateTier, int> { { DateTier.Ordinary, 0 }, { DateTier.Happy, 0 }, { DateTier.Unforgettable, 0 } };
+        public int GiftsGiven;
+        public int MoneySpent;
+        public int MoneyEarned;
+        public int TopicsChosen;
+        public int SmallTalks;
+        /// <summary>告白的每一個條件第一次到的那一天（事、深的事、回憶、難忘、好感、信任；沒到是 -1）。</summary>
+        public readonly int[] ConfessGateDay = { -1, -1, -1, -1, -1, -1 };
+        public static readonly string[] ConfessGateNames = { "知道的事", "深的事", "回憶", "難忘", "好感", "信任" };
+
+        public RouteSim(World world, Bot bot, int seed)
+        {
+            W = world;
+            Player = bot;
+            State = new GameState(seed, world.Events, world.ConsentRequests, world.Route, world.Story, world.Rules);
+            _timetable = new Timetable(world.Timetable);
+            _schedule = new CommuteSchedule(world.HeroineSchedule, _timetable);
+            _trainChat = new EventDefinition { id = TrainChat, locationIds = { CarId }, minimumStage = RelationshipStage.Chatting };
+        }
+
+        RelationshipState Her => State.Relationships.Get(CharacterIds.Heroine);
+        public StoryState Story => State.Story;
+
+        /// <summary>從第 0 天一直玩到結局（或 maxDays 天）。</summary>
+        public RouteSim Run(int maxDays = 120)
+        {
+            _log.AppendLine($"種子 {State.Seed}｜{Player.Name}｜期限第 {W.Route.deadlineWeek} 週星期五（第 {W.Route.DeadlineDay + 1} 天）");
+            int day = 0;
+            while (Ending == Ending.None && day <= maxDays)
+            {
+                if (!W.Route.IsCommuteDay(day))
+                {
+                    day++;
+                    continue;
+                }
+                PlayDay(day);
+                day = W.Route.NextCommuteDay(day);
+            }
+            return this;
+        }
+
+        public string Report => _log.ToString();
+
+        void PlayDay(int day)
+        {
+            Day = day;
+            CommuteDaysPlayed++;
+            var events = new List<string>();
+            int moneyBefore = Story.Money;
+            string departure = ChooseTrain(day);
+            var plan = new CommuteDayPlan(_timetable, _schedule, State.Seed, day, departure);
+            State.Relationships.SetMood(CharacterIds.Heroine, DailyMood.Roll(State.Seed, day, CharacterIds.Heroine));
+            bool present = plan.HeroineRides && State.Route.CanShareTrain(CharacterIds.Heroine);
+            State.Company.End();
+            string dateNote = string.Empty;
+
+            if (present) TryEvent(plan.PlatformSlotId, PlatformId, plan, events);
+            for (int s = 0; s < plan.StationCount - 1; s++)
+            {
+                if (present) TryEvent(plan.SegmentSlotId(s), CarId, plan, events);
+                if (s == 0 && present && Player.TalksOnTrain) TryTrainChat(plan, events);
+            }
+
+            CompanionPlan company = State.Company.Current;
+            if (company != null && company.Day == day)
+            {
+                if (company.DestinationId == "his_room") Visit(plan, events);
+                else
+                {
+                    dateNote = Date(company.DestinationId, plan, events);
+                    Farewell(plan, events);
+                    CompanionPlan after = State.Company.Current;
+                    if (after != null && after.DestinationId == "his_room") Visit(plan, events);
+                }
+            }
+
+            // 一天結束：收入、同行結束、戒心和結局
+            State.Company.End();
+            MoneyEarned += Story.EarnWorkday(day, plan.Period);
+            Ending ending = State.Route.EndDay(CharacterIds.Heroine, day);
+            if (ending != Ending.None) Ending = ending;
+            RelationshipState r = Her;
+            for (int st = 1; st <= (int)r.stage; st++)
+                if (StageDay[st] < 0) StageDay[st] = day;
+            MilestoneRequirement confess = Story.Rules.Requirement("confess");
+            if (confess != null)
+            {
+                bool[] met =
+                {
+                    Story.KnownCount >= confess.facts, Story.KnownDeepCount >= confess.deepFacts, Story.MemoryCount >= confess.memories,
+                    Story.CountMemories(MemoryKind.Unforgettable) >= confess.unforgettable, r.affection >= confess.affection, r.trust >= confess.trust,
+                };
+                for (int i = 0; i < met.Length; i++)
+                    if (met[i] && ConfessGateDay[i] < 0) ConfessGateDay[i] = day;
+            }
+            MoneySpent += Story.SpentOn(day);
+            string line = $"第 {day + 1} 天（第 {day / 7 + 1} 週星期{"一二三四五六日"[(int)GameClock.WeekdayOf(day)]}）{departure} {(present ? "同車" : "沒遇到")}" +
+                $"｜{(events.Count == 0 ? "-" : string.Join(" ", events))}" +
+                $"｜{StageName(r.stage)} 熟 {r.familiarity} 好 {r.affection}（禮物 {r.giftAffection}） 信 {r.trust} 戒 {r.wariness}" +
+                $"｜事 {Story.KnownCount}（深 {Story.KnownDeepCount}） 回憶 {Story.MemoryCount}（難忘 {Story.CountMemories(MemoryKind.Unforgettable)}） 錢 {Story.Money}" +
+                (dateNote.Length > 0 ? "｜" + dateNote : "") +
+                (ending != Ending.None ? $"｜結局：{ending}" : "");
+            DayLines.Add(line);
+            _log.AppendLine(line);
+            if (TopicsExhaustedDay < 0 && day > 7 && NoTopicsLeftAnywhere()) TopicsExhaustedDay = day;
+        }
+
+        bool NoTopicsLeftAnywhere()
+        {
+            RelationshipState r = Her;
+            foreach (TopicInfo t in Story.Catalog.Topics)
+            {
+                if (Story.Chatted(t.Id) || Story.Knows(t.FactId)) continue;
+                if (r.stage >= t.MinStage) return false;
+            }
+            return r.stage >= RelationshipStage.Dating;
+        }
+
+        /// <summary>照她的訊息選班次（交換聯絡方式之後才有）；沒有訊息就搭準時的慣用班次（和 PlayMode 的路線機器人一樣）。</summary>
+        string ChooseTrain(int day)
+        {
+            string fallback = _timetable.DeparturesIn(DeparturePeriod.OnTime)[0].id;
+            DepartureData hers = _schedule.DepartureOn(State.Seed, day);
+            if (!State.Route.CanShareTrain(CharacterIds.Heroine)) return fallback;
+            HintKind kind = PhoneLog.HintFor(State.Seed, day, State.Relationships.StageOf(CharacterIds.Heroine), hers != null, W.Route);
+            if (hers == null) return fallback;
+            if (kind == HintKind.Train) return hers.id;
+            if (kind == HintKind.Period) return _timetable.DeparturesIn(hers.period)[0].id;
+            return fallback;
+        }
+
+        void TryEvent(string slot, string location, CommuteDayPlan plan, List<string> events)
+        {
+            var context = new EventContext
+            {
+                Seed = State.Seed,
+                Day = plan.Day,
+                SlotId = slot,
+                LocationId = location,
+                Privacy = LocationPrivacy.Public,
+                Period = plan.Period,
+                CharacterPresent = true,
+            };
+            EventDefinition chosen = State.Events.Select(context, e => AutoEvents.Contains(e.id) && (e.id != E8 || State.Story.MissingFor("exchange_contacts").Length == 0));
+            if (chosen == null) return;
+            events.Add(chosen.id.Split('_')[0]);
+            EventSession session = State.BeginEvent(chosen, plan.Day);
+            switch (chosen.id)
+            {
+                case E10: Meet(session, StoryCatalog.Platform); break;
+                case E4: Meet(session, StoryCatalog.Overtime); break;
+                case E1: DroppedBadge(session); break;
+                case E8: ExchangeContacts(session); break;
+                case E11: Invite(session, plan); break;
+            }
+            session.End();
+        }
+
+        // ---- 事件（照 .yarn 的寫法）----
+
+        /// <summary>E10 月台巧遇、E4 加班巧遇：認得臉 → 打招呼；點頭之交 → 聊開來；之後 → 選話題（第八批）＋聊幾句。</summary>
+        void Meet(EventSession s, string place)
+        {
+            if (s.Stage == RelationshipStage.Recognized)
+            {
+                if (!s.CanAsk("greet")) return;
+                if (s.Ask("greet").IsAccepted) s.Relate(2, 1, 0, "打了招呼");
+                else s.RespectLastRefusal();
+                return;
+            }
+            if (s.Stage == RelationshipStage.Acquaintance)
+            {
+                if (!s.CanAsk("talk")) return;
+                if (s.Ask("talk").IsAccepted) s.Relate(3, 2, 0, "第一次聊開");
+                else s.RespectLastRefusal();
+                return;
+            }
+            TopicMenu(s, place, string.Empty);
+            s.Relate(2, 1, 0, "聊了幾句");
+        }
+
+        /// <summary>E1 掉落的員工證：撿起來還她（+3 2 0），認得臉時可以順便打招呼。</summary>
+        void DroppedBadge(EventSession s)
+        {
+            s.Relate(3, 2, 0, "撿到員工證還給她");
+            if (s.CanAsk("greet"))
+            {
+                ConsentResolution r = s.Ask("greet");
+                if (!r.IsAccepted) s.RespectLastRefusal();
+            }
+            s.SetFlag("e1_badge_returned");
+        }
+
+        /// <summary>E8 交換聯絡方式：她心情好時由她提出（答應），其他時候由你問；被拒絕就好好接受。</summary>
+        void ExchangeContacts(EventSession s)
+        {
+            if (s.Mood == Mood.Happy)
+            {
+                ConsentOffer offer = s.Offer("exchange_contacts");
+                if (offer != null)
+                {
+                    if (s.Answer(offer, true).IsAccepted) Exchanged(s);
+                    return;
+                }
+            }
+            if (s.CanAsk("exchange_contacts"))
+            {
+                if (s.Ask("exchange_contacts").IsAccepted) Exchanged(s);
+                else s.RespectLastRefusal();
+            }
+            else s.Relate(1, 1, 0, "在車上聊了幾句");
+        }
+
+        static void Exchanged(EventSession s)
+        {
+            s.Relate(2, 2, 0, "交換了聯絡方式");
+            s.SetFlag("contacts_exchanged");
+        }
+
+        /// <summary>E11 下班後的邀約：朋友 → 第一次約會（只有咖啡廳）；曖昧以上 → 再約一次（可以選去處）。她心情好時由她提出。</summary>
+        void Invite(EventSession s, CommuteDayPlan plan)
+        {
+            string request = s.Stage == RelationshipStage.Friends ? "first_date" : "go_out";
+            bool accepted;
+            if (s.Mood == Mood.Happy && s.Offer(request) is ConsentOffer offer) accepted = s.Answer(offer, true).IsAccepted;
+            else if (s.CanAsk(request))
+            {
+                accepted = s.Ask(request).IsAccepted;
+                if (!accepted) s.RespectLastRefusal();
+            }
+            else
+            {
+                s.Relate(1, 1, 0, "在車上聊了幾句");
+                return;
+            }
+            if (!accepted) return;
+            var options = new List<string>();
+            foreach (var spot in DateSpots)
+                if (s.CanChooseDestination(spot.venue) && Array.IndexOf(spot.open, plan.Period) >= 0
+                    && (spot.venue == "cafe" || Story.CanAfford(Story.VenueCost(spot.venue))))
+                    options.Add(spot.venue);
+            if (options.Count > 1)
+            {
+                string venue = Player.ChooseVenue(this, options);
+                if (venue != "cafe") s.ChooseDestination(venue);
+            }
+            s.Relate(InviteRelate.f, InviteRelate.a, InviteRelate.t, "約好下車後一起去");
+        }
+
+        /// <summary>車上聊天（第八批）：聊得來以上、今天還沒在車上聊過，走到她旁邊聊一個話題。</summary>
+        void TryTrainChat(CommuteDayPlan plan, List<string> events)
+        {
+            if (State.ActiveEvent != null || State.Relationships.StageOf(CharacterIds.Heroine) < RelationshipStage.Chatting) return;
+            if (!Story.Catalog.HasStoryLayer) return;
+            foreach (EventFireRecord r in State.Events.History)
+                if (r.eventId == TrainChat && r.day == plan.Day) return;
+            events.Add("車上聊天");
+            EventSession s = State.BeginEvent(_trainChat, plan.Day);
+            TopicMenu(s, StoryCatalog.Train, string.Empty);
+            s.End();
+        }
+
+        /// <summary>話題的選單（TopicMenu.yarn）：她提起以前的事（有的話）→ 選一個話題（或只是隨便聊聊）→ 約會時可以再一輪。</summary>
+        void TopicMenu(EventSession s, string place, string venue)
+        {
+            TopicEncounter e = Story.OpenEncounter(place, venue, s.Day);
+            Story.Callback(e);
+            Round(s, e);
+            if (Story.HasAnotherRound(e)) Round(s, e);
+        }
+
+        void Round(EventSession s, TopicEncounter e)
+        {
+            IReadOnlyList<TopicInfo> offer = Story.RoundOffer(e);
+            int choice = offer.Count == 0 ? 0 : Player.ChooseTopic(this, offer);
+            Story.Pick(e, choice);
+            if (e.PickedTopic.Length > 0)
+            {
+                TopicsChosen++;
+                Story.Learn(Story.Catalog.Topic(e.PickedTopic).FactId, s.Day, LearnWays.Topic); // 話題的節點最後的 <<learn>>
+            }
+            else SmallTalks++;
+        }
+
+        /// <summary>
+        /// 約會（現有的五個去處）：到了 → 開始一次約會（付錢、選這個地方算用上）→ 你坐下，事件開始：做那個去處的那件事、選話題、
+        /// relate（約會的事件，第八批好感是 0）→ 咖啡廳的第四次以後她會提議當一日店長 → 離開時評分。
+        /// </summary>
+        string Date(string venue, CommuteDayPlan plan, List<string> events)
+        {
+            string gift = Player.GiftFor(this, venue);
+            if (gift != null && Story.Buy(gift, plan.Day)) { }
+            else gift = null;
+            Story.BeginDate(venue, plan.Day);
+            var definition = State.Events.Events.First(e => e.locationIds.Contains(venue));
+            events.Add(definition.id.Split('_')[0]);
+            EventSession s = State.BeginEvent(definition, plan.Day);
+            string activity = DateSpots.First(d => d.venue == venue).activity;
+            Story.DoActivity(activity);
+            if (gift != null)
+            {
+                GiftResult given = Story.GiveGift(gift, plan.Day);
+                if (given.Outcome == GiftOutcome.Accepted) GiftsGiven++;
+            }
+            TopicMenu(s, StoryCatalog.Date, venue);
+            bool barOffer = false;
+            if (venue == "cafe")
+            {
+                if (!s.HasFlag("date_1")) s.SetFlag("date_1");
+                else if (!s.HasFlag("date_2")) s.SetFlag("date_2");
+                else if (!s.HasFlag("date_3")) s.SetFlag("date_3");
+                else barOffer = true;
+            }
+            s.Relate(DateRelate.f, DateRelate.a, DateRelate.t, "約會");
+            s.End();
+            if (barOffer)
+            {
+                events.Add("E14");
+                EventSession bar = State.BeginEvent(State.Events.Events.First(e => e.id == "E14_bar_shift"), plan.Day);
+                if (Player.MakesCoffee)
+                {
+                    Story.DoActivity("barista_for_her");
+                    bar.Relate(BarShiftRelate.f, BarShiftRelate.a, BarShiftRelate.t, "當了一日店長");
+                    bar.SetFlag("bar_unlocked");
+                }
+                bar.End();
+            }
+            DateScore score = Story.FinishDate();
+            DatesHad++;
+            DatesAt[venue] = DatesAt.TryGetValue(venue, out int n) ? n + 1 : 1;
+            Tiers[score.Tier]++;
+            return "約會 " + score.Describe() + (score.NewMemories.Count > 0 ? $" +回憶 {score.NewMemories.Count}" : "") + (score.Revealed.Count > 0 ? $" 揭曉 {string.Join("、", score.Revealed)}" : "");
+        }
+
+        /// <summary>E9 送她到路口：曖昧 → 能開口就告白（不能的話照機器人的做法問要不要來你家或道別）；戀人 → 她心情好時邀你，否則你問來你家。</summary>
+        void Farewell(CommuteDayPlan plan, List<string> events)
+        {
+            EventDefinition definition = State.Events.Events.First(e => e.id == E9);
+            events.Add("E9");
+            EventSession s = State.BeginEvent(definition, plan.Day);
+            s.Relate(FarewellRelate.f, FarewellRelate.a, FarewellRelate.t, "送她到路口");
+            if (s.Stage == RelationshipStage.Dating)
+            {
+                if (s.CanAsk("confess"))
+                {
+                    ConsentResolution r = s.Ask("confess");
+                    if (r.IsAccepted)
+                    {
+                        s.Relate(ConfessRelate.f, ConfessRelate.a, ConfessRelate.t, "告白，她答應了");
+                        s.SetFlag("confessed");
+                    }
+                    else s.RespectLastRefusal();
+                }
+                else if (Player.AsksComeOverBeforeConfessing && s.CanAsk("come_over"))
+                {
+                    if (!s.Ask("come_over").IsAccepted) s.RespectLastRefusal();
+                }
+            }
+            else if (s.Stage == RelationshipStage.Lovers)
+            {
+                if (s.Mood == Mood.Happy && s.Offer("come_over") is ConsentOffer offer) s.Answer(offer, true);
+                else if (s.CanAsk("come_over") && !s.Ask("come_over").IsAccepted) s.RespectLastRefusal();
+            }
+            s.End();
+        }
+
+        void Visit(CommuteDayPlan plan, List<string> events)
+        {
+            EventDefinition definition = State.Events.Events.First(e => e.id == E13);
+            events.Add("E13");
+            EventSession s = State.BeginEvent(definition, plan.Day);
+            s.Relate(VisitRelate.f, VisitRelate.a, VisitRelate.t, "她來家裡坐了一下");
+            s.SetFlag("visited");
+            s.End();
+            State.Company.End();
+        }
+
+        public static string StageName(RelationshipStage stage)
+        {
+            switch (stage)
+            {
+                case RelationshipStage.Recognized: return "認得臉";
+                case RelationshipStage.Acquaintance: return "點頭之交";
+                case RelationshipStage.Chatting: return "聊得來";
+                case RelationshipStage.Friends: return "朋友";
+                case RelationshipStage.Dating: return "曖昧";
+                default: return "戀人";
+            }
+        }
+
+        // ---- 結果 ----
+
+        /// <summary>成為戀人是第幾週（從 1 算；沒有是 0）。</summary>
+        public int LoversWeek => StageDay[5] < 0 ? 0 : StageDay[5] / 7 + 1;
+
+        public string Summary()
+        {
+            RelationshipState r = Her;
+            var sb = new StringBuilder();
+            string[] names = { "", "點頭之交", "聊得來", "朋友", "曖昧", "戀人" };
+            for (int st = 1; st <= 5; st++)
+                sb.AppendLine($"{names[st]}：{(StageDay[st] < 0 ? "沒走到" : $"第 {StageDay[st] + 1} 天（第 {StageDay[st] / 7 + 1} 週）")}");
+            sb.AppendLine($"結局：{Ending}（玩了 {CommuteDaysPlayed} 個通勤日）");
+            var gates = new List<string>();
+            for (int i = 0; i < ConfessGateDay.Length; i++)
+                gates.Add($"{ConfessGateNames[i]} {(ConfessGateDay[i] < 0 ? "沒到" : $"第 {ConfessGateDay[i] / 7 + 1} 週")}");
+            sb.AppendLine("告白的條件第一次到：" + string.Join("、", gates));
+            sb.AppendLine($"最後：{StageName(r.stage)} 熟 {r.familiarity} 好 {r.affection}（禮物 {r.giftAffection}） 信 {r.trust} 戒 {r.wariness}");
+            sb.AppendLine($"知道的事 {Story.KnownCount}（深 {Story.KnownDeepCount}）、選了話題 {TopicsChosen} 次、隨便聊聊 {SmallTalks} 次、話題聊完：{(TopicsExhaustedDay < 0 ? "沒有" : $"第 {TopicsExhaustedDay + 1} 天")}");
+            sb.AppendLine($"約會 {DatesHad} 次、去過 {Story.VenuesVisited} 個去處（{string.Join("、", DatesAt.Select(kv => kv.Key + " " + kv.Value))}）、" +
+                $"普通 {Tiers[DateTier.Ordinary]}／開心 {Tiers[DateTier.Happy]}／難忘 {Tiers[DateTier.Unforgettable]}");
+            sb.AppendLine($"回憶 {Story.MemoryCount} 筆（難忘 {Story.CountMemories(MemoryKind.Unforgettable)}）：{string.Join("、", Story.Memories.Select(m => m.id))}");
+            sb.AppendLine($"禮物 {GiftsGiven} 份；收入 {MoneyEarned}、錢包 {Story.Money}");
+            string missing = Story.MissingFor("confess");
+            if (r.stage < RelationshipStage.Lovers)
+                sb.AppendLine($"還缺：交換聯絡方式 {Describe(Story.MissingFor("exchange_contacts"))}；告白 {Describe(missing)}");
+            return sb.ToString();
+        }
+
+        string Describe(string missing)
+        {
+            switch (missing)
+            {
+                case StoryState.MissingFacts: return $"知道的事不夠（{Story.KnownCount} 件，深的 {Story.KnownDeepCount} 件）";
+                case StoryState.MissingMemories: return $"回憶不夠（{Story.MemoryCount} 筆，難忘 {Story.CountMemories(MemoryKind.Unforgettable)} 筆）";
+                case StoryState.MissingAffection: return $"好感不夠（{Her.affection}）";
+                case StoryState.MissingTrust: return $"信任不夠（{Her.trust}）";
+                default: return "不缺";
+            }
+        }
+    }
+
+    /// <summary>
+    /// 【自動測試】只會避開陷阱、乾等的機器人（現在那個有禮貌的，和 PlayMode 的 M5RouteBotTests 一樣）：每個選單都選第一個——
+    /// 話題的選單第一個是系統擺的話題（所以它會聊）；邀約都答應、去處永遠是第一個（咖啡廳）、不會走到她旁邊找她聊、不買禮物、
+    /// 一日店長不煮（按鈴收工）。不會「為她安排」。
+    /// smallTalkOnly：連話題都不選（永遠「只是隨便聊聊」），看完全不了解她的玩家會停在哪裡。
+    /// </summary>
+    public sealed class PoliteBot : RouteSim.Bot
+    {
+        readonly bool _smallTalkOnly;
+
+        public PoliteBot(bool smallTalkOnly = false)
+        {
+            _smallTalkOnly = smallTalkOnly;
+        }
+
+        public override string Name => _smallTalkOnly ? "有禮貌的機器人（只會隨便聊聊）" : "有禮貌、只會乾等的機器人";
+        public override int ChooseTopic(RouteSim sim, IReadOnlyList<TopicInfo> offer) => _smallTalkOnly || offer.Count == 0 ? 0 : 1;
+        public override string ChooseVenue(RouteSim sim, IReadOnlyList<string> options) => options[0];
+    }
+
+    /// <summary>
+    /// 【自動測試】用心的機器人：會選話題（先挑深的、再挑還沒知道的類別）、車上會找她聊、照她的喜好挑去處（知道她喜歡的、沒去過的優先，不連著去同一個地方）、
+    /// 會用上知道的事（選對地方、送對禮物）、存錢（貴的地方只在付得起時去）、一日店長會真的煮。
+    /// </summary>
+    public sealed class AttentiveBot : RouteSim.Bot
+    {
+        public override string Name => "用心的機器人";
+        public override bool TalksOnTrain => true;
+        public override bool MakesCoffee => true;
+        public override bool AsksComeOverBeforeConfessing => false;
+
+        public override int ChooseTopic(RouteSim sim, IReadOnlyList<TopicInfo> offer)
+        {
+            int best = 1, bestScore = int.MinValue;
+            for (int i = 0; i < offer.Count; i++)
+            {
+                FactInfo fact = sim.Story.Catalog.Fact(offer[i].FactId);
+                int score = (fact?.Depth ?? 1) * 10 - sim.Story.KnownIn(fact?.Category ?? FactCategory.Daily);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = i + 1;
+                }
+            }
+            return best;
+        }
+
+        public override string ChooseVenue(RouteSim sim, IReadOnlyList<string> options)
+        {
+            string best = options[0];
+            int bestScore = int.MinValue;
+            foreach (string venue in options)
+            {
+                int score = Expected(sim, venue);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = venue;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>玩家心裡估的分數：只用知道的事（不知道的當 0）、有沒有去過、最近是不是剛去過。</summary>
+        static int Expected(RouteSim sim, string venue)
+        {
+            int score = sim.Story.Visited(venue) ? 0 : 3;
+            VenueInfo info = sim.Story.Catalog.Venue(venue);
+            if (info != null)
+                foreach (FitEntry fit in info.Fit)
+                    if (sim.Story.Knows(fit.FactId)) score += fit.Score;
+            foreach (DateRecord d in sim.Story.Dates)
+                if (d.venue == venue && sim.Day - d.day < 7) score -= 3;
+            return score;
+        }
+
+        public override string GiftFor(RouteSim sim, string venue)
+        {
+            StoryState story = sim.Story;
+            foreach (GiftRecord g in story.Gifts)
+                if (g.accepted && sim.Day - g.day < story.Rules.giftCooldownDays) return null;
+            RelationshipStage stage = sim.State.Relationships.StageOf(CharacterIds.Heroine);
+            ItemInfo best = null;
+            int bestValue = 0;
+            foreach (ItemInfo item in story.Catalog.Items)
+            {
+                if (item.MinStage > stage || item.Shop != "department_store" || item.Price > story.Money - 6000) continue;
+                bool given = story.Gifts.Any(g => g.item == item.Id && g.accepted);
+                if (given) continue;
+                int known = 0;
+                foreach (FitEntry fit in item.Fit)
+                    if (story.Knows(fit.FactId)) known += fit.Score;
+                if (!string.IsNullOrEmpty(item.WishFact) && story.Knows(item.WishFact)) known += 3;
+                if (known > bestValue)
+                {
+                    bestValue = known;
+                    best = item;
+                }
+            }
+            return bestValue >= 2 ? best?.Id : null;
+        }
+    }
+
+    /// <summary>
+    /// 【自動測試】只花錢的機器人：每個去處都帶她去（輪流，最少去的先）、每次約會都買一樣她收得下的最貴的禮物，但從來不選話題。
+    /// topicsUntilFriends：交換聯絡方式以前也照樣選話題（看「就算約得到會，光花錢也走不到戀人」時用）。
+    /// </summary>
+    public sealed class SpenderBot : RouteSim.Bot
+    {
+        readonly bool _topicsUntilFriends;
+
+        public SpenderBot(bool topicsUntilFriends = false)
+        {
+            _topicsUntilFriends = topicsUntilFriends;
+        }
+
+        public override string Name => _topicsUntilFriends ? "只花錢的機器人（交換聯絡方式以前會選話題）" : "只花錢的機器人";
+        public override bool MakesCoffee => true;
+        public override bool AsksComeOverBeforeConfessing => false;
+
+        public override int ChooseTopic(RouteSim sim, IReadOnlyList<TopicInfo> offer)
+        {
+            if (_topicsUntilFriends && sim.State.Relationships.StageOf(CharacterIds.Heroine) < RelationshipStage.Friends) return 1;
+            return 0;
+        }
+
+        public override string ChooseVenue(RouteSim sim, IReadOnlyList<string> options)
+        {
+            return options.OrderBy(v => sim.DatesAt.TryGetValue(v, out int n) ? n : 0).ThenBy(v => sim.Story.VenueCost(v) * -1).First();
+        }
+
+        public override string GiftFor(RouteSim sim, string venue)
+        {
+            RelationshipStage stage = sim.State.Relationships.StageOf(CharacterIds.Heroine);
+            ItemInfo best = null;
+            foreach (ItemInfo item in sim.Story.Catalog.Items)
+            {
+                if (item.MinStage > stage || item.Shop != "department_store" || item.Price > sim.Story.Money - sim.Story.VenueCost(venue)) continue;
+                if (best == null || item.Price > best.Price) best = item;
+            }
+            return best?.Id;
+        }
+    }
+}

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "memories": [
+    { "id": "first_cafe", "kind": "FirstVisit", "venue": "cafe", "title": "第一次一起去咖啡廳", "text": "她雙手捧著杯子說：像這樣坐下來，跟在電車上不太一樣。", "callbackNode": "Callback_first_cafe" },
+    { "id": "first_park", "kind": "FirstVisit", "venue": "park", "title": "第一次一起去公園", "text": "池子邊上，風涼涼的。她說，在這裡好像不用急著把話說完。", "callbackNode": "Callback_first_park" },
+    { "id": "first_aquarium", "kind": "FirstVisit", "venue": "aquarium", "title": "第一次一起去水族館", "text": "藍色的光從水槽裡落下來。她說，在這裡終於可以好好換氣。", "callbackNode": "Callback_first_aquarium" },
+    { "id": "first_restaurant", "kind": "FirstVisit", "venue": "restaurant", "title": "第一次一起吃晚餐", "text": "街角的小洋食屋。她說下班後吃到熱騰騰的東西，整個人都活過來了。", "callbackNode": "Callback_first_restaurant" },
+    { "id": "first_cinema", "kind": "FirstVisit", "venue": "cinema", "title": "第一次一起看電影", "text": "只有顏色的電影。她說看完覺得，明天好像也沒那麼討厭了。", "callbackNode": "Callback_first_cinema" },
+    { "id": "first_department_store", "kind": "FirstVisit", "venue": "department_store", "title": "第一次一起逛百貨", "text": "她說週末常一個人來這層樓。兩個人來，好像整層樓都不一樣了。", "callbackNode": "Callback_first_department_store" },
+    { "id": "first_arcade", "kind": "FirstVisit", "venue": "arcade", "title": "第一次一起去電玩場所", "text": "好吵、好亮。她說耳朵快滿出來了，卻笑得比平常大聲。", "callbackNode": "Callback_first_arcade" },
+    { "id": "first_beach", "kind": "FirstVisit", "venue": "beach", "title": "第一次一起去海邊", "text": "沒有人游泳的秋天的海。她說，原來世界可以看得這麼遠。", "callbackNode": "Callback_first_beach" },
+    { "id": "first_hill_trail", "kind": "FirstVisit", "venue": "hill_trail", "title": "第一次一起爬山", "text": "她一路喘著氣，走一段就停一下。風一吹過來，她就笑了。", "callbackNode": "Callback_first_hill_trail" },
+    { "id": "first_amusement_park", "kind": "FirstVisit", "venue": "amusement_park", "title": "第一次一起去遊樂園", "text": "她拿著園區地圖，認真地把會往下掉的設施一個一個劃掉。", "callbackNode": "Callback_first_amusement_park" },
+
+    { "id": "unforgettable_cafe", "kind": "Unforgettable", "venue": "cafe", "title": "咖啡廳，難忘的那一天", "text": "窗邊的位子。她說今天這一杯，要算進她這輩子最好喝的前三名。", "callbackNode": "" },
+    { "id": "unforgettable_park", "kind": "Unforgettable", "venue": "park", "title": "公園，難忘的那一天", "text": "她把手機翻過來蓋在膝蓋上，說：坐在這裡的時候，就只是坐在這裡。", "callbackNode": "" },
+    { "id": "unforgettable_aquarium", "kind": "Unforgettable", "venue": "aquarium", "title": "水族館，難忘的那一天", "text": "整片藍色裡，她小聲說：好像沉到水底，又好好地浮上來了。", "callbackNode": "Callback_unforgettable_aquarium" },
+    { "id": "unforgettable_restaurant", "kind": "Unforgettable", "venue": "restaurant", "title": "洋食屋，難忘的那一天", "text": "她把最好吃的一口留到最後，說：今天的晚餐，我想記住它的味道。", "callbackNode": "" },
+    { "id": "unforgettable_cinema", "kind": "Unforgettable", "venue": "cinema", "title": "電影院，難忘的那一天", "text": "散場的燈亮了，她沒有馬上站起來。她說，想讓今天用這個顏色收尾。", "callbackNode": "" },
+    { "id": "unforgettable_department_store", "kind": "Unforgettable", "venue": "department_store", "title": "百貨，難忘的那一天", "text": "她提著小小的紙袋說：今天買到的，不是東西，是一整個下午。", "callbackNode": "" },
+    { "id": "unforgettable_arcade", "kind": "Unforgettable", "venue": "arcade", "title": "電玩場所，難忘的那一天", "text": "她說這裡好吵，卻玩到忘了時間。走出來的時候，耳朵還在嗡嗡響。", "callbackNode": "" },
+    { "id": "unforgettable_beach", "kind": "Unforgettable", "venue": "beach", "title": "海邊，難忘的那一天", "text": "海風很冷，她卻一直不想走。她說，今天想把海看夠。", "callbackNode": "Callback_unforgettable_beach" },
+    { "id": "unforgettable_hill_trail", "kind": "Unforgettable", "venue": "hill_trail", "title": "山上，難忘的那一天", "text": "下山的路上她說腿好痠，可是今天的每一步，都很值得。", "callbackNode": "" },
+    { "id": "unforgettable_amusement_park", "kind": "Unforgettable", "venue": "amusement_park", "title": "遊樂園，難忘的那一天", "text": "她說今天笑太多，臉好痠。回家的路上，她還在笑。", "callbackNode": "Callback_unforgettable_amusement_park" },
+
+    { "id": "badge_returned", "kind": "Event", "venue": "", "title": "撿到她的員工證", "text": "她掉了員工證，你追上去還她。那是你們第一次說話。", "callbackNode": "Callback_badge_returned" },
+    { "id": "first_talk", "kind": "Event", "venue": "", "title": "第一次聊開", "text": "她說：我們每天搭同一班車，卻是第一次好好聊天。", "callbackNode": "Callback_first_talk" },
+    { "id": "exchanged_contacts", "kind": "Event", "venue": "", "title": "交換了聯絡方式", "text": "她的大頭貼是巷口的橘貓。她特別說：不是我養的喔。", "callbackNode": "Callback_exchanged_contacts" },
+    { "id": "first_date", "kind": "Event", "venue": "", "title": "第一次約會", "text": "站前那家開到很晚的咖啡廳。她說一個人的時候，一直不好意思進去。", "callbackNode": "Callback_first_date" },
+    { "id": "shared_umbrella", "kind": "Event", "venue": "", "title": "共撐一把傘", "text": "出站的時候下起雨，她沒帶傘。一把傘下面，兩個人各濕了一邊的肩膀。", "callbackNode": "Callback_shared_umbrella" },
+    { "id": "stuck_elevator", "kind": "Event", "venue": "", "title": "困在電梯裡", "text": "電梯停住的四十分鐘。她小聲數著數字，你一直陪她說話。", "callbackNode": "Callback_stuck_elevator" },
+    { "id": "depot_night", "kind": "Event", "venue": "", "title": "在機廠醒來", "text": "末班車睡過頭，醒來在機廠的車廂裡。分著零食，看了一整晚的機廠夜景。", "callbackNode": "Callback_depot_night" },
+    { "id": "she_visited", "kind": "Event", "venue": "", "title": "她來家裡作客", "text": "她從陽台看見每天搭的那條線，說：從外面看，原來是這樣。", "callbackNode": "Callback_she_visited" },
+    { "id": "bar_shift", "kind": "Event", "venue": "", "title": "一日店長", "text": "你站進吧台，沖了一杯咖啡給她。她叫你「店長」。", "callbackNode": "Callback_bar_shift" },
+    { "id": "confession", "kind": "Event", "venue": "", "title": "告白", "text": "路口。她說：每天上車之前，都會先找你在哪裡。", "callbackNode": "Callback_confession" },
+
+    { "id": "her_birthday", "kind": "Day", "venue": "", "title": "她的生日", "text": "秋天快結束的星期三。她說：普通的一天，原來也可以過得這麼好。", "callbackNode": "Callback_her_birthday" },
+    { "id": "jelly_exhibit", "kind": "Day", "venue": "aquarium", "title": "水母特展", "text": "很暗的展廳裡，水母一收一放。她說，像在看一個很慢很慢的呼吸。", "callbackNode": "Callback_jelly_exhibit" },
+    { "id": "film_premiere", "kind": "Day", "venue": "cinema", "title": "那部傍晚顏色的電影", "text": "上映的第一天。散場後她說：原來下班的顏色，是這個樣子。", "callbackNode": "Callback_film_premiere" }
+  ]
+}

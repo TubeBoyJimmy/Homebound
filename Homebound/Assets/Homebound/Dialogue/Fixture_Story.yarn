@@ -1,0 +1,42 @@
+// 【自動測試】PlayMode 測試用的假節點（第八批）：測試自己給一套假的「她的事」資料（StoryContent.Override），話題、活動、隨便聊聊、
+// 她提起以前的事的節點都在這裡，名字一律用 Fixture_ 開頭，和真的內容（Dialogue/Story/ 的 Topic_…、Act_…）不會撞名。
+// 遊戲本身不會跳到這些節點：真的資料裡沒有任何一筆指到 Fixture_ 開頭的節點。
+
+title: Fixture_Topic_ask_drink
+---
+她: 【自動測試】我平常最喜歡喝熱可可。
+<<learn "fixture_likes_cocoa">>
+===
+
+title: Fixture_Topic_ask_work
+---
+她: 【自動測試】我在一家公司做企劃。
+<<learn "fixture_works_planning">>
+===
+
+title: Fixture_Topic_ask_window
+---
+她: 【自動測試】坐車的時候，我喜歡靠窗。
+<<learn "fixture_likes_window">>
+===
+
+title: Fixture_SmallTalk_weather
+---
+她: 【自動測試】今天的風好大。
+===
+
+title: Fixture_Act_cafe_order_for_her
+---
+她: 【自動測試】要喝什麼呢……
+-> 【自動測試】熱可可，對吧？ <<if knows("fixture_likes_cocoa")>>
+    <<use "fixture_likes_cocoa">>
+    她: 【自動測試】……你怎麼知道我最喜歡這個。
+-> 【自動測試】你想喝什麼？
+    她: 【自動測試】嗯……熱可可好了。
+    <<learn "fixture_likes_cocoa">>
+===
+
+title: Fixture_Callback_first_cafe
+---
+她: 【自動測試】上次一起來這裡，好像是很久以前的事了。
+===

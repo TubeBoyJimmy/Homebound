@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "venues": [
+    {
+      "id": "cafe",
+      "name": "咖啡廳",
+      "cost": 1200,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "likes_hot_cocoa", "score": 1 }, { "fact": "likes_window_seat", "score": 1 } ],
+      "moodFit": [ { "mood": "Tired", "score": 1 }, { "mood": "Stressed", "score": 1 } ],
+      "activities": [
+        { "id": "order_for_her", "name": "幫她點飲料", "cost": 0, "fit": [ { "fact": "likes_hot_cocoa", "score": 2 } ], "reveals": "likes_hot_cocoa", "node": "Act_cafe_order_for_her" },
+        { "id": "barista_for_her", "name": "站進吧台，沖一杯給她", "cost": 0, "fit": [ { "fact": "likes_bright_coffee", "score": 2 }, { "fact": "coffee_videos", "score": 1 } ], "reveals": "coffee_videos", "node": "Act_cafe_barista_for_her" }
+      ]
+    },
+    {
+      "id": "park",
+      "name": "公園",
+      "cost": 0,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "likes_lit_windows", "score": 1 }, { "fact": "dislikes_noisy_crowds", "score": 1 } ],
+      "moodFit": [ { "mood": "Stressed", "score": 2 }, { "mood": "Tired", "score": 1 } ],
+      "activities": [
+        { "id": "stroll", "name": "沿著池子散步", "cost": 0, "fit": [ { "fact": "likes_lit_windows", "score": 2 } ], "reveals": "likes_lit_windows", "node": "Act_park_stroll" },
+        { "id": "bench", "name": "在池邊的長椅坐一下", "cost": 0, "fit": [ { "fact": "easy_silence", "score": 1 } ], "reveals": "sensitive_to_cold", "node": "Act_park_bench" }
+      ]
+    },
+    {
+      "id": "aquarium",
+      "name": "水族館",
+      "cost": 4400,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "likes_aquarium", "score": 2 } ],
+      "moodFit": [ { "mood": "Tired", "score": 1 }, { "mood": "Stressed", "score": 2 } ],
+      "activities": [
+        { "id": "big_tank", "name": "在大水槽前坐一下", "cost": 0, "fit": [ { "fact": "likes_aquarium", "score": 2 } ], "reveals": "likes_aquarium", "node": "Act_aquarium_big_tank" },
+        { "id": "jelly_hall", "name": "去水母廳", "cost": 0, "fit": [ { "fact": "wants_jelly_exhibit", "score": 2 }, { "fact": "wants_jelly_nightlight", "score": 1 } ], "reveals": "wants_jelly_nightlight", "node": "Act_aquarium_jelly_hall" }
+      ]
+    },
+    {
+      "id": "restaurant",
+      "name": "餐廳",
+      "cost": 3600,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "likes_napolitan", "score": 2 }, { "fact": "bad_at_cooking", "score": 1 } ],
+      "moodFit": [ { "mood": "Tired", "score": 2 }, { "mood": "Happy", "score": 1 } ],
+      "activities": [
+        { "id": "choose_dishes", "name": "點餐", "cost": 0, "fit": [ { "fact": "likes_napolitan", "score": 2 }, { "fact": "napolitan_old_shop", "score": 1 } ], "reveals": "likes_napolitan", "node": "Act_restaurant_choose_dishes" }
+      ]
+    },
+    {
+      "id": "cinema",
+      "name": "電影院",
+      "cost": 3800,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "likes_gentle_films", "score": 2 } ],
+      "moodFit": [ { "mood": "Tired", "score": 1 }, { "mood": "Stressed", "score": 1 } ],
+      "activities": [
+        { "id": "pick_film", "name": "選一部片", "cost": 0, "fit": [ { "fact": "likes_gentle_films", "score": 2 }, { "fact": "favorite_sweater", "score": 1 } ], "reveals": "likes_gentle_films", "node": "Act_cinema_pick_film" }
+      ]
+    },
+    {
+      "id": "department_store",
+      "name": "百貨的禮品樓層",
+      "cost": 0,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "likes_bookstore_corner", "score": 2 }, { "fact": "works_product_planning", "score": 1 } ],
+      "moodFit": [ { "mood": "Happy", "score": 1 }, { "mood": "Tired", "score": -1 } ],
+      "activities": [
+        { "id": "gift_corner", "name": "逛禮品區", "cost": 0, "fit": [ { "fact": "first_product_shelf", "score": 2 }, { "fact": "works_product_planning", "score": 1 } ], "reveals": "first_product_shelf", "node": "Act_department_store_gift_corner" },
+        { "id": "book_corner", "name": "逛書店角", "cost": 0, "fit": [ { "fact": "likes_bookstore_corner", "score": 3 } ], "reveals": "likes_bookstore_corner", "node": "Act_department_store_book_corner" },
+        { "id": "sweets_counter", "name": "看甜點櫃", "cost": 0, "fit": [ { "fact": "friday_pudding", "score": 2 } ], "reveals": "friday_pudding", "node": "Act_department_store_sweets_counter" }
+      ]
+    },
+    {
+      "id": "arcade",
+      "name": "電玩場所",
+      "cost": 0,
+      "afterWork": true,
+      "saturday": true,
+      "fit": [ { "fact": "dislikes_noisy_crowds", "score": -1 } ],
+      "moodFit": [ { "mood": "Happy", "score": 2 }, { "mood": "Tired", "score": -2 }, { "mood": "Stressed", "score": -1 } ],
+      "activities": [
+        { "id": "crane_game", "name": "夾娃娃機", "cost": 500, "fit": [ { "fact": "shark_keychain", "score": 2 }, { "fact": "neighborhood_cat", "score": 1 } ], "reveals": "shark_keychain", "node": "Act_arcade_crane_game" },
+        { "id": "rhythm_game", "name": "音樂遊戲", "cost": 400, "fit": [ { "fact": "dislikes_noisy_crowds", "score": -2 } ], "reveals": "dislikes_noisy_crowds", "node": "Act_arcade_rhythm_game" },
+        { "id": "photo_booth", "name": "拍貼機", "cost": 500, "fit": [ { "fact": "afraid_of_small_spaces", "score": -1 } ], "reveals": "afraid_of_small_spaces", "node": "Act_arcade_photo_booth" }
+      ]
+    },
+    {
+      "id": "beach",
+      "name": "海邊",
+      "cost": 1200,
+      "afterWork": false,
+      "saturday": true,
+      "fit": [ { "fact": "wants_sunset_sea", "score": 2 }, { "fact": "hometown_tea", "score": 1 } ],
+      "moodFit": [ { "mood": "Stressed", "score": 2 }, { "mood": "Tired", "score": 1 } ],
+      "activities": [
+        { "id": "boardwalk", "name": "沿著步道散步", "cost": 0, "fit": [ { "fact": "hometown_tea", "score": 1 }, { "fact": "sensitive_to_cold", "score": -1 } ], "reveals": "sensitive_to_cold", "node": "Act_beach_boardwalk" },
+        { "id": "sunset", "name": "看夕陽", "cost": 0, "fit": [ { "fact": "wants_sunset_sea", "score": 3 } ], "reveals": "wants_sunset_sea", "node": "Act_beach_sunset" },
+        { "id": "shells", "name": "撿貝殼", "cost": 0, "fit": [ { "fact": "likes_window_seat", "score": 1 } ], "reveals": "", "node": "Act_beach_shells" }
+      ]
+    },
+    {
+      "id": "hill_trail",
+      "name": "山上的步道",
+      "cost": 1000,
+      "afterWork": false,
+      "saturday": true,
+      "fit": [ { "fact": "weak_stamina", "score": -1 }, { "fact": "hometown_tea", "score": 1 } ],
+      "moodFit": [ { "mood": "Happy", "score": 1 }, { "mood": "Tired", "score": -2 } ],
+      "activities": [
+        { "id": "trail", "name": "爬步道", "cost": 0, "fit": [ { "fact": "weak_stamina", "score": -2 } ], "reveals": "weak_stamina", "node": "Act_hill_trail_trail" },
+        { "id": "lookout", "name": "山頂的觀景台", "cost": 0, "fit": [ { "fact": "hometown_tea", "score": 2 }, { "fact": "likes_lit_windows", "score": 1 } ], "reveals": "hometown_tea", "node": "Act_hill_trail_lookout" },
+        { "id": "pavilion", "name": "在涼亭吃便當", "cost": 800, "fit": [ { "fact": "bad_at_cooking", "score": 1 } ], "reveals": "bad_at_cooking", "node": "Act_hill_trail_pavilion" }
+      ]
+    },
+    {
+      "id": "amusement_park",
+      "name": "遊樂園",
+      "cost": 9000,
+      "afterWork": false,
+      "saturday": true,
+      "fit": [ { "fact": "likes_dusk_ferris_wheel", "score": 2 }, { "fact": "dislikes_thrill_rides", "score": -1 }, { "fact": "dislikes_noisy_crowds", "score": -1 } ],
+      "moodFit": [ { "mood": "Happy", "score": 2 }, { "mood": "Tired", "score": -1 } ],
+      "activities": [
+        { "id": "ferris_wheel", "name": "坐摩天輪", "cost": 0, "fit": [ { "fact": "likes_dusk_ferris_wheel", "score": 3 }, { "fact": "likes_window_seat", "score": 1 } ], "reveals": "likes_dusk_ferris_wheel", "node": "Act_amusement_park_ferris_wheel" },
+        { "id": "shooting_stall", "name": "射擊攤位", "cost": 600, "fit": [], "reveals": "dislikes_thrill_rides", "node": "Act_amusement_park_shooting_stall" },
+        { "id": "crepe_stand", "name": "可麗餅攤", "cost": 1000, "fit": [ { "fact": "friday_pudding", "score": 1 }, { "fact": "likes_hot_cocoa", "score": 1 } ], "reveals": "", "node": "Act_amusement_park_crepe_stand" }
+      ]
+    }
+  ]
+}

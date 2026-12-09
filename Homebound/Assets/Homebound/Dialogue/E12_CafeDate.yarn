@@ -1,12 +1,16 @@
 // E12 咖啡廳（M5 第四批）：她答應之後，兩個人在站前的咖啡廳坐著聊天。台詞是草稿，你可以全部改寫。
 // 前三次各有不同的話題（用旗標 date_1、date_2、date_3 記），之後看她當天的心情。
-// 每次都是 relate 2 4 3：守約（真的一起去了）信任增加（DESIGN.md §2.5）。數字改了，AgentScripts/RouteOdds.cs 的模擬也要跟著改。
+// 每次都是 relate 2 0 3：守約（真的一起去了）信任增加（DESIGN.md §2.5）。數字改了，AgentScripts/RouteOdds.cs 的模擬也要跟著改。
 // 兩個檢查：沒有接觸；其他客人只是背景，沒有任何「被看到」的判斷。咖啡廳不賣酒（R8）。
 // 第五批：前三次之後（E12_Usual），她會提議借吧台讓你煮咖啡（E12_BarOffer → <<event bar_shift>> → 約會結束後接「一日店長」E14）。
 // 她提的、你可以婉拒，婉拒沒有任何扣分；這一段不加分（加分在 E14 收工的時候）。
+// 第八批：好感不在這裡加（relate 2 0 3：守約的信任照舊），改在離開咖啡廳時照約會的評分給（Core 的 StoryState.FinishDate）。
+//   一開始先做「幫她點」（<<detour DateActivity>>：資料裡有 Act_cafe_order_for_her 的節點時才有），再選話題（<<detour TopicMenu>>，約會可以聊兩個）。
 
 title: E12_Start
 ---
+<<detour DateActivity>>
+<<detour TopicMenu>>
 <<if not has_flag("date_1")>>
     <<jump E12_First>>
 <<elseif not has_flag("date_2")>>
@@ -36,7 +40,7 @@ title: E12_First
     她: ……嗯。是好的那種。
 -> 車上太吵了，這裡比較好聊。
     她: 對啊。而且不用怕坐過站。
-<<relate 2 4 3 "第一次一起去咖啡廳">>
+<<relate 2 0 3 "第一次一起去咖啡廳">>
 <<flag "date_1">>
 她: 時間差不多了。……今天謝謝你陪我來。
 ===
@@ -59,7 +63,7 @@ title: E12_Second
     她: 你怎麼知道我其實不太想講。
     <<face Happy>>
     她: 那就吃蛋糕。
-<<relate 2 4 3 "一起去了咖啡廳">>
+<<relate 2 0 3 "一起去了咖啡廳">>
 <<flag "date_2">>
 她: 跟你說話，回家的路好像變短了。
 ===
@@ -78,7 +82,7 @@ title: E12_Third
     她: 我們還真像。
 -> 那以後也常來吧。
     她: 嗯。說好了。
-<<relate 2 4 3 "一起去了咖啡廳">>
+<<relate 2 0 3 "一起去了咖啡廳">>
 <<flag "date_3">>
 她: ……啊，已經這麼晚了。走吧。
 ===
@@ -97,7 +101,7 @@ title: E12_Usual
     她: 普普通通。不過現在這一段，可以算進今天的好事裡。
 -> （安靜地一起喝完這一杯）
     她: ……有時候像這樣不說話，也滿好的。
-<<relate 2 4 3 "一起去了咖啡廳">>
+<<relate 2 0 3 "一起去了咖啡廳">>
 <<if bar_available()>>
     <<jump E12_BarOffer>>
 <<endif>>

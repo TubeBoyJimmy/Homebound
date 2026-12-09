@@ -33,7 +33,7 @@ namespace Homebound.Runtime.Events
             { E2GiveUpSeat.EventId, new ScriptEntry { Type = typeof(E2GiveUpSeat), WhyNotNow = E2GiveUpSeat.WhyNotNow } },
             { E10PlatformMeet.EventId, new ScriptEntry { Type = typeof(E10PlatformMeet), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E4OvertimeMeet.EventId, new ScriptEntry { Type = typeof(E4OvertimeMeet), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
-            { E8ExchangeContacts.EventId, new ScriptEntry { Type = typeof(E8ExchangeContacts), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E8ExchangeContacts.EventId, new ScriptEntry { Type = typeof(E8ExchangeContacts), WhyNotNow = E8ExchangeContacts.WhyNotNow } },
             { E11AfterWorkInvite.EventId, new ScriptEntry { Type = typeof(E11AfterWorkInvite), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E12CafeDate.EventId, new ScriptEntry { Type = typeof(E12CafeDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E9Farewell.EventId, new ScriptEntry { Type = typeof(E9Farewell), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
@@ -43,10 +43,13 @@ namespace Homebound.Runtime.Events
             { E16AquariumDate.EventId, new ScriptEntry { Type = typeof(E16AquariumDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E17RestaurantDate.EventId, new ScriptEntry { Type = typeof(E17RestaurantDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E18CinemaDate.EventId, new ScriptEntry { Type = typeof(E18CinemaDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { TrainChat.EventId, new ScriptEntry { Type = typeof(TrainChat), WhyNotNow = TrainChat.WhyNotNow } },
         };
 
         GameState _state;
 
+        /// <summary>遊戲狀態（事件腳本的場景條件要讀關係、她的事時用）。</summary>
+        public GameState State => _state;
         public DialogueHost Dialogue { get; private set; }
         /// <summary>玩家的意圖路由器（事件需要讓玩家站起來、知道玩家坐在哪裡時用）。</summary>
         public InteractionRouter Router { get; private set; }
@@ -78,6 +81,25 @@ namespace Homebound.Runtime.Events
             Router = router;
             // 對話腳本的 period()：通勤中照出發的班次，其他時候照時鐘
             if (dialogue != null) dialogue.PeriodProvider = () => CurrentContext(CharacterIds.Heroine).Period;
+            // 話題的選單（第八批）：這個事件在哪裡聊（月台、加班巧遇、車上、約會）
+            if (dialogue != null) dialogue.TopicPlaceProvider = StoryHooks.PlaceFor;
+        }
+
+        /// <summary>
+        /// 車上聊天（第八批）：準心對著她按 E 時由通勤流程呼叫。可以聊時開始（不經過機率，也不在內容清單：定義在 <see cref="TrainChat"/>），
+        /// 不行時回傳 false 和原因。
+        /// </summary>
+        public bool TryStartTrainChat(out string whyNot)
+        {
+            whyNot = TrainChat.WhyNotNow(this);
+            if (whyNot != null)
+            {
+                LastMessage = $"不能開始 {TrainChat.EventId}：{whyNot}";
+                return false;
+            }
+            StartEvent(TrainChat.Definition, typeof(TrainChat), Today);
+            LastMessage = $"開始事件 {TrainChat.EventId}";
+            return true;
         }
 
         public static bool HasScript(string eventId) => Scripts.ContainsKey(eventId);

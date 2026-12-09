@@ -1,0 +1,778 @@
+// 每個去處可以做的事（第八批）：資料在 Content/Story/Resources/Story/venues.json；節點名稱一律是 Act_<去處 id>_<活動 id>。
+// 每個節點至少一個「記得」的選項（knows() 成立才出現，選了就 <<use>>）。活動揭曉的事（venues.json 的 reveals）：
+// 玩家還不知道時，每一條路都會讓她說出來、<<learn>> 那一件（只有那一件；別的事只用、不揭曉）。
+// 花費：去處和活動的錢由程式照 venues.json 收；節點裡的 <<spend>> 只用在另外加買的東西，前面一定用 can_afford() 擋住。
+// 現有的 E12、E15–E18（咖啡廳、公園、水族館、餐廳、電影院）是同一個地點的舊流程，之後的改寫會把它們接起來；這裡不呼叫那些事件的 <<event>>。
+// 兩個檢查：沒有任何接觸；其他客人只是背景，沒有「被看到」的玩法。公共地點只聊天。沒有酒。
+
+title: Act_cafe_order_for_her
+---
+（櫃檯前，她抬頭看著牆上的菜單板。）
+<<if first_visit()>>
+    <<memory "first_cafe">>
+    她: 原來是這樣點的……每天經過，都只看得到門口的燈。
+<<endif>>
+她: 好多種……你幫我點，好嗎？今天腦袋不想做決定。
+-> 熱可可，對吧？ <<if knows("likes_hot_cocoa")>>
+    <<use "likes_hot_cocoa">>
+    <<face Surprised>>
+    她: ……你怎麼知道，我現在最想喝這個。
+-> 你想喝什麼？
+    她: 嗯……熱可可。我是不是很好猜？
+<<if not knows("likes_hot_cocoa")>>
+    她: 一年四季都喝熱可可。累的時候，只有它有用。
+    <<learn "likes_hot_cocoa">>
+<<endif>>
+她: 那我去找位子。
+-> 窗邊的位子，你先去坐。 <<if knows("likes_window_seat")>>
+    <<use "likes_window_seat">>
+    <<face Happy>>
+    她: ……被你搶先說了。嗯，窗邊。
+-> 好，我端過去。
+    她: 嗯。我等你。
+（你端著兩杯回到座位。她用兩隻手捧起杯子，像在取暖。）
+<<if has_flag("you_black_coffee")>>
+    她: 你的是黑咖啡吧。我記得喔，不加東西。
+<<elseif has_flag("you_tea")>>
+    她: 你點了茶？……等一下讓我檢查。
+<<endif>>
+她: 好暖。……今天被你照顧了。
+-> 剛搬來的時候，你連便利商店都不知道去哪一家。現在有常去的店了。 <<if knows("moved_alone")>>
+    <<use "moved_alone">>
+    <<face Surprised>>
+    她: ……對耶。我有「常去的店」了。
+    <<face Happy>>
+    她: 在這個城市，第一家。
+-> （一起喝一口）
+    她: ……嗯。今天的這一杯，剛剛好。
+===
+
+title: Act_cafe_barista_for_her
+---
+（你站進吧台。她坐在對面的高腳椅上，手撐著下巴看著你。）
+<<if first_visit()>>
+    <<memory "first_cafe">>
+    她: 第一次來就站進吧台……老闆人也太好了吧。
+<<endif>>
+她: 店長，今天要沖什麼給我？
+-> 淺焙的，偏酸一點，不加糖。對吧？ <<if knows("likes_bright_coffee")>>
+    <<use "likes_bright_coffee">>
+    <<face Happy>>
+    她: ……對。完全對。你是不是偷看過我的點單。
+-> 交給我。
+    她: 好。……我相信店長。
+（熱水一圈一圈地倒下去，咖啡粉慢慢膨了起來。她看得很專心。）
+她: ……這個我知道。這叫悶蒸。
+<<if not knows("coffee_videos")>>
+    她: 我每天睡前，都在看別人沖咖啡的影片。名詞全部都會。
+    她: 可是我自己，只會泡即溶。
+    <<learn "coffee_videos">>
+    -> 下次自己試試看？
+        她: 試過一次。廚房變成咖啡色的。
+    -> 原來你是理論派。
+        她: 對，理論派。……實戰派的店長，請多指教。
+<<else>>
+    -> 今天是現場版的沖咖啡影片。
+        <<use "coffee_videos">>
+        她: 噗。……被你說中了。看著看著，好想睡。
+    -> 下次換你站進來，我教你。 <<if knows("wants_pour_over")>>
+        <<use "wants_pour_over">>
+        <<face Surprised>>
+        她: ……真的？說好了喔。我會很囉嗦。
+    -> （專心沖完這一杯）
+        她: ……認真的店長，好帥。這句不要記。
+<<endif>>
+（你把杯子放到她面前。她雙手捧起來，先聞了一下，才喝了一口。）
+她: 好香。……謝謝你，店長。
+===
+
+title: Act_park_stroll
+---
+（你們沿著池子慢慢走。）
+<<if first_visit()>>
+    <<memory "first_park">>
+    她: 每天經過，今天第一次走進來。原來池子的另一邊是這樣。
+<<endif>>
+<<if is_saturday()>>
+    她: 白天的池子，看起來比晚上小一點。
+<<else>>
+    （對面公寓的窗戶一格一格亮著，倒映在水面上。）
+    她: 你看，水裡也有一排窗戶。
+<<endif>>
+<<if not knows("likes_lit_windows")>>
+    她: 我啊，常常猜那些亮著燈的窗戶，那一家今天晚餐吃什麼。
+    她: 黃色的燈是咖哩，白色的燈是火鍋。……完全沒有根據。
+    <<learn "likes_lit_windows">>
+    -> 猜得準嗎？
+        她: 從來沒有對過。……可是也沒有人會說我錯。
+    -> 好像很好玩。
+        她: 很好玩喔。下次你也猜猜看。
+<<else>>
+    -> 你又在猜，那一家晚餐吃什麼？ <<if not is_saturday()>>
+        <<use "likes_lit_windows">>
+        <<face Happy>>
+        她: ……被你抓到了。黃色的那一扇，一定是咖哩。
+    -> 晚上再來的話，又可以猜窗戶裡的晚餐了。 <<if is_saturday()>>
+        <<use "likes_lit_windows">>
+        <<face Happy>>
+        她: ……你記得。嗯，晚上的池子，有一整排可以猜。
+    -> （陪她慢慢走）
+        她: ……走慢一點，也很好。
+<<endif>>
+（走到池子的另一邊，她停下來，回頭看了一眼你們走過來的路。）
+她: 走一圈，好像把今天也走完了。
+===
+
+title: Act_park_bench
+---
+（你們在池邊的長椅坐下。椅面有一點涼。）
+<<if first_visit()>>
+    <<memory "first_park">>
+    她: 這張長椅，我每次經過都在想，坐在這裡會看到什麼。
+<<endif>>
+（她把手縮進袖子裡，搓了兩下。）
+<<if knows("sensitive_to_cold")>>
+    -> 冷嗎？你的手又冰了吧。
+        <<use "sensitive_to_cold">>
+        她: ……這種事，你也記得。
+        她: 嗯，有一點。不過坐一下就好。
+    -> （什麼都不說）
+        她: ……風有點涼呢。
+<<else>>
+    -> 冷嗎？
+        她: 有一點。我的手一年四季都是冰的，同事都叫我「冰箱」。
+        她: 所以熱的東西，我一定要兩隻手抱著。
+    -> 要不要換個地方？
+        她: 不用。只是我的手一年四季都是冰的。……習慣了。
+    <<learn "sensitive_to_cold">>
+<<endif>>
+她: 入口那台販賣機，晚上看起來像一盞燈。
+-> 像你家巷口那一台？ <<if knows("cocoa_first_winter")>>
+    <<use "cocoa_first_winter">>
+    她: ……嗯。像那一台。
+    她: 不過今天不用靠它。今天不是那種晚上。
+-> （安靜地陪她坐著） <<if knows("easy_silence")>>
+    <<use "easy_silence">>
+    （你們安靜地坐了一會兒。她把頭往後靠在椅背上。）
+    她: ……謝謝你不說話。這是誇獎喔。
+-> 等一下去買點熱的？
+    她: 好。……熱可可的話，我會很開心。
+===
+
+title: Act_aquarium_big_tank
+---
+（大水槽前。藍色的光從上面落下來，魚群慢慢地繞著圈。）
+<<if first_visit()>>
+    <<memory "first_aquarium">>
+    <<face Surprised>>
+    她: ……好大。比我記得的還大。
+<<endif>>
+她: 你在看哪一隻？
+-> 不看哪一隻。整個一起看。 <<if knows("likes_aquarium")>>
+    <<use "likes_aquarium">>
+    <<face Happy>>
+    她: ……你記得。對，就是這樣看。什麼都不用記。
+-> 那隻鯊魚。跟你鑰匙上那隻像嗎？ <<if knows("shark_keychain")>>
+    <<use "shark_keychain">>
+    她: 一點都不像。這隻帥多了。
+    她: ……不過我的那隻比較可愛。不准笑。
+-> 那一群銀色的。
+    她: 沙丁魚啊。……整群一起轉彎的時候，好像一片布。
+<<if not knows("likes_aquarium")>>
+    她: 我啊，其實不太看哪一隻。我喜歡整個水槽一起看。
+    她: 一隻一隻看，會想記住牠們。整個一起看，腦袋就放空了。
+    <<learn "likes_aquarium">>
+<<endif>>
+（她往後靠，眼睛跟著一大群銀色的魚轉了一圈。）
+<<if mood() == "Tired" or mood() == "Stressed">>
+    她: 今天在公司憋了一整天的氣。到這裡，終於可以換氣了。
+<<else>>
+    她: 每次來，時間都過得好慢。……是好的那種慢。
+<<endif>>
+-> 想坐多久都可以。
+    她: 那我要坐到他們關門。……開玩笑的。一半是開玩笑的。
+-> （安靜地一起看著水槽） <<if knows("easy_silence")>>
+    <<use "easy_silence">>
+    （你們都沒有說話。魚群又繞了一圈。）
+    她: ……跟你在這裡，不說話也很好。
+===
+
+title: Act_aquarium_jelly_hall
+---
+<<if first_visit()>>
+    <<memory "first_aquarium">>
+<<endif>>
+（水母廳很暗。一根一根圓柱形的水槽裡，水母慢慢地一收一放。）
+<<if did("big_tank")>>
+    她: 剛剛是整個水槽一起看。這裡，要一隻一隻看了。
+<<endif>>
+她: ……好安靜。像在看一個很慢很慢的呼吸。
+-> 你一直想看水母，對吧。 <<if knows("wants_jelly_exhibit")>>
+    <<use "wants_jelly_exhibit">>
+    <<face Happy>>
+    她: ……你記得那張海報的事。嗯，想看好久了。
+-> 你喜歡水母？
+    她: 喜歡。看著看著，就會想睡覺。
+（她把臉靠近水槽一點。水母的光，在她臉上慢慢地換顏色。）
+她: 要是房間裡，也有這樣一盞燈就好了。
+<<if knows("wants_jelly_nightlight")>>
+    -> 你說過想要的，會慢慢變色的小夜燈。
+        <<use "wants_jelly_nightlight">>
+        她: ……我說過。你連這個都記得。
+    -> 那就多看一下。
+        她: 嗯。……多看一下。
+<<else>>
+    -> 為什麼？
+        她: 壓力大的晚上，我常常睡不著。兩點了，天花板還是天花板。
+        她: 看著水母，就會想睡。……所以一直想要一盞水母的小夜燈。
+    -> 這裡的光很溫柔。
+        她: 嗯。睡不著的晚上，我就想要這種光。……一盞會慢慢變色的水母小夜燈。
+    <<learn "wants_jelly_nightlight">>
+<<endif>>
+她: 好了。……走之前，再看最後一隻。
+===
+
+title: Act_restaurant_choose_dishes
+---
+（窗邊的小桌。牆上的黑板畫著三個盤子：蛋包飯、漢堡排、拿坡里義大利麵。）
+<<if first_visit()>>
+    <<memory "first_restaurant">>
+    她: 這家店的門口，我聞了好幾個月了。今天終於進來了。
+<<endif>>
+她: 你要吃什麼？我還在猶豫。
+-> 你要拿坡里吧。紅紅的那個。 <<if knows("likes_napolitan")>>
+    <<use "likes_napolitan">>
+    <<face Happy>>
+    她: ……被看穿了。對，拿坡里。我剛剛只是假裝在猶豫。
+-> 慢慢選，不急。
+    她: 嗯……那，拿坡里。
+<<if not knows("likes_napolitan")>>
+    她: 番茄醬炒的、紅紅的那種，我最喜歡了。吃到就覺得「好，今天可以了」。
+    <<learn "likes_napolitan">>
+<<endif>>
+（等餐的時候，她看著廚房的方向。）
+-> 這裡的拿坡里，跟公司樓下那家老店比呢？ <<if knows("napolitan_old_shop")>>
+    <<use "napolitan_old_shop">>
+    她: ……你記得爺爺的店。
+    她: 不一樣。這裡的比較甜。……可是，不一樣也很好。
+-> 漢堡排就交給店裡吧。 <<if knows("bad_at_cooking")>>
+    <<use "bad_at_cooking">>
+    她: 很過分耶。……不過說得對。專業的交給專業的。
+-> 你常來這種店嗎？
+    她: 一個人的時候，不太敢進來。總覺得洋食屋是兩個人來的地方。
+她: ……啊，來了。好香。
+===
+
+title: Act_cinema_pick_film
+---
+（售票口旁邊貼著今天的三部片：一部是安靜的藍綠色，一部是暖暖的黃色，一部是很深、很暗的顏色。）
+<<if first_visit()>>
+    <<memory "first_cinema">>
+    她: 好久沒進電影院了。……上一次，好像是剛開始工作的時候。
+<<endif>>
+她: 你想看哪一部？
+-> 暖色的那一部。像你那件毛衣的顏色。 <<if knows("favorite_sweater")>>
+    <<use "favorite_sweater">>
+    <<face Surprised>>
+    她: ……芥末黃。你連顏色都記得。
+    <<face Happy>>
+    她: 好，就這部。
+-> 看完會覺得「明天沒那麼討厭」的那種吧。 <<if knows("likes_gentle_films")>>
+    <<use "likes_gentle_films">>
+    她: 你很懂我耶。……那就這部，暖暖的那一部。
+-> 你決定吧。
+    她: 嗯……那部黃色的。
+<<if not knows("likes_gentle_films")>>
+    她: 我喜歡看完走出來，會覺得明天好像沒那麼討厭的電影。這部看起來就是。
+    <<learn "likes_gentle_films">>
+<<endif>>
+<<if knows("wants_dusk_film")>>
+    她: 我在等的那部，還沒上映。……今天先拿這部練習。
+<<endif>>
+她: 我去買票。……你去看看有沒有熱的飲料？
+===
+
+title: Act_department_store_gift_corner
+---
+（禮品樓層。架上排著杯子、筆記本、香氛蠟燭和一些小擺飾。）
+<<if first_visit()>>
+    <<memory "first_department_store">>
+    她: 我週末常一個人來這層樓。……兩個人來，感覺有點不一樣。
+<<endif>>
+（她走到筆記本的架子前，拿起一本，翻過來看背面的標籤。）
+-> 在做功課？你們公司也做這種東西吧。 <<if knows("works_product_planning")>>
+    <<use "works_product_planning">>
+    她: ……職業病。看到這種東西，就想知道是哪裡做的、賣多少。
+-> 那本怎麼了？
+    她: 沒事。只是習慣。
+（她蹲下來，把最下面一排的一本布面筆記本，偷偷轉成了正面朝外。）
+<<if knows("first_product_shelf")>>
+    -> （伸手把旁邊那一本也轉成正面朝外）
+        <<use "first_product_shelf">>
+        <<face Happy>>
+        她: ……秘密任務，完成。
+        她: 謝謝你。它今天看起來特別神氣。
+    -> （假裝沒看到）
+        她: ……你明明看到了。
+<<else>>
+    -> 你剛剛在做什麼？
+        <<face Surprised>>
+        她: ……你看到了啊。
+    -> 那本筆記本怎麼了？
+        她: ……沒想到會被你問。
+    她: 這本是我第一年做的。布面的，有點灰的藍。到現在還在架上。
+    她: 我每次經過，都會偷偷把它轉成正面朝外。
+    <<learn "first_product_shelf">>
+<<endif>>
+（她站起來，拍了拍膝蓋，看了一眼旁邊杯子的架子。）
+她: 好了，任務結束。……接下來，陪我看一下杯子？
+-> 等你的新手帳上架，也要轉成正面朝外。 <<if knows("homebound_notebook")>>
+    <<use "homebound_notebook">>
+    <<face Happy>>
+    她: ……那本要放在最上面一排。我會每天來檢查。
+-> 好啊。慢慢看。
+    她: 嗯。……兩個人逛，時間過得好快。
+===
+
+title: Act_department_store_book_corner
+---
+<<if first_visit()>>
+    <<memory "first_department_store">>
+<<endif>>
+（書店角。平台上的書都包著書腰，一本一本寫著大大的字。）
+她: 啊……我可以在這裡待一下嗎？
+-> 你又要看書腰了。慢慢看，我不催你。 <<if knows("likes_bookstore_corner")>>
+    <<use "likes_bookstore_corner">>
+    <<face Happy>>
+    她: ……你記得。那我要看很久喔。
+-> 當然。你在找什麼書？
+    她: 不是找書喔。
+<<if not knows("likes_bookstore_corner")>>
+    她: 我是來看書腰的。一本書要用一句話讓人拿起來，那一句是怎麼寫的，我可以看一個小時。
+    <<learn "likes_bookstore_corner">>
+<<endif>>
+（她拿起一本，小聲念出書腰上的字。）
+她: 「今天什麼都沒完成，也沒關係。」……好狡猾的一句。我被說服了。
+-> 你在找企劃書要的那一句？ <<if knows("project_rejected")>>
+    <<use "project_rejected">>
+    她: ……嗯。課長要的「賣點」。
+    她: 這裡的每一本書，都找到了自己的那一句。我還沒有。
+-> 你喜歡這一句？
+    她: 喜歡。……可是寫在企劃書上，課長會退件。
+她: 好了，走吧。……再一本。真的最後一本。
+===
+
+title: Act_department_store_sweets_counter
+---
+<<if first_visit()>>
+    <<memory "first_department_store">>
+<<endif>>
+（地下樓的甜點櫃。玻璃櫃裡排著蛋糕、泡芙，和一排小小的焦糖布丁。）
+她: 甜點櫃好危險。光是走過去，就會多花錢。
+（她在布丁前面停下來，盯著看了好久。）
+-> 星期五的布丁——今天買升級版的？ <<if knows("friday_pudding") and can_afford(450)>>
+    <<use "friday_pudding">>
+    <<spend 450>>
+    <<face Happy>>
+    她: ……你記得我的星期五。
+    她: 今天不是星期五耶。……好吧，今天算是特別的日子。
+-> 你一直在看布丁。
+    她: 被你發現了。
+-> 看起來都好好吃。
+    她: 對吧。……今天看看就好。看看也算吃過了。
+<<if not knows("friday_pudding")>>
+    她: 說來有點好笑。星期五搭末班車的晚上，我會在超商買一個布丁，當這一週的獎勵。
+    她: 這裡的，是獎勵的高級版。
+    <<learn "friday_pudding">>
+<<endif>>
+（玻璃櫃最上層，擺著一個綁著緞帶的生日蛋糕樣品。）
+-> 生日的時候，也要吃蛋糕吧。 <<if knows("birthday")>>
+    <<use "birthday">>
+    她: ……你連那個都記得。這個年紀了，不用啦。
+    她: ……不過，嗯。一小塊就好。
+-> 緞帶綁得真好。
+    她: 嗯。我連鞋帶都綁不好，好羨慕。
+===
+
+title: Act_arcade_crane_game
+---
+<<if first_visit()>>
+    <<memory "first_arcade">>
+<<endif>>
+（夾娃娃機的玻璃裡，堆著一臉不高興的橘貓、有點醜的鯊魚，還有水母的吊飾。）
+<<if mood() == "Tired">>
+    她: 這裡好吵……不過，夾一次就好。一次。
+<<endif>>
+她: 我先看一下。……那台的爪子很鬆，不行。這台可以。
+（她投了錢，按鈕按得又輕又準。爪子落下去，勾起了一隻鯊魚。）
+<<face Surprised>>
+她: ……夾到了。
+-> 跟你鑰匙上那隻，好像同一家人。 <<if knows("shark_keychain")>>
+    <<use "shark_keychain">>
+    <<face Happy>>
+    她: 對吧！……牠們終於團聚了。
+-> 那隻橘貓也一起帶回家吧。很像「課長」。 <<if knows("neighborhood_cat")>>
+    <<use "neighborhood_cat">>
+    她: ……真的，一模一樣的表情。好，下一個目標。
+-> 你好厲害。
+    她: 先看爪子鬆不鬆，再決定要不要投錢。大學的時候研究過。
+<<if not knows("shark_keychain")>>
+    （她從包包裡拿出鑰匙，把一個褪了色的小鯊魚鑰匙圈舉到你面前。）
+    她: 你看，跟這隻很像吧。大學第一次去水族館的時候買的。
+    <<learn "shark_keychain">>
+<<endif>>
+-> 再夾一次？ <<if can_afford(100)>>
+    <<spend 100>>
+    她: 好。這次換你。我在旁邊指揮。
+-> 夠了，走吧。
+    她: 嗯。這隻今天就跟我回家。
+===
+
+title: Act_arcade_rhythm_game
+---
+<<if first_visit()>>
+    <<memory "first_arcade">>
+<<endif>>
+（音樂遊戲的機台前，鼓聲和電子音混成一片。旁邊的機台也在響。）
+<<if mood() == "Happy">>
+    她: 好，我今天狀態很好。……大概。
+<<else>>
+    她: ……好吵。
+<<endif>>
+-> 這裡好吵。玩一首就出去透氣吧。 <<if knows("dislikes_noisy_crowds")>>
+    <<use "dislikes_noisy_crowds">>
+    她: ……你記得。嗯，一首就好。
+-> 要選哪一首？
+    她: 最慢的那首。……不是我怕，是我想慢慢享受。
+（音樂開始了。她認真地盯著螢幕，拍子永遠慢了半拍。）
+<<face Happy>>
+她: 為什麼！我明明按了！
+<<if not knows("dislikes_noisy_crowds")>>
+    （一首結束，她按著耳朵，往後退了一步。）
+    她: 很好玩。可是……人多又吵的地方，我的耳朵會「滿出來」。
+    她: 累的時候更嚴重。現在大概滿到一半了。
+    <<learn "dislikes_noisy_crowds">>
+<<endif>>
+-> 去外面坐一下？
+    她: 嗯。……謝謝你先開口。
+-> 再一首？
+    她: 再一首……然後就出去。拜託。
+===
+
+title: Act_arcade_photo_booth
+---
+<<if first_visit()>>
+    <<memory "first_arcade">>
+<<endif>>
+（拍貼機的小隔間，入口掛著一片布簾。）
+她: 要拍嗎？……好，拍一張。留個紀念。
+（她拉開布簾，看了一眼裡面，停了一下。）
+<<if knows("afraid_of_small_spaces")>>
+    -> 簾子不用拉上，留一點縫。
+        <<use "afraid_of_small_spaces">>
+        她: ……你記得我怕小小的地方。
+        她: 嗯，留一點縫。看得到外面，就好了。
+    -> 我先進去。
+        她: 嗯。……簾子留一點縫，好嗎？
+<<else>>
+    -> 怎麼了？
+        她: 沒事。只是……我有點怕這種小小的、看不到外面的地方。
+    -> 不想拍也沒關係。
+        她: 不是不想拍。是我有點怕這種小小的、看不到外面的地方。
+    她: 簾子留一點縫，好嗎？看得到外面，就不怕了。
+    <<learn "afraid_of_small_spaces">>
+<<endif>>
+（螢幕開始倒數。三、二、一——）
+-> 框選黃色的。像你那件毛衣。 <<if knows("favorite_sweater")>>
+    <<use "favorite_sweater">>
+    <<face Happy>>
+    她: 芥末黃！……好，這張一定要好看。
+-> 比個手勢？
+    她: 手勢……我只會比 V。……好啦，比 V。
+-> （看著鏡頭笑）
+    她: ……你笑得好自然。不公平。
+（照片印出來了。她拿著那張小小的照片，看了好久。）
+她: 你看，我眼睛閉起來了。……算了，這樣也很像我。
+她: 這張，我要貼在手機背面。
+===
+
+title: Act_beach_boardwalk
+---
+（沿著海的木頭步道。海風很大，浪一層一層地推上來。）
+<<if first_visit()>>
+    <<memory "first_beach">>
+    <<face Surprised>>
+    她: ……海。真的是海。
+<<endif>>
+她: 沒有人在游泳的海，最好了。安安靜靜的，只有浪的聲音。
+<<if has_flag("you_like_sea")>>
+    她: 你說過你比較喜歡海。……今天的你，看起來很開心。
+<<endif>>
+-> 你老家看不到海吧。 <<if knows("hometown_tea")>>
+    <<use "hometown_tea">>
+    她: 看不到。四面都是山。
+    她: 我十八歲才第一次看到海。站在那裡好久，想說：原來世界可以看得這麼遠。
+-> 你常來海邊嗎？
+    她: 不常。可是每次來，都會站很久。
+（一陣風吹過來。她把手縮進袖子裡。）
+<<if knows("sensitive_to_cold")>>
+    -> 風好大。你怕冷，我們走靠內側。
+        <<use "sensitive_to_cold">>
+        她: ……嗯。謝謝。你連這個都記得，我會不好意思的。
+    -> 要回去了嗎？
+        她: 還不要。……冷一點也沒關係。
+<<else>>
+    -> 冷嗎？
+        她: 有一點。我的手一年四季都是冰的。海風一吹，就完全沒有感覺了。
+    -> 風好大。
+        她: 嗯……我的手一年四季都是冰的。現在已經沒有感覺了。
+    <<learn "sensitive_to_cold">>
+<<endif>>
+她: ……不過，今天想多走一點。
+===
+
+title: Act_beach_sunset
+---
+<<if first_visit()>>
+    <<memory "first_beach">>
+<<endif>>
+（你們在欄杆邊站著。太陽慢慢往海面落下去，整片海都變成橘色的。）
+-> 你說過，想看一次太陽沉進海裡。就是今天。 <<if knows("wants_sunset_sea")>>
+    <<use "wants_sunset_sea">>
+    <<face Surprised>>
+    她: ……你記得。
+    她: 我只說過一次耶。
+-> （陪她看著太陽） <<if knows("easy_silence")>>
+    <<use "easy_silence">>
+    （你們都沒有說話。浪的聲音一層一層地來。）
+-> 好漂亮。
+    她: ……嗯。
+（太陽碰到海面了。她一直看著，連眼睛都不太眨。）
+她: 老家的太陽，都是掉到山後面去的。一下子，天就暗了。
+她: 原來沉進海裡，是這麼慢的。慢到……可以好好說再見。
+<<if not knows("wants_sunset_sea")>>
+    她: 我一直想看一次。……今天看到了。
+    <<learn "wants_sunset_sea">>
+<<endif>>
+（最後一點光沉下去了。她轉過頭，看著你。）
+她: 謝謝你帶我來。……我會記很久。
+===
+
+title: Act_beach_shells
+---
+<<if first_visit()>>
+    <<memory "first_beach">>
+<<endif>>
+（退潮的沙灘上，散著小小的貝殼。她蹲下來，一個一個挑。）
+她: 我只撿白色的。白色的、小小的、沒有缺角的。
+她: 要放在窗台上。……我家的窗戶外面只有屋頂，至少窗台要有一點海。
+-> 那這個給你。最白的一個。
+    她: ……真的好白。合格。
+-> 放在窗邊——你最喜歡的地方。 <<if knows("likes_window_seat")>>
+    <<use "likes_window_seat">>
+    她: ……嗯。窗邊是我的地盤。現在有海了。
+-> 這個可以掛在你的鯊魚旁邊。 <<if knows("shark_keychain")>>
+    <<use "shark_keychain">>
+    <<face Happy>>
+    她: 鯊魚和貝殼。……牠會很高興，終於回到海邊了。
+（她又撿起一個，舉起來對著光看。）
+她: 這個有一點粉紅色。……算了，特別准許。
+（她把挑好的貝殼，小心地包進手帕裡。）
+她: 五個。……一個月看一個，可以撐到冬天結束。
+-> 撐完了，再來撿。
+    她: 嗯。說好了喔。
+-> 冬天結束，就是春天了。
+    她: ……對耶。我都忘了，冬天會結束。
+===
+
+title: Act_hill_trail_trail
+---
+<<if first_visit()>>
+    <<memory "first_hill_trail">>
+<<endif>>
+（往山頂的步道。石階一段接一段，兩旁的樹開始變色了。）
+她: 好……我們出發吧。
+-> 慢慢走。累了就停，不用趕。 <<if knows("weak_stamina")>>
+    <<use "weak_stamina">>
+    她: ……你記得我爬三樓都會喘。
+    她: 好。那我就不逞強了。
+-> 走吧。
+    她: 嗯。
+（走了十分鐘，她的腳步慢了下來，扶著欄杆喘氣。）
+<<if not knows("weak_stamina")>>
+    她: 等、等一下……我體力很差。住三樓沒電梯，每天爬到家都會喘。
+    她: 我都忘了，爬山就是……一直一直在爬樓梯。
+    <<learn "weak_stamina">>
+<<endif>>
+-> 山路你應該很熟吧？老家在山裡。 <<if knows("hometown_tea")>>
+    <<use "hometown_tea">>
+    她: 住在山裡的人，才不爬山呢。山是拿來看的。
+    <<face Happy>>
+    她: ……不過，這裡的樹的味道，有一點像老家。
+-> 累了就說。你可以麻煩我。 <<if knows("never_a_bother")>>
+    <<use "never_a_bother">>
+    她: ……這句話，我會記住。
+    她: 那……可以等我一下嗎？這是第二筆。
+-> 休息一下吧。
+    她: 嗯。……謝謝你沒有催我。
+她: 好，再一段。山頂的風，聽說很舒服。
+===
+
+title: Act_hill_trail_lookout
+---
+<<if first_visit()>>
+    <<memory "first_hill_trail">>
+<<endif>>
+（山頂的觀景台。風很大，整個城市都在腳下。）
+她: ……到了。我們真的到了。
+她: 你看，那邊是我們搭的那條線。電車好小。
+-> 從這裡看下去，猜得完每一扇窗的晚餐嗎？ <<if knows("likes_lit_windows")>>
+    <<use "likes_lit_windows">>
+    <<face Happy>>
+    她: 太多了，猜不完。……晚上再來的話，一定會亮成一片。
+-> 你在找你家？
+    她: 找不到。太小了。……原來我住的地方這麼小。
+（一陣風吹上來。她閉上眼睛。）
+<<if knows("hometown_tea")>>
+    她: 這個風，跟老家茶園傍晚吹的風好像。
+<<else>>
+    她: 這個風……跟我老家的風好像。
+    她: 我家在山裡，是種茶的。傍晚的時候，茶園裡就會吹這種風。
+    <<learn "hometown_tea">>
+<<endif>>
+<<if has_flag("you_like_mountain")>>
+    她: 你說過喜歡山。……我現在有一點懂了。
+<<endif>>
+-> 你說來這裡，是想證明一個人也做得到。……你走上來了。 <<if knows("came_to_prove")>>
+    <<use "came_to_prove">>
+    她: ……嗯。一個人的話，大概走到一半就回去了。
+    她: 今天不是一個人。
+-> 從這裡看得到嗎？你想回去的地方。 <<if knows("wish_place_to_return")>>
+    <<use "wish_place_to_return">>
+    她: ……看得到喔。
+    她: 那條線的最後一站。……從這裡看，好小。可是，是那裡。
+-> 很舒服的風。
+    她: 嗯。……我很喜歡山頂的風。
+===
+
+title: Act_hill_trail_pavilion
+---
+<<if first_visit()>>
+    <<memory "first_hill_trail">>
+<<endif>>
+（半山腰的涼亭。你打開帶來的便當。）
+-> 便當是我做的。你只要負責吃。 <<if knows("bad_at_cooking")>>
+    <<use "bad_at_cooking">>
+    <<if has_flag("you_cant_cook")>>
+        <<face Surprised>>
+        她: ……你不是說，你不會煮飯？
+        她: 為了今天練習的？……那我要好好吃。
+    <<elseif has_flag("you_can_cook")>>
+        <<face Happy>>
+        她: 你說過你會「一點」。……這哪裡是一點。
+    <<else>>
+        <<face Happy>>
+        她: 太好了。……如果是我做的，今天我們只能吃白飯。
+    <<endif>>
+-> 一起吃吧。
+    她: 哇……好豐盛。這是你做的？
+<<if not knows("bad_at_cooking")>>
+    她: 好厲害。我不太會煮飯。上次做漢堡排，下鍋的那一秒整塊散掉。
+    <<learn "bad_at_cooking">>
+<<endif>>
+（她夾起一塊玉子燒，咬了一口。）
+她: ……甜的。我喜歡甜的玉子燒。
+她: 在山上吃，又更好吃了。風是最好的調味料。
+-> 下次換你做？
+    她: 下次……我做飯糰。飯糰不會散掉吧？……應該不會吧。
+-> 多吃一點，等一下還要爬。
+    她: 嗯。……吃飽了，就有力氣了。
+===
+
+title: Act_amusement_park_ferris_wheel
+---
+<<if first_visit()>>
+    <<memory "first_amusement_park">>
+<<endif>>
+（摩天輪的車廂慢慢往上升。太陽快下山了，天空從橘色慢慢變成深藍。）
+-> 等到傍晚才上來，剛好。 <<if knows("likes_dusk_ferris_wheel")>>
+    <<use "likes_dusk_ferris_wheel">>
+    <<face Happy>>
+    她: ……你特地等的？
+    她: 嗯。就是這個時間。
+-> 整台都是窗戶，坐哪邊都靠窗。 <<if knows("likes_window_seat")>>
+    <<use "likes_window_seat">>
+    她: 對。看得到外面，就一點都不怕。
+-> 有點高耶。
+    她: 不怕。這個我不怕。……慢慢轉的，我最喜歡了。
+（快到最高點的時候，下面的街道，燈一盞一盞亮了起來。）
+她: 你看。……開始了。
+她: 我最喜歡這一刻。好像整個城市，一起下班了。
+<<if not knows("likes_dusk_ferris_wheel")>>
+    她: 摩天輪一定要傍晚坐。可以看到燈一盞一盞亮起來。
+    <<learn "likes_dusk_ferris_wheel">>
+<<endif>>
+-> 每一扇亮起來的窗，晚餐都在等人回家。 <<if knows("likes_lit_windows")>>
+    <<use "likes_lit_windows">>
+    她: ……那一扇是咖哩。那一扇是火鍋。
+    她: 那邊那一扇，是兩個人一起吃的。
+-> （陪她看著窗外）
+    她: ……下去之後，這一圈就結束了。好可惜。
+===
+
+title: Act_amusement_park_shooting_stall
+---
+<<if first_visit()>>
+    <<memory "first_amusement_park">>
+<<endif>>
+（射擊攤位。架子上排著小小的獎品，後面的雲霄飛車轟的一聲衝了下去。）
+<<face Surprised>>
+她: ……光是聽那個聲音，腳就軟了。
+-> 雲霄飛車我們在下面看就好。 <<if knows("dislikes_thrill_rides")>>
+    <<use "dislikes_thrill_rides">>
+    她: ……嗯。你記得我是顧包包的那種人。
+-> 等一下要去坐那個嗎？
+    她: 不要。絕對不要。
+<<if not knows("dislikes_thrill_rides")>>
+    她: 會往下掉的、會轉圈的、會突然停住的，我全部不行。我是在下面幫大家顧包包的人。
+    <<learn "dislikes_thrill_rides">>
+<<endif>>
+（她拿起軟木塞槍，瞇起一隻眼睛，瞄了很久。）
+她: ……打中了！我打中了！
+她: 我只要不緊張，其實很準的。……只要不緊張。
+-> 好準。
+    她: 對吧。……雖然只拿到最小的那個獎品。
+-> 換我。
+    她: 加油。……那個大的，是我的。
+===
+
+title: Act_amusement_park_crepe_stand
+---
+<<if first_visit()>>
+    <<memory "first_amusement_park">>
+<<endif>>
+（可麗餅的攤子前面排著隊。看板上寫著十幾種口味。）
+她: 十幾種……我選不出來。
+-> 布丁口味的？星期五的獎勵，提早發。 <<if knows("friday_pudding")>>
+    <<use "friday_pudding">>
+    <<face Happy>>
+    她: ……你很會耶。好，布丁的。
+-> 熱熱的那一款，可以暖手。 <<if knows("sensitive_to_cold")>>
+    <<use "sensitive_to_cold">>
+    她: 好。我要兩隻手捧著吃。
+-> 慢慢選。
+    她: 嗯……巧克力的。熱可可的親戚。
+（可麗餅包在紙裡，她兩隻手捧著，小口小口地咬。）
+她: 好吃。……遊樂園的東西，為什麼都特別好吃。
+-> 因為是一起來的。
+    <<face Surprised>>
+    她: ……這種話，突然說很犯規耶。
+-> 因為今天放假。
+    她: 對。放假的胃，比較大。
+（她咬到一半，看了一眼你手上的那個。）
+她: ……你的那個，是什麼口味？
+-> 香蕉的。下次你點這個。
+    她: 好。下次的口味決定了。……又多了一個要再來的理由。
+-> 跟你一樣的。
+    她: 學人精。……不過兩個人吃同一種，比較好比較味道。
+===

@@ -29,6 +29,11 @@ namespace Homebound.Tests.PlayMode
     /// 會動的光變化很慢（相鄰兩幀幾乎一樣）；水槽的光的 cookie 是會動的水波光影；新加的面片少、便宜、不投影子；
     /// 來回兩次不留下 RenderTexture；水族館不碰共用的渲染設定（沒有加、也不開關任何 Renderer Feature）。
     /// </para>
+    /// <para>
+    /// 第三版（2026-12-10，四區、16 × 5 m 的大窗、三張無背長凳）：數字跟著新的格局改（每一處都有註明原本的數字）；
+    /// 「從約會長凳看得到出口」改成「回到入口通道就看得到出口」（交辦要「轉個彎或穿過開口才看到大水槽」，大水槽廳本來就看不到入口）。
+    /// 參觀的人（真的乘客）的檢查在 <see cref="AquariumVisitorPlayTests"/>。
+    /// </para>
     /// </summary>
     public class AquariumPlayTests
     {
@@ -102,8 +107,11 @@ namespace Homebound.Tests.PlayMode
             }
             foreach (S.JellyTank tank in S.JellyTanks)
                 Assert.IsFalse(_root.Walkable.Contains(new Vector3(tank.Center.x, 0f, tank.Center.z)), $"{tank.Name} 的中心在可走範圍內");
-            // 地面是平的：可走範圍底下都是 y = 0 的地板
-            foreach (Vector3 p in new[] { S.StartSpot, S.HeroineBenchSpot, S.PlayerDateSeat.StandPosition, new Vector3(-5f, 0f, 8f), new Vector3(5f, 0f, 2f) })
+            // 地面是平的：可走範圍底下都是 y = 0 的地板（每一區、每個開口都取一點）
+            var floorProbes = new List<Vector3> { S.StartSpot, S.HeroineBenchSpot, S.PlayerDateSeat.StandPosition };
+            foreach (S.Room room in S.Rooms) floorProbes.Add(new Vector3(S.WalkableRect(room).center.x, 0f, S.WalkableRect(room).center.y));
+            foreach (Rect passage in S.PassageRects) floorProbes.Add(new Vector3(passage.center.x, 0f, passage.center.y));
+            foreach (Vector3 p in floorProbes.Where(q => _root.Walkable.Contains(q)))
             {
                 Assert.IsTrue(Physics.Raycast(p + Vector3.up * 0.15f, Vector3.down, out RaycastHit floor, 1f), $"{p} 底下沒有地板");
                 Assert.AreEqual(0f, floor.point.y, 1e-3f, $"{p} 的地板不是 y = 0");
@@ -252,7 +260,8 @@ namespace Homebound.Tests.PlayMode
                 }
             }
             float view = Vector3.Distance(new Vector3(player.SitPosition.x, 0f, player.SitPosition.z), new Vector3(player.SitPosition.x, 0f, Acrylic.bounds.min.z));
-            Assert.That(view, Is.InRange(3.0f, 5.0f), $"約會長椅離壓克力 {view:F2} m");
+            // 第三版：3–5 m → 5.5–8 m（窗從 8 m 變 16 m 寬：窗佔滿視野，前面留得出站著看的空地）
+            Assert.That(view, Is.InRange(5.5f, 8.0f), $"約會長凳離壓克力 {view:F2} m");
         }
 
         /// <summary>乘客系統把人放進來時，約會那兩格一定留空（在 heroine_bench 的 1.2 公尺內），其他座位都可以坐。</summary>
@@ -263,7 +272,8 @@ namespace Homebound.Tests.PlayMode
             Vector3 bench = _root.FindSpawn(S.HeroineBenchSpawnId).Position;
             SeatSpot[] reserved = Seats().Where(s => Vector3.Distance(s.SitPosition, bench) < PassengerCrowd.HeroineClearance).ToArray();
             CollectionAssert.AreEquivalent(new[] { S.HeroineDateSeatName, S.PlayerDateSeatName }, reserved.Select(s => s.name));
-            Assert.That(_root.PassengerSpots.Count, Is.InRange(4, 6), "站著看魚的位置 4–6 個");
+            // 第三版：4–6 個 → 30–40 個（地方大了四倍；「有空位」時乘客系統只抽一成五站著，要夠多個才有「大部分站著看缸」）
+            Assert.That(_root.PassengerSpots.Count, Is.InRange(30, 40), "站著看魚的位置 30–40 個");
             foreach (PassengerSpot spot in _root.PassengerSpots)
             {
                 Assert.AreEqual(PassengerPose.Stand, spot.Pose);
@@ -303,6 +313,10 @@ namespace Homebound.Tests.PlayMode
             }
         }
 
+        /// <summary>
+        /// 長凳的底座前後都封到地板、和座墊的邊切齊（座墊前緣的下面沒有比它更突出的東西）。
+        /// 第三版是無背長凳：原本檢查「靠背要有一個碰撞體」，改成「座面以上沒有任何長凳的東西」（沒有靠背、沒有扶手，從後面看不擋大水槽）。
+        /// </summary>
         [UnityTest]
         public IEnumerator BenchFronts_AreClosedAndFlush_NothingSticksOutUnderTheCushionEdge()
         {
@@ -311,33 +325,46 @@ namespace Homebound.Tests.PlayMode
             foreach (SeatSpot seat in Seats())
             {
                 float frontEdge = seat.SeatCenter.z + seat.transform.lossyScale.z / 2f;
-                // 從前面貼著地板、在座墊底下的幾個高度往座位打線：都在前緣的位置被擋住（箱形，底下不是空的）
+                float backEdge = seat.SeatCenter.z - seat.transform.lossyScale.z / 2f;
+                // 從前面（和後面）貼著地板、在座墊底下的幾個高度往座位打線：都在座墊的邊的位置被擋住（箱形，底下不是空的）
                 foreach (float y in new[] { 0.10f, 0.20f, 0.33f })
                 {
                     Vector3 origin = new Vector3(seat.SeatCenter.x, y, frontEdge + 0.04f);
                     Assert.IsTrue(Physics.Raycast(origin, Vector3.back, out RaycastHit hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
-                        $"{seat.name} {seat.SitPosition:F2}：高 {y} m 的地方長椅底下是空的");
+                        $"{seat.name} {seat.SitPosition:F2}：高 {y} m 的地方長凳底下是空的");
                     Assert.AreEqual(0.04f, hit.distance, 0.012f, $"{seat.name}：前板沒有和座墊前緣切齊（{hit.distance:F3} m）");
+                    origin = new Vector3(seat.SeatCenter.x, y, backEdge - 0.04f);
+                    Assert.IsTrue(Physics.Raycast(origin, Vector3.forward, out hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
+                        $"{seat.name} {seat.SitPosition:F2}：高 {y} m 的地方，從後面看長凳底下是空的");
+                    Assert.AreEqual(0.04f, hit.distance, 0.012f, $"{seat.name}：後板沒有和座墊後緣切齊（{hit.distance:F3} m）");
                 }
             }
-            // 長椅的碰撞體（底座、靠背）都不比座墊前緣突出
+            // 長凳的碰撞體都不比座墊的邊突出；無背：座面以上沒有任何長凳的東西
             foreach (S.Bench bench in S.Benches)
             {
-                foreach (Collider c in colliders.Where(x => x.name == bench.Name || x.name == bench.BackName))
-                    Assert.LessOrEqual(c.bounds.max.z, bench.FrontZ + 1e-3f, $"{c.name} 比座墊前緣突出");
-                Assert.AreEqual(1, colliders.Count(x => x.name == bench.Name), $"{bench.Name} 的底座要有一個碰撞體");
-                Assert.AreEqual(1, colliders.Count(x => x.name == bench.BackName), $"{bench.BackName} 要有一個碰撞體");
+                Collider[] mine = colliders.Where(x => x.name == bench.Name).ToArray();
+                Assert.AreEqual(1, mine.Length, $"{bench.Name} 的底座要有一個碰撞體");
+                Assert.LessOrEqual(mine[0].bounds.max.z, bench.FrontZ + 1e-3f, $"{bench.Name} 比座墊前緣突出");
+                Assert.GreaterOrEqual(mine[0].bounds.min.z, bench.BackZ - 1e-3f, $"{bench.Name} 比座墊後緣突出");
+                Assert.LessOrEqual(mine[0].bounds.max.y, S.SeatHeight + 1e-3f, $"{bench.Name} 是無背長凳");
+                Assert.IsFalse(colliders.Any(x => x.name.StartsWith(bench.Name) && x.name.Contains("靠背")), $"{bench.Name} 沒有靠背");
+                var above = new Vector3(bench.CenterX, S.SeatHeight + 0.3f, bench.SeatZ - S.CushionDepth / 2f - 0.05f);
+                Assert.IsFalse(Physics.Raycast(above, Vector3.forward, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), $"{bench.Name} 座面以上有東西");
             }
+            Transform hall = _root.transform.Find(AquariumLocation.InteriorGroupName + "/" + AquariumZoneParts.GroupName(AquariumZone.TankHall));
+            Assert.IsNotNull(hall, "大水槽廳的零件合併在自己的群組");
         }
 
         // ---- 6. 「離開」 ----
 
         /// <summary>
         /// 流程會在 start 正後方 1.0 公尺、高 1.2 公尺放「離開」的按壓目標（1.4 × 2.4 × 0.4）。這裡照同樣的數字放一個：
-        /// 從 start 準心對得到；從 date_seat_player 站起來的位置看過去沒有東西擋住（離得遠，要走近才按得到）。
+        /// 從 start 準心對得到；回到入口通道（從水母廳回來、從小魚缸的走廊回來）就看得到它、中間沒有東西擋住（離得遠，要走近才按得到）。
+        /// 第三版：原本是「從 date_seat_player 站起來的位置看得到」；交辦要大水槽「轉個彎或穿過開口才看到」，大水槽廳和入口之間隔著水母廳，
+        /// 看不到入口是格局本來的樣子。改成：從約會座位站起來走得回出入口（連通），回到通道就看得到出口。
         /// </summary>
         [UnityTest]
-        public IEnumerator Exit_BehindStart_CanBeAimedAtFromStart_AndIsInPlainSightFromTheDateBench()
+        public IEnumerator Exit_BehindStart_CanBeAimedAtFromStart_AndIsInPlainSightOnceBackInTheCorridor()
         {
             yield return null;
             LocationSpawnPoint start = _root.FindSpawn(LocationRoot.DefaultSpawnId);
@@ -355,15 +382,27 @@ namespace Homebound.Tests.PlayMode
             Assert.AreSame(exit, aimed, $"站在 start 看「離開」，準心被別的東西擋住：{aimed?.InteractableName}");
 
             SeatSpot player = DateSeat(S.PlayerDateSeatName);
-            Vector3 dateEye = player.StandPosition + Vector3.up * LocationAudit.EyeHeight;
-            foreach (float offset in new[] { 0f, -0.45f, 0.45f })
+            // 從約會座位站起來，走得回出入口（可走範圍連通）
+            HashSet<(int, int)> fromSeat = Flood(p => _root.Walkable.Contains(p), player.StandPosition);
+            Assert.IsTrue(Reaches(p => _root.Walkable.Contains(p), fromSeat, new Vector3(start.Position.x, 0f, 0.6f)), "從約會座位站起來走得回出入口");
+            // 回到入口通道就看得到出口：從水母廳回到通道的開口前、從小魚缸的走廊回到通道的開口前、通道的中間
+            var backInCorridor = new[]
             {
-                Vector3 target = box.bounds.center + Vector3.right * offset;
-                Vector3 direction = (target - dateEye).normalized;
-                Assert.IsTrue(Physics.Raycast(dateEye, direction, out RaycastHit hit, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
-                    "從約會長椅往出入口看，什麼都沒打到");
-                Assert.AreSame(box, hit.collider, $"從約會長椅站起來的位置看「離開」（偏 {offset} m），被 {hit.collider.name} 擋住");
-                if (offset == 0f) Debug.Log($"水族館：date_seat_player 站起來的位置到「離開」 {hit.distance:F2} m（準心 2 m，要走近才按得到）");
+                new Vector3(-0.6f, 0f, S.CorridorToJelly.Center), new Vector3(0.9f, 0f, S.FinaleToCorridor.Center + 0.3f), new Vector3(0f, 0f, 6.0f),
+            };
+            foreach (Vector3 stand in backInCorridor)
+            {
+                Assert.IsTrue(_root.Walkable.Contains(stand), $"{stand} 在可走範圍內");
+                Vector3 corridorEye = stand + Vector3.up * LocationAudit.EyeHeight;
+                foreach (float offset in new[] { 0f, -0.45f, 0.45f })
+                {
+                    Vector3 target = box.bounds.center + Vector3.right * offset;
+                    Vector3 direction = (target - corridorEye).normalized;
+                    Assert.IsTrue(Physics.Raycast(corridorEye, direction, out RaycastHit hit, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
+                        $"從 {stand} 往出入口看，什麼都沒打到");
+                    Assert.AreSame(box, hit.collider, $"從 {stand} 看「離開」（偏 {offset} m），被 {hit.collider.name} 擋住");
+                    if (offset == 0f) Debug.Log($"水族館：從 {stand} 到「離開」 {hit.distance:F2} m（準心 2 m，要走近才按得到）");
+                }
             }
             // 走到出入口前就按得到
             Vector3 near = new Vector3(start.Position.x, 0f, 1.6f);
@@ -511,7 +550,7 @@ namespace Homebound.Tests.PlayMode
                 fish.Add(r.sharedMaterial);
                 fish.Add(r.GetComponent<MeshFilter>().sharedMesh);
             }
-            Assert.AreEqual(14, fish.Count, "7 個魚的 Renderer（魚群、5 隻大動物、水母）");
+            Assert.AreEqual(18, fish.Count, "9 個魚的 Renderer（魚群、6 隻大動物、水母、小魚缸的小魚）");
             // 範本材質（資產）不在裡面：刪地點不能刪到它們
             var builder = _definition.prefab.GetComponent<AquariumLocation>();
             foreach (Material template in new[] { builder.FishTemplate, builder.JellyTemplate, builder.UnderwaterTemplate, builder.GlowTemplate })
@@ -560,8 +599,8 @@ namespace Homebound.Tests.PlayMode
             Assert.LessOrEqual(lights.Length, 10, "即時燈最多 10 盞（其他靠發光材質；第二版從 8 放寬到 10）");
 
             List<Renderer> fish = AquariumFish.Renderers(_root.transform);
-            Assert.AreEqual(7, fish.Count, "魚：魚群 1、大動物 5、水母 1");
-            Assert.LessOrEqual(fish.Count, 10, "整個水槽裡的魚，繪製批次在 10 個以內");
+            Assert.AreEqual(9, fish.Count, "魚：魚群 1、大動物 6、水母 1、小魚缸的小魚 1（第三版：7 → 9）");
+            Assert.LessOrEqual(fish.Count, 10, "整個水族館的魚，繪製批次在 10 個以內");
             int fishTriangles = 0;
             foreach (Renderer r in fish)
             {
@@ -604,7 +643,8 @@ namespace Homebound.Tests.PlayMode
         {
             yield return null;
             var swimmer = _root.GetComponentInChildren<AquariumSwimmer>();
-            Assert.AreEqual(5, swimmer.AnimalCount);
+            Assert.AreEqual(S.Animals.Length, swimmer.AnimalCount);
+            Assert.AreEqual(6, swimmer.AnimalCount, "大動物 6 隻（第三版：5 → 6）");
             Assert.AreEqual(S.JellyTanks.Length, swimmer.JellyGroupCount);
             const int frames = 2000;
             for (int i = 0; i < 50; i++) swimmer.Advance(i / 90f);
@@ -612,7 +652,7 @@ namespace Homebound.Tests.PlayMode
             for (int i = 0; i < frames; i++) swimmer.Advance(i / 90f);
             watch.Stop();
             double perFrame = watch.Elapsed.TotalMilliseconds / frames;
-            Debug.Log($"水族館：魚每一幀的更新（AquariumSwimmer.Advance：時間、魚群中心、5 隻大動物、4 個水母標記）平均 {perFrame * 1000.0:F1} 微秒（{frames} 次）");
+            Debug.Log($"水族館：魚每一幀的更新（AquariumSwimmer.Advance：時間、魚群中心、{swimmer.AnimalCount} 隻大動物、{swimmer.JellyGroupCount} 個水母標記）平均 {perFrame * 1000.0:F1} 微秒（{frames} 次）");
             Assert.Less(perFrame, 0.2, $"魚每一幀的更新 {perFrame:F3} ms");
         }
 
@@ -694,14 +734,30 @@ namespace Homebound.Tests.PlayMode
         public IEnumerator EverythingInTheHall_IsInsideIt_TheTankIsBehindTheAcrylic_AndTheJellyTanksAreSolid()
         {
             yield return null;
+            // 第三版：整個水族館（四區）的範圍；牆最厚是大水槽的壓克力（0.4 m），嵌在牆裡的水槽往外 0.6 m
             Bounds interior = S.InteriorBounds;
             Bounds envelope = interior;
-            envelope.Expand(new Vector3(2f * S.WallThickness + 2f * S.WallTankDepth, 0.25f, 2f * S.WallThickness) + Vector3.one * 0.02f);
+            envelope.Expand(new Vector3(2f * (S.HalfWall + S.WallTankDepth), 0.25f, 2f * (S.AcrylicThickness + S.WallTankDepth)) + Vector3.one * 0.02f);
             interior.Expand(0.02f);
             foreach (Collider c in _root.GetComponentsInChildren<Collider>())
-                Assert.IsTrue(Inside(envelope, c.bounds), $"{c.name} 的碰撞體 {c.bounds} 超出展示廳（含牆）");
-            foreach (SeatSpot seat in Seats()) Assert.IsTrue(interior.Contains(seat.transform.position), $"{seat.name} 在廳裡");
-            foreach (LocationSpawnPoint spawn in _root.Spawns) Assert.IsTrue(interior.Contains(spawn.Position + Vector3.up * 0.01f), $"出生點 {spawn.Id} 在廳裡");
+                Assert.IsTrue(Inside(envelope, c.bounds), $"{c.name} 的碰撞體 {c.bounds} 超出水族館（含牆）");
+            foreach (SeatSpot seat in Seats()) Assert.IsTrue(S.TankHall.Bounds.Contains(seat.transform.position), $"{seat.name} 在大水槽廳裡");
+            foreach (LocationSpawnPoint spawn in _root.Spawns) Assert.IsTrue(interior.Contains(spawn.Position + Vector3.up * 0.01f), $"出生點 {spawn.Id} 在水族館裡");
+            // 每一區都有自己的地板、天花板、牆（分區合併：VR 每個物件最多吃 4 盞燈，每一區只碰得到自己的燈）
+            foreach (AquariumZone zone in System.Enum.GetValues(typeof(AquariumZone)))
+            {
+                Transform group = _root.transform.Find(AquariumLocation.InteriorGroupName + "/" + AquariumZoneParts.GroupName(zone));
+                Assert.IsNotNull(group, $"{AquariumZoneParts.GroupName(zone)} 的群組");
+                var renderers = group.GetComponentsInChildren<MeshRenderer>();
+                Assert.IsTrue(renderers.Any(r => r.sharedMaterial.name == "AquariumCeiling" || r.sharedMaterial.name == "AquariumPassageCeiling"),
+                    $"{AquariumZoneParts.GroupName(zone)} 有天花板");
+                Assert.IsTrue(renderers.Any(r => r.sharedMaterial.name.Contains("Floor")), $"{AquariumZoneParts.GroupName(zone)} 有地板");
+                foreach (S.Room room in S.RoomsOf(zone))
+                {
+                    Bounds b = renderers.Select(r => r.bounds).Aggregate((x, y) => { x.Encapsulate(y); return x; });
+                    Assert.IsTrue(b.Contains(room.Bounds.center), $"{room.Name} 在 {AquariumZoneParts.GroupName(zone)} 的網格裡");
+                }
+            }
             // 壓克力的碰撞體蓋住整個窗；水槽裡的東西都在壓克力後面
             Bounds acrylic = Acrylic.bounds;
             Assert.AreEqual(S.WindowWidth, acrylic.size.x, 0.01f);
@@ -711,10 +767,12 @@ namespace Homebound.Tests.PlayMode
             foreach (Renderer r in tank.GetComponentsInChildren<Renderer>())
                 Assert.GreaterOrEqual(r.bounds.min.z, S.AcrylicFaceZ, $"{r.name} 在壓克力的前面");
             Assert.IsEmpty(tank.GetComponentsInChildren<Collider>(), "水槽裡面沒有碰撞體（壓克力擋住）");
-            // 水母的水槽有碰撞體（準心、鏡頭過不去）
+            // 水母的水槽、小魚缸有碰撞體（準心、鏡頭過不去）
             Collider[] colliders = _root.GetComponentsInChildren<Collider>();
             foreach (S.JellyTank t in S.JellyTanks)
                 Assert.IsTrue(colliders.Any(c => c.name == t.Name || c.name == t.Name + AquariumJellyTanks.GlassSuffix), $"{t.Name} 要有碰撞體");
+            foreach (S.ReefTank t in S.ReefTanks)
+                Assert.IsTrue(colliders.Any(c => c.name == t.Name + AquariumJellyTanks.GlassSuffix), $"{t.Name} 要有碰撞體");
         }
 
         // ---- 第二版：夢幻感的光（2026-12-09） ----
@@ -754,9 +812,9 @@ namespace Homebound.Tests.PlayMode
                 Assert.Less(toFace.magnitude, face.range * 0.8f, $"{seat.name} 的臉在臉上的燈的範圍內");
                 Assert.Less(Vector3.Angle(face.transform.forward, toFace), face.innerSpotAngle * 0.5f, $"{seat.name} 的臉在臉上的燈的內圈");
             }
-            // 不投影子的燈照不遠：後排的座位、長椅後面的地板在範圍外（不會穿過長椅在後面留一片光）
-            foreach (S.Seat seat in S.Seats.Where(s => s.BenchIndex >= 3))
-                Assert.Greater(Vector3.Distance(face.transform.position, seat.Center + Vector3.up * 1.1f), face.range, "後排在臉上的燈的範圍外");
+            // 不投影子的燈照不遠：其他長凳的座位在範圍外
+            foreach (S.Seat seat in S.Seats.Where(s => !s.IsDate))
+                Assert.Greater(Vector3.Distance(face.transform.position, seat.Center + Vector3.up * 1.1f), face.range, "其他長凳在臉上的燈的範圍外");
         }
 
         /// <summary>水槽的光的 cookie 是會慢慢流動的水波光影：有亮紋也有底、不同時間圖樣不同、相鄰兩幀幾乎一樣。</summary>
@@ -1046,7 +1104,8 @@ namespace Homebound.Tests.PlayMode
             for (int i = 0; i < 300; i++)
             {
                 Render(camera, new Vector3(0f, 1.5f, 1f), new Vector3(0f, 1.5f, 6f), 64, 36);
-                Render(camera, new Vector3(0.3f, 1.2f, 5.6f), new Vector3(0.3f, 1.2f, 10f), 64, 36);
+                Render(camera, new Vector3(0.3f, 1.2f, S.DateBenchZ), new Vector3(0.3f, 1.2f, S.Depth), 64, 36);
+                Render(camera, new Vector3(-7.0f, 1.6f, 9.5f), new Vector3(-7.0f, 1.6f, 4.0f), 64, 36);
                 yield return null;
                 if (i >= 3 && !ShadersCompiling()) yield break;
             }

@@ -19,6 +19,138 @@ namespace Homebound.Runtime.Locations
 
         public int VertexCount => _vertices.Count;
         public int TriangleCount => _triangles.Count / 3;
+        /// <summary>目前的頂點（桌上的東西用來算佔地、高度）。</summary>
+        public IReadOnlyList<Vector3> Vertices => _vertices;
+
+        /// <summary>清空（桌上的東西重排時重複使用同一個工具，不產生新的網格）。</summary>
+        public void Clear()
+        {
+            _vertices.Clear();
+            _normals.Clear();
+            _uv.Clear();
+            _triangles.Clear();
+        }
+
+        /// <summary>
+        /// 把另一個工具裡的網格（以它自己的原點為準）轉 rotation、移到 position 之後加進來。
+        /// 桌上的東西都是先做好一份「零件」，擺的時候照位置、朝向複製進合併的網格（<see cref="TabletopLayer"/>）。
+        /// </summary>
+        public void Append(RestaurantMeshKit source, Vector3 position, Quaternion rotation, float scale = 1f)
+        {
+            if (source == null) return;
+            int start = _vertices.Count;
+            for (int i = 0; i < source._vertices.Count; i++)
+            {
+                // 等比例縮放：法線的方向不變
+                _vertices.Add(position + rotation * (source._vertices[i] * scale));
+                _normals.Add(rotation * source._normals[i]);
+                _uv.Add(source._uv[i]);
+            }
+            for (int i = 0; i < source._triangles.Count; i++) _triangles.Add(start + source._triangles[i]);
+        }
+
+        /// <summary>把目前的網格寫進一個現成的 Mesh（先清掉原本的內容）：重排時不用產生新的 Mesh，數量不會越來越多。</summary>
+        public void WriteTo(Mesh mesh)
+        {
+            mesh.Clear();
+            mesh.indexFormat = _vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(_vertices);
+            mesh.SetNormals(_normals);
+            mesh.SetUVs(0, _uv);
+            mesh.SetTriangles(_triangles, 0);
+            mesh.RecalculateBounds();
+        }
+
+        /// <summary>所有頂點的範圍（沒有頂點時是原點的空範圍）。</summary>
+        public Bounds ComputeBounds()
+        {
+            if (_vertices.Count == 0) return new Bounds(Vector3.zero, Vector3.zero);
+            var b = new Bounds(_vertices[0], Vector3.zero);
+            for (int i = 1; i < _vertices.Count; i++) b.Encapsulate(_vertices[i]);
+            return b;
+        }
+
+        /// <summary>水平方向（x、z）離原點最遠的頂點有多遠：圓形的東西（杯子、盤子）的佔地半徑。</summary>
+        public float HorizontalRadius()
+        {
+            float r = 0f;
+            foreach (Vector3 v in _vertices) r = Mathf.Max(r, new Vector2(v.x, v.z).magnitude);
+            return r;
+        }
+
+        /// <summary>
+        /// 直立的柱體：outline 是底面的輪廓（x, z，凸多邊形，順序不拘），從 y = 0 長到 height，整個轉 rotation、移到 origin。
+        /// 頂面、底面是平的，側面每一段一個四邊形（法線朝外）。切片蛋糕、三明治、書這類有稜有角的小東西用。
+        /// </summary>
+        public void Prism(Vector3 origin, Quaternion rotation, IReadOnlyList<Vector2> outline, float height, Vector2 uv)
+        {
+            int n = outline != null ? outline.Count : 0;
+            if (n < 3 || height <= 0f) return;
+            Vector2 c = Vector2.zero;
+            foreach (Vector2 p in outline) c += p;
+            c /= n;
+            // 頂面、底面：中心點和外圈接成扇形
+            foreach ((float y, Vector3 normal) in new[] { (height, Vector3.up), (0f, Vector3.down) })
+            {
+                int center = AddVertex(origin + rotation * new Vector3(c.x, y, c.y), rotation * normal, uv);
+                int first = _vertices.Count;
+                for (int i = 0; i < n; i++) AddVertex(origin + rotation * new Vector3(outline[i].x, y, outline[i].y), rotation * normal, uv);
+                for (int i = 0; i < n; i++) Triangle(center, first + i, first + (i + 1) % n);
+            }
+            // 側面：每一段的法線是這一段的垂直方向、朝外（離開中心）
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = outline[i], b = outline[(i + 1) % n];
+                var edge = new Vector2(b.x - a.x, b.y - a.y);
+                var side = new Vector3(edge.y, 0f, -edge.x).normalized;
+                Vector2 mid = (a + b) / 2f - c;
+                if (side.x * mid.x + side.z * mid.y < 0f) side = -side;
+                Vector3 n3 = rotation * side;
+                int i0 = AddVertex(origin + rotation * new Vector3(a.x, 0f, a.y), n3, uv);
+                int i1 = AddVertex(origin + rotation * new Vector3(b.x, 0f, b.y), n3, uv);
+                int i2 = AddVertex(origin + rotation * new Vector3(b.x, height, b.y), n3, uv);
+                int i3 = AddVertex(origin + rotation * new Vector3(a.x, height, a.y), n3, uv);
+                Triangle(i0, i1, i2);
+                Triangle(i0, i2, i3);
+            }
+        }
+
+        /// <summary>
+        /// 方塊，但 UV 照位置展開（每一面沿著自己的左右、上下兩軸投影，單位是公尺 × uvScale；同 <see cref="ApartmentMeshBuilder.AddBox"/>）：
+        /// 有布紋、木紋貼圖的東西（餐巾）用這個，紋路才不會是一整片同一個顏色。
+        /// </summary>
+        public void BoxPlanar(Vector3 center, Quaternion rotation, Vector3 size, float uvScale = 1f)
+        {
+            Vector3 h = size / 2f;
+            Vector3[] axes = { Vector3.right, Vector3.up, Vector3.forward };
+            for (int a = 0; a < 3; a++)
+            {
+                Vector3 n = axes[a];
+                Vector3 u = axes[(a + 1) % 3];
+                Vector3 v = axes[(a + 2) % 3];
+                float hn = Vector3.Dot(h, n), hu = Vector3.Dot(h, u), hv = Vector3.Dot(h, v);
+                foreach (float sign in new[] { -1f, 1f })
+                {
+                    Vector3 normal = rotation * (n * sign);
+                    Vector3 c = center + rotation * (n * (hn * sign));
+                    Vector3 du = rotation * (u * hu), dv = rotation * (v * hv);
+                    Vector3 wu = rotation * u, wv = rotation * v;
+                    Vector2 Uv(Vector3 p) => new Vector2(Vector3.Dot(p, wu), Vector3.Dot(p, wv)) * uvScale;
+                    int i0 = AddVertex(c - du - dv, normal, Uv(c - du - dv));
+                    int i1 = AddVertex(c + du - dv, normal, Uv(c + du - dv));
+                    int i2 = AddVertex(c + du + dv, normal, Uv(c + du + dv));
+                    int i3 = AddVertex(c - du + dv, normal, Uv(c - du + dv));
+                    Triangle(i0, i1, i2);
+                    Triangle(i0, i2, i3);
+                }
+            }
+        }
+
+        /// <summary>平放的圓片（頂面朝上，沒有厚度）：液面、醬汁、杯底的咖啡漬。scaleX、scaleZ 可以壓成橢圓。</summary>
+        public void FlatDisc(Vector3 center, float radius, int segments, Vector2 uv, float scaleX = 1f, float scaleZ = 1f)
+        {
+            Lathe(center, Quaternion.identity, new[] { new Vector2(radius, 0f), new Vector2(0f, 0f) }, segments, uv, scaleX, scaleZ);
+        }
 
         int AddVertex(Vector3 position, Vector3 normal, Vector2 uv)
         {

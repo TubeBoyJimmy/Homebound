@@ -21,11 +21,13 @@ namespace Homebound.Tests.PlayMode
     /// <summary>
     /// 電影院（地點 cinema）實際建出來之後：
     /// <list type="bullet">
-    /// <item>共通的合約：地點的共通檢查、可走範圍不穿過實心的東西；定義檔和 prefab；start、heroine_row 走得到；約會的兩個座位並肩、在最後一排靠走道的那一端；
+    /// <item>共通的合約：地點的共通檢查、可走範圍不穿過實心的東西；定義檔和 prefab；start、heroine_row 走得到；約會的兩個座位並肩、在最後一排靠中間走道；
     /// 每個座位對得到準心、站得起來、座面和膝蓋照她的坐姿；「離開」看得到；她站著、其他座位坐滿時玩家照樣坐得下、站得起來；
     /// 沒有文字、沒有跟酒、兒童、人像有關的東西；預算；來回建、刪不留下東西。</item>
     /// <item>這個地點特有的：從約會的座位看得到整個銀幕；銀幕（CinemaScreen）的段落、換段、循環、暫停；不閃（銀幕的平均亮度和跟著它的燈）；
     /// 臉的亮度（膚色的測試球）；排間的通道、走道、後面的橫走道的寬；出口的指示燈只是一個綠色的方塊；著色器畫出來的平均顏色和 AverageColor 一致。</item>
+    /// <item>第八批（銀幕的大小和比例、階梯式的座位）：每一層地板的高度、玩家走到下面幾排時的高度（CinemaTiers）、畫面沒有被拉扁、
+    /// 下面幾排的觀眾腳踩在自己那一排的地板上（要有乘客母版）、觀眾的人數和分布。</item>
     /// </list>
     /// 銀幕和燈的測試會關掉這兩個元件，用固定的時間步進自己推進（同一個時間永遠是同一個畫面）。
     /// 這個副本沒有角色模型：要看她坐下、看她的臉才驗得到的事（坐姿、低角度、她臉上的光）交辦的人在主專案驗。
@@ -116,14 +118,17 @@ namespace Homebound.Tests.PlayMode
             // 格子取細一點再查一次（排間的通道可走的那一條只有 0.36 m 寬）
             List<string> fine = LocationAudit.FindWalkableInsideSolids(_root, 0.05f, 40);
             Assert.IsEmpty(fine, Lines(fine));
-            // 地面是平的：可走範圍底下都是 y = 0 的地板
-            foreach (Vector3 p in new[] { S.StartSpot, S.HeroineRowSpot, S.PlayerDateSeat.StandPosition, new Vector3(-3.3f, 0f, 9.5f), new Vector3(0f, 0f, 8.5f) })
+            // 階梯：可走範圍底下的地板就是那裡的那一層（入口、她、約會的座位在 y = 0）
+            foreach (Vector3 p in new[] { S.StartSpot, S.HeroineRowSpot, S.PlayerDateSeat.StandPosition, new Vector3(-5.0f, 0f, 9.5f), new Vector3(0f, 0f, 8.5f),
+                         new Vector3(0f, 0f, 3.5f), new Vector3(5.0f, 0f, 4.6f), new Vector3(2.0f, 0f, 6.15f) })
             {
                 Assert.IsTrue(_root.Walkable.Contains(p), $"{p} 在可走範圍內");
-                Assert.IsTrue(Physics.Raycast(p + Vector3.up * 0.15f, Vector3.down, out RaycastHit floor, 1f), $"{p} 底下沒有地板");
-                Assert.AreEqual(0f, floor.point.y, 1e-3f, $"{p} 的地板不是 y = 0");
+                float level = S.FloorAt(p.z);
+                Assert.IsTrue(Physics.Raycast(new Vector3(p.x, level + 0.15f, p.z), Vector3.down, out RaycastHit floor, 1f), $"{p} 底下沒有地板");
+                Assert.AreEqual(level, floor.point.y, 1e-3f, $"{p} 的地板不是 {level:F2}");
                 Assert.AreEqual(CinemaHall.FloorName, floor.collider.name);
             }
+            Assert.AreEqual(0f, S.FloorAt(S.StartSpot.z), 1e-6f);
         }
 
         // ---- 2. 定義檔、prefab ----
@@ -188,13 +193,15 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(_root.Walkable.Contains(heroine.Position), "heroine_row 在可走範圍內");
 
             Vector3 forward = start.Facing * Vector3.forward;
-            Assert.Greater(Vector3.Dot(forward, Vector3.left), 0.999f, "start 面向廳裡（西，沿著後面的橫走道，背對出入口）");
-            Assert.AreEqual(S.HalfWidth - 1.0f, start.Position.x, 1e-3f, "start 在出入口內側 1.0 m");
+            Assert.Greater(Vector3.Dot(forward, Vector3.forward), 0.999f, "start 面向廳裡（銀幕，背對出入口）");
+            Assert.AreEqual(1.0f, start.Position.z, 1e-3f, "start 在出入口內側 1.0 m");
             // start 的正後方是出入口：那裡沒有牆
             Vector3 behind = start.Position - forward * S.ExitBehindStart + Vector3.up * S.ExitHeight;
-            Assert.That(behind.z, Is.InRange(S.EntranceMinZ, S.EntranceMaxZ), "出入口在 start 的正後方");
-            Assert.AreEqual(S.HalfWidth, behind.x, 1e-3f, "start 正後方 1.0 m 就是東牆");
-            Assert.Less(Vector3.Angle(forward, heroine.Position - start.Position), 15f, "一進門她就在正前方");
+            Assert.That(behind.x, Is.InRange(S.EntranceMinX, S.EntranceMaxX), "出入口在 start 的正後方");
+            Assert.AreEqual(0f, behind.z, 1e-3f, "start 正後方 1.0 m 就是後牆");
+            Collider screenCollider = Colliders().Single(c => c.name == CinemaHall.ScreenColliderName);
+            Assert.Less(Vector3.Angle(forward, screenCollider.bounds.center - (start.Position + Vector3.up * LocationAudit.EyeHeight)), 15f, "一進門銀幕就在正前方");
+            Assert.Less(Vector3.Distance(heroine.Position, start.Position), 1.6f, "她就在旁邊");
             Assert.IsFalse(Physics.Raycast(start.Position + Vector3.up * S.ExitHeight, -forward, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
                 "start 的正後方被擋住（出入口要在那裡）");
             Assert.Greater(Vector3.Dot(heroine.Facing * Vector3.forward, Vector3.forward), 0.999f, "heroine_row 面向銀幕");
@@ -210,7 +217,7 @@ namespace Homebound.Tests.PlayMode
         // ---- 4. 約會的座位（交辦的特有測試 1） ----
 
         [UnityTest]
-        public IEnumerator DateSeats_AreSideBySide_AtTheAisleEndOfTheBackRow_FacingTheScreen_AndHeroineRowIsBehindThem()
+        public IEnumerator DateSeats_AreSideBySide_InTheBackRowByTheCenterAisle_FacingTheScreen_AndHeroineRowIsBehindThem()
         {
             yield return null;
             SeatSpot her = DateSeat(S.HeroineDateSeatName);
@@ -225,14 +232,15 @@ namespace Homebound.Tests.PlayMode
             }
             float spacing = Vector3.Distance(her.SeatCenter, player.SeatCenter);
             Assert.That(spacing, Is.InRange(0.55f, 0.62f), $"兩個座位中心相距 {spacing:F3} m");
-            // 最後一排：後面沒有別的座位；靠走道的那一端：同一排裡 date_seat_player 在最外面，date_seat_heroine 緊鄰它
+            // 最後一排：後面沒有別的座位；靠中間走道：同一排中間走道東邊的第一個是 date_seat_player，date_seat_heroine 緊鄰它（往裡面）
             SeatSpot[] seats = Seats();
             Assert.AreEqual(seats.Min(s => s.SitPosition.z), player.SitPosition.z, 1e-3f, "在最後一排");
             Assert.AreEqual(player.SitPosition.z, her.SitPosition.z, 1e-3f, "同一排");
-            SeatSpot[] row = seats.Where(s => Mathf.Abs(s.SitPosition.z - player.SitPosition.z) < 0.01f).OrderBy(s => s.SitPosition.x).ToArray();
-            Assert.AreSame(player, row[row.Length - 1], "date_seat_player 是靠東側走道的那一個");
-            Assert.AreSame(her, row[row.Length - 2], "date_seat_heroine 在它旁邊（往裡面）");
-            Assert.IsTrue(_root.Walkable.Contains(player.SitPosition + Vector3.right * 0.70f + Vector3.forward * 0.55f), "旁邊就是走道");
+            SeatSpot[] east = seats.Where(s => Mathf.Abs(s.SitPosition.z - player.SitPosition.z) < 0.01f && s.SitPosition.x > 0f).OrderBy(s => s.SitPosition.x).ToArray();
+            Assert.AreSame(player, east[0], "date_seat_player 是中間走道東邊、靠走道的那一個");
+            Assert.AreSame(her, east[1], "date_seat_heroine 在它旁邊（往裡面）");
+            Assert.IsTrue(_root.Walkable.Contains(new Vector3(0f, 0f, player.SitPosition.z)), "旁邊就是中間走道");
+            Assert.AreEqual(0f, player.SurfaceHeight - S.SeatHeight, 1e-4f, "約會的座位在 y = 0 那一層");
 
             LocationSpawnPoint heroine = _root.FindSpawn(S.HeroineRowSpawnId);
             float toHer = Vector3.Distance(her.SitPosition, heroine.Position), toPlayer = Vector3.Distance(player.SitPosition, heroine.Position);
@@ -240,7 +248,7 @@ namespace Homebound.Tests.PlayMode
             Assert.LessOrEqual(toHer, 1.0f, $"date_seat_heroine 離 heroine_row {toHer:F3} m");
             Assert.LessOrEqual(toPlayer, 1.0f, $"date_seat_player 離 heroine_row {toPlayer:F3} m");
             // heroine_row 在它們正後方的橫走道上：在兩個座位之間、在椅背後面，往後到後牆之間沒有座位
-            Assert.That(heroine.Position.x, Is.InRange(her.SitPosition.x, player.SitPosition.x));
+            Assert.That(heroine.Position.x, Is.InRange(Mathf.Min(her.SitPosition.x, player.SitPosition.x), Mathf.Max(her.SitPosition.x, player.SitPosition.x)));
             Collider backrest = Colliders().Where(c => c.name == CinemaSeating.BackrestName).OrderBy(c => c.bounds.center.z).First();
             Assert.Less(heroine.Position.z, backrest.bounds.min.z - 0.12f, "heroine_row 在最後一排椅背的後面");
             Assert.IsFalse(Physics.Raycast(heroine.Position + Vector3.up * 1.0f, Vector3.back, heroine.Position.z - 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
@@ -248,25 +256,24 @@ namespace Homebound.Tests.PlayMode
         }
 
         /// <summary>
-        /// 乘客系統把觀眾放進來時：約會那兩個位子一定留空（在 heroine_row 的 1.2 公尺內）；
-        /// 它們正前方的兩個也留空（在 heroine_aisle 的 1.2 公尺內，從約會的座位看銀幕不會被正前方的人擋住）；其他 31 個都可以坐。
+        /// 乘客系統把觀眾放進來時：約會那兩個位子一定留空（在 heroine_row 的 1.2 公尺內），她旁邊的一個、走道對面的兩個也留空
+        /// （heroine_row、heroine_aisle 的 1.2 公尺內）：約會座位兩邊都空著，不會被觀眾圍住。其他 65 個都可以坐。
         /// </summary>
         [UnityTest]
-        public IEnumerator OnlyTheDateSeatsAndTheTwoInFrontOfThem_AreKeptFreeOfBackgroundAudience()
+        public IEnumerator OnlyTheDateSeatsAndTheirNeighbours_AreKeptFreeOfBackgroundAudience()
         {
             yield return null;
             Vector3 row = _root.FindSpawn(S.HeroineRowSpawnId).Position;
             SeatSpot[] reserved = Seats().Where(s => Vector3.Distance(s.SitPosition, row) < PassengerCrowd.HeroineClearance).ToArray();
-            CollectionAssert.AreEquivalent(new[] { S.HeroineDateSeatName, S.PlayerDateSeatName }, reserved.Select(s => s.name));
+            Assert.AreEqual(3, reserved.Length, "heroine_row 1.2 m 內：約會的兩個和她旁邊的一個");
+            Assert.IsTrue(reserved.Any(s => s.name == S.HeroineDateSeatName) && reserved.Any(s => s.name == S.PlayerDateSeatName));
             Vector3[] heroineSpots = _root.Spawns.Where(sp => sp.Id.StartsWith("heroine_")).Select(sp => sp.Position).ToArray();
             SeatSpot[] free = Seats().Where(s => heroineSpots.Any(p => Vector3.Distance(s.SitPosition, p) < PassengerCrowd.HeroineClearance)).ToArray();
-            Assert.AreEqual(4, free.Length, "所有 heroine_* 出生點 1.2 m 內的座位：約會的兩個和它們正前方的兩個");
-            foreach (SeatSpot date in new[] { DateSeat(S.HeroineDateSeatName), DateSeat(S.PlayerDateSeatName) })
-            {
-                SeatSpot front = Seats().Single(s => Mathf.Abs(s.SitPosition.x - date.SitPosition.x) < 0.01f
-                    && Mathf.Abs(s.SitPosition.z - (date.SitPosition.z + S.RowPitch)) < 0.01f);
-                Assert.Contains(front, free, $"{date.name} 正前方的座位空著");
-            }
+            Assert.AreEqual(5, free.Length, "所有 heroine_* 出生點 1.2 m 內的座位：約會的兩個、她旁邊的一個、走道對面的兩個");
+            SeatSpot player = DateSeat(S.PlayerDateSeatName);
+            SeatSpot across = Seats().OrderBy(s => Vector3.Distance(s.SitPosition, player.SitPosition)).First(s => s.SitPosition.x < 0f);
+            Assert.Contains(across, free, "走道對面的座位空著");
+            Assert.IsTrue(free.All(s => Mathf.Abs(s.SitPosition.z - player.SitPosition.z) < 0.01f), "留空的都在最後一排");
             Assert.That(_root.PassengerSpots.Count, Is.InRange(0, 1), "站著的位置 0–1 個（交辦）");
             Vector3 start = _root.FindSpawn(LocationRoot.DefaultSpawnId).Position;
             foreach (PassengerSpot spot in _root.PassengerSpots)
@@ -287,7 +294,7 @@ namespace Homebound.Tests.PlayMode
             yield return null;
             SeatSpot[] seats = Seats();
             Assert.AreEqual(S.Seats.Length, seats.Length);
-            Assert.That(seats.Length, Is.InRange(24, 36), "24–36 個座位（含約會的兩個）");
+            Assert.That(seats.Length, Is.InRange(60, 90), "60–90 個座位（含約會的兩個，交辦）");
             HashSet<(int, int)> reachable = Flood(p => _root.Walkable.Contains(p), _root.FindSpawn(LocationRoot.DefaultSpawnId).Position);
             foreach (SeatSpot seat in seats)
             {
@@ -300,8 +307,13 @@ namespace Homebound.Tests.PlayMode
                 Assert.IsTrue(AimableFrom(seat, reachable, p => true), label + " 從 start 走得到的位置都對不到準心");
                 Assert.IsTrue(seat.CanSit(out string reason), label + " 不能坐：" + reason);
 
-                // 座面高 = 電車長椅；座墊深 0.40–0.46；膝蓋在前緣前面至少 3 公分
-                Assert.AreEqual(TrainCarSpec.SeatSurfaceHeight, seat.SurfaceHeight, 1e-4f, label + " 的座面高");
+                // 座面離那一排的地板 = 電車長椅的座面高；座墊深 0.40–0.46；膝蓋在前緣前面至少 3 公分
+                float floor = S.FloorAt(seat.SitPosition.z);
+                Assert.IsTrue(Physics.Raycast(new Vector3(seat.StandPosition.x, floor + 0.15f, seat.StandPosition.z), Vector3.down, out RaycastHit ground, 1f), label + " 前面沒有地板");
+                Assert.AreEqual(floor, ground.point.y, 1e-3f, label + " 前面的地板不是那一排那一層");
+                Assert.AreEqual(TrainCarSpec.SeatSurfaceHeight, seat.SurfaceHeight - floor, 1e-4f, label + " 的座面離那一排的地板");
+                // 準心：真的站在那裡（眼睛在階梯上 1.5 m）也對得到
+                Assert.IsTrue(AimableFromSteps(seat, reachable), label + " 站在階梯上（眼睛照那裡的地板）對不到準心");
                 float depth = seat.transform.lossyScale.z;
                 Assert.That(depth, Is.InRange(0.40f, 0.46f), label + " 的座墊深");
                 float knee = Vector3.Dot(seat.HipsPoint - seat.SeatCenter, seat.FacingDirection) + 0.362f;
@@ -319,11 +331,12 @@ namespace Homebound.Tests.PlayMode
             foreach (SeatSpot seat in Seats())
             {
                 float frontEdge = seat.SeatCenter.z + seat.transform.lossyScale.z / 2f;
+                float floor = seat.SurfaceHeight - S.SeatHeight;
                 foreach (float y in new[] { 0.05f, 0.20f, 0.33f })
                 {
                     foreach (float sideways in new[] { -0.20f, 0f, 0.20f })
                     {
-                        Vector3 origin = new Vector3(seat.SeatCenter.x + sideways, y, frontEdge + 0.30f);
+                        Vector3 origin = new Vector3(seat.SeatCenter.x + sideways, floor + y, frontEdge + 0.30f);
                         if (Physics.Raycast(origin, Vector3.back, out RaycastHit hit, 0.30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                             Assert.Fail($"{seat.name} {seat.SitPosition:F2}：座墊前緣下面（高 {y} m）有 {hit.collider.name} 突出 {0.30f - hit.distance:F3} m");
                     }
@@ -380,7 +393,7 @@ namespace Homebound.Tests.PlayMode
         // ---- 7. 她站著、其他座位坐滿 ----
 
         /// <summary>
-        /// 她站在 heroine_row（走路範圍半徑 0.6 m）、其他 33 個座位都坐了觀眾、入口旁站著一個人的時候：
+        /// 她站在 heroine_row（走路範圍半徑 0.6 m）、其他 68 個座位都坐了觀眾、入口旁站著一個人的時候：
         /// 從 start 還走得到一個對得到 date_seat_player 準心的位置，坐得下、也站得起來；她坐到自己的位子之後也一樣，而且坐在旁邊看得到她。
         /// </summary>
         [UnityTest]
@@ -408,7 +421,7 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(player.CanSit(out string whyNot), "她站在 heroine_row 時不能坐 date_seat_player：" + whyNot);
             Assert.IsTrue(player.CanLeave(out whyNot), "她站在 heroine_row 時從 date_seat_player 站不起來：" + whyNot);
             Assert.IsTrue(Reaches(canStand, reachable, player.StandPosition), "站起來之後走得回 start");
-            Assert.IsTrue(Reaches(canStand, reachable, new Vector3(S.HalfWidth - S.EntranceWallMargin - 0.05f, 0f, S.EntranceCenterZ)), "走得到出入口前");
+            Assert.IsTrue(Reaches(canStand, reachable, new Vector3(S.EntranceCenterX, 0f, S.EntranceWallMargin + 0.05f)), "走得到出入口前");
 
             Object.DestroyImmediate(heroine.gameObject);
             SeatedPerson<CharacterPresence>("【自動測試】她", her);
@@ -510,12 +523,14 @@ namespace Homebound.Tests.PlayMode
             foreach (MeshFilter f in _root.GetComponentsInChildren<MeshFilter>())
                 if (f.sharedMesh != null)
                     for (int s = 0; s < f.sharedMesh.subMeshCount; s++) triangles += f.sharedMesh.GetIndexCount(s) / 3;
-            Debug.Log($"電影院：MeshRenderer {renderers} 個、三角形 {triangles} 個、即時燈 {lights.Length} 盞（投影子 {shadowed.Length} 盞）、碰撞體 {Colliders().Length} 個");
+            Debug.Log($"電影院：MeshRenderer {renderers} 個、子網格 {SubMeshes()} 個、三角形 {triangles} 個、即時燈 {lights.Length} 盞（投影子 {shadowed.Length} 盞）、碰撞體 {Colliders().Length} 個");
             Assert.LessOrEqual(renderers, 160, "MeshRenderer 最多 160 個（裝飾零件要依材質合併）");
             Assert.LessOrEqual(triangles, 150000, "三角形最多 15 萬");
-            // 座椅很多：椅背、扶手、椅腳依材質合併，只有座墊（SeatSpot）是分開的物件
-            Assert.AreEqual(S.Seats.Length, _root.GetComponentsInChildren<SeatSpot>().Length);
-            Assert.LessOrEqual(renderers - S.Seats.Length, 60, "座墊以外的 Renderer 都依材質合併");
+            // 座椅很多：座墊、椅背、扶手、椅腳全部依材質合併；座位本身（SeatSpot）是看不見的方塊（只有碰撞體），座位變多 Renderer 也不會跟著變多
+            SeatSpot[] seats = _root.GetComponentsInChildren<SeatSpot>();
+            Assert.AreEqual(S.Seats.Length, seats.Length);
+            foreach (SeatSpot seat in seats) Assert.IsNull(seat.GetComponent<Renderer>(), $"{seat.name}：座位本身不畫（座墊畫在合併的網格裡）");
+            Assert.LessOrEqual(renderers, 60, "全部的 Renderer 都依材質合併（舊的 35 席：72 個）");
             foreach (Renderer r in _root.GetComponentsInChildren<Renderer>())
                 if (r.sharedMaterial != null && r.sharedMaterial.shader.name == CinemaMaterials.ScreenShaderName)
                     Assert.AreEqual(ShadowCastingMode.Off, r.shadowCastingMode, $"{r.name} 不投影子");
@@ -576,8 +591,8 @@ namespace Homebound.Tests.PlayMode
         // ---- 交辦的特有測試 2：從約會的座位看得到整個銀幕 ----
 
         /// <summary>
-        /// 從兩個約會座位的眼睛（座面上方 0.75 m）到銀幕的四個角和中心（往裡 5 公分），第一個打到的是銀幕（沒有被固定的東西擋住）；
-        /// 前面每個座位上方到 1.25 m 的高度（坐著的人頭頂）也不會擋到銀幕的下緣。
+        /// 從兩個約會座位的眼睛（玩家 1.15 m、參考 1.20 m）到銀幕的四個角和中心（往裡 5 公分），第一個打到的是銀幕（沒有被固定的東西擋住）；
+        /// 前面每個座位上方到坐著的人頭頂（實測最高 1.30 m）也不會擋到銀幕的下緣。
         /// </summary>
         [UnityTest]
         public IEnumerator FromBothDateSeats_TheWholeScreenIsVisible_OverTheSeatsAndHeadsInFront()
@@ -585,7 +600,7 @@ namespace Homebound.Tests.PlayMode
             yield return null;
             Collider screen = Colliders().Single(c => c.name == CinemaHall.ScreenColliderName);
             Bounds b = screen.bounds;
-            Assert.GreaterOrEqual(b.min.y, 1.4f - 1e-3f, "銀幕下緣離地至少 1.4 m");
+            Assert.Greater(b.min.y, S.LowestFloor + S.ReferenceEyeHeight, "銀幕下緣比最前排的眼睛高（階梯式：後面的人越過前面的頭）");
             const float inset = 0.05f;
             var targets = new[]
             {
@@ -598,26 +613,31 @@ namespace Homebound.Tests.PlayMode
             SeatSpot[] seats = Seats();
             foreach (SeatSpot date in new[] { DateSeat(S.HeroineDateSeatName), DateSeat(S.PlayerDateSeatName) })
             {
-                Vector3 eye = date.SitPosition + Vector3.up * (date.SurfaceHeight + 0.75f);
-                foreach (Vector3 target in targets)
+                float dateFloor = date.SurfaceHeight - S.SeatHeight;
+                foreach (float eyeHeight in new[] { S.PlayerSeatedEyeHeight, S.ReferenceEyeHeight })
                 {
-                    Vector3 dir = target - eye;
-                    Assert.IsTrue(Physics.Raycast(eye, dir.normalized, out RaycastHit hit, dir.magnitude + 0.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
-                        $"{date.name} 看 {target} 什麼都沒打到");
-                    Assert.AreSame(screen, hit.collider, $"{date.name} 看銀幕的 {target}，被 {hit.collider.name} 擋住");
-                }
-                // 前面每個座位上方到 1.25 m：座墊的佔地往上延伸的方塊，不能擋住看銀幕下緣的視線
-                foreach (SeatSpot other in seats)
-                {
-                    if (other.SitPosition.z >= date.SitPosition.z - 0.1f) continue;
-                    Bounds cushion = other.GetComponent<Collider>().bounds;
-                    var head = new Bounds(new Vector3(cushion.center.x, (cushion.max.y + 1.25f) / 2f, cushion.center.z),
-                        new Vector3(cushion.size.x, 1.25f - cushion.max.y, cushion.size.z));
-                    foreach (Vector3 target in bottomEdge)
+                    Vector3 eye = date.SitPosition + Vector3.up * (dateFloor + eyeHeight);
+                    foreach (Vector3 target in targets)
                     {
                         Vector3 dir = target - eye;
-                        Assert.IsFalse(head.IntersectRay(new Ray(eye, dir.normalized), out float distance) && distance < dir.magnitude,
-                            $"{date.name} 看銀幕下緣 {target}，被 {other.name} {other.SitPosition:F2} 上方坐著的人（頭頂 1.25 m）擋住");
+                        Assert.IsTrue(Physics.Raycast(eye, dir.normalized, out RaycastHit hit, dir.magnitude + 0.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
+                            $"{date.name} 看 {target} 什麼都沒打到");
+                        Assert.AreSame(screen, hit.collider, $"{date.name} 看銀幕的 {target}，被 {hit.collider.name} 擋住");
+                    }
+                    // 前面每個座位上方到坐著的人頭頂（實測最高 1.30 m，從那一排的地板量）：不能擋住看銀幕下緣的視線
+                    foreach (SeatSpot other in seats)
+                    {
+                        if (other.SitPosition.z >= date.SitPosition.z - 0.1f) continue;
+                        Bounds cushion = other.GetComponent<Collider>().bounds;
+                        float headTop = other.SurfaceHeight - S.SeatHeight + S.SeatedHeadTop;
+                        var head = new Bounds(new Vector3(cushion.center.x, (cushion.max.y + headTop) / 2f, cushion.center.z),
+                            new Vector3(cushion.size.x, headTop - cushion.max.y, cushion.size.z));
+                        foreach (Vector3 target in bottomEdge)
+                        {
+                            Vector3 dir = target - eye;
+                            Assert.IsFalse(head.IntersectRay(new Ray(eye, dir.normalized), out float distance) && distance < dir.magnitude,
+                                $"{date.name}（眼睛 {eyeHeight:F2} m）看銀幕下緣 {target}，被 {other.name} {other.SitPosition:F2} 上方坐著的人（頭頂 {headTop:F2} m）擋住");
+                        }
                     }
                 }
             }
@@ -851,6 +871,7 @@ namespace Homebound.Tests.PlayMode
                 { CinemaMood.Bright, (90f, 160f) }, { CinemaMood.Calm, (70f, 130f) }, { CinemaMood.Tense, (45f, 110f) },
             };
             var log = new List<string>();
+            var measured = new List<(CinemaMood mood, float her, float player)>();
             foreach (CinemaMood mood in new[] { CinemaMood.Bright, CinemaMood.Calm, CinemaMood.Tense })
             {
                 int scene = System.Array.FindIndex(CinemaReel.Segments, s => s.Mood == mood);
@@ -859,6 +880,11 @@ namespace Homebound.Tests.PlayMode
                 float herFace = MeasureSphere(camera, playerEye, FaceCenter(her)).lit;
                 float playerFace = MeasureSphere(camera, herEye, FaceCenter(player)).lit;
                 log.Add($"{mood}（第 {scene} 段）她 {herFace:F1}、玩家 {playerFace:F1}");
+                measured.Add((mood, herFace, playerFace));
+            }
+            Debug.Log("電影院的臉（測試球亮的一半，先記下來）：" + string.Join("；", log));
+            foreach ((CinemaMood mood, float herFace, float playerFace) in measured)
+            {
                 Assert.That(herFace, Is.InRange(ranges[mood].min, ranges[mood].max), $"{mood}：date_seat_heroine 的臉 {herFace:F1}");
                 Assert.That(playerFace, Is.InRange(ranges[mood].min, ranges[mood].max), $"{mood}：date_seat_player 的臉 {playerFace:F1}");
             }
@@ -894,14 +920,15 @@ namespace Homebound.Tests.PlayMode
 
         // ---- 交辦的特有測試 6：通道、走道的寬 ----
 
-        /// <summary>用實際的碰撞體量：排間的通道（座墊前緣到前一排椅背的最後面）≥ 0.65 m；兩側的走道（座椅的側板到牆）≥ 0.9 m；最後一排後面的橫走道（椅背到後牆）≥ 1.2 m。</summary>
+        /// <summary>用實際的碰撞體量：排間的通道（座墊前緣到前一排椅背的最後面）≥ 0.65 m；兩側和中間的走道（座椅的側板到牆、側板到側板）≥ 0.9 m；最後一排後面的橫走道（椅背到後牆）≥ 1.2 m。</summary>
         [UnityTest]
-        public IEnumerator Aisles_RowAislesAtLeast065_SideAislesAtLeast09_AndTheRearCrossAisleAtLeast12()
+        public IEnumerator Aisles_RowAislesAtLeast065_SideAndCenterAislesAtLeast09_AndTheRearCrossAisleAtLeast12()
         {
             yield return null;
             Collider[] colliders = Colliders();
-            Collider[] backrests = colliders.Where(c => c.name == CinemaSeating.BackrestName).OrderBy(c => c.bounds.center.z).ToArray();
-            Assert.AreEqual(S.RowCount, backrests.Length, "每一排一條椅背的碰撞體");
+            Collider[] allBackrests = colliders.Where(c => c.name == CinemaSeating.BackrestName).ToArray();
+            Assert.AreEqual(2 * S.RowCount, allBackrests.Length, "每一排兩塊、每塊一條椅背的碰撞體");
+            Collider[] backrests = allBackrests.Where(c => c.bounds.center.x > 0f).OrderBy(c => c.bounds.center.z).ToArray();
             SeatSpot[] seats = Seats();
             var log = new List<string>();
             for (int i = 1; i < backrests.Length; i++)
@@ -914,13 +941,15 @@ namespace Homebound.Tests.PlayMode
                 Assert.GreaterOrEqual(legRoom, 0.65f - 1e-3f, $"排間的通道淨寬 {legRoom:F3} m");
             }
             Collider[] panels = colliders.Where(c => c.name == CinemaSeating.EndPanelName).ToArray();
-            Assert.AreEqual(2 * S.RowCount, panels.Length, "每一排兩端各一片側板");
+            Assert.AreEqual(4 * S.RowCount, panels.Length, "每一排每一塊兩端各一片側板");
             float west = panels.Min(c => c.bounds.min.x) - (-S.SideWallInner);
             float east = S.SideWallInner - panels.Max(c => c.bounds.max.x);
+            float center = panels.Where(c => c.bounds.center.x > 0f).Min(c => c.bounds.min.x) - panels.Where(c => c.bounds.center.x < 0f).Max(c => c.bounds.max.x);
             float rear = backrests.Min(c => c.bounds.min.z) - 0f;
-            Debug.Log($"電影院：排間的通道 {string.Join("、", log)} m；西側走道 {west:F2} m、東側走道 {east:F2} m；後面的橫走道 {rear:F2} m");
+            Debug.Log($"電影院：排間的通道 {string.Join("、", log)} m；西側走道 {west:F2} m、中間走道 {center:F2} m、東側走道 {east:F2} m；後面的橫走道 {rear:F2} m");
             Assert.GreaterOrEqual(west, 0.9f, "西側走道");
             Assert.GreaterOrEqual(east, 0.9f, "東側走道");
+            Assert.GreaterOrEqual(center, 0.9f, "中間走道");
             Assert.GreaterOrEqual(rear, 1.2f, "最後一排後面的橫走道");
             Collider stage = colliders.Single(c => c.name == CinemaHall.StageName);
             float front = stage.bounds.min.z - seats.Max(s => s.GetComponent<Collider>().bounds.max.z);
@@ -974,28 +1003,41 @@ namespace Homebound.Tests.PlayMode
             Assert.Less(perFrame, 0.25, $"銀幕和燈每一幀的更新 {perFrame:F3} ms");
         }
 
-        /// <summary>走道上有腳燈：每一排兩端的側板朝走道的那一面、後牆牆腳、舞台前緣；從 start 看得到東側走道的腳燈和約會的座位（中間沒有東西擋住）。</summary>
+        /// <summary>
+        /// 走道上有腳燈：每一排每一塊兩端的側板朝走道的那一面、中間和兩側走道每一階的前緣、後牆牆腳、矮台前緣；
+        /// 從 start 看得到中間走道每一階的腳燈和約會的座位（中間沒有東西擋住）。
+        /// </summary>
         [UnityTest]
-        public IEnumerator FootLights_LineTheAisles_AndFromStartTheAisleAndTheDateSeatsAreInSight()
+        public IEnumerator FootLights_LineTheAisleSteps_AndFromStartTheStepsAndTheDateSeatsAreInSight()
         {
             yield return null;
             Renderer foot = _root.GetComponentsInChildren<MeshRenderer>().Single(r => r.sharedMaterial != null && r.sharedMaterial.name == "CinemaFootLight");
             Bounds lights = foot.bounds;
-            Assert.LessOrEqual(lights.min.x, -S.BlockHalfWidth, "西側走道有腳燈");
-            Assert.GreaterOrEqual(lights.max.x, S.BlockHalfWidth, "東側走道有腳燈");
+            Assert.LessOrEqual(lights.min.x, -S.BlockOuterX, "西側走道有腳燈");
+            Assert.GreaterOrEqual(lights.max.x, S.BlockOuterX, "東側走道有腳燈");
             Assert.LessOrEqual(lights.min.z, 0.1f, "後牆牆腳有腳燈");
-            Assert.GreaterOrEqual(lights.max.z, S.StageFrontZ - 0.05f, "舞台前緣有腳燈");
+            Assert.GreaterOrEqual(lights.max.z, S.StageFrontZ - 0.05f, "矮台前緣有腳燈");
             Assert.Less(lights.max.y, 0.4f, "腳燈在腳邊");
             Assert.IsTrue(foot.sharedMaterial.IsKeywordEnabled("_EMISSION"), "腳燈會發光");
 
             Vector3 eye = S.StartSpot + Vector3.up * LocationAudit.EyeHeight;
-            for (int row = 0; row < S.RowCount; row++)
+            for (int row = 1; row < S.RowCount; row++)
             {
-                var lamp = new Vector3(S.BlockHalfWidth + 0.01f, 0.15f, S.RowZ(row) - 0.04f);
+                // 中間走道這一階前緣上的燈條（往下走的人看得到；在燈條的面上一點點）
+                float stripEnd = CinemaHall.AisleSpans().First().x0 + 0.06f;
+                var lamp = new Vector3(stripEnd, S.RowFloor(row) + CinemaHall.NosingLightHeight + 0.002f, S.RiserZ(row) - CinemaHall.NosingLightDepth / 2f);
                 Assert.IsFalse(Physics.Linecast(eye, lamp, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
-                    $"從 start 看第 {row} 排東端的腳燈，被 {hit.collider?.name} 擋住");
+                    $"從 start 看中間走道第 {row} 排那一階前緣的燈條，被 {hit.collider?.name} 擋住");
+                Assert.Less(NearestVertex(foot, lamp), 0.05f, $"第 {row} 排那一階的前緣有燈條");
+                // 每一排每一塊兩端都有腳燈（側板朝走道的那一面）
+                foreach (float x in new[] { -S.BlockOuterX, -S.BlockInnerX, S.BlockInnerX, S.BlockOuterX })
+                {
+                    float side = Mathf.Abs(x) > 1f ? Mathf.Sign(x) : -Mathf.Sign(x);
+                    var endLamp = new Vector3(x + side * 0.006f, S.RowFloor(row) + CinemaSeating.EndLightHeight, S.RowZ(row) - 0.04f);
+                    Assert.Less(NearestVertex(foot, endLamp), 0.10f, $"第 {row} 排 x = {x:F2} 那一端的腳燈");
+                }
             }
-            // 約會的座位：從 start（在它們後面）看過去，坐著的臉的位置中間沒有東西擋住，椅背的頂端也看得到
+            // 約會的座位：從 start（在它們左後方）看過去，坐著的臉的位置中間沒有東西擋住，椅背的頂端也看得到
             foreach (SeatSpot seat in new[] { DateSeat(S.HeroineDateSeatName), DateSeat(S.PlayerDateSeatName) })
             {
                 Vector3 face = FaceCenter(seat);
@@ -1005,7 +1047,7 @@ namespace Homebound.Tests.PlayMode
                 Assert.IsTrue(Physics.Linecast(eye, backTop, out hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore));
                 Assert.AreEqual(CinemaSeating.BackrestName, hit.collider.name, $"從 start 看得到 {seat.name} 的椅背");
                 Vector3 toSeat = seat.SitPosition - S.StartSpot;
-                Assert.Less(Vector3.Angle(Quaternion.Euler(0f, S.StartYaw, 0f) * Vector3.forward, toSeat), 45f, $"{seat.name} 在 start 的視野裡");
+                Assert.Less(Vector3.Angle(Quaternion.Euler(0f, S.StartYaw, 0f) * Vector3.forward, toSeat), 60f, $"{seat.name} 在 start 轉一點頭就看得到");
             }
         }
 
@@ -1022,6 +1064,160 @@ namespace Homebound.Tests.PlayMode
             foreach (SeatSpot seat in Seats()) Assert.IsTrue(interior.Contains(seat.transform.position), $"{seat.name} 在廳裡");
             foreach (LocationSpawnPoint spawn in _root.Spawns) Assert.IsTrue(interior.Contains(spawn.Position + Vector3.up * 0.01f), $"出生點 {spawn.Id} 在廳裡");
             foreach (Light light in _root.GetComponentsInChildren<Light>()) Assert.IsTrue(interior.Contains(light.transform.position), $"燈 {light.name} 在廳裡");
+        }
+
+
+        // ---- 第八批：階梯、玩家的高度、畫面的比例、觀眾 ----
+
+        /// <summary>畫面沒有被拉扁：畫面的四邊形、銀幕的碰撞體、著色器的寬高比、算平均顏色用的寬高比，都是銀幕的寬高比（1.85:1）。</summary>
+        [UnityTest]
+        public IEnumerator Picture_IsNotSquashed_TheQuadTheColliderTheShaderAndTheAverageShareTheScreenAspect()
+        {
+            yield return null;
+            MeshRenderer picture = _root.GetComponentsInChildren<MeshRenderer>().Single(r => r.name == CinemaHall.ScreenPictureName);
+            Bounds quad = picture.GetComponent<MeshFilter>().sharedMesh.bounds;
+            Collider collider = Colliders().Single(c => c.name == CinemaHall.ScreenColliderName);
+            float quadAspect = quad.size.x / quad.size.y;
+            float colliderAspect = collider.bounds.size.x / collider.bounds.size.y;
+            float shaderAspect = picture.sharedMaterial.GetFloat("_Aspect");
+            Debug.Log($"電影院：畫面 {quad.size.x:F3} × {quad.size.y:F3} m（{quadAspect:F3}）、碰撞體 {colliderAspect:F3}、著色器 {shaderAspect:F3}、平均 {Screen.Picture.Aspect:F3}");
+            Assert.AreEqual(S.ScreenWidth, quad.size.x, 1e-3f, "畫面和銀幕一樣寬");
+            Assert.AreEqual(S.ScreenHeight, quad.size.y, 1e-3f, "畫面和銀幕一樣高");
+            Assert.AreEqual(S.ScreenAspect, quadAspect, 1e-3f, "畫面的四邊形");
+            Assert.AreEqual(S.ScreenAspect, colliderAspect, 1e-3f, "銀幕的碰撞體");
+            Assert.AreEqual(S.ScreenAspect, shaderAspect, 1e-4f, "著色器畫畫面用的寬高比");
+            Assert.AreEqual(S.ScreenAspect, Screen.Picture.Aspect, 1e-4f, "算平均顏色用的寬高比");
+            Assert.AreEqual(S.ScreenWidth / S.Width, quad.size.x / (2f * S.HalfWidth), 1e-4f);
+            Assert.GreaterOrEqual(quad.size.x / S.Width, S.MinScreenToHallWidth, "銀幕寬 ÷ 廳寬");
+        }
+
+        /// <summary>
+        /// 玩家走到下面幾排：移動的程式把高度設成 0，CinemaTiers 把它放回那裡的階梯（站起來、坐下也一樣）；入口、她、約會的座位都在 y = 0，約會的流程不受影響。
+        /// 站在那裡，腳下就是那一層的地板。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Tiers_PutThePlayerOnTheSteps_AndTheDateFlowStaysAtZero()
+        {
+            yield return null;
+            Assert.IsNotNull(Builder.Tiers, "電影院的根物件上要有 CinemaTiers");
+            var body = new GameObject("【自動測試】玩家").transform;
+            _people.Add(body.gameObject);
+            var points = new List<Vector3> { S.StartSpot, S.HeroineRowSpot, new Vector3(0f, 0f, 8.5f), new Vector3(5.0f, 0f, 4.6f), new Vector3(-5.0f, 0f, 12.0f) };
+            foreach (S.Seat seat in S.Seats.Where(s => s.Index == 3)) points.Add(seat.StandPosition);
+            foreach (Vector3 p in points)
+            {
+                body.position = new Vector3(p.x, 0f, p.z);
+                float y = CinemaTiers.Place(body);
+                Assert.AreEqual(S.WalkHeightAt(p.z), y, 1e-5f);
+                Assert.AreEqual(y, body.position.y, 1e-5f, $"{p} 的高度放到階梯上");
+                Assert.AreEqual(p.x, body.position.x, 1e-6f, "水平位置不動");
+                Assert.IsTrue(Physics.Raycast(new Vector3(p.x, y + 0.2f, p.z), Vector3.down, out RaycastHit hit, 0.5f), $"{p} 腳下沒有地板");
+                Assert.AreEqual(y, hit.point.y, 0.02f, $"{p} 腳下的地板在 {hit.point.y:F3}，鏡頭照 {y:F3}");
+            }
+            // 坐在最前排：鏡頭的高度 = 那一排的地板 + 坐著的眼睛，和在平的地板上坐一樣
+            S.Seat front = S.SeatAt(S.FrontRow, 3);
+            body.position = front.SitPosition;
+            CinemaTiers.Place(body);
+            Assert.AreEqual(front.Floor + S.PlayerSeatedEyeHeight - front.Surface, body.position.y + S.PlayerSeatedEyeHeight - front.Surface, 1e-5f);
+            Assert.AreEqual(front.Floor, body.position.y, 1e-5f, "坐在最前排：在那一排的地板上");
+            foreach (Vector3 p in new[] { S.StartSpot, S.HeroineRowSpot, S.PlayerDateSeat.SitPosition, S.PlayerDateSeat.StandPosition, S.HeroineDateSeat.SitPosition })
+            {
+                body.position = p;
+                Assert.AreEqual(0f, CinemaTiers.Place(body), 1e-6f, $"{p}：約會的流程都在 y = 0");
+            }
+        }
+
+        /// <summary>
+        /// 共通檢查用 y = 0 的膠囊；這裡照玩家真的高度（階梯上，<see cref="CinemaSpec.WalkHeightAt"/>）再查一次：站在可走範圍裡任何一點，
+        /// 人（半徑 0.12 m、地板上方 0.3–1.6 m）都不會插進實心的東西（每一層的地板、階梯本身不算）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PlayerOnTheSteps_NeverCutsThroughSolids()
+        {
+            yield return null;
+            var area = (RectWalkableArea)_root.Walkable;
+            var hits = new Collider[16];
+            var reports = new List<string>();
+            int checkedPoints = 0;
+            foreach (Rect rect in area.Areas)
+            {
+                for (float x = rect.xMin; x <= rect.xMax + 1e-4f; x += 0.1f)
+                {
+                    for (float z = rect.yMin; z <= rect.yMax + 1e-4f; z += 0.1f)
+                    {
+                        var p = new Vector3(x, 0f, z);
+                        if (!area.Contains(p)) continue;
+                        checkedPoints++;
+                        p.y = S.WalkHeightAt(z);
+                        int count = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.3f, p + Vector3.up * 1.6f, 0.12f, hits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                        for (int i = 0; i < count; i++)
+                        {
+                            Collider c = hits[i];
+                            if (!c.transform.IsChildOf(_root.transform) || c.name == CinemaHall.FloorName) continue;
+                            if (reports.Count < 20) reports.Add($"({x:F2}, {p.y:F2}, {z:F2}) 插進 {c.name}");
+                        }
+                    }
+                }
+            }
+            Debug.Log($"電影院：照階梯的高度查了 {checkedPoints} 個點");
+            Assert.Greater(checkedPoints, 2000);
+            Assert.IsEmpty(reports, Lines(reports));
+        }
+
+        /// <summary>
+        /// 背景觀眾（要有乘客母版：真的模型才量得到腳）：照電影院的人數（有空位、擁擠）坐進來——每一排都有人、不會全擠在前兩排、約會座位兩邊留空；
+        /// 坐在每一排的人，腳踝都在自己那一排的地板上方 4–20 公分（平的地板上實測 10–12 公分；下面幾排靠 CinemaSeatedFeet 把腳放回那一層）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Audience_SitInEveryRow_WithTheirFeetOnTheirOwnFloor_AndLeaveTheDateSeatsSomeRoom()
+        {
+            var library = LocationTestUtil.LoadAsset<Homebound.Runtime.Content.ContentLibrary>("Assets/Homebound/Content/ContentLibrary.asset");
+            var heroine = LocationTestUtil.LoadAsset<CharacterDefinition>("Assets/Homebound/Characters/Heroine.asset");
+            Assert.IsNotNull(library, "找不到內容清單");
+            Assert.IsNotNull(heroine, "找不到女主角的定義檔（動畫控制器）");
+            var crowd = new GameObject("【自動測試】觀眾").AddComponent<PassengerCrowd>();
+            _people.Add(crowd.gameObject);
+            crowd.Init(library.passengerModel, heroine.animatorController, library.passengerCatalog);
+            var log = new List<string>();
+            Vector3[] heroineSpots = _root.Spawns.Where(sp => sp.Id.StartsWith("heroine_")).Select(sp => sp.Position).ToArray();
+            int available = Seats().Count(s => heroineSpots.All(p => Vector3.Distance(s.SitPosition, p) >= PassengerCrowd.HeroineClearance));
+            foreach (PassengerDensity density in new[] { PassengerDensity.Some, PassengerDensity.Crowded })
+            {
+                crowd.Populate(_root, density, 20261210, 3);
+                if (!crowd.UsingMasters) Assert.Inconclusive("這台電腦沒有乘客母版的模型檔：觀眾的腳要用真的模型才驗得到，這個測試沒有執行");
+                CharacterBody[] seated = crowd.Passengers.Where(b => b != null && b.Seat != null).ToArray();
+                Assert.AreEqual(Mathf.RoundToInt(available * PassengerCrowd.SeatFraction(density)), seated.Length, $"{density}：坐著的人數照密度");
+                int[] perRow = new int[S.RowCount];
+                foreach (CharacterBody b in seated)
+                {
+                    int row = System.Array.FindIndex(Enumerable.Range(0, S.RowCount).ToArray(), r => Mathf.Abs(S.RowZ(r) - b.Seat.SitPosition.z) < 0.01f);
+                    Assert.GreaterOrEqual(row, 0);
+                    perRow[row]++;
+                    Assert.IsTrue(heroineSpots.All(p => Vector3.Distance(b.Seat.SitPosition, p) >= PassengerCrowd.HeroineClearance), $"{b.name} 坐在約會座位旁邊留空的位子");
+                }
+                log.Add($"{density}：{seated.Length} 人（每排 前→後 {string.Join("、", perRow)}）");
+                foreach (int n in perRow) Assert.Greater(n, 0, $"{density}：每一排都有人");
+                Assert.LessOrEqual(perRow[0] + perRow[1], 0.6f * seated.Length, $"{density}：沒有全擠在前兩排");
+
+                // 腳：讓動畫一直更新（測試裡沒有鏡頭會畫到他們），等幾幀讓 IK 跑過
+                foreach (CharacterBody b in seated) b.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                Builder.Tiers.AttachFeet();
+                for (int i = 0; i < 4; i++) yield return null;
+                float worstLow = float.MaxValue, worstHigh = float.MinValue;
+                foreach (CharacterBody b in seated)
+                {
+                    float floor = b.Seat.SurfaceHeight - S.SeatHeight;
+                    if (floor < -0.005f) Assert.IsNotNull(b.GetComponent<CinemaSeatedFeet>(), $"{b.name}（地板 {floor:F2}）要有 CinemaSeatedFeet");
+                    float ankle = Mathf.Min(b.Animator.GetBoneTransform(HumanBodyBones.LeftFoot).position.y, b.Animator.GetBoneTransform(HumanBodyBones.RightFoot).position.y) - floor;
+                    worstLow = Mathf.Min(worstLow, ankle);
+                    worstHigh = Mathf.Max(worstHigh, ankle);
+                    Assert.That(ankle, Is.InRange(0.04f, 0.20f), $"{b.name}（第 {b.Seat.SitPosition.z:F2} 排、地板 {floor:F2}）的腳踝在地板上方 {ankle:F3} m");
+                    float hips = b.Animator.GetBoneTransform(HumanBodyBones.Hips).position.y - b.Seat.SurfaceHeight;
+                    Assert.That(hips, Is.InRange(0.0f, 0.25f), $"{b.name} 坐在座面上（髖關節在座面上方 {hips:F3} m）");
+                }
+                log.Add($"腳踝離自己那一排的地板 {worstLow:F3}–{worstHigh:F3} m");
+            }
+            Debug.Log("電影院的觀眾：" + string.Join("；", log));
         }
 
         // ---- 量亮度的小工具（和 AquariumPlayTests 同一個做法） ----
@@ -1269,6 +1465,51 @@ namespace Homebound.Tests.PlayMode
                 }
             }
             return false;
+        }
+
+        /// <summary>從 start 走得到、站在階梯上（眼睛照那裡的地板 + 1.5 m）對不對得到這個座位的準心。</summary>
+        static bool AimableFromSteps(SeatSpot seat, HashSet<(int, int)> reachable)
+        {
+            Vector3 point = seat.GetComponent<Collider>().bounds.center;
+            (int cx, int cz) = Cell(point);
+            int span = Mathf.RoundToInt(1.5f / GridStep);
+            for (int dx = -span; dx <= span; dx += 2)
+            {
+                for (int dz = -span; dz <= span; dz += 2)
+                {
+                    (int, int) c = (cx + dx, cz + dz);
+                    if (!reachable.Contains(c)) continue;
+                    Vector3 stand = Point(c);
+                    Vector3 eye = new Vector3(stand.x, S.WalkHeightAt(stand.z) + LocationAudit.EyeHeight, stand.z);
+                    Vector3 toTarget = point - eye;
+                    if (toTarget.magnitude > DesktopAim.Reach - 0.05f) continue;
+                    IInteractable aimed = DesktopAim.FindTarget(new Ray(eye, toTarget.normalized));
+                    if (aimed != null && ReferenceEquals(aimed, seat)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>地點裡全部的子網格（每個 Renderer 的每一種材質一個 Draw Call，不算批次合併）。</summary>
+        int SubMeshes()
+        {
+            int count = 0;
+            foreach (MeshRenderer r in _root.GetComponentsInChildren<MeshRenderer>())
+            {
+                Mesh mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh != null) count += Mathf.Min(mesh.subMeshCount, r.sharedMaterials.Length);
+            }
+            return count;
+        }
+
+        /// <summary>合併的網格（renderer）裡離 point 最近的頂點有多遠。</summary>
+        static float NearestVertex(Renderer renderer, Vector3 point)
+        {
+            Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            Matrix4x4 m = renderer.transform.localToWorldMatrix;
+            float best = float.MaxValue;
+            foreach (Vector3 v in mesh.vertices) best = Mathf.Min(best, Vector3.Distance(m.MultiplyPoint3x4(v), point));
+            return best;
         }
 
         static Vector3 Walk(IWalkableArea area, IReadOnlyList<Vector3> waypoints)

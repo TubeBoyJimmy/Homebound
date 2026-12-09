@@ -288,23 +288,24 @@ namespace Homebound.Tests.PlayMode
         public IEnumerator Footsteps_AlternateFeet_AndNeverRepeatTheSameVariant()
         {
             yield return null;
-            var left = new HashSet<string> { "step_hard_1", "step_hard_3", "step_hard_5", "step_hard_7" };
-            var right = new HashSet<string> { "step_hard_2", "step_hard_4", "step_hard_6", "step_hard_8" };
+            // 2026-12-10 聲音第三輪：每一種地面 16 個檔，變化編號 % 4：0 左腳跟（檔名 1、5、9、13）、1 右腳跟（2、6、10、14）、2 前腳掌、3 收腳
+            var left = new HashSet<string> { "step_hard_1", "step_hard_5", "step_hard_9", "step_hard_13" };
+            var right = new HashSet<string> { "step_hard_2", "step_hard_6", "step_hard_10", "step_hard_14" };
             string last = null;
             for (int i = 0; i < 20; i++)
             {
-                Assert.IsTrue(Audio.PlayVariant(Sounds.StepHard, 0, 2, 0.9f, 1.02f));
+                Assert.IsTrue(Audio.PlayVariant(Sounds.StepHard, 0, 4, 0.9f, 1.02f));
                 string name = Audio.LastClip(Sounds.StepHard).name;
-                Assert.IsTrue(left.Contains(name), $"左腳只用 1、3、5、7（{name}）");
+                Assert.IsTrue(left.Contains(name), $"左腳跟只用 1、5、9、13（{name}）");
                 Assert.AreNotEqual(last, name, "同一隻腳不連續兩次同一個");
                 last = name;
             }
             for (int i = 0; i < 10; i++)
             {
-                Audio.PlayVariant(Sounds.StepHard, 1, 2);
-                Assert.IsTrue(right.Contains(Audio.LastClip(Sounds.StepHard).name), "右腳只用 2、4、6、8");
+                Audio.PlayVariant(Sounds.StepHard, 1, 4);
+                Assert.IsTrue(right.Contains(Audio.LastClip(Sounds.StepHard).name), "右腳跟只用 2、6、10、14");
             }
-            Assert.AreEqual(FootstepAudio.StepLength, FootstepAudio.StrideFor(FootstepAudio.WalkSpeed), 1e-4f, "走路的速度：一步 0.7 公尺");
+            Assert.AreEqual(FootstepAudio.StepLength, FootstepAudio.StrideFor(FootstepAudio.WalkSpeed), 1e-4f, "走路的速度：一步 0.8 公尺");
             Assert.Less(FootstepAudio.StrideFor(1.0f), FootstepAudio.StepLength, "走得慢：步伐小（間隔長）");
             Assert.Greater(FootstepAudio.StrideFor(3.0f), FootstepAudio.StepLength, "走得快：步伐大");
             Assert.Less(3.0f / FootstepAudio.StrideFor(3.0f), 1.0f / FootstepAudio.StrideFor(1.0f) * 3.5f);

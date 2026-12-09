@@ -48,6 +48,11 @@ namespace Homebound.Runtime.Dialogue
         readonly Func<string> _heldDrink;
         readonly Func<string> _watching;
         readonly Func<string, string> _sceneFacts;
+        readonly Func<string> _currentNode;
+        readonly Func<(string place, string venue)> _topicPlace;
+        readonly Func<string, bool> _nodeExists;
+        /// <summary>這段對話裡的「選話題」（第八批）；叫出選單時才建立。</summary>
+        TopicEncounter _encounter;
         /// <summary>事件的動作在處理時登記的「做完才繼續」的工作（<see cref="ContinueAfter"/>）。</summary>
         Task _continueAfter;
 
@@ -64,11 +69,18 @@ namespace Homebound.Runtime.Dialogue
         /// 台詞讀場景的事實（名稱 → 值，例如 my_dish、her_dish、screen_mood；不認得的名稱回傳 null）。一個通用的提供者，
         /// 之後再加這種函式不用再多一個參數。沒有給時一律是空字串。
         /// </param>
+        /// <param name="currentNode">現在跑到哪個對話節點（對話的 learn 照這個判斷是怎麼知道的：話題的節點、活動的節點、其他）。</param>
+        /// <param name="topicPlace">話題的選單在這個事件裡算哪裡、哪個去處（第八批）；沒有給就不擺話題。</param>
+        /// <param name="nodeExists">對話專案裡有沒有這個節點（活動的節點用）；沒有給就當成都沒有。</param>
         public DialogueBridge(EventSession session, IDialogueChoices choices, CharacterActor character,
             Func<string, bool> eventActions = null, CancellationToken dialogueToken = default, Func<DeparturePeriod> period = null,
             Func<string, DeparturePeriod, string> destinationCheck = null, Func<string> heldDrink = null, Func<string> watching = null,
-            Func<string, string> sceneFacts = null)
+            Func<string, string> sceneFacts = null, Func<string> currentNode = null, Func<(string place, string venue)> topicPlace = null,
+            Func<string, bool> nodeExists = null)
         {
+            _currentNode = currentNode;
+            _topicPlace = topicPlace;
+            _nodeExists = nodeExists;
             _period = period;
             _destinationCheck = destinationCheck;
             _heldDrink = heldDrink;
@@ -202,7 +214,42 @@ namespace Homebound.Runtime.Dialogue
             if (!_session.CanChooseDestination(destinationId))
                 return "不是她在這個事件裡答應的那個同行可以去的地點（只能在她答應的那個請求自己列出的地點之間選）";
             if (_destinationCheck == null) return "沒有地點的資料，確認不了是不是 Public 地點（R17）";
-            return _destinationCheck(destinationId, CurrentPeriod);
+            string why = _destinationCheck(destinationId, CurrentPeriod);
+            if (why != null) return why;
+            // 第八批：錢不夠的去處不能選（主要的目的地不在這裡擋：她答應的就是那裡，到了付不出來時她請客）
+            int cost = _session.Story.VenueCost(destinationId);
+            if (destinationId != PrimaryDestination && !_session.Story.CanAfford(cost))
+                return $"錢不夠：去{VenueName(destinationId)}要 {cost} 圓，還差 {cost - _session.Story.Money} 圓";
+            return null;
+        }
+
+        /// <summary>這個事件裡她答應的同行計畫的主要目的地（DestinationChoices 的第一個）；沒有是空字串。</summary>
+        string PrimaryDestination => _session.DestinationChoices.Count > 0 ? _session.DestinationChoices[0] : string.Empty;
+
+        string VenueName(string venueId)
+        {
+            VenueInfo venue = _session.Story.Catalog.Venue(venueId);
+            return venue != null && venue.Name.Length > 0 ? venue.Name : venueId;
+        }
+
+        /// <summary>
+        /// 開著、但錢不夠去的地方和差多少（腳本的 short_places()，例如「水族館差 1200 圓」；沒有是空字串）。
+        /// 選去處的時候在選項上面說一句，玩家才知道為什麼沒有那個選項。
+        /// </summary>
+        public string ShortPlaces
+        {
+            get
+            {
+                var list = new List<string>();
+                foreach (string destination in _session.DestinationChoices)
+                {
+                    if (destination == PrimaryDestination || !_session.CanChooseDestination(destination) || _destinationCheck == null) continue;
+                    if (_destinationCheck(destination, CurrentPeriod) != null) continue;
+                    int cost = _session.Story.VenueCost(destination);
+                    if (!_session.Story.CanAfford(cost)) list.Add($"{VenueName(destination)}差 {cost - _session.Story.Money} 圓");
+                }
+                return string.Join("、", list);
+            }
         }
 
         /// <summary>現在能不能選這個地點（腳本的 can_go()）。</summary>
@@ -266,6 +313,131 @@ namespace Homebound.Runtime.Dialogue
         }
 
         public int Stage => (int)_session.Stage;
+
+        // ---- 她的事（第八批；規則在 Core 的 StoryState）----
+
+        StoryState Story => _session.Story;
+        int Day => _session.Day;
+
+        /// <summary>現在的對話節點是怎麼讓玩家知道一件事的：話題的節點（Topic_…）、活動的節點（Act_…，深的事不會這樣知道）、其他（事件）。</summary>
+        public LearnWays ChannelOfCurrentNode()
+        {
+            string node = _currentNode?.Invoke() ?? string.Empty;
+            if (node.StartsWith(FixturePrefix, StringComparison.Ordinal)) node = node.Substring(FixturePrefix.Length);
+            if (node.StartsWith("Topic_", StringComparison.Ordinal)) return LearnWays.Topic;
+            if (node.StartsWith("Act_", StringComparison.Ordinal)) return LearnWays.Date;
+            return LearnWays.Event;
+        }
+
+        /// <summary>測試用的假節點的開頭（Dialogue/Fixture_Story.yarn）：Fixture_Topic_… 也算話題的節點。</summary>
+        public const string FixturePrefix = "Fixture_";
+
+        /// <summary>腳本的 &lt;&lt;learn "fact_id"&gt;&gt;：玩家知道了這件事（重複呼叫沒關係）。</summary>
+        public void Learn(string factId)
+        {
+            LearnResult result = Story.Learn(factId, Day, ChannelOfCurrentNode());
+            if (result.Outcome == LearnOutcome.Unknown) Debug.LogWarning($"事件 {_session.EventId} 的 learn：資料裡沒有「{factId}」這件事");
+        }
+
+        /// <summary>腳本的 &lt;&lt;use "fact_id"&gt;&gt;：玩家在這裡用上了這件事（加分照規則算；同一天同一件事只算一次）。</summary>
+        public void Use(string factId)
+        {
+            UseResult result = Story.Use(factId, Day);
+            if (result.Outcome == UseOutcome.Unknown) Debug.LogWarning($"事件 {_session.EventId} 的 use：資料裡沒有「{factId}」這件事");
+        }
+
+        /// <summary>腳本的 &lt;&lt;memory "memory_id"&gt;&gt;：留下這一筆回憶（重複呼叫沒關係）。</summary>
+        public void Memory(string memoryId)
+        {
+            if (!Story.AddMemory(memoryId, Day) && Story.Catalog.Memory(memoryId) == null)
+                Debug.LogWarning($"事件 {_session.EventId} 的 memory：資料裡沒有「{memoryId}」這筆回憶");
+        }
+
+        /// <summary>腳本的 &lt;&lt;spend 600&gt;&gt;：付錢。付不起時不付（腳本前面要用 can_afford 擋住付不起的選項），記一個警告。</summary>
+        public void Spend(int amount)
+        {
+            if (!Story.TrySpend(Day, amount, $"{_session.EventId}：對話裡的花費"))
+                Debug.LogWarning($"事件 {_session.EventId} 的 spend {amount}：錢不夠（{Story.Money} 圓），沒有付");
+        }
+
+        public bool Knows(string factId) => Story.Knows(factId);
+        public int KnownCount => Story.KnownCount;
+        public bool CanAfford(int amount) => Story.CanAfford(amount);
+        public int Money => Story.Money;
+        public bool HasMemory(string memoryId) => Story.HasMemory(memoryId);
+        public int MemoryCount => Story.MemoryCount;
+
+        /// <summary>這個約會的去處（正在進行的約會；沒有的話照話題的選單算的去處）。</summary>
+        string DateVenue => Story.CurrentDate != null ? Story.CurrentDate.VenueId : (_topicPlace?.Invoke().venue ?? string.Empty);
+
+        /// <summary>腳本的 first_visit()：這是不是第一次來這個去處（不算現在這一次）。</summary>
+        public bool FirstVisit => DateVenue.Length > 0 && !Story.Visited(DateVenue);
+
+        /// <summary>腳本的 did("activity_id")：這次約會做過這件事了沒。</summary>
+        public bool Did(string activityId) => Story.CurrentDate != null && Story.CurrentDate.Did(activityId);
+
+        public bool IsSaturday => StoryState.IsSaturday(Day);
+        public string GiftHeld => Story.HeldGift;
+        public int GiftFit(string itemId) => Story.GiftFit(itemId);
+
+        /// <summary>腳本的 confess_missing()：告白還缺什麼才能開口（facts、memories、affection、trust，或空字串）。不是她拒絕你的理由（R4）。</summary>
+        public string ConfessMissing => _session.MissingFor("confess");
+
+        // ---- 話題的選單（StoryMenus.yarn 的 TopicMenu、TopicRound）----
+
+        /// <summary>腳本的 &lt;&lt;topics_open&gt;&gt;：開始這次相遇的「選話題」（地方照事件算；同一段對話只開一次）。</summary>
+        public void OpenTopics()
+        {
+            if (_encounter != null) return;
+            (string place, string venue) where = _topicPlace?.Invoke() ?? (string.Empty, string.Empty);
+            if (string.IsNullOrEmpty(where.place)) return;
+            _encounter = Story.OpenEncounter(where.place, where.venue, Day);
+        }
+
+        /// <summary>腳本的 topic_count()：這一輪擺出來幾個話題（0–3）。</summary>
+        public int TopicCount => _encounter == null ? 0 : Story.RoundOffer(_encounter).Count;
+
+        /// <summary>腳本的 topic_prompt(1..3)：第幾個話題的那一句（玩家選的話）；沒有那一個是空字串。</summary>
+        public string TopicPrompt(int index)
+        {
+            if (_encounter == null) return string.Empty;
+            IReadOnlyList<TopicInfo> offer = Story.RoundOffer(_encounter);
+            return index >= 1 && index <= offer.Count ? offer[index - 1].Prompt : string.Empty;
+        }
+
+        /// <summary>腳本的 &lt;&lt;topic_pick 0..3&gt;&gt;：選了第幾個（0 是「只是隨便聊聊」）。要跳去的節點用 picked_node() 讀。</summary>
+        public void PickTopic(int index)
+        {
+            if (_encounter == null) return;
+            Story.Pick(_encounter, index);
+        }
+
+        /// <summary>腳本的 picked_node()：這一輪選了之後要跳去的節點（話題或隨便聊聊）；沒有可以聊的是空字串。</summary>
+        public string PickedNode => _encounter != null ? _encounter.PickedNode : string.Empty;
+
+        /// <summary>腳本的 topics_left()：還能再聊一輪嗎（約會可以聊兩個；1 或 0）。</summary>
+        public int TopicsLeft => _encounter != null && Story.HasAnotherRound(_encounter) ? 1 : 0;
+
+        /// <summary>腳本的 callback_node()：她這次提起的以前的事（回憶的節點；一次相遇最多一則）；沒有是空字串。</summary>
+        public string CallbackNode => _encounter != null ? Story.Callback(_encounter) : string.Empty;
+
+        /// <summary>腳本的 date_activity_node()：這次約會坐下時做的那件事的節點（Act_去處_活動）；資料或節點沒有時是空字串。</summary>
+        public string DateActivityNode
+        {
+            get
+            {
+                DateSession date = Story.CurrentDate;
+                if (date == null) return string.Empty;
+                VenueInfo venue = Story.Catalog.Venue(date.VenueId);
+                if (venue == null) return string.Empty;
+                foreach (string id in date.Activities)
+                {
+                    ActivityInfo activity = venue.Activity(id);
+                    if (activity != null && !string.IsNullOrEmpty(activity.Node) && _nodeExists != null && _nodeExists(activity.Node)) return activity.Node;
+                }
+                return string.Empty;
+            }
+        }
 
         /// <summary>換她的表情（Neutral、Happy、Surprised、Sad、Angry、Relaxed）。沒有模型或名稱打錯時略過並提醒。</summary>
         public void Face(string expression)

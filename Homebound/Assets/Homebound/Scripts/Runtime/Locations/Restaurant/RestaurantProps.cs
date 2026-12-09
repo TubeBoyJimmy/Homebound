@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using S = Homebound.Runtime.Locations.RestaurantSpec;
 
@@ -33,43 +34,116 @@ namespace Homebound.Runtime.Locations
         // ---- 每個座位前面的餐具 ----
 
         /// <summary>
+        /// 一個座位前面的那一套（餐墊、餐巾、水杯、餐具）擺在哪裡：餐墊的中心（桌面上、y = 0）、朝向客人的方向、客人的右手邊、
+        /// 餐墊中心離桌緣多遠、餐墊的深度。位置以「放餐點的位置」為中心（約會桌就是 dish_spot_*）；桌子比較淺（沙發座前的 0.60）時整套往桌緣靠。
+        /// 客人桌上的東西（<see cref="RestaurantTables"/>）照同一份資料擺，才不會壓到餐巾、水杯。
+        /// </summary>
+        public readonly struct Setting
+        {
+            public readonly Vector3 Center;
+            public readonly Vector3 ToDiner;
+            public readonly Vector3 Right;
+            public readonly float FromEdge;
+            public readonly float MatDepth;
+
+            public Setting(S.Seat seat)
+            {
+                S.Table table = S.FindTable(seat.TableName);
+                (Vector3 dish, Vector3 toDiner) = S.DishSpot(seat);
+                float tableDepth = Mathf.Abs(Vector3.Dot(new Vector3(table.SizeX, 0f, table.SizeZ), new Vector3(Mathf.Abs(toDiner.x), 0f, Mathf.Abs(toDiner.z))));
+                FromEdge = Mathf.Min(S.DishFromEdge, tableDepth / 2f - 0.17f);
+                Vector3 edge = dish + toDiner * S.DishFromEdge;
+                Vector3 center = edge - toDiner * FromEdge;
+                center.y = 0f;
+                Center = center;
+                ToDiner = toDiner;
+                Right = seat.Right;
+                MatDepth = Mathf.Min(0.30f, 2f * FromEdge - 0.02f);
+            }
+
+            public Quaternion Rotation => Quaternion.LookRotation(ToDiner, Vector3.up);
+            /// <summary>餐巾（左手邊）的中心（桌面上）和大小（寬、深）。</summary>
+            public Vector3 NapkinCenter => Center - Right * NapkinSide;
+            public Vector2 NapkinSize => new Vector2(NapkinFootprint.x, Mathf.Min(NapkinFootprint.y, MatDepth - 0.04f));
+            /// <summary>水杯（右前方）的位置（桌面上）。</summary>
+            public Vector3 GlassPosition => Center + Right * 0.16f - ToDiner * 0.13f;
+        }
+
+        /// <summary>餐巾在餐墊中心左邊多遠、摺好的厚度、大小（寬、深）。</summary>
+        public const float NapkinSide = 0.215f;
+        public const float NapkinThickness = 0.008f;
+        public static readonly Vector2 NapkinFootprint = new Vector2(0.07f, 0.15f);
+        /// <summary>餐墊的寬（左右）。</summary>
+        public const float PlacematWidth = 0.40f;
+        /// <summary>水杯的半徑（佔地）。</summary>
+        public const float TumblerRadius = 0.035f;
+        /// <summary>餐墊的上面（桌面高 + 餐墊的厚度）：放在餐墊上的東西的高度。</summary>
+        public const float MatSurface = MatTop;
+
+        /// <summary>
+        /// 餐墊上的一支餐具（叉子在左邊的餐巾上、刀子和湯匙在右邊），用客人自己的座標：x 是右手邊、z 是離開客人的方向、y 從桌面算起；
+        /// 柄在靠近人的那一端（−z），頭在遠的那一端（叉子的頭、刀刃、湯匙的匙面）。
+        /// </summary>
+        public readonly struct UtensilPlacement
+        {
+            /// <summary>0 叉子、1 刀子、2 湯匙。</summary>
+            public readonly int Kind;
+            public readonly Vector3 Anchor;
+            public readonly float HandleWidth, HandleLength, HeadWidth, HeadLength, HeadThickness;
+
+            public UtensilPlacement(int kind, Vector3 anchor, float handleWidth, float handleLength, float headWidth, float headLength, float headThickness)
+            {
+                Kind = kind;
+                Anchor = anchor;
+                HandleWidth = handleWidth;
+                HandleLength = handleLength;
+                HeadWidth = headWidth;
+                HeadLength = headLength;
+                HeadThickness = headThickness;
+            }
+
+            /// <summary>柄、頭兩個方塊（中心、大小），客人自己的座標。</summary>
+            public IEnumerable<(Vector3 center, Vector3 size)> Boxes()
+            {
+                float total = HandleLength + HeadLength;
+                Vector3 start = Anchor - Vector3.forward * (total / 2f);
+                yield return (start + Vector3.forward * (HandleLength / 2f), new Vector3(HandleWidth, 0.003f, HandleLength));
+                yield return (start + Vector3.forward * (HandleLength + HeadLength / 2f), new Vector3(HeadWidth, HeadThickness, HeadLength));
+            }
+        }
+
+        /// <summary>餐墊上的三支餐具（以餐墊中心為原點）：叉子（左邊的餐巾上）、刀子（刀刃朝盤子）、湯匙。</summary>
+        public static readonly UtensilPlacement[] NeatUtensils =
+        {
+            new UtensilPlacement(0, new Vector3(-NapkinSide, S.TableHeight + MatThickness + 0.0095f, 0f), 0.012f, 0.11f, 0.024f, 0.055f, 0.003f),
+            new UtensilPlacement(1, new Vector3(0.19f, S.TableHeight + MatThickness + 0.0015f, 0f), 0.014f, 0.09f, 0.017f, 0.10f, 0.003f),
+            new UtensilPlacement(2, new Vector3(0.225f, S.TableHeight + MatThickness + 0.0015f, 0f), 0.010f, 0.10f, 0.032f, 0.045f, 0.006f),
+        };
+
+        /// <summary>
         /// 一個座位前面的一套餐具：餐墊、左手邊的餐巾和叉子、右手邊的刀子和湯匙、右前方的水杯。
-        /// 位置以「放餐點的位置」為中心（約會桌就是 dish_spot_*）；桌子比較淺（沙發座前的 0.60）時整套往桌緣靠。
+        /// 約會桌的刀叉固定在這裡（E17 上菜的時候照舊）；其他座位的刀叉由 <see cref="RestaurantTables"/> 擺（沒人坐時擺法一模一樣，
+        /// 有客人在吃的時候，用過的那幾支移到盤子上）。
         /// </summary>
         static void PlaceSetting(ApartmentParts parts, CafeLathe lathe, RestaurantMaterials m, S.Seat seat)
         {
-            S.Table table = S.FindTable(seat.TableName);
-            (Vector3 dish, Vector3 toDiner) = S.DishSpot(seat);
-            float tableDepth = Mathf.Abs(Vector3.Dot(new Vector3(table.SizeX, 0f, table.SizeZ), new Vector3(Mathf.Abs(toDiner.x), 0f, Mathf.Abs(toDiner.z))));
-            float fromEdge = Mathf.Min(S.DishFromEdge, tableDepth / 2f - 0.17f);
-            Vector3 edge = dish + toDiner * S.DishFromEdge;
-            Vector3 center = edge - toDiner * fromEdge;
-            center.y = 0f;
-            Vector3 right = seat.Right;
-            Quaternion rot = Quaternion.LookRotation(toDiner, Vector3.up);
-            float matDepth = Mathf.Min(0.30f, 2f * fromEdge - 0.02f);
-
+            var s = new Setting(seat);
+            Quaternion rot = s.Rotation;
             // 餐墊（紅白格子布）
-            parts.Box(m.Placemat, center + Vector3.up * (S.TableHeight + MatThickness / 2f), new Vector3(0.40f, MatThickness, matDepth), rot);
-            // 左手邊：摺好的餐巾和上面的叉子
-            Vector3 left = center - right * 0.215f;
-            parts.Box(m.Napkin, left + Vector3.up * (MatTop + 0.004f), new Vector3(0.07f, 0.008f, Mathf.Min(0.15f, matDepth - 0.04f)), rot);
-            Cutlery(parts, m, left + Vector3.up * (MatTop + 0.0095f), toDiner, rot, 0.012f, 0.11f, 0.024f, 0.055f, 0.003f);
-            // 右手邊：刀子（刀刃朝盤子）、湯匙
-            Cutlery(parts, m, center + right * 0.19f + Vector3.up * (MatTop + 0.0015f), toDiner, rot, 0.014f, 0.09f, 0.017f, 0.10f, 0.003f);
-            Cutlery(parts, m, center + right * 0.225f + Vector3.up * (MatTop + 0.0015f), toDiner, rot, 0.010f, 0.10f, 0.032f, 0.045f, 0.006f);
+            parts.Box(m.Placemat, s.Center + Vector3.up * (S.TableHeight + MatThickness / 2f), new Vector3(PlacematWidth, MatThickness, s.MatDepth), rot);
+            if (seat.IsDate)
+            {
+                // 約會桌：左手邊摺好的餐巾和上面的叉子、右手邊的刀子和湯匙，固定在這裡（其他座位的由 RestaurantTables 擺）
+                Vector2 napkin = s.NapkinSize;
+                parts.Box(m.Napkin, s.NapkinCenter + Vector3.up * (MatTop + NapkinThickness / 2f), new Vector3(napkin.x, NapkinThickness, napkin.y), rot);
+                // 約會桌：餐具固定在餐墊上（客人自己的座標：x 右手邊、z 離開客人）
+                Quaternion diner = Quaternion.LookRotation(-s.ToDiner, Vector3.up);
+                foreach (UtensilPlacement u in NeatUtensils)
+                    foreach ((Vector3 center, Vector3 size) in u.Boxes())
+                        parts.Box(m.Cutlery, s.Center + diner * center, size, diner);
+            }
             // 右前方：裝了水的玻璃杯（直筒的水杯，不是高腳杯）；在刀子的前端再過去一點，離放餐點的位置 0.17 公尺以上
-            Tumbler(parts, lathe, m, center + right * 0.16f - toDiner * 0.13f + Vector3.up * S.TableHeight, filled: true);
-        }
-
-        /// <summary>一支餐具：靠近人的那一段是柄、遠的那一段是頭（叉子的頭、刀刃、湯匙的匙面）。</summary>
-        static void Cutlery(ApartmentParts parts, RestaurantMaterials m, Vector3 p, Vector3 toDiner, Quaternion rot,
-            float handleWidth, float handleLength, float headWidth, float headLength, float headThickness)
-        {
-            float total = handleLength + headLength;
-            Vector3 start = p + toDiner * (total / 2f);
-            parts.Box(m.Cutlery, start - toDiner * (handleLength / 2f), new Vector3(handleWidth, 0.003f, handleLength), rot);
-            parts.Box(m.Cutlery, start - toDiner * (handleLength + headLength / 2f), new Vector3(headWidth, headThickness, headLength), rot);
+            Tumbler(parts, lathe, m, s.GlassPosition + Vector3.up * S.TableHeight, filled: true);
         }
 
         /// <summary>直筒的玻璃水杯（半徑 3.5 公分、高 9.5 公分），filled 時裡面有水。</summary>
@@ -86,19 +160,8 @@ namespace Homebound.Runtime.Locations
         /// </summary>
         static void Centerpiece(ApartmentParts parts, CafeLathe lathe, RestaurantMaterials m, S.Table t)
         {
-            Vector3 c;
-            Vector3 along;
-            if (!t.SeatsAlongX)
-            {
-                // 窗邊的兩人桌：靠窗（西）那一端的中間，沿著 z 排
-                c = new Vector3(t.Center.x - t.SizeX / 2f + 0.055f, S.TableHeight, t.Center.z);
-                along = Vector3.forward;
-            }
-            else
-            {
-                c = new Vector3(t.Center.x, S.TableHeight, t.Center.z);
-                along = Vector3.forward;
-            }
+            CenterpieceArea(t, out Vector3 c, out Vector2 _);
+            Vector3 along = Vector3.forward;
             bool small = t.SizeX < 0.65f && t.SeatsAlongX;
             if (!small)
             {
@@ -109,10 +172,34 @@ namespace Homebound.Runtime.Locations
             }
             else
             {
-                // 沙發座前的小桌子（兩邊的餐墊中間只有 10 公分）：只放一個小花瓶
+                // 沙發座前的小桌子：只放一個小花瓶，在桌子的北端（兩個人的盤子之間放不下：0.60 的桌子、兩個 26.8 公分的盤子）
                 BudVase(parts, lathe, m, c);
             }
         }
+
+        /// <summary>
+        /// 桌子中間的小花瓶、鹽和胡椒罐佔的地方（桌面上的長方形，邊和世界的 x、z 軸平行）：客人桌上的東西要避開它（<see cref="RestaurantTables"/>）。
+        /// 位置和 <see cref="Centerpiece"/> 同一個算法。
+        /// </summary>
+        public static void CenterpieceArea(S.Table t, out Vector3 center, out Vector2 half)
+        {
+            bool small = t.SizeX < 0.65f && t.SeatsAlongX;
+            if (!t.SeatsAlongX)
+            {
+                // 窗邊的兩人桌：靠窗（西）那一端的中間，沿著 z 排
+                center = new Vector3(t.Center.x - t.SizeX / 2f + 0.055f, S.TableHeight, t.Center.z);
+            }
+            else if (small)
+            {
+                // 沙發座前的小桌子（0.60 見方）：兩個人的盤子之間放不下花瓶（第八批客人桌上有餐點之後），放在北端、兩邊的刀叉之間
+                center = new Vector3(t.Center.x, S.TableHeight, t.Center.z + t.SizeZ / 2f - SmallVaseFromEdge);
+            }
+            else center = new Vector3(t.Center.x, S.TableHeight, t.Center.z);
+            half = small ? new Vector2(0.026f, 0.026f) : new Vector2(0.030f, 0.072f);
+        }
+
+        /// <summary>沙發座前的小桌子：小花瓶離北邊的桌緣多遠。</summary>
+        public const float SmallVaseFromEdge = 0.065f;
 
         /// <summary>鹽或胡椒罐（白瓷的小圓罐、金屬的蓋子；沒有字）。</summary>
         static void Shaker(ApartmentParts parts, CafeLathe lathe, RestaurantMaterials m, Vector3 p)

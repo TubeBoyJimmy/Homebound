@@ -33,6 +33,19 @@ namespace Homebound.Tests.VR
             return Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Where(l => l.enabled && l.isActiveAndEnabled).ToArray();
         }
 
+        /// <summary>地點的殘響（RoomAcoustics，聲音第三輪）掛在現在的聽者上：換了玩家之後 0.25 秒內跟過去，而且聽者上只有一個。</summary>
+        static IEnumerator ReverbFollowsTheListener(GameRoot root, string when)
+        {
+            RoomAcoustics room = root.Audio.GetComponent<RoomAcoustics>();
+            Assert.IsNotNull(room, "聲音服務有地點的殘響");
+            float deadline = Time.realtimeSinceStartup + 2f;
+            AudioListener listener = root.Rig.Camera.GetComponent<AudioListener>();
+            while ((room.Filter == null || room.Filter.gameObject != listener.gameObject) && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsNotNull(room.Filter, $"{when}：有殘響");
+            Assert.AreSame(listener.gameObject, room.Filter.gameObject, $"{when}：殘響掛在現在的聽者上");
+            Assert.AreEqual(1, listener.GetComponents<AudioReverbFilter>().Length, $"{when}：聽者上只有一個殘響");
+        }
+
         static void AssertOneListenerOn(GameRoot root, string when, AudioListener previous = null)
         {
             AudioListener[] enabled = EnabledListeners();
@@ -68,6 +81,7 @@ namespace Homebound.Tests.VR
             AssertOneListenerOn(root, "切到 VR 的那一幀（桌面的玩家還沒真的刪掉）", desktop);
             yield return null;
             AssertOneListenerOn(root, "切到 VR 之後");
+            yield return ReverbFollowsTheListener(root, "切到 VR 之後");
 
             AudioListener vr = ListenerOf(root);
             Assert.IsTrue(root.TryTogglePlayerMode(out why), why);
@@ -75,6 +89,7 @@ namespace Homebound.Tests.VR
             AssertOneListenerOn(root, "切回桌面的那一幀", vr);
             yield return null;
             AssertOneListenerOn(root, "切回桌面之後");
+            yield return ReverbFollowsTheListener(root, "切回桌面之後");
             Assert.AreEqual(1, session.StopCalls, "XR 關掉了");
             VrTestUtil.AssertXrNotStarted("切回桌面之後");
         }

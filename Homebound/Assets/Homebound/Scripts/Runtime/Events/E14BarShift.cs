@@ -143,6 +143,8 @@ namespace Homebound.Runtime.Events
 
         protected override void OnFinish()
         {
+            // 第八批：真的煮了（至少端上一杯）就算這次約會做了「你沖給她」（約會離開時一起評分）
+            if (DrinkTasting.Served > 0 && Session != null && Session.Story.CurrentDate != null) Session.Story.DoActivity(StoryHooks.BaristaActivity);
             if (_bar != null && _bar.Station != null) _bar.Station.Served -= OnServed;
             if (_bell != null) _bell.Pressed -= OnBell;
             WaitingForDrink = false;

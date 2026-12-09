@@ -3,6 +3,8 @@
 // 曖昧以上：可以問要不要來你家（come_over）；戀人而且她心情好時，她也可能自己提出（你可以婉拒，R5、R6）。
 // 她答應來你家之後，同行的目的地換成你的住處。同行只代表她在場，到了那裡要做的事另外問（R4、R11）。
 // 兩個檢查：告白是一句話，這個事件裡沒有接觸；路上沒有任何「有沒有人」的判斷。
+// 第八批：告白多了「能不能開口」的條件（知道她的事、回憶、好感、信任；Core 的 StoryRules）。還不到時「告白」這個選項不出現（can_ask），
+//   改成你心裡的一句話（confess_missing()：facts、memories、affection、trust）。這些條件不是她拒絕你的理由（R4）：到了之後她照舊可以說「還不到時候」。
 
 title: E9_Start
 ---
@@ -18,6 +20,13 @@ title: E9_Start
 
 title: E9_Dating
 ---
+<<if confess_missing() == "facts">>
+    （……還想再多了解她一點。）
+<<elseif confess_missing() == "memories">>
+    （……我們一起做過的事，好像還不多。）
+<<elseif confess_missing() != "">>
+    （……還不是說那句話的時候。）
+<<endif>>
 -> 有件事，想趁今天告訴你。 <<if can_ask("confess")>>
     <<jump E9_Confess>>
 -> 我家就在前面。要不要上來喝杯茶再回去？ <<if can_ask("come_over")>>

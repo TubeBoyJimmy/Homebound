@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -20,11 +21,16 @@ namespace Homebound.Editor.Audio
     /// 3D 的強制單聲道。</item>
     /// <item>聲音表：每個 id 一筆。已經有的那一筆，音量、音高範圍、距離、群組保留（在 Inspector 調過的不會被蓋掉）；
     /// 檔案、循環、2D／3D、屬不屬於地點、備註照產生器。要回到程式的預設：刪掉 SoundBank.asset 再重新產生。</item>
+    /// <item>不進版本控制的長循環（<see cref="SoundRecipe.Untracked"/>：交談聲、電影院的配樂，每個 20 秒以上）：存在 <see cref="UntrackedFolder"/>
+    /// （專案根目錄的 .gitignore 有一行），.meta 要進版本控制、GUID 由檔名算出來（<see cref="GuidFor"/>，和 MusicBuilder 一樣）——
+    /// 還沒有 .meta 時這裡先寫一個只有 GUID 的再匯入，所以在新的電腦上重新產生，聲音表的引用照樣接得上。</item>
     /// </list>
     /// </summary>
     public static class SoundBuilder
     {
         public const string GeneratedFolder = "Assets/Homebound/Audio/Generated";
+        /// <summary>不進版本控制的長循環放這裡（.gitignore 有一行：只有 .wav 不進，.meta 要進）。</summary>
+        public const string UntrackedFolder = "Assets/Homebound/Audio/Ambience/Generated";
         public const string BankFolder = "Assets/Homebound/Content/Audio";
         public const string BankPath = BankFolder + "/SoundBank.asset";
         public const string LibraryPath = "Assets/Homebound/Content/ContentLibrary.asset";
@@ -68,14 +74,46 @@ namespace Homebound.Editor.Audio
             { Sounds.DoorChime, new Mix { Volume = 0.22f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f } },
             { Sounds.DoorOpen, new Mix { Volume = 0.4f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
             { Sounds.DoorClose, new Mix { Volume = 0.45f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
-            { Sounds.CarArrival, new Mix { Volume = 0.22f } },
-            // 玩家自己的腳步：2D，不屬於地點。2026-12-09 重做（8 個變化、0.30 秒，有早期反射）：A 加權的能量比舊的大約 2 dB → 0.3 降到 0.24；
-            // 音高的隨機縮小到 ±3%（FootstepAudio 每一步再加 ±3%、音量 0.84–1）
-            { Sounds.StepHard, new Mix { Volume = 0.24f, PitchMin = 0.97f, PitchMax = 1.03f, FollowsLocation = false } },
+            // 快到站的提示音：2026-12-10 起從頭上的天花板喇叭來（3D）
+            { Sounds.CarArrival, new Mix { Volume = 0.22f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f } },
+            // 玩家自己的腳步：不屬於地點。2026-12-10 聲音第三輪：七種地面、3D（在腳的位置，聽者下方約 1.5 公尺：最近距離 2 公尺以內不衰減）、經過地點的殘響。
+            // 檔案的大小照 A 加權對齊（硬地板的腳跟＋前腳掌＝第二輪的一步），所以音量照舊 0.24；地面之間的差在檔案裡（地毯小 11 dB……）
+            { Sounds.StepHard, Step() }, { Sounds.StepTrain, Step() }, { Sounds.StepWood, Step() }, { Sounds.StepCarpet, Step() },
+            { Sounds.StepAsphalt, Step() }, { Sounds.StepGravel, Step() }, { Sounds.StepElevator, Step() },
+            // 坐下、站起來：在座位（3D），不屬於地點
+            { Sounds.SeatSit, new Mix { Volume = 0.3f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f, FollowsLocation = false } },
+            { Sounds.SeatStand, new Mix { Volume = 0.3f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f, FollowsLocation = false } },
+            // 咖啡廳、餐廳的交談聲（2D 的環境底，自己帶著房間的殘響）：襯底——預設的設定下「有空位」的人數時比背景音樂小約 3 dB（A 加權）；
+            // 沒有人時只剩底噪（更小）。大小的算法見 results/audio3.md
+            // （A 加權、預設的設定：「有空位」約 -47.5 dBA，背景音樂約 -44.4；人很少約 -55；擁擠約 -45；底噪約 -55）
+            { Sounds.AmbCafeChatter, Bed(0.22f) }, { Sounds.AmbCafeCrowd, Bed(0.22f) }, { Sounds.AmbCafeRoom, Bed(0.05f) },
+            { Sounds.AmbRestaurantChatter, Bed(0.22f) }, { Sounds.AmbRestaurantCrowd, Bed(0.22f) }, { Sounds.AmbRestaurantRoom, Bed(0.06f) },
+            // 水族館的水循環和氣泡（2D 的環境底）：比水族館的背景音樂小
+            { Sounds.AmbAquarium, Bed(0.24f) },
+            // 電影院的配樂：銀幕後面左右兩個 3D 音源；最近距離 8 公尺（整個廳差不多一樣大，電影院的喇叭本來就照顧整個廳）。
+            // 「一點」配樂：約 -48 dBA（比咖啡廳的背景音樂小約 3–4 dB；三種氣氛的 A 加權音量在檔案裡對齊了）
+            { Sounds.AmbCinemaCalmL, Cinema() }, { Sounds.AmbCinemaCalmR, Cinema() }, { Sounds.AmbCinemaBrightL, Cinema() },
+            { Sounds.AmbCinemaBrightR, Cinema() }, { Sounds.AmbCinemaTenseL, Cinema() }, { Sounds.AmbCinemaTenseR, Cinema() },
             { Sounds.UiAdvance, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
             { Sounds.UiChoice, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
             { Sounds.PhoneMessage, new Mix { Group = SoundGroup.Interface, Volume = 0.22f, FollowsLocation = false } },
         };
+
+        static Mix Step() => new Mix { Volume = 0.24f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 2f, MaxDistance = 20f, FollowsLocation = false };
+        static Mix Bed(float volume) => new Mix { Group = SoundGroup.Ambience, Volume = volume };
+        static Mix Cinema() => new Mix { Group = SoundGroup.Ambience, Volume = 0.26f, Spatial = true, MinDistance = 8f, MaxDistance = 30f };
+
+        /// <summary>不進版本控制的長循環的 .meta 用的 GUID：由檔名算出來（MD5），每台電腦都一樣。</summary>
+        public static string GuidFor(string fileName)
+        {
+            using (MD5 md5 = MD5.Create())
+            {
+                byte[] hash = md5.ComputeHash(Encoding.UTF8.GetBytes("homebound.sound." + fileName));
+                var sb = new StringBuilder(32);
+                foreach (byte b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
 
         [MenuItem("Homebound/聲音/重新產生全部")]
         static void BuildFromMenu()
@@ -84,7 +122,7 @@ namespace Homebound.Editor.Audio
         }
 
         /// <summary>檔案的路徑（Assets/…/id[_n].wav）。</summary>
-        public static string ClipPath(SoundRecipe recipe, int variant) => $"{GeneratedFolder}/{recipe.FileName(variant)}.wav";
+        public static string ClipPath(SoundRecipe recipe, int variant) => $"{(recipe.Untracked ? UntrackedFolder : GeneratedFolder)}/{recipe.FileName(variant)}.wav";
 
         /// <summary>算出一個檔的位元組（測試也用：同一個函式跑兩次要逐位元組相同、和存著的檔相同）。</summary>
         public static byte[] Encode(SoundRecipe recipe, int variant)
@@ -96,8 +134,10 @@ namespace Homebound.Editor.Audio
         /// <summary>重新產生全部：寫檔、匯入設定、聲音表、內容清單。回傳一段摘要。</summary>
         public static string BuildAll()
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             var report = new StringBuilder();
             EnsureFolder(GeneratedFolder);
+            EnsureFolder(UntrackedFolder);
             EnsureFolder(BankFolder);
             string projectRoot = Path.GetDirectoryName(Application.dataPath);
             int written = 0, same = 0;
@@ -109,6 +149,9 @@ namespace Homebound.Editor.Audio
                     string path = ClipPath(recipe, v);
                     string full = Path.Combine(projectRoot, path);
                     byte[] bytes = Encode(recipe, v);
+                    // 不進版本控制的：還沒有 .meta 時先寫一個只有 GUID 的（由檔名算出來），匯入時 Unity 會補上其他的欄位
+                    string meta = full + ".meta";
+                    if (recipe.Untracked && !File.Exists(meta)) File.WriteAllText(meta, $"fileFormatVersion: 2\nguid: {GuidFor(recipe.FileName(v))}\n");
                     if (File.Exists(full) && File.ReadAllBytes(full).SequenceEqual(bytes)) same++;
                     else
                     {
@@ -136,6 +179,9 @@ namespace Homebound.Editor.Audio
             AssetDatabase.SaveAssets();
             List<string> problems = bank.Validate();
             report.Append(problems.Count == 0 ? " 聲音表檢查沒有問題。" : " 聲音表的問題：" + string.Join("；", problems));
+            List<string> missing = bank.MissingClips();
+            if (missing.Count > 0) report.Append(" 沒有檔的：" + string.Join("、", missing));
+            report.Append($" 花了 {watch.Elapsed.TotalSeconds:F1} 秒。");
             return report.ToString();
         }
 
@@ -226,7 +272,14 @@ namespace Homebound.Editor.Audio
                 }
                 entry.clips = new List<AudioClip>();
                 for (int v = 0; v < recipe.Variants; v++) entry.clips.Add(AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath(recipe, v)));
+                // 原本是 2D、現在改成 3D 的（2026-12-10：腳步、快到站的提示音）：距離照新的預設（原本的距離是 2D 時沒有意義的預設值）
+                if (existed && !entry.spatial && mix.Spatial)
+                {
+                    entry.minDistance = mix.MinDistance;
+                    entry.maxDistance = mix.MaxDistance;
+                }
                 entry.loop = recipe.Loop;
+                entry.untracked = recipe.Untracked;
                 entry.spatial = mix.Spatial;
                 entry.followsLocation = mix.FollowsLocation;
                 entry.note = recipe.Method;

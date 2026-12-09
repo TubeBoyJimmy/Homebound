@@ -100,6 +100,9 @@ namespace Homebound.Runtime.Audio
     /// <item>背景音樂（<see cref="MusicDirector"/>）的音源也從這個池借：不會被效果音搶走，不算在 <see cref="VoicesInUse"/>、<see cref="ActiveLoopCount"/> 裡
     /// （池的總數照樣是 <see cref="MaxVoices"/>）。</item>
     /// <item>暫停（<see cref="GamePause.IsPaused"/>）：環境聲和音效的循環壓低到 <see cref="PausedLoopLevel"/>，新的音效不播（照樣記帳）；介面的聲音、音樂照樣。關上後恢復。</item>
+    /// <item>空間（聲音第三輪，2026-12-10）：3D 的聲音經過聽者上的殘響（<see cref="RoomAcoustics"/>，每個地點不一樣），而且距離越遠高頻越少
+    /// （每個音源上的 AudioLowPassFilter，曲線見 <see cref="DistanceCutoff"/>）；2D 的聲音（介面、音樂、自己帶著空間的環境底）不經過殘響。</item>
+    /// <item>排程（<see cref="PlayAtScheduled"/>）：照 AudioSettings.dspTime 準確到取樣地開始（腳步的腳跟和前腳掌）。</item>
     /// </list>
     /// 這個元件不自己決定「什麼時候響」：那是掛在它底下的 <see cref="CommuteAudio"/>、<see cref="UiAudio"/>、<see cref="FootstepAudio"/> 的事，
     /// 它們各自去看現有的公開狀態。
@@ -135,6 +138,7 @@ namespace Homebound.Runtime.Audio
         static void ResetStatics()
         {
             SilentForTests = false;
+            MuteBypassedVoices = false;
             Current = null;
         }
 
@@ -144,6 +148,12 @@ namespace Homebound.Runtime.Audio
         /// 使用者自己開的 Editor、遊戲本身不受影響。
         /// </summary>
         public static bool SilentInBatchMode = true;
+
+        /// <summary>
+        /// 量測用（錄下聽者聽到的聲音時）：不經過聽者效果的聲音（2D 的介面、音樂、環境底）一律靜音。
+        /// 錄音是掛在聽者上的效果，那些聲音不經過它、會直接出到喇叭；錄的時候把它們關掉才不會從喇叭出聲。遊戲裡不用。
+        /// </summary>
+        public static bool MuteBypassedVoices;
 
         /// <summary>現在是不是靜音（測試、或沒有視窗的 Unity）：請求照樣記帳、音源照樣在播，實際音量是 0。</summary>
         public bool Muted => SilentForTests || (_batchMode && SilentInBatchMode);
@@ -189,6 +199,11 @@ namespace Homebound.Runtime.Audio
             public long Sequence;
             /// <summary>背景音樂借去的音源（MusicDirector 管；不會被搶）。</summary>
             public bool Music;
+            /// <summary>距離的低通（3D 的聲音才打開）。</summary>
+            public AudioLowPassFilter LowPass;
+            public AnimationCurve LowPassCurve;
+            /// <summary>這個音源不經過聽者上的殘響（2D）。</summary>
+            public bool Bypass;
         }
 
         readonly Voice[] _voices = new Voice[MaxVoices];
@@ -199,6 +214,8 @@ namespace Homebound.Runtime.Audio
         readonly float[] _groupVolumes = { DefaultAmbienceVolume, DefaultEffectsVolume, DefaultInterfaceVolume, DefaultMusicVolume };
         readonly Dictionary<string, int[]> _lastClipInSet = new Dictionary<string, int[]>(8, StringComparer.Ordinal);
         readonly Dictionary<string, AudioClip> _lastPlayed = new Dictionary<string, AudioClip>(64, StringComparer.Ordinal);
+        /// <summary>每種「最遠距離」一條距離低通的曲線（開機時先算好：播放的時候不配置記憶體）。</summary>
+        readonly Dictionary<float, AnimationCurve> _cutoffCurves = new Dictionary<float, AnimationCurve>(16);
         float _pauseLevel = 1f;
         SoundBank _bank;
         LocationSwitcher _switcher;
@@ -294,6 +311,8 @@ namespace Homebound.Runtime.Audio
             go.AddComponent<FootstepAudio>().Init(root, audio);
             go.AddComponent<MenuAudio>().Init(audio);
             go.AddComponent<MusicDirector>().Init(audio, root, root.Content != null && root.Content.sounds != null ? root.Content.sounds.music : null);
+            go.AddComponent<RoomAcoustics>();
+            go.AddComponent<PlaceAmbience>().Init(root, audio);
             return audio;
         }
 
@@ -345,12 +364,20 @@ namespace Homebound.Runtime.Audio
                     source.spread = 0f;
                     source.rolloffMode = AudioRolloffMode.Logarithmic;
                     source.volume = 0f;
-                    _voices[i] = new Voice { Source = source, Transform = go.transform };
+                    source.bypassReverbZones = true; // 殘響用聽者上的 AudioReverbFilter（RoomAcoustics），不用區域
+                    AudioLowPassFilter lowPass = go.AddComponent<AudioLowPassFilter>();
+                    lowPass.lowpassResonanceQ = 1f;
+                    lowPass.enabled = false;
+                    _voices[i] = new Voice { Source = source, Transform = go.transform, LowPass = lowPass };
                 }
                 _initialized = true;
             }
             _location = LocationRoot.Current;
             Current = this;
+            // 3D 的聲音的距離低通：每一種最遠距離一條曲線，先算好
+            if (_bank != null)
+                foreach (SoundEntry e in _bank.entries)
+                    if (e != null && e.spatial) CutoffCurveFor(e.maxDistance);
             // 有好幾個變化的聲音：先放好「每一組上一次用哪個」的欄位（之後播放不配置記憶體）
             if (_bank != null)
                 foreach (SoundEntry e in _bank.entries)
@@ -388,6 +415,49 @@ namespace Homebound.Runtime.Audio
             return StartOneShot(id, SoundRequestKind.PlayAt, true, position, null, volume);
         }
 
+        /// <summary>在世界座標播一次，只在一組變化裡挑（變化編號 % sets == set；同一組裡隨機、不連續兩次同一個）。3D。</summary>
+        public bool PlayVariantAt(string id, Vector3 position, int set, int sets, float volume = 1f, float pitch = 1f)
+        {
+            return StartOneShot(id, SoundRequestKind.PlayAt, true, position, null, volume, pitch, set, sets);
+        }
+
+        /// <summary>
+        /// 在世界座標、在指定的時刻（<see cref="AudioSettings.dspTime"/>）開始播，準確到取樣（AudioSource.PlayScheduled）。
+        /// 腳步用它排腳跟和前腳掌之間的時間（照走路的速度）。dspTime 已經過了就馬上播。只在一組變化裡挑（同 <see cref="PlayVariantAt"/>）。
+        /// </summary>
+        public bool PlayAtScheduled(string id, Vector3 position, double dspTime, int set, int sets, float volume = 1f, float pitch = 1f)
+        {
+            return StartOneShot(id, SoundRequestKind.PlayAt, true, position, null, volume, pitch, set, sets, dspTime);
+        }
+
+        /// <summary>
+        /// 距離 d 公尺時的低通截止頻率（Hz）：3 公尺以內不濾（22 kHz），之後 22 kHz ×（3/d）^0.62——10 公尺約 10 kHz、20 公尺約 7 kHz、40 公尺約 4.4 kHz、60 公尺約 3.4 kHz。
+        /// 純粹的空氣吸收（ISO 9613-1）在這些距離小得多（20 °C、50%：8 kHz 每公尺約 0.1 dB）；這裡刻意多一點，代表路上的人、車、牆的遮擋和地面的反射，
+        /// 讓遠的聲音聽起來「遠」（遠處的列車、門）。
+        /// </summary>
+        public static float DistanceCutoff(float distance)
+        {
+            if (distance <= 3f) return 22000f;
+            return 22000f * Mathf.Pow(3f / distance, 0.62f);
+        }
+
+        /// <summary>最遠距離 maxDistance 的聲音用的低通曲線（橫軸是 距離 ÷ 最遠距離，縱軸是 截止頻率 ÷ 22 kHz）。</summary>
+        AnimationCurve CutoffCurveFor(float maxDistance)
+        {
+            maxDistance = Mathf.Max(1f, maxDistance);
+            if (_cutoffCurves.TryGetValue(maxDistance, out AnimationCurve curve)) return curve;
+            var keys = new List<Keyframe>();
+            foreach (float d in new[] { 0f, 3f, 5f, 8f, 12f, 20f, 30f, 45f, 60f, 90f, 120f })
+            {
+                if (d > maxDistance) break;
+                keys.Add(new Keyframe(d / maxDistance, DistanceCutoff(d) / 22000f));
+            }
+            keys.Add(new Keyframe(1f, DistanceCutoff(maxDistance) / 22000f));
+            curve = new AnimationCurve(keys.ToArray());
+            _cutoffCurves.Add(maxDistance, curve);
+            return curve;
+        }
+
         /// <summary>跟著物件播一次（3D）：每一幀移到物件的位置，物件不見了就停掉。</summary>
         public bool PlayOn(string id, Transform target, float volume = 1f)
         {
@@ -395,7 +465,7 @@ namespace Homebound.Runtime.Audio
         }
 
         bool StartOneShot(string id, SoundRequestKind kind, bool positional, Vector3 position, Transform follow, float volume,
-            float pitch = 1f, int set = 0, int sets = 1)
+            float pitch = 1f, int set = 0, int sets = 1, double dspStart = 0.0)
         {
             SoundEntry entry = Lookup(id);
             Record(id, kind, null, entry != null);
@@ -415,8 +485,15 @@ namespace Homebound.Runtime.Audio
             v.LoopVolume = v.SmoothedLoopVolume = 1f;
             v.LoopPitch = 1f;
             v.FadeIn = MinStartFade;
-            v.EndTime = v.StartTime + clip.length / Mathf.Max(0.05f, v.BasePitch) + 0.05f;
-            Begin(v);
+            double delay = dspStart > 0.0 ? Math.Max(0.0, dspStart - AudioSettings.dspTime) : 0.0;
+            v.EndTime = v.StartTime + (float)delay + clip.length / Mathf.Max(0.05f, v.BasePitch) + 0.05f;
+            if (dspStart > 0.0)
+            {
+                // 排程：音量在等待的這段時間裡淡入（檔案開頭本來就留了空白），時間到了準確地開始
+                Apply(v, Time.unscaledTime);
+                v.Source.PlayScheduled(Math.Max(dspStart, AudioSettings.dspTime));
+            }
+            else Begin(v);
             return true;
         }
 
@@ -502,6 +579,9 @@ namespace Homebound.Runtime.Audio
             s.clip = clip;
             s.loop = loop;
             s.spatialBlend = 0f;
+            s.bypassListenerEffects = true; // 背景音樂不經過地點的殘響
+            v.Bypass = true;
+            if (v.LowPass != null) v.LowPass.enabled = false;
             s.priority = 0; // 最高：引擎的聲道不夠時也不會被切掉
             s.pitch = 1f;
             s.volume = 0f;
@@ -696,6 +776,18 @@ namespace Homebound.Runtime.Audio
             }
         }
 
+        /// <summary>
+        /// 聲音表裡有這個 id、而且至少有一個檔（不進版本控制的長循環還沒產生時是 false：那一層就不要一直要求，請求的記帳才不會被洗掉）。
+        /// </summary>
+        public bool HasClip(string id)
+        {
+            SoundEntry entry = _bank != null ? _bank.Find(id) : null;
+            if (entry == null || entry.clips == null) return false;
+            foreach (AudioClip c in entry.clips)
+                if (c != null) return true;
+            return false;
+        }
+
         /// <summary>這個 id 最近一次真的播出去的檔（有好幾個變化時看挑了哪一個；沒有就是 null）。</summary>
         public AudioClip LastClip(string id) => id != null && _lastPlayed.TryGetValue(id, out AudioClip clip) ? clip : null;
 
@@ -880,6 +972,22 @@ namespace Homebound.Runtime.Audio
             s.spatialBlend = spatial ? 1f : 0f;
             s.minDistance = Mathf.Max(0.01f, entry.minDistance);
             s.maxDistance = Mathf.Max(s.minDistance + 0.01f, entry.maxDistance);
+            // 3D 的聲音在那個空間裡發生：經過殘響、遠的高頻少；2D 的（介面、環境底）不經過
+            v.Bypass = !spatial;
+            s.bypassListenerEffects = v.Bypass;
+            if (v.LowPass != null)
+            {
+                v.LowPass.enabled = spatial;
+                if (spatial)
+                {
+                    AnimationCurve curve = CutoffCurveFor(entry.maxDistance);
+                    if (v.LowPassCurve != curve)
+                    {
+                        v.LowPass.customCutoffCurve = curve;
+                        v.LowPassCurve = curve;
+                    }
+                }
+            }
             s.priority = entry.group == SoundGroup.Ambience ? 40 : entry.group == SoundGroup.Interface ? 60 : 128;
             v.InUse = true;
             v.Entry = entry;
@@ -943,7 +1051,7 @@ namespace Homebound.Runtime.Audio
             {
                 float music = _masterVolume * _groupVolumes[(int)SoundGroup.Music] * v.RequestVolume;
                 v.Intended = music;
-                v.Source.volume = Muted ? 0f : music;
+                v.Source.volume = Muted || MuteBypassedVoices ? 0f : music;
                 return;
             }
             SoundEntry e = v.Entry;
@@ -952,7 +1060,7 @@ namespace Homebound.Runtime.Audio
             float paused = v.Loop && e.group != SoundGroup.Interface ? _pauseLevel : 1f;
             float intended = _masterVolume * _groupVolumes[(int)e.group] * e.volume * v.RequestVolume * v.SmoothedLoopVolume * Envelope(v, now) * scene * paused;
             v.Intended = intended;
-            v.Source.volume = Muted ? 0f : intended;
+            v.Source.volume = Muted || (MuteBypassedVoices && v.Bypass) ? 0f : intended;
             v.Source.pitch = v.BasePitch * v.LoopPitch;
         }
 

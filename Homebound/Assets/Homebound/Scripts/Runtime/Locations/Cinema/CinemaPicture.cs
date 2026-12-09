@@ -201,10 +201,11 @@ namespace Homebound.Runtime.Locations
 
         /// <summary>
         /// 整個銀幕的平均顏色（線性）：每隔一格取一點（columns × rows 個，取每一格的中心）。形狀都比兩格寬（<see cref="CinemaReel"/> 照這個畫），
-        /// 所以形狀移動時平均值不會跟著格子跳。
+        /// 所以形狀移動時平均值不會跟著格子跳。columns 沒給（0）時照寬高比算，格子是正方形（1.85:1 是 37 × 20）。
         /// </summary>
-        public Color Average(int columns = 48, int rows = 20)
+        public Color Average(int columns = 0, int rows = 20)
         {
+            if (columns <= 0) columns = Mathf.Max(1, Mathf.RoundToInt(rows * Aspect));
             double r = 0.0, g = 0.0, b = 0.0;
             for (int y = 0; y < rows; y++)
             {

@@ -13,7 +13,7 @@ Shader "Homebound/Cinema Screen"
         _BaseColor ("顏色（光束、光暈：加在畫面上）", Color) = (1, 1, 1, 1)
         _Mode ("用途：0 銀幕、1 光束、2 地上的光暈、3 長條的光暈", Float) = 0
         _Gain ("亮度倍數", Float) = 1
-        _Aspect ("銀幕的寬高比", Float) = 2.39
+        _Aspect ("銀幕的寬高比", Float) = 1.85
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src Blend", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst Blend", Float) = 0
         [Enum(Off, 0, On, 1)] _ZWrite ("ZWrite", Float) = 1

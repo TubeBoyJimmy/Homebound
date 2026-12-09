@@ -32,6 +32,11 @@ namespace Homebound.Core
         BoundaryViolation,
         /// <summary>除錯面板。</summary>
         Debug,
+        /// <summary>
+        /// 禮物（第八批）：只能讓好感上升，不動熟悉度、信任、戒心。這樣來的好感另外記在 <see cref="RelationshipState.giftAffection"/>，
+        /// 她回答同意請求時不看這一部分（禮物和錢不影響任何同意請求的結果，見 <see cref="ConsentDecision"/>）。
+        /// </summary>
+        Gift,
     }
 
     /// <summary>和某個角色的關係狀態（會存檔）。</summary>
@@ -54,6 +59,11 @@ namespace Homebound.Core
         public int strikes;
         /// <summary>她還要躲你幾個通勤日（0＝沒有在躲）。</summary>
         public int avoidDaysLeft;
+        /// <summary>
+        /// 好感裡面，從禮物來的有多少（第八批；包含在 <see cref="affection"/> 裡）。她回答同意請求時把這一部分扣掉再看門檻：
+        /// 同一個請求，有沒有送過禮物，她的回答一樣（DESIGN「第八批」第三節第 5 點）。
+        /// </summary>
+        public int giftAffection;
 
         public RelationshipState Clone()
         {

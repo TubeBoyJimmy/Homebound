@@ -298,6 +298,7 @@ namespace Homebound.Runtime.DebugTools
             RelationshipState r = _state.Relationships.Get(CharacterIds.Heroine);
             _text.AppendLine($"女主角：{StageName(r.stage)}　熟悉度 {r.familiarity}　好感 {r.affection}　信任 {r.trust}　心情 {MoodName(r.mood)}");
             AppendRoute(r);
+            AppendStory(r);
 
             IReadOnlyList<ConsentResolution> log = _state.Consent.Log;
             if (log.Count == 0) _text.AppendLine("同意紀錄：（無）");
@@ -360,6 +361,34 @@ namespace Homebound.Runtime.DebugTools
                 default: ending = $"　期限：第 {route.Settings.deadlineWeek} 週星期五（第 {route.Settings.DeadlineDay + 1} 天）"; break;
             }
             _text.AppendLine($"路線：戒心 {r.wariness}／{route.Settings.warinessThreshold}　躲過 {r.strikes} 次{avoid}{company}{ending}");
+        }
+
+        /// <summary>
+        /// 她的事（第八批）：錢、知道幾件事（深的幾件）、回憶幾筆（難忘幾筆）、告白還缺什麼；最近一次約會的分數明細（每一項）。
+        /// </summary>
+        void AppendStory(RelationshipState r)
+        {
+            StoryState story = _state.Story;
+            string confess = story.MissingFor("confess");
+            string gate = !story.RequirementsActive ? "（沒有她的事的資料：里程碑多的條件不算）"
+                : confess.Length == 0 ? "　告白：可以開口" : $"　告白還缺：{MissingName(confess)}";
+            _text.AppendLine($"她的事：錢 {story.Money} 圓　知道 {story.KnownCount} 件（深 {story.KnownDeepCount}）　回憶 {story.MemoryCount} 筆" +
+                $"（難忘 {story.CountMemories(MemoryKind.Unforgettable)}）　好感裡的禮物 {r.giftAffection}{gate}");
+            DateScore last = story.LastDate;
+            if (story.CurrentDate != null) _text.AppendLine($"約會中：{story.CurrentDate.VenueId}　做了 {string.Join("、", story.CurrentDate.Activities)}　用上 {story.CurrentDate.UsedFacts.Count} 件");
+            else if (last != null && last.Day == _state.Clock.Day) _text.AppendLine("今天的約會：" + last.Describe());
+        }
+
+        static string MissingName(string missing)
+        {
+            switch (missing)
+            {
+                case StoryState.MissingFacts: return "知道的事（或深的事）";
+                case StoryState.MissingMemories: return "回憶（或難忘的約會）";
+                case StoryState.MissingAffection: return "好感";
+                case StoryState.MissingTrust: return "信任";
+                default: return missing;
+            }
         }
 
         void AppendHeroineModel()

@@ -25,23 +25,27 @@ namespace Homebound.Runtime.Locations
         /// <summary>
         /// 銀幕的光發出來的亮度（強度 × 顏色的亮度）= <see cref="ScreenLightFloor"/> + <see cref="ScreenLightGain"/> × 平滑過的銀幕平均亮度（線性）。
         /// 對照膚色的測試球調的（CinemaPlayTests：明亮 90–160、平靜 70–130、緊張 45–110，任何時候 ≥ 40）。
+        /// 2026-12-10 銀幕變大：面積從 12.2 m² 變成 51.7 m²、約會的座位離它從約 8.5 m 變成 13.1 m，照在約會座位上的光照度約是以前的 1.8 倍
+        /// （面積 ÷ 距離²）；燈從銀幕前照過去，到約會座位的距離也變遠，所以燈本身加倍（3 → 6、330 → 660），臉比以前亮一點、還在測試的範圍裡。
         /// 真的角色（MToon）亮度和測試球（標準 Lit）不一樣，以主專案的截圖為準。
         /// </summary>
-        public const float ScreenLightFloor = 3.0f;
-        public const float ScreenLightGain = 330f;
+        public const float ScreenLightFloor = 6.0f;
+        public const float ScreenLightGain = 660f;
         /// <summary>銀幕的光的顏色往這個暖白偏多少（0–1）：臉不會隨著畫面藍成一片或紅成一片。</summary>
         public const float ScreenLightWhiteMix = 0.5f;
         public static readonly Color ScreenLightWhite = new Color(1.00f, 0.93f, 0.85f);
-        /// <summary>照多遠（公尺）：到最後一排約 9 公尺；再遠一點，最後一排還在範圍的平緩區（URP 的距離衰減在範圍的邊緣會變陡）。</summary>
-        public const float ScreenLightRange = 20f;
+        /// <summary>照多遠（公尺）：到最後一排約 13 公尺；再遠一點，最後一排還在範圍的平緩區（URP 的距離衰減在範圍的邊緣會變陡）。</summary>
+        public const float ScreenLightRange = 24f;
         /// <summary>光錐的外圈、內圈（度）：整個觀眾席都在內圈裡（角度上幾乎不衰減），亮度的分布由 cookie 決定。</summary>
-        public const float ScreenLightAngle = 74f;
-        public const float ScreenLightInnerAngle = 68f;
+        public const float ScreenLightAngle = 80f;
+        public const float ScreenLightInnerAngle = 74f;
         /// <summary>cookie 的大小（像素）和它在牆、天花板方向（照不到臉的高度的方向）的亮度。</summary>
         public const int ScreenCookieSize = 64;
         public const float ScreenCookieWall = 0.22f;
-        /// <summary>坐著的臉的高度（cookie 照這個高度補距離的衰減）。</summary>
-        public const float FaceHeight = S.SeatHeight + 0.70f;
+        /// <summary>坐著的臉離那一排的地板多高（cookie 照這個高度補距離的衰減）。</summary>
+        public const float FaceAboveFloor = S.SeatHeight + 0.70f;
+        /// <summary>z 這個位置坐著的臉的高度（y）：跟著階梯一層一層。</summary>
+        public static float FaceHeightAt(float z) => S.FloorAt(z) + FaceAboveFloor;
         /// <summary>「明亮」的段落整個銀幕的平均亮度大約多少（光束、鏡頭的亮度用它當 1）。</summary>
         public const float ScreenReferenceLuminance = 0.30f;
 
@@ -67,12 +71,15 @@ namespace Homebound.Runtime.Locations
         /// <summary>前室天花板的小燈照在地上的光暈（線性的加亮量，中心的值）。</summary>
         public static readonly Color VestibuleGlowColor = new Color(0.024f, 0.019f, 0.013f);
 
-        /// <summary>後面橫走道上方的崁燈（很暗的暖白）：進門的地方、heroine_row 看得清楚。</summary>
+        /// <summary>
+        /// 後面橫走道上方的崁燈（很暗的暖白）：進門的地方、heroine_row 看得清楚。天花板 7.0 m 高（以前 4.6 m），
+        /// 照到地上、臉上的亮度要和以前差不多：強度約 × (5.5 ÷ 3.1)²、光錐收窄一點（只照橫走道這一帶）。
+        /// </summary>
         public static readonly Color RearDownlightColor = new Color(1.00f, 0.84f, 0.66f);
-        public const float RearDownlightIntensity = 2.6f;
-        public static readonly Vector3 RearDownlightPosition = new Vector3(1.80f, S.CeilingHeight - 0.10f, 0.95f);
-        public const float RearDownlightRange = 6.5f;
-        public const float RearDownlightAngle = 110f;
+        public const float RearDownlightIntensity = 7.5f;
+        public static readonly Vector3 RearDownlightPosition = new Vector3(0.70f, S.CeilingHeight - 0.10f, 1.05f);
+        public const float RearDownlightRange = 10.0f;
+        public const float RearDownlightAngle = 70f;
 
         /// <summary>出口的指示燈旁邊的綠光（照亮指示燈周圍的牆，範圍很小）。</summary>
         public static readonly Color ExitGlowColor = new Color(0.25f, 1.00f, 0.50f);
@@ -109,13 +116,36 @@ namespace Homebound.Runtime.Locations
             ApartmentLighting.Ambient(AmbientSky, AmbientEquator, AmbientGround);
             ApartmentLighting.Fog(true, HazeColor, HazeStart, HazeEnd);
             ApartmentLighting.PostProcess(lighting, owned, "CinemaPost", BloomIntensity, VignetteIntensity);
-            return ApartmentLighting.Probe(lighting, "CinemaProbe", new Vector3(0f, S.CeilingHeight / 2f, S.Depth / 2f),
-                new Vector3(S.Width, S.CeilingHeight, S.Depth), Background);
+            Bounds room = S.InteriorBounds;
+            return ApartmentLighting.Probe(lighting, "CinemaProbe", room.center, room.size, Background);
+        }
+
+        /// <summary>
+        /// 光從 position 往 dir 走，第一次碰到坐著的臉的高度（跟著階梯一層一層，<see cref="FaceHeightAt"/>）的地方；碰不到（往上、往後牆、超出廳）回傳 false。
+        /// 每 8 公分走一步（cookie 只有 64 × 64，夠用）。
+        /// </summary>
+        public static bool HitFaceHeight(Vector3 position, Vector3 dir, out Vector3 hit, out float distance)
+        {
+            hit = position;
+            distance = 0f;
+            if (dir.y > -0.02f) return false;
+            for (float t = 0.08f; t < 30f; t += 0.08f)
+            {
+                Vector3 p = position + dir * t;
+                if (p.z < 0f || p.z > S.Depth || Mathf.Abs(p.x) > S.HalfWidth) return false;
+                if (p.y <= FaceHeightAt(p.z))
+                {
+                    hit = p;
+                    distance = t;
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
         /// 銀幕的光的 cookie（不會變）：每一個像素是光錐裡的一個方向（聚光燈的 cookie 的對應：u 是燈的右邊、v 是燈的上面，整張是整個外圈的角度）。
-        /// 往下照到坐著的臉的高度（<see cref="FaceHeight"/>）的方向：值 = (到那裡的距離 ÷ 到最後一排的距離)²，補回距離平方的衰減（最多 1），
+        /// 往下照到坐著的臉的高度（跟著階梯，<see cref="FaceHeightAt"/>）的方向：值 = (到那裡的距離 ÷ 到最後一排的距離)²，補回距離平方的衰減（最多 1），
         /// 再往兩側（走道、牆）慢慢降到一半；照不到那個高度的方向（往上、往後牆）是 <see cref="ScreenCookieWall"/>。
         /// </summary>
         public static Texture2D ScreenLightCookie(ApartmentOwnedAssets owned, Vector3 position, Quaternion rotation, float spotAngle)
@@ -128,7 +158,7 @@ namespace Homebound.Runtime.Locations
                 filterMode = FilterMode.Bilinear,
             });
             float tan = Mathf.Tan(spotAngle * 0.5f * Mathf.Deg2Rad);
-            var backRow = new Vector3(0f, FaceHeight, S.BackRowZ);
+            var backRow = new Vector3(0f, FaceHeightAt(S.BackRowZ), S.BackRowZ);
             float reference = Vector3.Distance(position, backRow);
             var pixels = new Color32[n * n];
             for (int j = 0; j < n; j++)
@@ -138,13 +168,15 @@ namespace Homebound.Runtime.Locations
                     var local = new Vector3((2f * (i + 0.5f) / n - 1f) * tan, (2f * (j + 0.5f) / n - 1f) * tan, 1f);
                     Vector3 dir = rotation * local.normalized;
                     float value = ScreenCookieWall;
-                    if (dir.y < -0.02f)
+                    if (HitFaceHeight(position, dir, out Vector3 hit, out float distance))
                     {
-                        float distance = (FaceHeight - position.y) / dir.y;
-                        Vector3 hit = position + dir * distance;
                         float compensation = Mathf.Min(1f, distance * distance / (reference * reference));
-                        float side = Mathf.Lerp(1f, 0.5f, CinemaPicture.SmoothStep(S.BlockHalfWidth + 0.2f, S.HalfWidth, Mathf.Abs(hit.x)));
+                        float side = Mathf.Lerp(1f, 0.5f, CinemaPicture.SmoothStep(S.BlockOuterX + 0.2f, S.HalfWidth, Mathf.Abs(hit.x)));
                         value = Mathf.Max(compensation * side, 0.08f);
+                    }
+                    else if (dir.y < -0.02f)
+                    {
+                        value = 0.08f;
                     }
                     byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(value * 255f), 0, 255);
                     pixels[j * n + i] = new Color32(b, b, b, b);

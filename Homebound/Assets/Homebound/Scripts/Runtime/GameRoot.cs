@@ -125,18 +125,23 @@ namespace Homebound.Runtime
             SaveData load = PendingLoad;
             PendingLoad = null;
             LoadedFromSave = load != null;
+            // 她的事（第八批）：讀 Resources 的資料、檢查（有問題只在 Console 留一則說明）；資料缺的時候是空的，遊戲照樣開
+            HashSet<string> nodes = content != null && content.dialogue != null ? new HashSet<string>(content.dialogue.NodeNames) : null;
+            Func<string, bool> nodeExists = nodes != null ? (Func<string, bool>)nodes.Contains : _ => false;
+            StoryCatalog story = StoryContent.LoadForGame(nodes != null ? nodeExists : null);
             if (load != null)
             {
                 State = GameState.Restore(load, content != null ? content.EventDefinitions() : new List<EventDefinition>(),
-                    content != null ? content.ConsentDefinitions() : null, content != null ? content.RouteSettings() : null);
+                    content != null ? content.ConsentDefinitions() : null, content != null ? content.RouteSettings() : null, story);
             }
             else
             {
                 State = content != null
-                    ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions(), content.RouteSettings())
-                    : new GameState(seed, Array.Empty<EventDefinition>());
+                    ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions(), content.RouteSettings(), story)
+                    : new GameState(seed, Array.Empty<EventDefinition>(), story: story);
                 State.Clock.Set(0, StartMinute);
             }
+            State.Story.NodeExists = nodeExists;
             if (content == null) Debug.LogWarning("GameRoot 沒有指定內容清單，沒有事件和對話");
             Router = new InteractionRouter();
         }

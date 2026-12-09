@@ -26,6 +26,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 0
     followsLocation: 1
+    untracked: 0
     note: "\u8ECA\u5EC2\u88E1\u884C\u99DB\uFF1A\u4F4E\u901A\u7684\u7C89\u7D05\u96DC\u8A0A\uFF08\u8ECA\u9AD4\u50B3\u4F86\u7684\u9686\u9686\u8072\uFF0C125 Hz \u9644\u8FD1\u52A0\u5F37\uFF09\uFF0B350\uFF0F700 Hz \u5E36\u901A\u7684\u6EFE\u52D5\u8072\uFF0B\u5F88\u8F15\u7684\u7A7A\u8ABF\u5636\u8072\uFF0B\u5F88\u8F15\u7684 680 Hz \u65B9\u6CE2\uFF08\u99AC\u9054\uFF09\uFF1B\u8ECC\u9053\u63A5\u7E2B\u7167 20 m/s\u300125 \u516C\u5C3A\u92FC\u8ECC\u3001\u8F49\u5411\u67B6\u7684\u8EF8\u8DDD 2.1 \u516C\u5C3A\u548C\u9593\u8DDD 13.8 \u516C\u5C3A\u6392\u6642\u9593\uFF0C\u6BCF\u500B\u8F2A\u8EF8\u4E00\u4E0B\u4F4E\u6C89\u7684\u6572\u64CA\uFF08\u8870\u6E1B\u7684\u6B63\u5F26\uFF0B\u6FFE\u904E\u7684\u96DC\u8A0A\uFF09\uFF0C\u6240\u4EE5\u662F\u300C\u5580\u549A\u300D\u4E00\u7D44\u3001\u7D04 0.56\uFF0F0.69 \u79D2\u4EA4\u66FF\uFF1B10 \u79D2\u7121\u7E2B\u5FAA\u74B0"
   - id: amb_train_idle
     clips:
@@ -40,6 +41,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 0
     followsLocation: 1
+    untracked: 0
     note: "\u505C\u7AD9\u7684\u8ECA\u5167\uFF1A\u7A7A\u8ABF\u51FA\u98A8\u7684\u5E36\u901A\u96DC\u8A0A\uFF08\u5DE6\u53F3\u4E0D\u76F8\u95DC\uFF09\uFF0B\u7A7A\u8ABF\u58D3\u7E2E\u6A5F 58.5 Hz \u7684\u55E1\u8072\u548C\u5B83\u7684\u6CDB\u97F3\uFF08\u5169\u500B\u5F88\u63A5\u8FD1\u7684\u983B\u7387\u6162\u6162\u62CD\u983B\uFF09\uFF0B\u5F88\u8F15\u7684\u7A7A\u6C23\u58D3\u7E2E\u6A5F 7.5 Hz \u8108\u52D5\u7684\u4F4E\u983B\u96DC\u8A0A\uFF1B8 \u79D2\u7121\u7E2B\u5FAA\u74B0"
   - id: amb_platform
     clips:
@@ -54,6 +56,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 0
     followsLocation: 1
+    untracked: 0
     note: "\u6708\u53F0\uFF1A\u4F4E\u901A\u7684\u68D5\u8272\uFF0B\u7C89\u7D05\u96DC\u8A0A\u7576\u57CE\u5E02\u5E95\u566A\uFF0C\u5E36\u901A\u96DC\u8A0A\u7684\u9663\u98A8\uFF08\u6162\u6162\u8D77\u4F0F\uFF09\uFF0C\u56DB\u53F0\u9060\u65B9\u7684\u8ECA\u7D93\u904E\uFF08\u5E36\u901A\u96DC\u8A0A\u6162\u6162\u8B8A\u5927\u8B8A\u5C0F\u3001\u4E2D\u5FC3\u983B\u7387\u5F80\u4E0B\u6383\u4E00\u9EDE\u3001\u5F9E\u4E00\u908A\u79FB\u5230\u53E6\u4E00\u908A\uFF09\uFF1B12 \u79D2\u7121\u7E2B\u5FAA\u74B0"
   - id: train_roll
     clips:
@@ -68,6 +71,7 @@ MonoBehaviour:
     maxDistance: 60
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u5728\u6708\u53F0\u908A\u807D\u5217\u8ECA\u6EFE\u904E\uFF1A\u5E36\u901A 1 kHz \u7684\u7C89\u7D05\u96DC\u8A0A\uFF08\u8F2A\u5B50\u548C\u92FC\u8ECC\u7684\u6EFE\u52D5\u8072\uFF0C\u7528 25 Hz \u7684\u96A8\u6A5F\u8B8A\u5316\u505A\u51FA\u7C97\u7CD9\u611F\uFF09\uFF0B\u4F4E\u983B\u9686\u9686\u8072\uFF1B\u63A5\u7E2B\u8072\u7167 15 m/s\u3001\u8ECA\u9577 20 \u516C\u5C3A\u3001\u6BCF\u7BC0\u56DB\u500B\u8F2A\u8EF8\u7684\u4F4D\u7F6E\u6392\u6642\u9593\uFF08\u300C\u5660\u5660\u2026\u5660\u5660\u300D\uFF09\uFF0C\u8072\u97F3\u6BD4\u8ECA\u5EC2\u88E1\u5C16\u4E00\u9EDE\uFF1B\u56DB\u7BC0\u8ECA\u7684\u9577\u5EA6\uFF085.33 \u79D2\uFF09\u7121\u7E2B\u5FAA\u74B0\u3002\u904A\u6232\u88E1\u97F3\u9AD8\u3001\u97F3\u91CF\u8DDF\u8457\u5217\u8ECA\u7684\u901F\u5EA6\u8ABF"
   - id: train_brake
     clips:
@@ -82,6 +86,7 @@ MonoBehaviour:
     maxDistance: 60
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u715E\u8ECA\u7684\u6469\u64E6\uFF1A\u5E36\u901A 1.2 kHz \u548C 2.2 kHz \u7684\u96DC\u8A0A\uFF0C\u7528 28 Hz \u7684\u96A8\u6A5F\u8B8A\u5316\u505A\u51FA\u522E\u64E6\u7684\u9846\u7C92\u611F\uFF0C\u4E0A\u9762\u758A\u4E00\u500B\u5F88\u5C0F\u8072\u3001\u6162\u6162\u5F80\u4E0B\u6ED1\u7684 1.6 kHz \u97F3\uFF08\u715E\u8ECA\u7684\u9CF4\u8072\uFF0C\u523B\u610F\u58D3\u4F4E\uFF09\uFF1B\u6574\u500B\u7528 4 kHz \u7684\u56DB\u968E\u4F4E\u901A\u58D3\u6389\u523A\u8033\u7684\u9AD8\u983B\uFF1B\u6162\u6162\u6536\u6389\uFF0C\u6700\u5F8C\u505C\u8ECA\u90A3\u4E00\u4E0B\u4F4E\u6C89\u7684\u6643\u52D5"
   - id: train_depart
     clips:
@@ -96,6 +101,7 @@ MonoBehaviour:
     maxDistance: 60
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u767C\u8ECA\u7684\u99AC\u9054\uFF1A\u57FA\u97F3\u5F9E 72 Hz \u9023\u7E8C\u6ED1\u5230\u7D04 300 Hz\uFF08\u7B49\u52A0\u901F\uFF0C\u983B\u7387\u548C\u901F\u5EA6\u6210\u6B63\u6BD4\uFF09\uFF0B2\u30013\u30014\u30016 \u500D\u7684\u6CDB\u97F3\uFF08\u5404\u81EA\u6709\u4E00\u9EDE\u5931\u8AE7\uFF0C\u807D\u8D77\u4F86\u662F\u55E1\u9CF4\uFF09\uFF0B\u4F4E\u901A\u7684\u92F8\u9F52\u6CE2\uFF08\u96FB\u6C23\u7684\u55E1\u55E1\uFF09\uFF0B\u5F88\u8F15\u7684\u8B8A\u983B\u5668\u5E36\u901A\u96DC\u8A0A\uFF1B\u9023\u7E8C\u7684\u6ED1\u97F3\uFF0C\u6C92\u6709\u4E00\u968E\u4E00\u968E\u7684\u97F3\u968E"
   - id: door_chime
     clips:
@@ -110,6 +116,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u958B\u95DC\u9580\u7684\u63D0\u793A\u97F3\uFF1AG5\uFF08784 Hz\uFF09\u2192 D5\uFF08587 Hz\uFF09\u5169\u500B\u97F3\u3001\u91CD\u8907\u5169\u6B21\uFF1B\u6BCF\u500B\u97F3\u662F\u6B63\u5F26\uFF0B2 \u500D\u548C 2.76 \u500D\uFF08\u50CF\u9418\u7684\u4E0D\u8AE7\u548C\u6CDB\u97F3\uFF09\u7684\u6CDB\u97F3\uFF0C\u9AD8\u7684\u6CDB\u97F3\u8870\u6E1B\u5F97\u5FEB\uFF1B\u52A0\u4E00\u9EDE\u7C21\u55AE\u7684\u6B98\u97FF"
   - id: door_open
     clips:
@@ -124,6 +131,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u9580\u6253\u958B\uFF1A\u958B\u982D\u4E00\u4E0B\u5E36\u901A\u96DC\u8A0A\u7684\u300C\u5657\u54BB\u300D\uFF08\u6C23\u58D3\uFF09\uFF1B\u6ED1\u52D5\u8072\u662F\u4F4E\u901A\u548C\u5E36\u901A\u7684\u96DC\u8A0A\uFF0C\u97F3\u91CF\u7167\u9580\u677F\u7684\u901F\u5EA6\uFF08smoothstep \u7684\u5C0E\u6578\uFF0C\u9580 1.0 \u79D2\u958B\u5B8C\uFF0CTrainExteriorSpec.DoorOpenSeconds\uFF09\uFF0B\u6EFE\u8F2A\u7684\u7D30\u788E\u9846\u7C92\uFF1B1.0 \u79D2\u6642\u78B0\u5230\u9580\u6A94\u8F15\u8F15\u4E00\u4E0B"
   - id: door_close
     clips:
@@ -138,6 +146,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u9580\u95DC\u4E0A\uFF1A\u6ED1\u52D5\u8072\u7167\u9580\u677F\u7684\u901F\u5EA6\uFF081.2 \u79D2\u95DC\u597D\uFF0CTrainExteriorSpec.DoorCloseSeconds\uFF09\uFF0C1.2 \u79D2\u6642\u5169\u7247\u9580\u7684\u6A61\u81A0\u908A\u78B0\u5728\u4E00\u8D77\u7684\u60B6\u97FF\uFF0882\uFF0F165\uFF0F340 Hz \u7684\u8870\u6E1B\u6B63\u5F26\uFF0B\u4F4E\u901A\u96DC\u8A0A\uFF09\uFF0B\u9580\u9396\u7684\u4E00\u4E0B\u5C0F\u5580\u8072\u548C\u4E00\u9EDE\u9918\u9707"
   - id: car_arrival
     clips:
@@ -147,11 +156,12 @@ MonoBehaviour:
     pitchMin: 1
     pitchMax: 1
     loop: 0
-    spatial: 0
-    minDistance: 1
+    spatial: 1
+    minDistance: 1.5
     maxDistance: 15
     group: 1
     followsLocation: 1
+    untracked: 0
     note: "\u5FEB\u5230\u7AD9\u7684\u8ECA\u5167\u63D0\u793A\uFF1A\u540C\u4E00\u500B\u97F3\uFF08F5\uFF0C698 Hz\uFF09\u5169\u4E0B\uFF0C\u67D4\u548C\u7684\u6B63\u5F26\u52A0\u4E00\u9EDE 2 \u500D\u30014 \u500D\u6CDB\u97F3\uFF08\u50CF\u6728\u7434\u7684\u300C\u549A\u3001\u549A\u300D\uFF09\uFF0B\u7C21\u55AE\u7684\u6B98\u97FF\uFF1B\u548C\u958B\u95DC\u9580\u7684\u5169\u500B\u97F3\uFF08\u9AD8\u2192\u4F4E\uFF09\u807D\u5F97\u51FA\u4E0D\u540C"
   - id: step_hard
     clips:
@@ -163,17 +173,445 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 8b1b45a25b54c69428fa07847330d40b, type: 3}
     - {fileID: 8300000, guid: efd8a60545b520344966abd9cf2a8251, type: 3}
     - {fileID: 8300000, guid: 2518a0a5036fabe41930176513121e70, type: 3}
+    - {fileID: 8300000, guid: ac346a53061c1654c8c86583a08e44d0, type: 3}
+    - {fileID: 8300000, guid: 9cae2e44b250645468e0006845f89fd4, type: 3}
+    - {fileID: 8300000, guid: 2c6eca2f4bfbce64aa7b7faad396ef20, type: 3}
+    - {fileID: 8300000, guid: 4f6d997ebef6732468b5c862b9a3ebe6, type: 3}
+    - {fileID: 8300000, guid: 3226c7ed194d0984fa0ab1a6a0ca0b45, type: 3}
+    - {fileID: 8300000, guid: 74a4c1f247c70d44c86fdcd091cd552d, type: 3}
+    - {fileID: 8300000, guid: 3ea7d3bd22b38fb4dac83ec0ae998c7f, type: 3}
+    - {fileID: 8300000, guid: ca50a56b12ea3a442a26ff9507b5008d, type: 3}
     order: 0
     volume: 0.24
     pitchMin: 0.97
     pitchMax: 1.03
     loop: 0
-    spatial: 0
-    minDistance: 1
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u786C\u7684\u78C1\u78DA\u3001\u6C34\u6CE5\uFF08\u6708\u53F0\uFF09\uFF1A\u76AE\u978B\u7684\u786C\u978B\u8DDF\u843D\u5730\u2014\u2014\u8173\u8DDF\u7684\u60B6\u97FF\uFF0895\u2013135 Hz\uFF09\uFF0B\u978B\u8DDF\u7684\u300C\u53E9\u300D\uFF0824 \u500B 0.7\u20136 kHz\u30011 kHz \u7D04 9 \u6BEB\u79D2\u6563\u6389\u7684\u4E0D\u8AE7\u548C\u5171\u632F\uFF09\uFF0B\u63A5\u89F8\u77AC\u9593\u7684\u5BEC\u983B\u96DC\u8A0A\uFF0B\u978B\u8DDF\u4E00\u9EDE\u9EDE\u6ED1\u52D5\u7684\u6469\u64E6\uFF1B\u524D\u8173\u638C\uFF1A\u6BD4\u8F03\u8F15\u7684\u62CD\u64CA\uFF0B\u978B\u5E95\u6469\u64E6\u7684\u300C\u6C99\u300D\uFF0B\u8932\u7BA1\uFF1B\u6536\u8173\uFF1A\u978B\u5E95\u5E73\u653E\u7684\u300C\u556A\u300D\u3002\u4E7E\u7684\uFF08\u6C92\u6709\u6B98\u97FF\uFF09\uFF0C\u7A7A\u9593\u611F\u4EA4\u7D66\u5730\u9EDE\u7684\u6B98\u97FF\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: step_train
+    clips:
+    - {fileID: 8300000, guid: 88fb2a6f552355246a339eb89c6f1b7f, type: 3}
+    - {fileID: 8300000, guid: 28722c3672bffad4e990ffb2d63201cc, type: 3}
+    - {fileID: 8300000, guid: ccc02f9963e6918498e8afeb9c1c7644, type: 3}
+    - {fileID: 8300000, guid: a2748ad389ed4ce4b9e9ed4dc93c69d1, type: 3}
+    - {fileID: 8300000, guid: 02d1bf5ab57b79a48aa164ecd578b05b, type: 3}
+    - {fileID: 8300000, guid: 028e71c2202f65b4e95be5a275f2e3b1, type: 3}
+    - {fileID: 8300000, guid: fcbfe8216e80a2f4aa2ddc45e0e9fb75, type: 3}
+    - {fileID: 8300000, guid: ac9438b07338004449bfc63d414ce4ec, type: 3}
+    - {fileID: 8300000, guid: 7d39f1612ad93054881bb85ab79e3b0d, type: 3}
+    - {fileID: 8300000, guid: 6582b5e8cb04b90468b1a12aad6a7b73, type: 3}
+    - {fileID: 8300000, guid: 982c3c466b1142d40a1b3815db7b190d, type: 3}
+    - {fileID: 8300000, guid: a2beceb1c2c240747bdfaf9cb1eddbb1, type: 3}
+    - {fileID: 8300000, guid: a55afbdaa7b622d4980570c42bbbd343, type: 3}
+    - {fileID: 8300000, guid: 5c3fbce6bcc7e0c4bb219335b3fcd434, type: 3}
+    - {fileID: 8300000, guid: c38d9cee82be0db448d6e7214e12427b, type: 3}
+    - {fileID: 8300000, guid: db50400deb1c3d54884e05a605cc16b8, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u96FB\u8ECA\u7684\u5730\u677F\uFF1A\u5851\u81A0\u5730\u588A\u92EA\u5728\u8ECA\u9AD4\u7684\u5730\u677F\u4E0A\u2014\u2014\u9AD8\u983B\u88AB\u5730\u588A\u5403\u6389\uFF08\u5171\u632F\u53EA\u5230 2.5 kHz\u3001\u6574\u9AD4 4.5 kHz \u4F4E\u901A\uFF09\uFF0C\u591A\u4E00\u9EDE\u5730\u677F\u7684\u300C\u549A\u300D\uFF08110\u2013160\u3001380\u2013520 Hz\uFF09\uFF1B\u524D\u8173\u638C\u60B6\u60B6\u7684\u62CD\u64CA\uFF0C\u5076\u723E\u4E00\u4E0B\u5F88\u5C0F\u7684\u6A61\u81A0\u6469\u64E6\u8072\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: step_wood
+    clips:
+    - {fileID: 8300000, guid: 6c08a2dfefbd4b44fb40aab98f393edf, type: 3}
+    - {fileID: 8300000, guid: 3661f88b01f24114daa7a0bb2a135e63, type: 3}
+    - {fileID: 8300000, guid: 7b9d9a276633f8345bcea0915f29709e, type: 3}
+    - {fileID: 8300000, guid: b1c4a82cf487ba64aaca99fb9d3b44e5, type: 3}
+    - {fileID: 8300000, guid: 6fda89467766f7f498125537a460d44e, type: 3}
+    - {fileID: 8300000, guid: 1eb2fd1689291614a8aba4a133377876, type: 3}
+    - {fileID: 8300000, guid: 102e8a7bbace80d4e9410c0c98bd0f31, type: 3}
+    - {fileID: 8300000, guid: b60182729084150429eaf597bb521911, type: 3}
+    - {fileID: 8300000, guid: 1e77720abcf0fb549bd4e15e6e9398c3, type: 3}
+    - {fileID: 8300000, guid: ae1341cbd30893b46bb7dfacf3e168f3, type: 3}
+    - {fileID: 8300000, guid: d204e894e8ee0724db7fa91b71109b52, type: 3}
+    - {fileID: 8300000, guid: 35847ebe0ce3c9b4e9295d4f0bc1aa91, type: 3}
+    - {fileID: 8300000, guid: e71476381c662914abb90727966950a6, type: 3}
+    - {fileID: 8300000, guid: 3a0f9c6281bd4284f96df120c349630c, type: 3}
+    - {fileID: 8300000, guid: 00168f83e7a75d84cb38ff9bdc8dfb70, type: 3}
+    - {fileID: 8300000, guid: 39e703cc96c72cd4089e28ea67fef39c, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u6728\u5730\u677F\uFF1A\u6728\u677F\u7684\u300C\u53E9\u300D\u2014\u2014\u4E2D\u983B\u7684\u677F\u5171\u632F\uFF08180\u2013260\u3001320\u2013480\u3001550\u2013800 Hz\uFF0C\u6BD4\u78C1\u78DA\u6563\u5F97\u6162\uFF09\uFF0B\u978B\u8DDF\u7684\u9AD8\u983B\u5171\u632F\u5C11\u4E00\u9EDE\u3001\u8EDF\u4E00\u9EDE\uFF1B\u524D\u8173\u638C\u548C\u6469\u64E6\uFF1B\u56DB\u500B\u524D\u8173\u638C\u88E1\u6709\u4E00\u500B\u5E36\u4E00\u8072\u5F88\u5C0F\u7684\u6728\u982D\u560E\u5431\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: step_carpet
+    clips:
+    - {fileID: 8300000, guid: 6e37d96fcfd82bd4dbd47d3fe7b9cd7c, type: 3}
+    - {fileID: 8300000, guid: 69e4bef881a2c3d449401c10a70d3c68, type: 3}
+    - {fileID: 8300000, guid: 289aa4a9c39c15f4aa8504acac066b7c, type: 3}
+    - {fileID: 8300000, guid: 5b63f8adb3944bc4ca00a4a977208a17, type: 3}
+    - {fileID: 8300000, guid: 27bf7a03c98b8184dac932efb87ee7a7, type: 3}
+    - {fileID: 8300000, guid: c9ab9cad645959848b5824a96daa0ca3, type: 3}
+    - {fileID: 8300000, guid: c26788b4c8b4e1b45b946bd2c4731cce, type: 3}
+    - {fileID: 8300000, guid: 5e11c6436ab46454d9d1bec58d627634, type: 3}
+    - {fileID: 8300000, guid: 23260391fe9ce7949a1d1cafdf42b2ae, type: 3}
+    - {fileID: 8300000, guid: 1a95aefcd4e6d3f4791378bbb0c2d2a1, type: 3}
+    - {fileID: 8300000, guid: 9d44b4505fbf1174fb9845e9c1aa1591, type: 3}
+    - {fileID: 8300000, guid: 42bae27b27135974aa041d54b6b13feb, type: 3}
+    - {fileID: 8300000, guid: 0406b0ba4e3b0ce4eb0ce19d02ff2fef, type: 3}
+    - {fileID: 8300000, guid: 4d273f145961e7940ad49c94a9d52435, type: 3}
+    - {fileID: 8300000, guid: 7aa1efc10cf501945954569d9a0f6cec, type: 3}
+    - {fileID: 8300000, guid: 7c871381c81e133449bd9b3d2e66b2fa, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u5730\u6BEF\uFF1A\u5E7E\u4E4E\u6C92\u6709\u8D77\u97F3\u2014\u2014\u4F4E\u6C89\u7684\u60B6\u97FF\uFF0870\u2013110\u3001150\u2013220 Hz\uFF09\uFF0B\u8EDF\u7684\u63A5\u89F8\uFF081.5 kHz \u4EE5\u4E0B\uFF09\uFF0B\u5730\u6BEF\u7684\u6BDB\u548C\u978B\u5E95\u6469\u64E6\u7684\u300C\u6C99\u300D\uFF081\u20135 kHz\u3001\u6162\u6162\u8D77\u4F86\uFF09\uFF1B\u524D\u8173\u638C\u4E5F\u662F\u60B6\u97FF\uFF0B\u6BD4\u8F03\u9577\u7684\u300C\u6C99\u2014\u2014\u300D\u3002\u6574\u9AD4\u6BD4\u78C1\u78DA\u5C0F 11 dB\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: step_asphalt
+    clips:
+    - {fileID: 8300000, guid: 191a0197cc2c5fc4194edfa2e373db7a, type: 3}
+    - {fileID: 8300000, guid: 12303060751700a4d81275326abf8f9b, type: 3}
+    - {fileID: 8300000, guid: 90748b6082ba3034db3c206b1bb7edaa, type: 3}
+    - {fileID: 8300000, guid: 93ef79588023e70449c2a54723deba55, type: 3}
+    - {fileID: 8300000, guid: 9c07564061b87de42ae4bef840412bf6, type: 3}
+    - {fileID: 8300000, guid: 5f89f9a9792a28240a10aeba1918eee4, type: 3}
+    - {fileID: 8300000, guid: 7c8c23186e3cf194fafbb797aed5e4d9, type: 3}
+    - {fileID: 8300000, guid: ac110de7ca9dbef4890a2b82b85e021d, type: 3}
+    - {fileID: 8300000, guid: 56bed939c835f9c498f02f746bafca67, type: 3}
+    - {fileID: 8300000, guid: 9a5e787585f584a4bb01c99e1fbda94d, type: 3}
+    - {fileID: 8300000, guid: 91f755c006fa16b4d800afd8ae41686d, type: 3}
+    - {fileID: 8300000, guid: 85b0d3ba15fedc3438a5e7320f8af0e3, type: 3}
+    - {fileID: 8300000, guid: 6e1d5a8a7db693141b7000e47645c7b6, type: 3}
+    - {fileID: 8300000, guid: 1702a21aeedab5344b548849e9e4d7b5, type: 3}
+    - {fileID: 8300000, guid: 07108f8a0131be74b8db4ff51d59a6ea, type: 3}
+    - {fileID: 8300000, guid: 50fac51862ae3a4479062c087ee56e3a, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u67CF\u6CB9\u3001\u4EBA\u884C\u9053\uFF1A\u6BD4\u78C1\u78DA\u7C97\u3001\u77ED\u4E00\u9EDE\u7684\u300C\u53E9\u300D\uFF080.6\u20135 kHz\uFF09\uFF0B\u60B6\u97FF\uFF0B\u8DEF\u9762\u7684\u7802\u7C92\u88AB\u8E29\u5230\u7684\u7D30\u788E\u9846\u7C92\uFF083\u20139 kHz\u3001\u4E00\u958B\u59CB\u5F88\u5BC6\uFF09\uFF1B\u524D\u8173\u638C\u662F\u5E36\u7802\u7C92\u7684\u6469\u64E6\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: step_gravel
+    clips:
+    - {fileID: 8300000, guid: 6586610ca4573e54484c78f0b6bf17f5, type: 3}
+    - {fileID: 8300000, guid: 271d78a2ccd4f5c44bd80c97c093403b, type: 3}
+    - {fileID: 8300000, guid: 9523f5a42998f7e4eb1d3a48988ec8a8, type: 3}
+    - {fileID: 8300000, guid: 945107fbc7ca8b34c94f7e14d98367d1, type: 3}
+    - {fileID: 8300000, guid: 652e14225ab686345902863027939466, type: 3}
+    - {fileID: 8300000, guid: c1b8ba46c13dae24dada5ba83b42aebe, type: 3}
+    - {fileID: 8300000, guid: 2ca6a115b8585d24b8160baf635b2537, type: 3}
+    - {fileID: 8300000, guid: d65c056c5beab9044bc9507879191ad8, type: 3}
+    - {fileID: 8300000, guid: 9ee63d96120c4734f96b8db334463115, type: 3}
+    - {fileID: 8300000, guid: bea042754ea1e41419848918f009d8d1, type: 3}
+    - {fileID: 8300000, guid: 6bb35bb5dead84c4ab6b941c3f889867, type: 3}
+    - {fileID: 8300000, guid: 40b9212e06a45e142bb3994169897012, type: 3}
+    - {fileID: 8300000, guid: 6a4cd2b2efbc2f347a5037f52997b38d, type: 3}
+    - {fileID: 8300000, guid: ac3ef5f4b533e2f43baa5f443f281dac, type: 3}
+    - {fileID: 8300000, guid: efee44ec449f6d44488d63039f2dcf1a, type: 3}
+    - {fileID: 8300000, guid: 2d23223ee8ee81b4ebba087763e0adc8, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u516C\u5712\u7684\u7D30\u788E\u77F3\u6B65\u9053\uFF1ACook \u7684 PhISEM\u2014\u2014\u8E29\u4E0B\u53BB\u7684\u4E00\u77AC\u9593\u6BCF\u79D2\u5E7E\u5343\u4E0B\u7684\u5C0F\u77F3\u982D\u78B0\u649E\u3001\u6162\u6162\u8B8A\u7A00\uFF08\u5171\u632F\uFF1A\u5927\u4E00\u9EDE\u7684\u77F3\u982D 2\u20133.5 kHz\u3001\u5C0F\u7684 5\u20138 kHz\u3001\u5F88\u4F4E\u7684 0.5\u20130.9 kHz \u88AB\u58D3\u5BE6\u7684\u8072\u97F3\uFF09\uFF0C\u52A0\u4E0A\u5F88\u60B6\u7684\u60B6\u97FF\uFF1B\u524D\u8173\u638C\u662F\u7B2C\u4E8C\u9663\u6BD4\u8F03\u77ED\u7684\u300C\u6C99\u6C99\u300D\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: step_elevator
+    clips:
+    - {fileID: 8300000, guid: 37500b1e5beaa9c479376cc2cc3aed9d, type: 3}
+    - {fileID: 8300000, guid: c549ece6d7eba9d4e84725e22eea8435, type: 3}
+    - {fileID: 8300000, guid: b59e365bab7eb8942995fdfaf22203d4, type: 3}
+    - {fileID: 8300000, guid: cf8b861571067cf4e9fe31dd2ed92a10, type: 3}
+    - {fileID: 8300000, guid: c932640b0693ab94aa844912cb2a34ff, type: 3}
+    - {fileID: 8300000, guid: 653154a0d15740846b685f6878bd8f46, type: 3}
+    - {fileID: 8300000, guid: 84215de99f9760743b6d10f76c95624b, type: 3}
+    - {fileID: 8300000, guid: 29f7276883e9b8a48b3a869cd8367bec, type: 3}
+    - {fileID: 8300000, guid: 3926a44748d38e947b7279cb83177fd7, type: 3}
+    - {fileID: 8300000, guid: 58d7a87f32056274eac1869a4e323b02, type: 3}
+    - {fileID: 8300000, guid: 25a9e8d3fb295fc47af6347f0d2992ed, type: 3}
+    - {fileID: 8300000, guid: e662b023274e2d44bb405d5bef0bd626, type: 3}
+    - {fileID: 8300000, guid: 8b7ebeff7f268834e8ac82a981357ac1, type: 3}
+    - {fileID: 8300000, guid: 15c1d5eb1d4f2d24c950a6ed0ba65913, type: 3}
+    - {fileID: 8300000, guid: 4a8d0e4e34688f64992dcd0a7cabd411, type: 3}
+    - {fileID: 8300000, guid: ab1993632f9341540a3da07530b3a663, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 2
+    maxDistance: 20
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u96FB\u68AF\uFF1A\u5851\u81A0\u5730\u78DA\u4E0B\u9762\u662F\u92FC\u677F\u2014\u2014\u7A7A\u5FC3\u3001\u5E36\u4E00\u9EDE\u91D1\u5C6C\u7684\u300C\u549A\u300D\uFF08150\u2013210\u3001330\u2013460\u3001700\u20131100 Hz\uFF0C\u6563\u5F97\u6BD4\u5730\u9762\u6162\uFF09\uFF0B\u5F88\u5C0F\u7684\u92FC\u677F\u7684\u97FF\uFF0B\u60B6\u7684\u63A5\u89F8\uFF1B\u96FB\u68AF\u672C\u8EAB\u5F88\u5C0F\uFF0C\u7BB1\u5B50\u7684\u611F\u89BA\u4EA4\u7D66\u6B98\u97FF\uFF0816 \u500B\u6A94\uFF1A\u8B8A\u5316\u7DE8\u865F % 4 = 0 \u5DE6\u8173\u8DDF\u30011 \u53F3\u8173\u8DDF\u30012 \u524D\u8173\u638C\u30013 \u6536\u8173\uFF1B\u904A\u6232\u88E1\u7167\u901F\u5EA6\u6392\u8173\u8DDF\u548C\u524D\u8173\u638C\u7684\u9593\u9694\uFF09"
+  - id: seat_sit
+    clips:
+    - {fileID: 8300000, guid: 23028ac7d43378543b3a6cb9cb0144dc, type: 3}
+    - {fileID: 8300000, guid: 9cd2cb1d2403cd54c97fe8943c382752, type: 3}
+    - {fileID: 8300000, guid: 9d8b692cbafc47b4e92d9a211c696795, type: 3}
+    - {fileID: 8300000, guid: ff75a9b54b262ee40a94879b26a6ff33, type: 3}
+    - {fileID: 8300000, guid: 80e29239d17f52042be3c0fc8f49c799, type: 3}
+    - {fileID: 8300000, guid: 660fd8c6e40e7ba4b8030584e7ee8439, type: 3}
+    - {fileID: 8300000, guid: 0624f04d870ef6744bbfedbe1e281b5d, type: 3}
+    - {fileID: 8300000, guid: 64460726af2805e469e885bea59e1087, type: 3}
+    order: 0
+    volume: 0.3
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 1.5
     maxDistance: 15
     group: 1
     followsLocation: 0
-    note: "\u786C\u5730\u677F\u7684\u8173\u6B65\uFF088 \u500B\u8B8A\u5316\uFF0C\u5DE6\u53F3\u8173\u5404 4 \u500B\uFF09\uFF1A\u8173\u8DDF\u7684\u60B6\u97FF\uFF0895\u2013135 Hz\uFF09\uFF0B\u978B\u8DDF\u7684\u300C\u53E9\u300D\uFF0824 \u500B 0.7\u20136 kHz\u3001\u5F88\u5FEB\u6563\u6389\u7684\u4E0D\u8AE7\u548C\u5171\u632F\uFF09\uFF0B\u63A5\u89F8\u77AC\u9593\u7684\u5BEC\u983B\u96DC\u8A0A\uFF1B55\u201385 \u6BEB\u79D2\u5F8C\u524D\u8173\u638C\u6BD4\u8F03\u8F15\u7684\u4E00\u4E0B\uFF0B\u978B\u5E95\u6469\u64E6\u7684\u300C\u6C99\u300D\uFF082\u20137 kHz\u3001\u4E00\u9ECF\u4E00\u6ED1\u7684\u9846\u7C92\uFF09\uFF1B4 \u500B\u65E9\u671F\u53CD\u5C04\uFF0B\u5F88\u5C0F\u7684\u77ED\u6B98\u97FF\u3002\u6BCF\u4E00\u6B65\u7684\u529B\u5EA6\u3001\u6642\u9593\u3001\u5171\u632F\u90FD\u4E0D\u4E00\u6A23\uFF0C\u53F3\u8173\u7684\u978B\u8DDF\u4EAE\u4E00\u9EDE\uFF1B\u958B\u982D\u7559 20 \u6BEB\u79D2\u7D66\u64AD\u653E\u6642\u7684\u6DE1\u5165"
+    untracked: 0
+    note: "\u5750\u4E0B\uFF1A\u8863\u670D\u7684\u7AB8\u7AA3\uFF08\u8932\u5B50\u3001\u5916\u5957\u548C\u5EA7\u4F4D\u6469\u64E6\uFF0C0.3\u20130.45 \u79D2\uFF09\uFF0B\u8EDF\u7684\u5EA7\u4F4D\u662F\u5750\u588A\u88AB\u58D3\u4E0B\u53BB\u7684\u300C\u5657\u300D\uFF08\u4F4E\u901A\u7684\u96DC\u8A0A\uFF09\u548C\u5F88\u4F4E\u7684\u60B6\u97FF\uFF0C\u786C\u7684\u6905\u5B50\u662F\u6728\u982D\u7684\u4E00\u4E0B\uFF08150\u2013600 Hz \u7684\u5171\u632F\uFF09\u548C\u5F88\u5C0F\u7684\u560E\u5431\uFF1B8 \u500B\u6A94\uFF08\u8B8A\u5316\u7DE8\u865F % 2\uFF1A0 \u8EDF\u30011 \u786C\uFF09"
+  - id: seat_stand
+    clips:
+    - {fileID: 8300000, guid: 51ca699208f29404fb55547b9dea47cf, type: 3}
+    - {fileID: 8300000, guid: 5ea57681afe0b4a4aa3eb2cb79a1bdf5, type: 3}
+    - {fileID: 8300000, guid: 95d2a9baf7f9e8b428d2366fc009b8df, type: 3}
+    - {fileID: 8300000, guid: fb60e1fcfbb02224d9b884ddfabceb03, type: 3}
+    - {fileID: 8300000, guid: 3488bbd93e75b434e8e17a5ac9a1ec81, type: 3}
+    - {fileID: 8300000, guid: adcc8d19b8bbfe94fb7ebe7837297fab, type: 3}
+    - {fileID: 8300000, guid: ad4c439d43bd28c4fb7760ded594492c, type: 3}
+    - {fileID: 8300000, guid: dccdc94888e430946b6a2fab32e1880a, type: 3}
+    order: 0
+    volume: 0.3
+    pitchMin: 0.97
+    pitchMax: 1.03
+    loop: 0
+    spatial: 1
+    minDistance: 1.5
+    maxDistance: 15
+    group: 1
+    followsLocation: 0
+    untracked: 0
+    note: "\u7AD9\u8D77\u4F86\uFF1A\u8863\u670D\u7684\u7AB8\u7AA3\uFF0B\u8EDF\u7684\u5EA7\u4F4D\u662F\u5750\u588A\u56DE\u5F48\u7684\u300C\u54BB\u300D\uFF0C\u786C\u7684\u6905\u5B50\u662F\u6905\u5B50\u88AB\u63A8\u958B\u4E00\u9EDE\u7684\u8F15\u97FF\uFF1B8 \u500B\u6A94\uFF08\u8B8A\u5316\u7DE8\u865F % 2\uFF1A0 \u8EDF\u30011 \u786C\uFF09"
+  - id: amb_cafe_chatter
+    clips:
+    - {fileID: 8300000, guid: 96f1b4d6342b71b4ab1e6e26a3465afa, type: 3}
+    order: 0
+    volume: 0.22
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u5496\u5561\u5EF3\u30FB\u8FD1\u7684\u5169\u684C\u7684\u4EA4\u8AC7\u8072\uFF0847 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF09\uFF1A\u5408\u6210\u7684\u4EBA\u8072\uFF08\u8072\u9580\u8108\u885D\uFF0B\u56DB\u500B\u5171\u632F\u5CF0\u3001\u65E5\u8A9E\u7684\u4E94\u500B\u6BCD\u97F3\u96A8\u6A5F\u3001\u5B50\u97F3\u53EA\u6709\u8072\u5B78\u7684\u5F62\u72C0\uFF0C\u7D44\u4E0D\u51FA\u4EFB\u4F55\u5B57\uFF09\uFF0C\u6BCF\u79D2\u7D04 5 \u500B\u97F3\u7BC0\u3001\u4E00\u53E5\u56DB\u5230\u5341\u500B\u97F3\u7BC0\u3001\u8F2A\u6D41\u8AAA\u3001\u5076\u723E\u300C\u55EF\u300D\u548C\u7B11\uFF1B\u5169\u684C\u5728\u5DE6\u53F3\u4E0D\u540C\u7684\u4F4D\u7F6E\u30013\u20135 \u516C\u5C3A\uFF0C\u9001\u9032 0.65 \u79D2\u7684\u6696\u7684\u623F\u9593\u6B98\u97FF\uFF0C\u6574\u9AD4 4.5 kHz \u4EE5\u4E0A\u518D\u60B6\u4E00\u9EDE\uFF1B\u5076\u723E\u676F\u5B50\u653E\u56DE\u789F\u5B50\u3001\u6E6F\u5319\u652A\u62CC\u7684\u8F15\u97FF"
+  - id: amb_cafe_crowd
+    clips:
+    - {fileID: 8300000, guid: 493b183ecf5b312ef70888e3a2f2d72a, type: 3}
+    order: 0
+    volume: 0.22
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u5496\u5561\u5EF3\u30FB\u9060\u7684\u4E09\u684C\uFF0859 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u9577\u5EA6\u548C\u8FD1\u7684\u90A3\u5C64\u4E0D\u540C\uFF0C\u5169\u5C64\u758A\u8D77\u4F86\u7684\u82B1\u6A23\u4E0D\u6703\u4E00\u76F4\u91CD\u8907\uFF09\uFF1A\u540C\u6A23\u7684\u5408\u6210\u4EBA\u8072\uFF0C6\u20138 \u516C\u5C3A\u3001\u6BD4\u8F03\u60B6\u3001\u6B98\u97FF\u7684\u6BD4\u4F8B\u9AD8\uFF1B\u4EBA\u8D8A\u591A\u9019\u5C64\u8D8A\u5927"
+  - id: amb_cafe_room
+    clips:
+    - {fileID: 8300000, guid: 80b37b99b2ea956419ad15ab7a899138, type: 3}
+    order: 0
+    volume: 0.05
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 0
+    note: "\u5496\u5561\u5EF3\u6C92\u6709\u4EBA\u6642\u7684\u5E95\u566A\uFF0816 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF09\uFF1A\u7A7A\u8ABF\u51FA\u98A8\uFF08\u5DE6\u53F3\u4E0D\u76F8\u95DC\u7684\u5E36\u901A\u96DC\u8A0A\uFF09\u3001\u5C55\u793A\u51B0\u7BB1\u7684\u58D3\u7E2E\u6A5F\uFF08100 Hz \u4E00\u65CF\u7684\u4F4E\u9CF4\uFF0C\u6162\u6162\u8D77\u4F0F\uFF09\u3001\u5496\u5561\u6A5F\u934B\u7210\u5F88\u5C0F\u7684\u5636\u8072"
+  - id: amb_restaurant_chatter
+    clips:
+    - {fileID: 8300000, guid: 520a5bc7856d9e2cc7211f792d320a9d, type: 3}
+    order: 0
+    volume: 0.22
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u9910\u5EF3\u30FB\u8FD1\u7684\u5169\u684C\uFF0853 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF09\uFF1A\u7537\u8072\u591A\u4E00\u9EDE\u3001\u4EBA\u8072\u5C0F\u4E00\u9EDE\uFF1B\u5200\u53C9\u78B0\u76E4\u5B50\uFF08\u9676\u74F7\u7684\u5171\u632F\uFF0B\u91D1\u5C6C\u7684\u9AD8\u97F3\uFF0B\u4E00\u9EDE\u522E\u64E6\uFF09\u6BD4\u5496\u5561\u5EF3\u591A\uFF0C\u5076\u723E\u653E\u4E0B\u6C34\u676F\u3001\u76E4\u5B50\uFF1B0.75 \u79D2\u7684\u623F\u9593\u6B98\u97FF"
+  - id: amb_restaurant_crowd
+    clips:
+    - {fileID: 8300000, guid: 73564684977759223e5833198151134e, type: 3}
+    order: 0
+    volume: 0.22
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u9910\u5EF3\u30FB\u9060\u7684\u56DB\u684C\uFF0861 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF09\uFF1A\u540C\u6A23\u7684\u5408\u6210\u4EBA\u8072\uFF0B\u9060\u8655\u5EDA\u623F\u5F88\u5C0F\u7684\u934B\u7897\u8072\uFF0C6\u20139 \u516C\u5C3A\uFF1B\u4EBA\u8D8A\u591A\u9019\u5C64\u8D8A\u5927"
+  - id: amb_restaurant_room
+    clips:
+    - {fileID: 8300000, guid: 83d643a5bef500845878d95d7910963d, type: 3}
+    order: 0
+    volume: 0.06
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 0
+    note: "\u9910\u5EF3\u6C92\u6709\u4EBA\u6642\u7684\u5E95\u566A\uFF0816 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF09\uFF1A\u5EDA\u623F\u62BD\u6CB9\u7159\u6A5F\u7684\u300C\u8F5F\u2014\u2014\u300D\uFF08\u4F4E\u901A\u7684\u7C89\u7D05\u96DC\u8A0A\uFF0B800 Hz \u7684\u98A8\u5207\uFF09\u3001\u7A7A\u8ABF\u3001\u51B0\u7BB1\u7684\u4F4E\u9CF4"
+  - id: amb_aquarium
+    clips:
+    - {fileID: 8300000, guid: f94243438b5e2e5408568f9aa0940b39, type: 3}
+    order: 0
+    volume: 0.24
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 0
+    minDistance: 1
+    maxDistance: 15
+    group: 0
+    followsLocation: 1
+    untracked: 0
+    note: "\u6C34\u65CF\u9928\u7684\u5C55\u793A\u5EF3\uFF0820 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF09\uFF1A\u6C34\u5FAA\u74B0\u7684\u4F4E\u9CF4\uFF08\u5E6B\u6D66 50 Hz \u4E00\u65CF\u7684\u5F88\u5C0F\u7684\u55E1\u3001\u5E36\u901A\u7684\u6D41\u6C34\u8072\uFF09\uFF0B\u9694\u8457\u73BB\u7483\u5F88\u60B6\u7684\u6C23\u6CE1\uFF08Minnaert \u7684\u6C23\u6CE1\u5171\u632F 0.8\u20133 kHz\u3001\u6BCF\u4E00\u500B\u5F80\u4E0A\u6ED1\u4E00\u9EDE\u3001\u5F88\u5FEB\u6563\u6389\uFF0C\u5F9E\u6253\u6C23\u77F3\u4E00\u4E32\u4E00\u4E32\u5192\u51FA\u4F86\uFF0C1.2 kHz \u4F4E\u901A\uFF1D\u9694\u8457\u73BB\u7483\u548C\u6C34\uFF09\uFF0B\u5F88\u8F15\u7684\u7A7A\u8ABF\uFF1B\u6BD4\u80CC\u666F\u97F3\u6A02\u5C0F"
+  - id: amb_cinema_calm_l
+    clips:
+    - {fileID: 8300000, guid: 3c8ca52775882c4b2f0c8e4f7600ec27, type: 3}
+    order: 0
+    volume: 0.26
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 1
+    minDistance: 8
+    maxDistance: 30
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u96FB\u5F71\u9662\u30FB\u5E73\u975C\u7684\u914D\u6A02\uFF1AD \u5927\u8ABF\u7684\u4F4E\u97F3\u5340\u5F26\u6A02\u588A\u97F3\uFF08\u6BCF 8 \u79D2\u63DB\u548C\u5F26\uFF1ADmaj9\u3001Bm9\u3001Gmaj7#11\u3001Em9\u2026\uFF09\uFF0C\u5076\u723E\u4E00\u8072\u6CD5\u570B\u865F\u7684\u9577\u97F3\u6162\u6162\u8D77\u4F86\u53C8\u9000\u4E0B\u53BB\uFF1B\u6574\u9AD4\u56DB\u968E\u4F4E\u901A 800 Hz\u3001\u4E00\u9EDE\u5927\u5EF3\u7684\u6B98\u97FF\uFF08\u5DE6\u8072\u9053\uFF1B64 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u653E\u5728\u9280\u5E55\u5F8C\u9762\u5DE6\u908A\u7684 3D \u97F3\u6E90\uFF09"
+  - id: amb_cinema_calm_r
+    clips:
+    - {fileID: 8300000, guid: 49444c34b117c99c39083ca277a16f7f, type: 3}
+    order: 0
+    volume: 0.26
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 1
+    minDistance: 8
+    maxDistance: 30
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u96FB\u5F71\u9662\u30FB\u5E73\u975C\u7684\u914D\u6A02\uFF1AD \u5927\u8ABF\u7684\u4F4E\u97F3\u5340\u5F26\u6A02\u588A\u97F3\uFF08\u6BCF 8 \u79D2\u63DB\u548C\u5F26\uFF1ADmaj9\u3001Bm9\u3001Gmaj7#11\u3001Em9\u2026\uFF09\uFF0C\u5076\u723E\u4E00\u8072\u6CD5\u570B\u865F\u7684\u9577\u97F3\u6162\u6162\u8D77\u4F86\u53C8\u9000\u4E0B\u53BB\uFF1B\u6574\u9AD4\u56DB\u968E\u4F4E\u901A 800 Hz\u3001\u4E00\u9EDE\u5927\u5EF3\u7684\u6B98\u97FF\uFF08\u53F3\u8072\u9053\uFF1B64 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u653E\u5728\u9280\u5E55\u5F8C\u9762\u53F3\u908A\u7684 3D \u97F3\u6E90\uFF09"
+  - id: amb_cinema_bright_l
+    clips:
+    - {fileID: 8300000, guid: 90e315e6afdd8f13fd1c22eefc48c8b8, type: 3}
+    order: 0
+    volume: 0.26
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 1
+    minDistance: 8
+    maxDistance: 30
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u96FB\u5F71\u9662\u30FB\u660E\u4EAE\u7684\u914D\u6A02\uFF1AE \u5927\u8ABF\uFF0C\u6BCF 4 \u79D2\u63DB\u548C\u5F26\uFF0C\u5F26\u6A02\u588A\u97F3\uFF0B\u5F88\u8F15\u7684\u64A5\u5F26\u4F4E\u97F3\u56FA\u5B9A\u97F3\u578B\uFF08\u6709\u7BC0\u594F\u3001\u6C92\u6709\u65CB\u5F8B\uFF09\uFF0B\u5076\u723E\u7684\u9285\u7BA1\u588A\u97F3\uFF1B\u56DB\u968E\u4F4E\u901A 1 kHz\uFF08\u5DE6\u8072\u9053\uFF1B64 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u653E\u5728\u9280\u5E55\u5F8C\u9762\u5DE6\u908A\u7684 3D \u97F3\u6E90\uFF09"
+  - id: amb_cinema_bright_r
+    clips:
+    - {fileID: 8300000, guid: abc1d61e4b07fae7c7a147740c1d09b4, type: 3}
+    order: 0
+    volume: 0.26
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 1
+    minDistance: 8
+    maxDistance: 30
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u96FB\u5F71\u9662\u30FB\u660E\u4EAE\u7684\u914D\u6A02\uFF1AE \u5927\u8ABF\uFF0C\u6BCF 4 \u79D2\u63DB\u548C\u5F26\uFF0C\u5F26\u6A02\u588A\u97F3\uFF0B\u5F88\u8F15\u7684\u64A5\u5F26\u4F4E\u97F3\u56FA\u5B9A\u97F3\u578B\uFF08\u6709\u7BC0\u594F\u3001\u6C92\u6709\u65CB\u5F8B\uFF09\uFF0B\u5076\u723E\u7684\u9285\u7BA1\u588A\u97F3\uFF1B\u56DB\u968E\u4F4E\u901A 1 kHz\uFF08\u53F3\u8072\u9053\uFF1B64 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u653E\u5728\u9280\u5E55\u5F8C\u9762\u53F3\u908A\u7684 3D \u97F3\u6E90\uFF09"
+  - id: amb_cinema_tense_l
+    clips:
+    - {fileID: 8300000, guid: c8a3e0a478b3d0e2f809e2832b1c4cad, type: 3}
+    order: 0
+    volume: 0.26
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 1
+    minDistance: 8
+    maxDistance: 30
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u96FB\u5F71\u9662\u30FB\u7DCA\u5F35\u7684\u914D\u6A02\uFF1AD \u5C0F\u8ABF\u7684\u5F88\u4F4E\u7684\u6301\u7E8C\u97F3\u3001\u5C0F\u4E8C\u5EA6\u7684\u97F3\u7FA4\u6162\u6162\u6F32\u8D77\u4F86\u3001\u4F4E\u97F3\u9285\u7BA1\u6F38\u5F37\u3001\u5B9A\u97F3\u9F13\u7684\u6EFE\u594F\u3001\u5F88\u4F4E\u7684\u5FC3\u8DF3\uFF1B\u56DB\u968E\u4F4E\u901A 800 Hz\uFF08\u5DE6\u8072\u9053\uFF1B64 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u653E\u5728\u9280\u5E55\u5F8C\u9762\u5DE6\u908A\u7684 3D \u97F3\u6E90\uFF09"
+  - id: amb_cinema_tense_r
+    clips:
+    - {fileID: 8300000, guid: e61b351fdef6af338f8d387439b3788b, type: 3}
+    order: 0
+    volume: 0.26
+    pitchMin: 1
+    pitchMax: 1
+    loop: 1
+    spatial: 1
+    minDistance: 8
+    maxDistance: 30
+    group: 0
+    followsLocation: 1
+    untracked: 1
+    note: "\u96FB\u5F71\u9662\u30FB\u7DCA\u5F35\u7684\u914D\u6A02\uFF1AD \u5C0F\u8ABF\u7684\u5F88\u4F4E\u7684\u6301\u7E8C\u97F3\u3001\u5C0F\u4E8C\u5EA6\u7684\u97F3\u7FA4\u6162\u6162\u6F32\u8D77\u4F86\u3001\u4F4E\u97F3\u9285\u7BA1\u6F38\u5F37\u3001\u5B9A\u97F3\u9F13\u7684\u6EFE\u594F\u3001\u5F88\u4F4E\u7684\u5FC3\u8DF3\uFF1B\u56DB\u968E\u4F4E\u901A 800 Hz\uFF08\u53F3\u8072\u9053\uFF1B64 \u79D2\u7121\u7E2B\u5FAA\u74B0\uFF0C\u653E\u5728\u9280\u5E55\u5F8C\u9762\u53F3\u908A\u7684 3D \u97F3\u6E90\uFF09"
   - id: ui_advance
     clips:
     - {fileID: 8300000, guid: 20f6f79ea064eba43a372280a4e458ef, type: 3}
@@ -187,6 +625,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 2
     followsLocation: 0
+    untracked: 0
     note: "\u5C0D\u8A71\u524D\u9032\uFF1A\u4E00\u500B\u5F88\u77ED\u7684\u6B63\u5F26\u300C\u6EF4\u300D\uFF0C1150 Hz \u5728 25 \u6BEB\u79D2\u5167\u6ED1\u5230 930 Hz\uFF0C\u5F88\u5FEB\u8870\u6E1B\uFF0C\u52A0\u4E00\u9EDE\u9EDE\u9AD8\u983B\u7684\u96DC\u8A0A\u8B93\u5B83\u6709\u908A\u7DE3"
   - id: ui_choice
     clips:
@@ -201,6 +640,7 @@ MonoBehaviour:
     maxDistance: 15
     group: 2
     followsLocation: 0
+    untracked: 0
     note: "\u9078\u9805\u78BA\u8A8D\uFF1A\u5169\u500B\u5F88\u5FEB\u7684\u6B63\u5F26\u97F3 E6 \u2192 A6\uFF08\u76F8\u9694 40 \u6BEB\u79D2\uFF0C\u50CF\u4E00\u4E0B\u300C\u55F6\u5575\u300D\uFF09\uFF0C\u6BD4\u5C0D\u8A71\u524D\u9032\u6E05\u695A\u4E00\u9EDE"
   - id: phone_message
     clips:
@@ -215,5 +655,6 @@ MonoBehaviour:
     maxDistance: 15
     group: 2
     followsLocation: 0
+    untracked: 0
     note: "\u624B\u6A5F\u8A0A\u606F\uFF1A\u5169\u500B\u97F3 D6 \u2192 G6\uFF08\u76F8\u9694 0.13 \u79D2\uFF09\uFF0C\u6B63\u5F26\uFF0B\u4E00\u9EDE 2 \u500D\u6CDB\u97F3\u3001\u4E2D\u7B49\u9577\u5EA6\u7684\u8870\u6E1B\uFF1B\u8D77\u97F3\u758A\u4E00\u9EDE\u8ABF\u8B8A\u6BD4 4 \u7684 FM\uFF08\u73BB\u7483\u7684\u611F\u89BA\uFF0C25 \u6BEB\u79D2\u6563\u6389\uFF09\uFF0C\u52A0\u5F88\u77ED\u7684\u6B98\u97FF"
   music: {fileID: 11400000, guid: 7765a10bcbc530244a3a1be9ce72e9cb, type: 2}

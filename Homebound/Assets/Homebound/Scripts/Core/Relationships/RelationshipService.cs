@@ -48,6 +48,8 @@ namespace Homebound.Core
         {
             if (source == ChangeSource.BoundaryViolation && delta.HasIncrease)
                 throw new InvalidOperationException("R12：未經邀請的接觸不能讓任何數值上升。");
+            if (source == ChangeSource.Gift && (delta.Familiarity != 0 || delta.Trust != 0 || delta.Affection < 0))
+                throw new InvalidOperationException("禮物只會讓好感上升，不動熟悉度、信任（第八批）。");
 
             var s = Live(characterId);
             int familiarity = s.familiarity, affection = s.affection, trust = s.trust;
@@ -59,6 +61,9 @@ namespace Homebound.Core
             s.wariness = Clamp(s.wariness + wariness);
 
             var applied = new RelationshipDelta(s.familiarity - familiarity, s.affection - affection, s.trust - trust);
+            // 禮物來的好感另外記一筆（她回答同意請求時不看這一部分）；好感變少時，這一部分不會比好感多
+            if (source == ChangeSource.Gift) s.giftAffection += applied.Affection;
+            s.giftAffection = Math.Max(0, Math.Min(s.giftAffection, s.affection));
             _changes.Add(new RelationshipChange
             {
                 CharacterId = characterId,
@@ -157,6 +162,7 @@ namespace Homebound.Core
                 copy.affection = Clamp(copy.affection);
                 copy.trust = Clamp(copy.trust);
                 copy.wariness = Clamp(copy.wariness);
+                copy.giftAffection = Math.Max(0, Math.Min(copy.giftAffection, copy.affection));
                 if (copy.strikes < 0) copy.strikes = 0;
                 if (copy.avoidDaysLeft < 0) copy.avoidDaysLeft = 0;
                 _states[copy.characterId] = copy;

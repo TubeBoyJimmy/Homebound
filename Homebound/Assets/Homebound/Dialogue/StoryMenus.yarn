@@ -1,0 +1,66 @@
+// 第八批「她的事」的通用節點（台詞是草稿，可以改寫；節點的名字和指令不要改，程式照名字找）。
+// 規則在 Core 的 StoryState（數字在 StoryRules），指令和函式在 StoryYarnActions（合約見 tools-common/STORY-DATA.md §10）。
+//
+// TopicMenu：在別的對話裡用一行叫出「選一個話題」：<<detour TopicMenu>>（聊完回到原本的對話，從下一行接著走）。
+//   她先看看要不要提起以前的事（callback_node()：最近三天提過的不再提、一次相遇最多一則），再擺出系統挑的最多三個話題
+//   （選項的文字是話題的 prompt）和「只是隨便聊聊」；選了就 detour 到那個話題的節點（Topic_…，最後會 <<learn>>）。
+//   一次相遇能聊幾個話題有上限（月台、加班巧遇、車上 1，約會 2），一天最多從話題知道兩件新的事；沒有新的話題時直接隨便聊聊。
+//   在哪裡聊由程式照事件決定（月台巧遇 platform、加班巧遇 overtime、車上聊天 train、約會 date）。沒有資料的時候什麼都不擺、什麼都不說。
+// DateActivity：約會坐下時做的那件事的節點（例如咖啡廳的 Act_cafe_order_for_her，「記得」的選項在那裡）；資料或節點沒有時什麼都不做。
+// TrainChat_Start：車上聊天（她在車上、聊得來以上、今天還沒在車上聊過時，準心對著她按 E）。
+// 兩個檢查：只有對話，沒有接觸；沒有任何「有沒有人看到」的判斷。
+// Yarn Spinner 3.3.2 的 <<detour {運算式}>> 會跳到名字存在運算式裡的節點，那個節點走完（或 <<return>>）就回到 detour 的下一行
+// （查證：套件的 YarnSpinner.Compiler.xml 有 detourToExpression、YarnSpinner.xml 有 PeekAndDetourToNode 和 Return 指令）。
+
+title: TopicMenu
+---
+<<topics_open>>
+<<if callback_node() != "">>
+    <<detour {callback_node()}>>
+<<endif>>
+<<detour TopicRound>>
+<<if topics_left() > 0>>
+    <<detour TopicRound>>
+<<endif>>
+===
+
+title: TopicRound
+---
+<<if topic_count() > 0>>
+    -> {topic_prompt(1)}
+        <<topic_pick 1>>
+    -> {topic_prompt(2)} <<if topic_count() >= 2>>
+        <<topic_pick 2>>
+    -> {topic_prompt(3)} <<if topic_count() >= 3>>
+        <<topic_pick 3>>
+    -> 只是隨便聊聊。
+        <<topic_pick 0>>
+<<else>>
+    <<topic_pick 0>>
+<<endif>>
+<<if picked_node() != "">>
+    <<detour {picked_node()}>>
+<<endif>>
+===
+
+title: DateActivity
+---
+<<if date_activity_node() != "">>
+    <<detour {date_activity_node()}>>
+<<endif>>
+===
+
+title: TrainChat_Start
+---
+（你走到她旁邊。她抬起頭，看到是你，輕輕點了點頭。）
+<<if mood() == "Tired">>
+    她: ……啊，是你。今天好累。
+<<elseif mood() == "Stressed">>
+    她: 嗯？……沒事，只是還在想公司的事。
+<<else>>
+    她: 啊，是你。
+<<endif>>
+<<detour TopicMenu>>
+（電車慢了下來，廣播說快到站了。）
+她: 時間過得好快。
+===
