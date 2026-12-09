@@ -313,6 +313,37 @@ namespace Homebound.Tests.VR
             PassengerCrowd.DensityOverride = null;
         }
 
+        /// <summary>
+        /// 測試接管了手的位置（姿勢元件關著）時，Unity 的視窗取得焦點不能把姿勢元件重新打開、把手拉走。
+        /// 2026-12-10：全部的測試跑到一半視窗被點到，手沖的測試每次壞不同的一題（抓到別的東西、放開變成掉下去）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator WindowGainingFocus_DoesNotTurnBackOnAPoseDriverTheTestTurnedOff()
+        {
+            yield return LoadScene();
+            var drivers = new[]
+            {
+                Left.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>(),
+                Right.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>(),
+            };
+            foreach (var driver in drivers) Assert.IsFalse(driver.enabled, "測試接管了手的位置（VrTestUtil.TakeOverPoses）");
+            Vector3 left = Left.transform.position, right = Right.transform.position;
+
+            // 視窗取得焦點時 VrPlayerRig 做的事（Application.focusChanged 不能從外面觸發，直接呼叫它接的那個方法）
+            System.Reflection.MethodInfo onFocus = typeof(VrPlayerRig).GetMethod("OnFocusChanged",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(onFocus, "VrPlayerRig.OnFocusChanged 改名了的話，這個測試要跟著改");
+            onFocus.Invoke(_rig, new object[] { false });
+            onFocus.Invoke(_rig, new object[] { true });
+            yield return null;
+            yield return null;
+
+            foreach (var driver in drivers) Assert.IsFalse(driver.enabled, "原本關著的姿勢元件不能被打開");
+            Assert.Less(Vector3.Distance(left, Left.transform.position), 1e-4f, "左手留在測試擺的位置");
+            Assert.Less(Vector3.Distance(right, Right.transform.position), 1e-4f, "右手留在測試擺的位置");
+            VrTestUtil.AssertXrNotStarted("視窗取得焦點");
+        }
+
         /// <summary>方塊換成真人的手：兩隻手都有模型和手指驅動；沒有碰撞體；排在對話框、選單之後畫；不投影子；材質是複製的（素材不動）。</summary>
         [UnityTest]
         public IEnumerator HandModels_ReplaceTheCube_NoColliders_DrawnAfterThePanels_NoShadows()

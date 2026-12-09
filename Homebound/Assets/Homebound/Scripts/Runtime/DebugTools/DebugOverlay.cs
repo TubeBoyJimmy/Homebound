@@ -138,8 +138,8 @@ namespace Homebound.Runtime.DebugTools
         }
 
         /// <summary>
-        /// Ctrl+F7：方法換成這一檔下一個可用的（<see cref="UpscalingSettings.MethodsFor"/> 的順序輪流：原生抗鋸齒是 DLSS → FSR2 → STP → TAA，
-        /// 不會輪到 FSR 1.0；放大的檔位是 DLSS → FSR2 → STP → FSR 1.0）。開著時馬上換；關著時在所有可用的方法裡輪流、先記著，
+        /// Ctrl+F7：方法換成這一檔下一個可用的（<see cref="UpscalingSettings.MethodsFor"/> 的順序輪流：原生抗鋸齒是 DLSS → STP → FSR2 → TAA，
+        /// 不會輪到 FSR 1.0；放大的檔位是 DLSS → STP → FSR2 → FSR 1.0）。開著時馬上換；關著時在所有可用的方法裡輪流、先記著，
         /// 之後按 Shift+F7 到了能用它的檔位就用它（例如記著 FSR 1.0 時，原生抗鋸齒照樣用 STP，品質以下用 FSR 1.0）。
         /// 回傳現在選的方法（沒有可用的方法時是空字串）。
         /// </summary>
@@ -331,6 +331,7 @@ namespace Homebound.Runtime.DebugTools
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
             string upscaling = UpscalingStatusLine();
             if (upscaling.Length > 0) _text.AppendLine(upscaling);
+            if (Homebound.Runtime.Audio.AudioService.Current != null) _text.AppendLine(Homebound.Runtime.Audio.AudioService.Current.DebugLine());
 
             _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
             return _text.ToString();

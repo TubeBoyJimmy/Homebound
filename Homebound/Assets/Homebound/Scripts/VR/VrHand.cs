@@ -498,10 +498,14 @@ namespace Homebound.VR
             Debug.Log($"[VR] {SideName}：手把說有追蹤，回報的位置卻 {FrozenPoseSeconds:0} 秒完全沒變（SteamVR 可能停止送位置；手把放著不動也可能這樣）（{VrDiagnostics.DescribeHand(Side)}）");
         }
 
-        /// <summary>重新啟動這隻手的姿勢追蹤（重新綁定手把的位置、旋轉）。</summary>
+        /// <summary>
+        /// 重新啟動這隻手的姿勢追蹤（重新綁定手把的位置、旋轉）。**原本就關著的不動**：關著代表有人接管了手的位置
+        /// （自動測試自己擺手），視窗取得焦點、手把恢復追蹤時不能把它打開——2026-12-10 實際發生過：測試跑到一半 Unity 的視窗被點到，
+        /// 兩隻手被拉走、抓錯東西，手沖的測試每次壞不同的一題。平常姿勢元件一直是開著的，這個判斷不影響遊戲。
+        /// </summary>
         public void RestartPoseDriver()
         {
-            if (_driver == null) return;
+            if (_driver == null || !_driver.enabled) return;
             _driver.enabled = false;
             _driver.enabled = true;
         }

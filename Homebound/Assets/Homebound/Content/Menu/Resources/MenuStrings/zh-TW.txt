@@ -118,10 +118,14 @@ settings.reset.help = 這一頁的設定全部改回預設值。
 
 settings.audio.master = 總音量
 settings.audio.master.help = 整個遊戲的音量。
+settings.audio.music = 音樂
+settings.audio.music.help = 背景音樂（咖啡廳、水族館、餐廳、路上）。是襯底：預設比較小聲，對話時會自動再壓低一點。
 settings.audio.ambience = 環境聲
+settings.audio.ambience.help = 車廂、月台這類環境的聲音。
 settings.audio.effects = 音效
+settings.audio.effects.help = 門、列車、腳步這類音效。
 settings.audio.interface = 介面聲
-settings.audio.pending.help = 聲音還在做：這個值先存起來，有聲音之後就會用上。
+settings.audio.interface.help = 對話、選項、手機、選單的短音。
 settings.audio.mute = 靜音
 settings.audio.mute.help = 暫時關掉所有聲音，音量的設定不變。
 
@@ -148,9 +152,11 @@ settings.resolution.apply.help = 換成選的解析度；15 秒內要確認，�
 
 settings.effects.upscaling = 抗鋸齒和超解析度
 settings.effects.upscaling.help = 原生抗鋸齒：不降解析度，讓邊緣和細線更平順（預設）。品質、平衡、效能：用比較低的解析度算圖、再放大成畫面的大小。關：原本的 MSAA 4×。VR 時不套用。
-settings.effects.method = 放大的方法
+settings.effects.method = 抗鋸齒／放大的方法
 settings.effects.method.auto = 自動（照優先順序）
-settings.effects.method.help = 這台電腦可以用的方法。超解析度關著時不作用。
+settings.effects.method.auto_is = 自動：{0}
+settings.effects.method.off = —
+settings.effects.method.help = 這台電腦在這一檔可以用的方法。自動：有 DLSS 用 DLSS，沒有就用 STP。原生抗鋸齒選 DLSS 就是 DLAA。上面選「關」時不能選。
 settings.effects.post = 後製效果
 settings.effects.post.help = 色調、燈光的光暈。關掉會比較省，但畫面比較平。
 settings.effects.shadow = 陰影的距離
@@ -167,6 +173,7 @@ settings.upscaling.mode.Quality = 品質
 settings.upscaling.mode.Balanced = 平衡
 settings.upscaling.mode.Performance = 效能
 settings.upscaling.method.dlss = DLSS
+settings.upscaling.method.dlaa = DLSS（DLAA）
 settings.upscaling.method.fsr2 = FSR 2
 settings.upscaling.method.stp = STP（時間累積）
 settings.upscaling.method.fsr1 = FSR 1.0

@@ -75,3 +75,6 @@ Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm
 Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm.meta
 # 乘客角色工廠的中間產物（Blender 輸出的 FBX、JSON 檢查結果）：可以用腳本重新產生，不進版本控制
 Tools/CharacterFactory/out/
+
+# 背景音樂的 WAV 是產生出來的（選單：Homebound／聲音／重新產生音樂），檔案大、不進 git；.meta 要進
+Homebound/Assets/Homebound/Audio/Music/Generated/*.wav

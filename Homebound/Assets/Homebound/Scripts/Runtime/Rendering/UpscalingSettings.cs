@@ -12,11 +12,11 @@ namespace Homebound.Runtime.Rendering
     /// 超解析度（用比較低的解析度算圖、再放大成畫面的大小）和原生解析度抗鋸齒的開關：只動桌面那一組設定（<see cref="PcAssetName"/>）和桌面的鏡頭，VR 時不動作。
     /// <para>
     /// 預設是「關」：沒有呼叫 <see cref="Apply"/> 的時候，畫面和現在完全一樣（原生解析度、MSAA 4×）。
-    /// 打開時：照優先順序（<see cref="Priority"/>：DLSS → FSR2 → STP → FSR 1.0）選這台機器可用的第一個，設定算圖比例（<see cref="RenderScaleFor"/>）、
+    /// 打開時：照優先順序（<see cref="Priority"/>：DLSS → STP → FSR2 → FSR 1.0）選這台機器可用的第一個，設定算圖比例（<see cref="RenderScaleFor"/>）、
     /// 放大的方法；時間累積的方法（DLSS、FSR2、STP、URP 的 TAA）要關掉 MSAA（URP 的 TAA 架構要求 msaaSamples == 1），所以一起關，<see cref="Restore"/> 時還原。
     /// </para>
     /// <para>
-    /// 原生抗鋸齒（<see cref="UpscalingMode.NativeAA"/>）：算圖比例 1.0、不放大，只用時間累積的方法當抗鋸齒（<see cref="NativeAAPriority"/>：DLSS → FSR2 → STP；
+    /// 原生抗鋸齒（<see cref="UpscalingMode.NativeAA"/>）：算圖比例 1.0、不放大，只用時間累積的方法當抗鋸齒（<see cref="NativeAAPriority"/>：DLSS → STP → FSR2；
     /// DLSS 用它的 DLAA、FSR2 用 1:1 的比例）。選了 STP 時 URP 在 100% 也照樣跑它（UniversalRenderPipeline.cs：「we still consider 100% render scale an upscaling operation」）。
     /// FSR 1.0 在 100% 只有銳化、沒有抗鋸齒，這一檔不用它。另外可以指定 URP 自己的 TAA（<see cref="Taa"/>，只在這一檔，當對照；不會被自動選到）：
     /// 它是鏡頭上的設定（<see cref="UniversalAdditionalCameraData.antialiasing"/>），打開時改桌面的鏡頭，<see cref="Restore"/> 時改回來。
@@ -24,6 +24,8 @@ namespace Homebound.Runtime.Rendering
     /// <para>
     /// DLSS、FSR2 要專案加上 NVIDIA／AMD 的內建模組（Packages/manifest.json 的 com.unity.modules.nvidia、com.unity.modules.amd）和
     /// Player 的 Scripting Define Symbols <c>ENABLE_UPSCALER_FRAMEWORK</c>；沒有的時候這裡只會選到 STP、FSR 1.0、TAA（URP 本來就有）。
+    /// 2026-12-09 起主線的專案設定兩樣都有（桌面的建置）：DLSS、FSR2 和 STP、MSAA 並列，玩家在設定的特效頁自己選；
+    /// 這一版 Unity 的放大器架構還是預覽功能，哪天要拿掉只要還原那三處設定，這個檔案不用改。
     /// 這個檔案不直接引用 NVIDIA／AMD 的型別（用字串名稱和反射），有沒有那些模組都編得過。
     /// </para>
     /// <para>
@@ -45,11 +47,16 @@ namespace Homebound.Runtime.Rendering
         /// <summary>URP 自己的 TAA（鏡頭上的抗鋸齒，不是放大器）：只在 <see cref="UpscalingMode.NativeAA"/>，當對照。</summary>
         public const string Taa = "Temporal Anti-Aliasing";
 
-        /// <summary>選放大方法的優先順序：DLSS → FSR2 → STP → FSR 1.0（沒有就略過）。</summary>
-        public static readonly string[] Priority = { Dlss, Fsr2, Stp, Fsr1 };
+        /// <summary>
+        /// 選放大方法的優先順序：DLSS → STP → FSR2 → FSR 1.0（沒有就略過）。「自動」用的就是第一個可用的。
+        /// 2026-12-09 DLSS、FSR2 搬進主線時把 STP 排到 FSR2 前面：沒有 DLSS 的電腦維持原本的預設（STP）。
+        /// 量到的：DLSS 的細線最乾淨、很暗的地方沒有雜點；STP 和 FSR2 在暗處都有細的雜點，FSR2 在鏡頭轉動時亮的東西旁邊還多一條細線。
+        /// FSR2 照樣可以在設定裡自己選。
+        /// </summary>
+        public static readonly string[] Priority = { Dlss, Stp, Fsr2, Fsr1 };
 
-        /// <summary>原生抗鋸齒選方法的優先順序：DLSS（DLAA）→ FSR2 → STP。TAA 不在裡面（要指定才用）。</summary>
-        public static readonly string[] NativeAAPriority = { Dlss, Fsr2, Stp };
+        /// <summary>原生抗鋸齒選方法的優先順序：DLSS（DLAA）→ STP → FSR2。TAA 不在裡面（要指定才用）。</summary>
+        public static readonly string[] NativeAAPriority = { Dlss, Stp, Fsr2 };
 
         /// <summary>只作用在這個 URP Asset（桌面的畫質）；VR／低畫質用的 Mobile_RPAsset 不動。</summary>
         public const string PcAssetName = "PC_RPAsset";
@@ -135,6 +142,35 @@ namespace Homebound.Runtime.Rendering
             foreach (string method in MethodsFor(mode))
                 if (method != Taa) return method;
             return "";
+        }
+
+        /// <summary>
+        /// 設定裡存的方法在這一檔實際用哪一個：存的是空字串（自動）、這台機器沒有、或這一檔不適用（原生抗鋸齒的 FSR 1.0、放大檔位的 TAA）時，
+        /// 用這一檔自動選的（<see cref="ChooseMethod"/>）。關的時候、沒有可用的方法時是空字串。
+        /// </summary>
+        public static string ResolveMethod(UpscalingMode mode, string saved)
+        {
+            if (mode == UpscalingMode.Off) return "";
+            if (!string.IsNullOrEmpty(saved) && MethodsFor(mode).Contains(saved)) return saved;
+            return ChooseMethod(mode);
+        }
+
+        /// <summary>
+        /// 照設定套用（設定選單、開機、換鏡頭、進出 VR 時走這裡）：方法用 <see cref="ResolveMethod"/> 決定，已經是那個檔位、那個方法時不重做。
+        /// VR 時不作用，而且把桌面時套用過的還原（VR 維持原本的 MSAA 4×；DLSS、FSR2 沒有處理兩眼）。
+        /// 回傳 false＝這次沒套上：VR、現在不是桌面的畫質、或可用的方法還沒列出來（開機的頭幾幀會這樣，呼叫的人過一會兒再試）。
+        /// </summary>
+        public static bool ApplySaved(UpscalingMode mode, string saved)
+        {
+            if (mode == UpscalingMode.Off || IsVrActive)
+            {
+                if (Current != UpscalingMode.Off) Restore();
+                return mode == UpscalingMode.Off;
+            }
+            string method = ResolveMethod(mode, saved);
+            if (method.Length == 0) return false;
+            if (Current == mode && ActiveMethod == method) return true;
+            return Apply(mode, method);
         }
 
         /// <summary>
@@ -388,8 +424,8 @@ namespace Homebound.Runtime.Rendering
             IReadOnlyList<string> registered = pipeline != null ? pipeline.availableUpscalerNames : Array.Empty<string>();
             foreach (string name in registered)
             {
-                if (name == Dlss && !(PluginLoaded("UnityEngine.NVIDIA.NVUnityPlugin") && SystemInfo.graphicsDeviceVendor.ToLowerInvariant().Contains("nvidia"))) continue;
-                if (name == Fsr2 && !PluginLoaded("UnityEngine.AMD.AMDUnityPlugin")) continue;
+                if (name == Dlss && !(PluginLoaded("UnityEngine.NVIDIA.NVUnityPlugin", "UnityEngine.NVIDIAModule") && SystemInfo.graphicsDeviceVendor.ToLowerInvariant().Contains("nvidia"))) continue;
+                if (name == Fsr2 && !PluginLoaded("UnityEngine.AMD.AMDUnityPlugin", "UnityEngine.AMDModule")) continue;
                 if (name == Stp && !STP.IsSupported()) continue;
                 list.Add(name);
             }
@@ -401,17 +437,22 @@ namespace Homebound.Runtime.Rendering
             return list;
         }
 
-        /// <summary>NVIDIA／AMD 的外掛有沒有載入（型別在內建模組裡，用反射找，沒有那個模組時回傳 false）。</summary>
-        static bool PluginLoaded(string typeName)
+        // 外掛的 IsLoaded()：找一次就記著（值是 null＝這個專案沒有那個模組）。設定頁每次重畫都會問可用的方法，不要每次都重找
+        static readonly Dictionary<string, MethodInfo> s_pluginIsLoaded = new Dictionary<string, MethodInfo>();
+
+        /// <summary>
+        /// NVIDIA／AMD 的外掛有沒有載入（URP 自己也是問這個：DLSSIUpscaler、FSR2IUpscaler）。型別在內建模組的組件裡
+        /// （UnityEngine.NVIDIAModule、UnityEngine.AMDModule），用名稱找、不直接引用；沒有那個模組時回傳 false。
+        /// </summary>
+        static bool PluginLoaded(string typeName, string assemblyName)
         {
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            if (!s_pluginIsLoaded.TryGetValue(typeName, out MethodInfo isLoaded))
             {
-                Type type = assembly.GetType(typeName, false);
-                if (type == null) continue;
-                MethodInfo isLoaded = type.GetMethod("IsLoaded", BindingFlags.Static | BindingFlags.Public);
-                return isLoaded != null && (bool)isLoaded.Invoke(null, null);
+                Type type = Type.GetType(typeName + ", " + assemblyName, false);
+                isLoaded = type != null ? type.GetMethod("IsLoaded", BindingFlags.Static | BindingFlags.Public) : null;
+                s_pluginIsLoaded[typeName] = isLoaded;
             }
-            return false;
+            return isLoaded != null && (bool)isLoaded.Invoke(null, null);
         }
 
         static bool Contains(IReadOnlyList<string> list, string value)

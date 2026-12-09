@@ -11,6 +11,7 @@ using UnityEngine;
 using Homebound.Runtime.Content;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Menu;
+using Homebound.Runtime.Rendering;
 using Homebound.Runtime.Save;
 using Homebound.Runtime.Settings;
 
@@ -149,6 +150,74 @@ namespace Homebound.Tests.EditMode
             MenuItem english = settings.Find("lang:en");
             Assert.IsNotNull(english);
             StringAssert.Contains("選單", english.DetailText, "English 旁邊寫清楚目前只有選單翻譯");
+        }
+
+        // ================= 特效頁：抗鋸齒／放大的方法 =================
+
+        [Test]
+        public void Effects_MethodChoices_FollowTheSelectedTier_AndAutoSaysWhichOne()
+        {
+            // 【自動測試】假的可用清單：五種方法都有
+            UpscalingSettings.AvailableOverride = () => new[]
+                { UpscalingSettings.Fsr1, UpscalingSettings.Taa, UpscalingSettings.Fsr2, UpscalingSettings.Stp, UpscalingSettings.Dlss };
+            try
+            {
+                var ctx = new MenuContext { Controller = new MenuController() };
+                MenuScreen settings = SettingsPages.Build(ctx);
+                ctx.Controller.SetRoot(settings);
+                Assert.IsTrue(ctx.Controller.SelectTab("effects"));
+                MenuItem method = settings.Find("upscaling_method");
+                Assert.IsNotNull(method, "特效頁有「抗鋸齒／放大的方法」");
+                string dlss = SettingsPages.MethodName(UpscalingSettings.Dlss), stp = SettingsPages.MethodName(UpscalingSettings.Stp);
+                string fsr2 = SettingsPages.MethodName(UpscalingSettings.Fsr2), fsr1 = SettingsPages.MethodName(UpscalingSettings.Fsr1);
+                string taa = SettingsPages.MethodName(UpscalingSettings.Taa);
+                string dlaa = SettingsPages.MethodName(UpscalingSettings.Dlss, UpscalingMode.NativeAA);
+                StringAssert.Contains("DLAA", dlaa, "原生抗鋸齒的 DLSS 寫成 DLAA");
+
+                // 原生抗鋸齒（預設）：有 TAA、沒有 FSR 1.0
+                GameSettings.Edit(SettingsCategory.Effects, s =>
+                {
+                    s.upscalingMode = nameof(UpscalingMode.NativeAA);
+                    s.upscalingMethod = "";
+                });
+                IReadOnlyList<string> names = method.Options();
+                CollectionAssert.AreEqual(new[] { dlaa, stp, fsr2, taa }, names.Skip(1).ToList(), "原生抗鋸齒可以選的");
+                StringAssert.EndsWith(dlaa, names[0], "「自動」後面寫出這台電腦會用哪一個");
+                Assert.AreEqual(0, method.GetIndex(), "預設是自動");
+                Assert.IsTrue(method.IsEnabled);
+                method.SetIndex(4);
+                Assert.AreEqual(UpscalingSettings.Taa, GameSettings.Current.upscalingMethod, "選得到 TAA");
+                Assert.AreEqual(4, method.GetIndex());
+
+                // 換成放大的檔位：TAA 不能放大，顯示成自動；清單換成有 FSR 1.0 的
+                GameSettings.Edit(SettingsCategory.Effects, s => s.upscalingMode = nameof(UpscalingMode.Quality));
+                names = method.Options();
+                CollectionAssert.AreEqual(new[] { dlss, stp, fsr2, fsr1 }, names.Skip(1).ToList(), "放大的檔位可以選的");
+                StringAssert.EndsWith(dlss, names[0]);
+                Assert.AreEqual(0, method.GetIndex(), "存的是 TAA、這一檔不能用：顯示成自動");
+                method.SetIndex(3);
+                Assert.AreEqual(UpscalingSettings.Fsr2, GameSettings.Current.upscalingMethod);
+                method.SetIndex(0);
+                Assert.AreEqual("", GameSettings.Current.upscalingMethod, "選回自動");
+
+                // 關：這一列不能選
+                GameSettings.Edit(SettingsCategory.Effects, s => s.upscalingMode = nameof(UpscalingMode.Off));
+                Assert.IsFalse(method.IsEnabled, "抗鋸齒關著時不能選方法");
+                Assert.AreEqual(1, method.Options().Count);
+                Assert.AreEqual(0, method.GetIndex());
+
+                // 沒有 DLSS 的電腦：自動是 STP
+                UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp, UpscalingSettings.Taa };
+                GameSettings.Edit(SettingsCategory.Effects, s => s.upscalingMode = nameof(UpscalingMode.NativeAA));
+                names = method.Options();
+                StringAssert.EndsWith(stp, names[0], "沒有 DLSS 時自動是 STP");
+                CollectionAssert.AreEqual(new[] { stp, taa }, names.Skip(1).ToList());
+            }
+            finally
+            {
+                UpscalingSettings.AvailableOverride = null;
+                GameSettings.Reload();
+            }
         }
 
         // ================= 銘謝 =================

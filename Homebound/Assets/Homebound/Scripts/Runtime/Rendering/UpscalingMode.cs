@@ -12,7 +12,7 @@ namespace Homebound.Runtime.Rendering
         Balanced = 2,
         Performance = 3,
         /// <summary>
-        /// 原生解析度的抗鋸齒：算圖比例 1.0、關 MSAA，用時間累積的方法（DLSS 的 DLAA → FSR2 → STP；對照用的 URP TAA 要指定）代替 MSAA 4×。
+        /// 原生解析度的抗鋸齒：算圖比例 1.0、關 MSAA，用時間累積的方法（DLSS 的 DLAA → STP → FSR2；對照用的 URP TAA 要指定）代替 MSAA 4×。
         /// FSR 1.0 在 100% 只有銳化、沒有抗鋸齒，這一檔不用它。
         /// </summary>
         NativeAA = 4,

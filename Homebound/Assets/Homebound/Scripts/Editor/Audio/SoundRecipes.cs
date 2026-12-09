@@ -123,9 +123,10 @@ namespace Homebound.Editor.Audio
             },
             new SoundRecipe
             {
-                Id = "step_hard", Variants = 3, Render = StepHard,
-                Method = "硬地板的腳步：腳跟一下（約 120 Hz 的短衰減正弦＋帶通 1.7 kHz 的短雜訊）＋約 50–64 毫秒後腳尖一下比較輕的；" +
-                         "三個變化的間隔、頻率、輕重各不一樣；開頭留 20 毫秒給播放時的淡入",
+                Id = "step_hard", Variants = StepVariants, Render = StepHard,
+                Method = "硬地板的腳步（8 個變化，左右腳各 4 個）：腳跟的悶響（95–135 Hz）＋鞋跟的「叩」（24 個 0.7–6 kHz、很快散掉的不諧和共振）＋接觸瞬間的寬頻雜訊；" +
+                         "55–85 毫秒後前腳掌比較輕的一下＋鞋底摩擦的「沙」（2–7 kHz、一黏一滑的顆粒）；4 個早期反射＋很小的短殘響。" +
+                         "每一步的力度、時間、共振都不一樣，右腳的鞋跟亮一點；開頭留 20 毫秒給播放時的淡入",
             },
             new SoundRecipe
             {
@@ -216,11 +217,11 @@ namespace Homebound.Editor.Audio
             }
             double[] roarL = Roar("L"), roarR = Roar("R");
 
-            // 3. 很輕的空調（左右不相關）
+            // 3. 很輕的空調（左右不相關）。2026-12-09：低通 4 kHz → 8.5 kHz（原本 5 kHz 以上只有 0.06% 的能量，整個車廂聽起來悶、像隔著一層）
             double[] Air(string side)
             {
                 var noise = new PinkNoise(SynthRandom.For(id, variant, "air_" + side));
-                Biquad h = Biquad.HighPass(400.0, 0.7), l = Biquad.LowPass(4000.0, 0.7);
+                Biquad h = Biquad.HighPass(400.0, 0.7), l = Biquad.LowPass(8500.0, 0.7);
                 return Synth.ScaleRms(Synth.LoopLayer(length, crossfade, preroll, () => l.Process(h.Process(noise.Next()))), 0.025);
             }
             double[] airL = Air("L"), airR = Air("R");
@@ -313,7 +314,8 @@ namespace Homebound.Editor.Audio
             double[] Airflow(string side)
             {
                 var noise = new PinkNoise(SynthRandom.For(id, variant, "air_" + side));
-                Biquad h = Biquad.HighPass(180.0, 0.7), bp = Biquad.BandPass(800.0, 0.5), l = Biquad.LowPass(5000.0, 0.7);
+                // 2026-12-09：低通 5 kHz → 9.5 kHz（出風口的嘶聲本來就有高頻；太低聽起來悶）
+                Biquad h = Biquad.HighPass(180.0, 0.7), bp = Biquad.BandPass(800.0, 0.5), l = Biquad.LowPass(9500.0, 0.7);
                 var mod = new SmoothRandom(SynthRandom.For(id, variant, "air_mod_" + side), 0.4);
                 return Synth.ScaleRms(Synth.LoopLayer(length, crossfade, preroll, () =>
                     l.Process(bp.Process(h.Process(noise.Next()))) * (1.0 + 0.05 * mod.Next())), 0.10);
@@ -415,7 +417,7 @@ namespace Homebound.Editor.Audio
                 double panTo = -panFrom * rng.Range(0.6, 1.0);
                 double level = rng.Range(0.7, 1.0);
                 var noise = new PinkNoise(SynthRandom.For(id, variant, "car_" + start));
-                Biquad body = new Biquad(), tire = Biquad.BandPass(1800.0, 0.8), low = Biquad.LowPass(2500.0, 0.7);
+                Biquad body = new Biquad(), tire = Biquad.BandPass(1800.0, 0.8), low = Biquad.LowPass(5000.0, 0.7);
                 int n = Frames(duration);
                 var mono = new double[n];
                 for (int i = 0; i < n; i++)
@@ -440,12 +442,12 @@ namespace Homebound.Editor.Audio
             double carRms = Math.Sqrt((Synth.Rms(carL) * Synth.Rms(carL) + Synth.Rms(carR) * Synth.Rms(carR)) / 2.0);
             double carGain = carRms > 0 ? 0.075 / carRms : 0.0;
 
-            // 4. 一點點很高的空氣聲（開闊感）
+            // 4. 一點點很高的空氣聲（開闊感）。2026-12-09：3.5–9 kHz → 2.5–15 kHz、0.008 → 0.011（原本 5 kHz 以上只有 0.12%）
             double[] Hiss(string side)
             {
                 var noise = new PinkNoise(SynthRandom.For(id, variant, "hiss_" + side));
-                Biquad h = Biquad.HighPass(3500.0, 0.7), l = Biquad.LowPass(9000.0, 0.7);
-                return Synth.ScaleRms(Synth.LoopLayer(length, crossfade, preroll, () => l.Process(h.Process(noise.Next()))), 0.008);
+                Biquad h = Biquad.HighPass(2500.0, 0.7), l = Biquad.LowPass(15000.0, 0.7);
+                return Synth.ScaleRms(Synth.LoopLayer(length, crossfade, preroll, () => l.Process(h.Process(noise.Next()))), 0.011);
             }
             double[] hissL = Hiss("L"), hissR = Hiss("R");
 
@@ -475,13 +477,14 @@ namespace Homebound.Editor.Audio
 
             // 1. 滾動聲：粉紅雜訊帶通 1 kHz，粗糙（25 Hz）和慢的（2 Hz）隨機變化
             var pink = new PinkNoise(SynthRandom.For(id, variant, "roll"));
-            Biquad bp = Biquad.BandPass(1000.0, 0.55), lp = Biquad.LowPass(5000.0, 0.7), lowMid = Biquad.BandPass(380.0, 0.7);
+            // 2026-12-09：低通 5 kHz → 9 kHz；25 Hz 的隨機調幅 ±18% → ±10%（1–4 kHz 的包絡在 15–80 Hz 的調變是穩定雜訊的 2.3 倍，聽起來沙沙、像失真）
+            Biquad bp = Biquad.BandPass(1000.0, 0.55), lp = Biquad.LowPass(9000.0, 0.7), lowMid = Biquad.BandPass(380.0, 0.7);
             var rough = new SmoothRandom(SynthRandom.For(id, variant, "rough"), 25.0);
             var slow = new SmoothRandom(SynthRandom.For(id, variant, "slow"), 2.0);
             double[] roll = Synth.ScaleRms(Synth.LoopLayer(length, crossfade, preroll, () =>
             {
                 double n = pink.Next();
-                return lp.Process(bp.Process(n) + 0.5 * lowMid.Process(n)) * (1.0 + 0.18 * rough.Next() + 0.10 * slow.Next());
+                return lp.Process(bp.Process(n) + 0.5 * lowMid.Process(n)) * (1.0 + 0.10 * rough.Next() + 0.10 * slow.Next());
             }), 0.10);
 
             // 2. 低頻隆隆聲
@@ -507,9 +510,8 @@ namespace Homebound.Editor.Audio
                     Synth.AddCircular(clacks, hit, Frames(t), rng.Vary(0.15));
                 }
             }
-            // 接縫的「噠」不要有太多 6 kHz 以上的成分（尖）：四階低通，在環上濾（接縫照樣連得起來）
-            Synth.FilterCircular(clacks, Biquad.LowPass(6000.0, 0.7));
-            Synth.FilterCircular(clacks, Biquad.LowPass(6000.0, 0.7));
+            // 接縫的「噠」不要有太多很高的成分（尖）：二階低通 9 kHz，在環上濾（接縫照樣連得起來）。2026-12-09 以前是 6 kHz 的四階，太悶
+            Synth.FilterCircular(clacks, Biquad.LowPass(9000.0, 0.7));
             Synth.ScalePeak(clacks, 0.9);
 
             // 4. 很輕的馬達聲（整數個週期）
@@ -540,9 +542,12 @@ namespace Homebound.Editor.Audio
 
             // 摩擦聲：兩個帶通的雜訊，用 28 Hz（刮擦的顆粒）和 3 Hz（壓力的變化）的隨機變化調音量
             var pink = new PinkNoise(SynthRandom.For(id, variant, "friction"));
-            // 4 kHz 的四階低通：耳朵最敏感（最容易覺得刺耳）的 3–6 kHz 壓下去
-            Biquad b1 = Biquad.BandPass(1200.0, 0.8), b2 = Biquad.BandPass(2200.0, 1.1), lp = Biquad.LowPass(4000.0, 0.7), lp2 = Biquad.LowPass(4000.0, 0.7),
+            // 耳朵最敏感（最容易覺得刺耳）的 3–6 kHz：4 kHz 附近輕輕壓 4 dB，再用 7.5 kHz 的二階低通收掉最尖的部分。
+            // 2026-12-09 以前是 4 kHz 的四階低通：8 kHz 以上完全沒有、5 kHz 以上只有 0.09%，像隔著一面牆
+            Biquad b1 = Biquad.BandPass(1200.0, 0.8), b2 = Biquad.BandPass(2200.0, 1.1), lp = Biquad.LowPass(7500.0, 0.7),
                 hp = Biquad.HighPass(300.0, 0.7);
+            Eq presence = Eq.Peak(4000.0, -4.0, 0.8);
+            Biquad sheen = Biquad.BandPass(5200.0, 0.9);
             var grain = new SmoothRandom(SynthRandom.For(id, variant, "grain"), 28.0);
             var pressure = new SmoothRandom(SynthRandom.For(id, variant, "pressure"), 3.0);
             var friction = new double[n];
@@ -550,9 +555,10 @@ namespace Homebound.Editor.Audio
             {
                 double t = (double)i / Synth.SampleRate;
                 double x = pink.Next();
-                double s = hp.Process(lp2.Process(lp.Process(b1.Process(x) + 0.5 * b2.Process(x))));
+                double s = hp.Process(presence.Process(lp.Process(b1.Process(x) + 0.5 * b2.Process(x) + 0.12 * sheen.Process(x))));
                 double env = Synth.RaisedCosine(t / 0.25) * (1.0 - 0.35 * Math.Min(1.0, t / 2.2)) * Synth.RaisedCosine((seconds - 0.05 - t) / 0.85);
-                friction[i] = s * env * (1.0 + 0.35 * grain.Next() + 0.15 * pressure.Next());
+                // 刮擦的顆粒：±35% → ±18%（調幅太深的時候聽起來像失真的「啪啦啪啦」）
+                friction[i] = s * env * (1.0 + 0.18 * grain.Next() + 0.15 * pressure.Next());
             }
             Synth.ScalePeak(friction, 1.0);
 
@@ -596,7 +602,7 @@ namespace Homebound.Editor.Audio
             };
             var phases = new double[partials.Length];
             var buzzNoise = new PinkNoise(SynthRandom.For(id, variant, "inverter"));
-            Biquad buzz = Biquad.BandPass(1200.0, 1.5), smooth = Biquad.LowPass(3500.0, 0.7), sawSoft = Biquad.LowPass(1500.0, 0.7);
+            Biquad buzz = Biquad.BandPass(1200.0, 1.5), smooth = Biquad.LowPass(6000.0, 0.7), sawSoft = Biquad.LowPass(1500.0, 0.7);
             // 電氣的「嗡嗡」：同一個頻率的鋸齒波（PolyBLEP，所有的泛音都有），低通 1.5 kHz、小聲地疊在泛音上面
             var saw = new Oscillator(Oscillator.Shape.Saw);
             for (int i = 0; i < n; i++)
@@ -660,8 +666,12 @@ namespace Homebound.Editor.Audio
             var result = new double[n];
             var pink = new PinkNoise(SynthRandom.For(id, variant, "slide"));
             var brown = new BrownNoise(SynthRandom.For(id, variant, "slide_low"));
+            // 2026-12-09：整體的低通 3.5 kHz → 8 kHz、滾輪顆粒的低通 3 kHz → 6 kHz，再加一層很小的滾輪嘶聲（3 kHz 以上）。
+            // 原本 99% 的能量在 2–3.4 kHz 以下，聽起來像隔著毛毯
             Biquad bp = Biquad.BandPass(700.0, 0.7), low = Biquad.LowPass(200.0, 0.7), lowHp = Biquad.HighPass(60.0, 0.7),
-                tick = Biquad.BandPass(1400.0, 1.2), tickSoft = Biquad.LowPass(3000.0, 0.7), top = Biquad.LowPass(3500.0, 0.7);
+                tick = Biquad.BandPass(1400.0, 1.2), tickSoft = Biquad.LowPass(6000.0, 0.7), top = Biquad.LowPass(8000.0, 0.7),
+                hissHp = Biquad.HighPass(3000.0, 0.7);
+            var hissNoise = new PinkNoise(SynthRandom.For(id, variant, "slide_hiss"));
             var rng = SynthRandom.For(id, variant, "rollers");
             var wobble = new SmoothRandom(SynthRandom.For(id, variant, "wobble"), 12.0);
             double tickTarget = 0.0, tickEnv = 0.0;
@@ -674,14 +684,14 @@ namespace Homebound.Editor.Audio
                 double v = DoorSpeed(t, start, duration);
                 // 滑到底再多 5 毫秒，接上悶響（中間不能有一段沒聲音）
                 double gate = Synth.Swell(t - start, 0.06, duration + 0.005, 0.010);
-                double level = gate * (0.35 + 0.65 * v) * (1.0 + 0.15 * wobble.Next());
+                double level = gate * (0.35 + 0.65 * v) * (1.0 + 0.08 * wobble.Next());
                 // 滾輪的細碎顆粒：速度越快越密；每一粒有 0.8 毫秒的起音（不會喀一聲）
                 if (rng.NextDouble() < 50.0 * v / Synth.SampleRate) tickTarget = rng.Range(0.5, 1.0);
                 tickEnv = tickTarget + (tickEnv - tickTarget) * attack;
                 tickTarget *= decay;
                 humPhase += Synth.TwoPi * 118.0 / Synth.SampleRate;
                 double hum = (Math.Sin(humPhase) + 0.4 * Math.Sin(2.0 * humPhase)) * 0.05 * gate * v;
-                double slide = bp.Process(pink.Next()) + 0.35 * lowHp.Process(low.Process(brown.Next()));
+                double slide = bp.Process(pink.Next()) + 0.35 * lowHp.Process(low.Process(brown.Next())) + 0.10 * hissHp.Process(hissNoise.Next());
                 double grains = tickEnv * tickSoft.Process(tick.Process(rng.Bipolar()));
                 result[i] = top.Process(level * slide + 0.3 * gate * grains + hum);
             }
@@ -699,7 +709,7 @@ namespace Homebound.Editor.Audio
 
             // 氣壓的「噗咻」：中高頻和中低頻兩段帶通雜訊，很快起來、0.06–0.09 秒衰減
             var air = new PinkNoise(SynthRandom.For(id, variant, "air"));
-            Biquad hi = Biquad.BandPass(1800.0, 0.7), lo = Biquad.BandPass(500.0, 0.8), soft = Biquad.LowPass(6000.0, 0.7);
+            Biquad hi = Biquad.BandPass(1800.0, 0.7), lo = Biquad.BandPass(500.0, 0.8), soft = Biquad.LowPass(11000.0, 0.7);
             var puff = new double[n];
             for (int i = 0; i < n; i++)
             {
@@ -776,34 +786,173 @@ namespace Homebound.Editor.Audio
         }
 
         // ===================================================================================
-        // 腳步（硬地板，3 個變化）
+        // 腳步（硬地板，8 個變化：0、2、4、6 是左腳，1、3、5、7 是右腳）
         // ===================================================================================
 
+        /// <summary>腳步的變化數：左右腳各 4 個（FootstepAudio 左右輪流；同一隻腳裡隨機、不連續兩次同一個）。</summary>
+        public const int StepVariants = 8;
+
+        /// <summary>
+        /// 硬地板的一步（2026-12-09 重做；舊的是兩個衰減的正弦＋窄帶的雜訊，聽起來很假）。真的腳步是幾層疊起來的：
+        /// <list type="number">
+        /// <item>腳跟落地的悶響：身體的重量經過鞋跟壓到地板（95–135 Hz、12–18 毫秒散掉；撞下去那一瞬間音高高一點）。</item>
+        /// <item>鞋跟的「叩」：硬鞋跟和地磚之間很多個不諧和的共振（24 個，0.7–6 kHz 隨機散開、1 kHz 約 9 毫秒散掉、高的更快）——有材質感、沒有音高。</item>
+        /// <item>接觸瞬間的寬頻雜訊（1–2 毫秒，1.5 kHz 以上）：起音清楚，不悶。</item>
+        /// <item>55–85 毫秒後前腳掌著地：比較輕的第二下（模態少一點、低一點）＋鞋底和地面的摩擦「沙」（2–7 kHz 的雜訊，
+        /// 一連串很小的「黏、滑」顆粒，30–60 毫秒）。</item>
+        /// <item>很短的室內反射：4 個 7–24 毫秒的早期反射（越晚越小、越悶）＋很小的密殘響（RT60 0.25 秒）。</item>
+        /// </list>
+        /// 每一步的力度、腳跟到前腳掌的時間、共振的位置、摩擦的長短都不一樣；左右腳的鞋跟磨損不一樣（右腳亮一點、摩擦少一點）。
+        /// 開頭留 20 毫秒給播放的淡入。
+        /// </summary>
         static SynthClip StepHard(int variant)
         {
             const string id = "step_hard";
-            double[] lengths = { 0.14, 0.16, 0.15 };
-            double[] gaps = { 0.050, 0.058, 0.064 };
-            double[] heelFreqs = { 122.0, 136.0, 114.0 };
-            double[] clickBands = { 1700.0, 2000.0, 1800.0 };
-            double[] toeAmps = { 0.45, 0.35, 0.5 };
-            var rng = SynthRandom.For(id, variant, "step");
             const double lead = 0.02;
-            var result = new double[Frames(lengths[variant])];
+            const double seconds = 0.30;
+            bool right = variant % 2 == 1;
+            var rng = SynthRandom.For(id, variant, "step");
+            int n = Frames(seconds);
+            var dry = new double[n];
 
-            // 腳跟：低的「咚」短一點、小一點，中頻的「叩」（900 Hz）和高一點的「喀」（1.7–2 kHz）多一點：硬鞋底踩在硬地板上
-            double[] heel = Synth.Impact(rng, 0.12, 0.0015,
-                new[] { (heelFreqs[variant] * rng.Vary(0.03), 0.55, 0.018), (260.0 * rng.Vary(0.05), 0.35, 0.012) },
-                new[] { (clickBands[variant], 1.1, 1.3, 0.008), (900.0, 1.0, 0.9, 0.012), (3500.0, 1.2, 0.25, 0.003) });
-            Synth.ScalePeak(heel, 1.0);
-            Synth.Add(result, heel, Frames(lead), 1.0);
+            double force = rng.Range(0.82, 1.0);
+            double shoe = right ? 1.035 : 0.975;
+            double toeAt = lead + rng.Range(0.055, 0.085);
+            double scuffAmp = rng.Range(0.55, 0.9) * (right ? 0.8 : 1.0);
 
-            double[] toe = Synth.Impact(rng, 0.08, 0.0012,
-                new[] { (170.0 * rng.Vary(0.05), 0.3, 0.012) },
-                new[] { (clickBands[variant] * 1.2, 1.2, 0.8, 0.005), (1000.0, 1.0, 0.5, 0.008) });
+            // 1. 腳跟的悶響
+            double[] thud = Synth.Impact(rng, 0.25, 0.0015,
+                new[] { (rng.Range(95.0, 135.0), 1.0, rng.Range(0.012, 0.018)), (rng.Range(210.0, 290.0), 0.40, 0.008) },
+                Array.Empty<(double, double, double, double)>(), pitchDrop: 0.12);
+            Synth.ScalePeak(thud, 1.0);
+            // 2. 鞋跟的「叩」
+            // 共振散得很快（1 kHz 約 9 毫秒）、數量多：太慢、太少的話每一個都聽得出音高，會像敲玻璃
+            double[] tock = ManyModes(rng, 24, 700.0 * shoe, 6000.0 * shoe, 0.009, 0.0002, 0.08);
+            Synth.ScalePeak(tock, 1.0);
+            // 3. 接觸瞬間
+            double[] contact = NoiseBurst(rng, 0.012, 0.0012, 1500.0 * shoe);
+            Synth.ScalePeak(contact, 1.0);
+            // 比例：聽到的主要是鞋跟的「叩」（1–3 kHz），悶響是「感覺」得到的重量（耳機裡太大會變成「咚咚」的鼓聲）
+            Synth.Add(dry, thud, Frames(lead), 0.50 * force);
+            Synth.Add(dry, tock, Frames(lead), 0.80 * force);
+            Synth.Add(dry, contact, Frames(lead), 0.40 * force);
+
+            // 4. 前腳掌＋摩擦
+            double[] toe = ManyModes(rng, 12, 500.0 * shoe, 3500.0 * shoe, 0.007, 0.0008, 0.06);
             Synth.ScalePeak(toe, 1.0);
-            Synth.Add(result, toe, Frames(lead + gaps[variant]), toeAmps[variant]);
-            return FinishOneShot(result, 0.03);
+            double[] toeThud = Synth.Impact(rng, 0.15, 0.002, new[] { (rng.Range(150.0, 200.0), 1.0, 0.014) },
+                Array.Empty<(double, double, double, double)>());
+            Synth.ScalePeak(toeThud, 1.0);
+            double[] scuff = Scuff(rng, rng.Range(0.030, 0.060));
+            Synth.ScalePeak(scuff, 1.0);
+            double toeForce = force * rng.Range(0.75, 1.0);
+            Synth.Add(dry, toe, Frames(toeAt), 0.34 * toeForce);
+            Synth.Add(dry, toeThud, Frames(toeAt), 0.20 * toeForce);
+            Synth.Add(dry, scuff, Frames(toeAt - 0.004), 0.24 * scuffAmp);
+
+            // 5. 早期反射（每一個比前一個悶一點）＋很小的殘響尾巴
+            var room = (double[])dry.Clone();
+            double[] delays = { 0.0073, 0.0119, 0.0171, 0.0236 };
+            double[] gains = { 0.28, 0.20, 0.14, 0.10 };
+            for (int k = 0; k < delays.Length; k++)
+            {
+                var echo = (double[])dry.Clone();
+                Biquad dull = Biquad.LowPass(5500.0 / (1.0 + 0.45 * k), 0.7);
+                for (int i = 0; i < echo.Length; i++) echo[i] = dull.Process(echo[i]);
+                Synth.Add(room, echo, Frames(delays[k] * rng.Vary(0.10)), gains[k] * rng.Vary(0.15));
+            }
+            double[] wet = Synth.Reverb(room, 0.25, 0.10, 0.45, 0.0);
+            return FinishStep(wet, force);
+        }
+
+        /// <summary>
+        /// 腳步的收尾：和其他單次的聲音一樣去直流、頭尾淡入淡出，但音量不是把最大值調到 -6 dBFS，而是讓「聽得到的那一段」（700 Hz 以上的能量，
+        /// 大約是耳朵聽到的「叩」）每個變化一樣大，再乘上這一步的力度（0.82–1.0，約 ±0.9 dB）。只用最大值的話，悶響比較大的變化聽起來反而比較小聲，
+        /// 左右腳會像一輕一重（2026-12-09 量過：A 加權差到 3.8 dB）。最大值照樣不會超過 -3 dBFS。
+        /// </summary>
+        static SynthClip FinishStep(double[] mono, double force)
+        {
+            Synth.HighPassDc(mono, 1);
+            Synth.FadeIn(mono, 1, Frames(0.002));
+            Synth.FadeOut(mono, 1, Frames(0.06));
+            var probe = (double[])mono.Clone();
+            Biquad h1 = Biquad.HighPass(700.0, 0.7), h2 = Biquad.HighPass(700.0, 0.7);
+            for (int i = 0; i < probe.Length; i++) probe[i] = h2.Process(h1.Process(probe[i]));
+            double clickRms = Synth.Rms(probe);
+            double gain = clickRms > 1e-12 ? StepClickRms * force / clickRms : 1.0;
+            double peak = Synth.Peak(mono) * gain;
+            double ceiling = Synth.DbToGain(-4.0);
+            if (peak > ceiling) gain *= ceiling / peak;
+            for (int i = 0; i < mono.Length; i++) mono[i] *= gain;
+            return new SynthClip { Samples = mono, Channels = 1, Loop = false };
+        }
+
+        /// <summary>腳步 700 Hz 以上那一段的平均音量（線性 RMS，0.30 秒的檔裡）：所有變化都對齊這個值再乘上力度。</summary>
+        public const double StepClickRms = 0.030;
+
+        /// <summary>
+        /// 很多個不諧和的衰減正弦（隨機散在 lo–hi 之間、對數均勻）：振幅 ∝ (1000/f)^0.3，時間常數 tau × (1000/f)^0.5（高的散得快），
+        /// 相位隨機（起音有 attack 秒的餘弦，不會喀一聲）。敲擊硬的東西時，很多個共振疊在一起才有「材質」，兩三個正弦會像電子音。
+        /// </summary>
+        static double[] ManyModes(SynthRandom rng, int count, double lo, double hi, double tau, double attack, double seconds)
+        {
+            int n = Frames(seconds);
+            var result = new double[n];
+            for (int m = 0; m < count; m++)
+            {
+                double f = Math.Exp(rng.Range(Math.Log(lo), Math.Log(hi)));
+                double amp = rng.Range(0.4, 1.0) * Math.Pow(1000.0 / f, 0.3);
+                double decay = tau * Math.Pow(1000.0 / f, 0.5) * rng.Range(0.7, 1.3);
+                double phase = rng.NextDouble() * Synth.TwoPi;
+                double step = Synth.TwoPi * f / Synth.SampleRate;
+                for (int i = 0; i < n; i++)
+                {
+                    double t = (double)i / Synth.SampleRate;
+                    double env = Synth.Strike(t, attack, decay);
+                    if (env < 1e-6 && t > attack) break;
+                    result[i] += amp * env * Math.Sin(phase + step * i);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>很短的寬頻雜訊爆發（接觸的瞬間）：白雜訊，0.2 毫秒起音、tau 秒衰減，高通 highPass、低通 12 kHz。</summary>
+        static double[] NoiseBurst(SynthRandom rng, double seconds, double tau, double highPass)
+        {
+            int n = Frames(seconds);
+            var result = new double[n];
+            Biquad hp = Biquad.HighPass(highPass, 0.7), lp = Biquad.LowPass(12000.0, 0.7);
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / Synth.SampleRate;
+                result[i] = lp.Process(hp.Process(rng.Bipolar())) * Synth.Strike(t, 0.0002, tau);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 鞋底和地面的摩擦（約 seconds 秒）：帶通 3.8 kHz（1.8–9 kHz）的雜訊，音量是一連串很小的「黏、滑」顆粒（每秒約 900 個、大小隨機、
+        /// 每個 1.5 毫秒散掉）乘上很快起來、慢慢收掉的包絡。
+        /// </summary>
+        static double[] Scuff(SynthRandom rng, double seconds)
+        {
+            int n = Frames(seconds + 0.02);
+            var result = new double[n];
+            Biquad bp = Biquad.BandPass(3800.0, 0.6), hp = Biquad.HighPass(1800.0, 0.7), lp = Biquad.LowPass(9000.0, 0.7);
+            double grainTarget = 0.0, grain = 0.0;
+            double grainDecay = Math.Exp(-1.0 / (0.0015 * Synth.SampleRate));
+            double grainAttack = Math.Exp(-1.0 / (0.0003 * Synth.SampleRate));
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / Synth.SampleRate;
+                if (rng.NextDouble() < 900.0 / Synth.SampleRate) grainTarget = rng.Range(0.3, 1.0);
+                grain = grainTarget + (grain - grainTarget) * grainAttack;
+                grainTarget *= grainDecay;
+                double env = Synth.Swell(t, 0.006, seconds, seconds * 0.7);
+                double x = rng.Bipolar() * (0.45 + 0.55 * grain);
+                result[i] = lp.Process(hp.Process(bp.Process(x))) * env;
+            }
+            return result;
         }
 
         // ===================================================================================

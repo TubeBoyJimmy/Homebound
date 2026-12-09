@@ -5,13 +5,15 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Homebound.Runtime.Rendering;
+using Homebound.Runtime.Settings;
 
 namespace Homebound.Tests.PlayMode
 {
     /// <summary>
     /// 超解析度的開關（UpscalingSettings）：預設是關；套用再還原之後 URP Asset 的相關欄位和原本一樣；
     /// 可用的方法裡沒有 DLSS 時退到下一個（用注入的假清單模擬）；VR 時不動作；Mobile 那一組不動。
-    /// 原生解析度的抗鋸齒（NativeAA，2026-12-10）：比例 1.0、MSAA 關、方法對；只有 FSR 1.0 時套不上去；URP 的 TAA 改鏡頭、還原後資產和鏡頭每個欄位都一樣；VR 不動作。
+    /// 原生解析度的抗鋸齒（NativeAA，2026-12-09）：比例 1.0、MSAA 關、方法對；只有 FSR 1.0 時套不上去；URP 的 TAA 改鏡頭、還原後資產和鏡頭每個欄位都一樣；VR 不動作。
+    /// 照設定套用（ApplySaved，設定選單和開機走的路）：選回「自動」真的會換、這一檔不能用的方法改用自動、進 VR 時把桌面套用過的還原、離開 VR 補回來。
     /// </summary>
     public class UpscalingSettingsTests
     {
@@ -74,11 +76,11 @@ namespace Homebound.Tests.PlayMode
         {
             // 【自動測試】假的可用清單：模擬不支援 DLSS 的顯示卡
             UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp, UpscalingSettings.Fsr2 };
-            Assert.AreEqual(UpscalingSettings.Fsr2, UpscalingSettings.ChooseMethod(UpscalingMode.Balanced), "沒有 DLSS 時用 FSR2");
-            CollectionAssert.AreEqual(new[] { UpscalingSettings.Fsr2, UpscalingSettings.Stp, UpscalingSettings.Fsr1 }, UpscalingSettings.AvailableMethods(), "照優先順序排");
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ChooseMethod(UpscalingMode.Balanced), "沒有 DLSS 時用 STP（2026-12-09 起排在 FSR2 前面）");
+            CollectionAssert.AreEqual(new[] { UpscalingSettings.Stp, UpscalingSettings.Fsr2, UpscalingSettings.Fsr1 }, UpscalingSettings.AvailableMethods(), "照優先順序排");
 
-            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp };
-            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ChooseMethod(UpscalingMode.Quality), "也沒有 FSR2 時用 STP");
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Fsr2 };
+            Assert.AreEqual(UpscalingSettings.Fsr2, UpscalingSettings.ChooseMethod(UpscalingMode.Quality), "也沒有 STP 時用 FSR2");
 
             UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1 };
             Assert.AreEqual(UpscalingSettings.Fsr1, UpscalingSettings.ChooseMethod(UpscalingMode.Quality), "只剩 FSR 1.0");
@@ -102,7 +104,7 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current);
         }
 
-        // ---------------- 原生解析度的抗鋸齒（NativeAA，render-lab 2026-12-10） ----------------
+        // ---------------- 原生解析度的抗鋸齒（NativeAA，render-lab 2026-12-09） ----------------
 
         [Test]
         public void NativeAA_KeepsScaleOne_TurnsMsaaOff_AndUsesTheTemporalMethod()
@@ -120,16 +122,16 @@ namespace Homebound.Tests.PlayMode
         }
 
         [Test]
-        public void NativeAA_PriorityIsDlssFsr2Stp_TaaOnlyWhenAskedFor_NeverFsr1()
+        public void NativeAA_PriorityIsDlssStpFsr2_TaaOnlyWhenAskedFor_NeverFsr1()
         {
             UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Taa, UpscalingSettings.Stp, UpscalingSettings.Fsr2, UpscalingSettings.Dlss };
             Assert.AreEqual(UpscalingSettings.Dlss, UpscalingSettings.ChooseMethod(UpscalingMode.NativeAA), "有 DLSS 時用它（DLAA）");
-            CollectionAssert.AreEqual(new[] { UpscalingSettings.Dlss, UpscalingSettings.Fsr2, UpscalingSettings.Stp, UpscalingSettings.Taa },
-                UpscalingSettings.MethodsFor(UpscalingMode.NativeAA), "原生抗鋸齒可以選的：DLSS → FSR2 → STP，TAA 排最後，沒有 FSR 1.0");
-            CollectionAssert.AreEqual(new[] { UpscalingSettings.Dlss, UpscalingSettings.Fsr2, UpscalingSettings.Stp, UpscalingSettings.Fsr1 },
-                UpscalingSettings.MethodsFor(UpscalingMode.Quality), "放大的檔位：和原本一樣，沒有 TAA（它不能放大）");
+            CollectionAssert.AreEqual(new[] { UpscalingSettings.Dlss, UpscalingSettings.Stp, UpscalingSettings.Fsr2, UpscalingSettings.Taa },
+                UpscalingSettings.MethodsFor(UpscalingMode.NativeAA), "原生抗鋸齒可以選的：DLSS → STP → FSR2，TAA 排最後，沒有 FSR 1.0");
+            CollectionAssert.AreEqual(new[] { UpscalingSettings.Dlss, UpscalingSettings.Stp, UpscalingSettings.Fsr2, UpscalingSettings.Fsr1 },
+                UpscalingSettings.MethodsFor(UpscalingMode.Quality), "放大的檔位：DLSS → STP → FSR2 → FSR 1.0，沒有 TAA（它不能放大）");
             UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp, UpscalingSettings.Fsr2 };
-            Assert.AreEqual(UpscalingSettings.Fsr2, UpscalingSettings.ChooseMethod(UpscalingMode.NativeAA), "沒有 DLSS 時用 FSR2");
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ChooseMethod(UpscalingMode.NativeAA), "沒有 DLSS 時用 STP");
             UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Taa };
             Assert.AreEqual("", UpscalingSettings.ChooseMethod(UpscalingMode.NativeAA), "只有 FSR 1.0、TAA 時不會自動選到 TAA");
 
@@ -249,6 +251,118 @@ namespace Homebound.Tests.PlayMode
             Assert.IsFalse(UpscalingSettings.Apply(UpscalingMode.NativeAA), "VR 時套不上去");
             Assert.AreEqual(before, Snapshot(), "而且把桌面時改的還原了");
             Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current);
+        }
+
+        // ---------------- 照設定套用（設定選單、開機、進出 VR 走的路：ApplySaved，2026-12-09） ----------------
+
+        [Test]
+        public void ApplySaved_AutoReallySwitchesBack_AndMethodsThisTierCannotUseFallBackToAuto()
+        {
+            string before = Snapshot();
+            // 【自動測試】假的可用清單：URP 本來就有的 STP、FSR 1.0、TAA
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Stp, UpscalingSettings.Fsr1, UpscalingSettings.Taa };
+
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Quality, UpscalingSettings.Fsr1), "指定 FSR 1.0");
+            Assert.AreEqual(UpscalingSettings.Fsr1, UpscalingSettings.ActiveMethod);
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Quality, ""), "選回「自動」");
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ActiveMethod, "選回「自動」要真的換成自動選的那一個（原本會停在 FSR 1.0）");
+
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.NativeAA, UpscalingSettings.Fsr1), "原生抗鋸齒不能用 FSR 1.0：改用自動，不是套不上去");
+            Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current);
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ActiveMethod);
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.NativeAA, UpscalingSettings.Taa), "原生抗鋸齒可以指定 TAA");
+            Assert.AreEqual(UpscalingSettings.Taa, UpscalingSettings.ActiveMethod);
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Balanced, UpscalingSettings.Taa), "放大的檔位不能用 TAA：改用自動");
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ActiveMethod);
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Balanced, UpscalingSettings.Dlss), "這台機器沒有的方法：改用自動");
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ActiveMethod);
+
+            Assert.AreEqual(UpscalingSettings.Fsr1, UpscalingSettings.ResolveMethod(UpscalingMode.Performance, UpscalingSettings.Fsr1));
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ResolveMethod(UpscalingMode.NativeAA, UpscalingSettings.Fsr1));
+            Assert.AreEqual("", UpscalingSettings.ResolveMethod(UpscalingMode.Off, UpscalingSettings.Stp), "關的時候沒有方法");
+
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Off, UpscalingSettings.Stp), "關：還原");
+            Assert.AreEqual(before, Snapshot());
+            Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current);
+
+            // 開機的頭幾幀：可用的方法還沒列出來
+            UpscalingSettings.AvailableOverride = () => new string[0];
+            Assert.IsFalse(UpscalingSettings.ApplySaved(UpscalingMode.NativeAA, ""), "還沒有可用的方法：回傳 false，呼叫的人過一會兒再試");
+            Assert.AreEqual(before, Snapshot());
+        }
+
+        [Test]
+        public void ApplySaved_InVr_RestoresWhatTheDesktopApplied_AndComesBackAfterVr()
+        {
+            string before = Snapshot();
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Stp };
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.NativeAA, ""), "桌面：套上原生抗鋸齒");
+            Assert.AreNotEqual(before, Snapshot());
+            // 【自動測試】假裝切到 VR：同一個檔位、同一個方法再套用一次（原本這裡會當成「已經套好了」而沒有還原）
+            UpscalingSettings.VrActiveOverride = () => true;
+            Assert.IsFalse(UpscalingSettings.ApplySaved(UpscalingMode.NativeAA, ""), "VR 時不作用");
+            Assert.AreEqual(before, Snapshot(), "而且把桌面時改的還原了（VR 維持 MSAA 4×）");
+            Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current);
+            UpscalingSettings.VrActiveOverride = () => false;
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.NativeAA, ""), "回到桌面：補回來");
+            Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current);
+        }
+
+        /// <summary>【自動測試】設定的目標：抗鋸齒交給 ApplySaved（和真的引擎目標同一條路），其他的都不動。</summary>
+        sealed class UpscalingOnlyTarget : ISettingsTarget
+        {
+            public void SetMasterVolume(float volume01) { }
+            public void SetWindowMode(FullScreenMode mode) { }
+            public void SetResolution(int width, int height, FullScreenMode mode, RefreshRate refresh) { }
+            public void SetVSync(bool on) { }
+            public void SetTargetFrameRate(int framesPerSecond) { }
+            public void SetShadowDistance(float meters) { }
+            public bool SetUpscaling(UpscalingMode mode, string method) => UpscalingSettings.ApplySaved(mode, method);
+            public void SetPostProcessing(Camera camera, bool on) { }
+        }
+
+        [UnityTest]
+        public IEnumerator SettingsRuntime_WhenVrStartsOrStops_AppliesTheEffectsAgain()
+        {
+            string before = Snapshot();
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Stp };
+            SettingsRuntime.TargetOverride = new UpscalingOnlyTarget();
+            GameSettings.Reload();
+            var host = new GameObject("【自動測試】設定");
+            var cameraObject = new GameObject("【自動測試】鏡頭") { tag = "MainCamera" };
+            cameraObject.AddComponent<Camera>();
+            try
+            {
+                SettingsRuntime.EnsureOn(host);
+                GameSettings.Edit(SettingsCategory.Effects, s =>
+                {
+                    s.upscalingMode = nameof(UpscalingMode.NativeAA);
+                    s.upscalingMethod = "";
+                });
+                yield return null;
+                yield return null;
+                Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current, "桌面：原生抗鋸齒套上了");
+                Assert.AreNotEqual(before, Snapshot());
+
+                // 【自動測試】假裝頭盔啟動了（鏡頭沒換）：SettingsRuntime 自己要發現、重新套用一次
+                UpscalingSettings.VrActiveOverride = () => true;
+                yield return null;
+                yield return null;
+                Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current, "進 VR：桌面的抗鋸齒還原");
+                Assert.AreEqual(before, Snapshot(), "VR 用的是原本的 MSAA 4×");
+
+                UpscalingSettings.VrActiveOverride = () => false;
+                yield return null;
+                yield return null;
+                Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current, "離開 VR：補回來");
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(cameraObject);
+                SettingsRuntime.TargetOverride = null;
+                GameSettings.Reload();
+            }
         }
 
         [Test]
