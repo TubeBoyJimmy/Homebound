@@ -4,15 +4,20 @@ using UnityEngine;
 
 namespace Homebound.Runtime.Audio
 {
-    /// <summary>聲音的群組：各有一個音量（<see cref="AudioService.SetGroupVolume"/>），和總音量相乘。</summary>
+    /// <summary>
+    /// 聲音的群組：各有一個音量（遊戲設定的「音效」頁，<see cref="AudioService"/> 讀 <c>GameSettings</c>；測試可以用 <see cref="AudioService.SetGroupVolume"/>），
+    /// 和總音量相乘。
+    /// </summary>
     public enum SoundGroup
     {
         /// <summary>環境聲（車廂、月台的底）：要「在那裡但不吵」。</summary>
         Ambience,
         /// <summary>音效（門、列車、腳步）。</summary>
         Effects,
-        /// <summary>介面（對話、選項、手機）：最小聲。</summary>
+        /// <summary>介面（對話、選項、手機、選單）：最小聲。</summary>
         Interface,
+        /// <summary>背景音樂（<see cref="MusicDirector"/>；曲子在 <see cref="MusicLibrary"/>，不在聲音表的條目裡）：襯底，不能蓋過環境聲和提示音。</summary>
+        Music,
     }
 
     /// <summary>有好幾個檔（變化）時，每次播哪一個。</summary>
@@ -77,6 +82,9 @@ namespace Homebound.Runtime.Audio
         public const float MaxPitch = 2f;
 
         public List<SoundEntry> entries = new List<SoundEntry>();
+
+        [Tooltip("背景音樂的曲目表（Assets/Homebound/Content/Audio/MusicLibrary.asset）。由音樂的產生器（Homebound／聲音／重新產生音樂）接上")]
+        public MusicLibrary music;
 
         [NonSerialized] Dictionary<string, SoundEntry> _index;
 

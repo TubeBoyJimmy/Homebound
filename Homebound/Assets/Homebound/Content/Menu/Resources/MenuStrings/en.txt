@@ -118,10 +118,14 @@ settings.reset.help = Set everything on this page back to its default.
 
 settings.audio.master = Master Volume
 settings.audio.master.help = Volume of the whole game.
+settings.audio.music = Music
+settings.audio.music.help = Background music (café, aquarium, restaurant, on the way). It sits under everything: quieter by default, and dips a little more during conversations.
 settings.audio.ambience = Ambience
+settings.audio.ambience.help = Ambient sound of places such as the train car and the platform.
 settings.audio.effects = Sound Effects
+settings.audio.effects.help = Sound effects such as doors, trains and footsteps.
 settings.audio.interface = Interface Sounds
-settings.audio.pending.help = Sound is still being made: this value is saved now and used once sound is in.
+settings.audio.interface.help = Short sounds for dialogue, choices, the phone and menus.
 settings.audio.mute = Mute
 settings.audio.mute.help = Turn all sound off for now; your volume settings stay as they are.
 
@@ -148,9 +152,11 @@ settings.resolution.apply.help = Switch to the chosen resolution; confirm within
 
 settings.effects.upscaling = Anti-aliasing & upscaling
 settings.effects.upscaling.help = Native AA: full resolution with smoother edges and thin lines (default). Quality, Balanced, Performance: render at a lower resolution and scale up to the screen. Off: the original MSAA 4x. Not applied in VR.
-settings.effects.method = Upscaling Method
+settings.effects.method = Anti-Aliasing / Upscaling Method
 settings.effects.method.auto = Automatic (by priority)
-settings.effects.method.help = Methods available on this computer. Has no effect while upscaling is off.
+settings.effects.method.auto_is = Automatic: {0}
+settings.effects.method.off = —
+settings.effects.method.help = Methods this computer can use at this setting. Automatic: DLSS when available, otherwise STP. Native anti-aliasing with DLSS is DLAA. Unavailable while the setting above is Off.
 settings.effects.post = Post-Processing
 settings.effects.post.help = Color grading and light bloom. Turning it off is cheaper but looks flatter.
 settings.effects.shadow = Shadow Distance
@@ -167,6 +173,7 @@ settings.upscaling.mode.Quality = Quality
 settings.upscaling.mode.Balanced = Balanced
 settings.upscaling.mode.Performance = Performance
 settings.upscaling.method.dlss = DLSS
+settings.upscaling.method.dlaa = DLSS (DLAA)
 settings.upscaling.method.fsr2 = FSR 2
 settings.upscaling.method.stp = STP (temporal)
 settings.upscaling.method.fsr1 = FSR 1.0

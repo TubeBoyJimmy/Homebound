@@ -33,13 +33,17 @@ namespace Homebound.Runtime.Settings
         Far = 2,
     }
 
-    /// <summary>音量的四條。總音量直接作用在 AudioListener.volume；另外三條先存值、發事件，聲音系統合併時接上。</summary>
+    /// <summary>
+    /// 音量的五條。總音量（和靜音）直接作用在 AudioListener.volume（<see cref="SettingsRuntime"/>）；
+    /// 環境聲、音效、介面聲、音樂由聲音系統（AudioService）照 <see cref="GameSettings.Volume01"/> 套用到各自的群組。
+    /// </summary>
     public enum AudioChannel
     {
         Master,
         Ambience,
         Effects,
         Interface,
+        Music,
     }
 
     /// <summary>實驗功能存下來的開關（id 對應 <see cref="ExperimentalFeatures"/> 的登記）。</summary>
@@ -65,8 +69,10 @@ namespace Homebound.Runtime.Settings
     [Serializable]
     public sealed class GameSettings
     {
-        /// <summary>第 1 版（2026-12-09，第一版的設定）。沒有版本號的檔當作第 0 版，升級成第 1 版。</summary>
-        public const int CurrentVersion = 1;
+        /// <summary>
+        /// 第 2 版（2026-12-09，多了音樂的音量 <see cref="musicVolume"/>）。第 1 版：第一版的設定。沒有版本號的檔當作第 0 版，一版一版升上來。
+        /// </summary>
+        public const int CurrentVersion = 2;
         public const string FileName = "settings.json";
 
         public const int VolumeMin = 0;
@@ -90,12 +96,19 @@ namespace Homebound.Runtime.Settings
         public int version = CurrentVersion;
 
         // ---- 音效（0–100）----
-        /// <summary>總音量預設 100：和現在一樣（AudioListener.volume 1）。另外三條的預設值先這樣，聲音系統合併時再調。</summary>
+        /// <summary>
+        /// 總音量預設 100：和現在一樣（AudioListener.volume 1）。另外四條是預設值的時候，聲音系統用的就是程式調好的混音
+        /// （AudioService.Default*Volume），數字照比例放大縮小。音樂預設 60：背景音樂是襯底，不能蓋過環境聲和提示音。
+        /// </summary>
         public int masterVolume = 100;
         public int ambienceVolume = 80;
         public int effectsVolume = 100;
         public int interfaceVolume = 80;
+        public int musicVolume = DefaultMusicVolume;
         public bool muted;
+
+        /// <summary>音樂的預設音量（第 2 版新加的；第 1 版的檔讀進來時補這個值）。</summary>
+        public const int DefaultMusicVolume = 60;
 
         // ---- 顯示（只在建置版套用）----
         public WindowModeSetting windowMode = WindowModeSetting.Borderless;
@@ -298,7 +311,8 @@ namespace Homebound.Runtime.Settings
                 problem = "是空的";
                 return new GameSettings();
             }
-            var settings = new GameSettings { version = 0 }; // 檔案裡沒有版本號時維持 0（第 0 版）
+            // 檔案裡沒有版本號時維持 0（第 0 版）；音樂的音量先放一個不可能的值：讀完還是它，就是舊的檔沒有這個欄位（升級時補預設值）
+            var settings = new GameSettings { version = 0, musicVolume = MissingValue };
             try
             {
                 JsonUtility.FromJsonOverwrite(json, settings);
@@ -318,10 +332,15 @@ namespace Homebound.Runtime.Settings
         /// <summary>
         /// 版本升級：一版一版往上升。比遊戲新的版本：認得的欄位照用（其他的 JsonUtility 本來就會略過），版本號改成目前的。
         /// </summary>
+        /// <summary>讀檔時用來認出「檔案裡沒有這個欄位」的值。</summary>
+        const int MissingValue = int.MinValue;
+
         static void Upgrade(GameSettings settings)
         {
             if (settings.version > CurrentVersion)
             {
+                // 比遊戲新的檔：認得的欄位照用；沒有的欄位（不應該發生）用預設值
+                if (settings.musicVolume == MissingValue) settings.musicVolume = DefaultMusicVolume;
                 settings.version = CurrentVersion;
                 return;
             }
@@ -332,7 +351,14 @@ namespace Homebound.Runtime.Settings
                 settings.vrComfortImported = false;
                 settings.version = 1;
             }
-            // 之後改格式時在這裡加：if (settings.version == 1) { ……; settings.version = 2; }
+            if (settings.version == 1)
+            {
+                // 第 1 版 → 第 2 版：多了音樂的音量。舊的檔沒有這個欄位 → 用預設值（有的話照用：開發途中寫過的檔）
+                if (settings.musicVolume == MissingValue) settings.musicVolume = DefaultMusicVolume;
+                settings.version = 2;
+            }
+            if (settings.musicVolume == MissingValue) settings.musicVolume = DefaultMusicVolume;
+            // 之後改格式時在這裡加：if (settings.version == 2) { ……; settings.version = 3; }
         }
 
         public GameSettings Clone()
@@ -351,6 +377,7 @@ namespace Homebound.Runtime.Settings
             ambienceVolume = Clamp(ambienceVolume, VolumeMin, VolumeMax, ref changed);
             effectsVolume = Clamp(effectsVolume, VolumeMin, VolumeMax, ref changed);
             interfaceVolume = Clamp(interfaceVolume, VolumeMin, VolumeMax, ref changed);
+            musicVolume = Clamp(musicVolume, VolumeMin, VolumeMax, ref changed);
 
             if (!Enum.IsDefined(typeof(WindowModeSetting), windowMode))
             {
@@ -439,6 +466,7 @@ namespace Homebound.Runtime.Settings
                     ambienceVolume = d.ambienceVolume;
                     effectsVolume = d.effectsVolume;
                     interfaceVolume = d.interfaceVolume;
+                    musicVolume = d.musicVolume;
                     muted = d.muted;
                     break;
                 case SettingsCategory.Display:
@@ -507,9 +535,15 @@ namespace Homebound.Runtime.Settings
                 case AudioChannel.Ambience: return ambienceVolume;
                 case AudioChannel.Effects: return effectsVolume;
                 case AudioChannel.Interface: return interfaceVolume;
+                case AudioChannel.Music: return musicVolume;
                 default: return masterVolume;
             }
         }
+
+        /// <summary>某一條音量的預設值（0–100）。</summary>
+        public static int DefaultVolume(AudioChannel channel) => s_defaults.VolumeOf(channel);
+
+        static readonly GameSettings s_defaults = new GameSettings();
 
         public void SetVolume(AudioChannel channel, int value)
         {
@@ -518,6 +552,7 @@ namespace Homebound.Runtime.Settings
                 case AudioChannel.Ambience: ambienceVolume = value; break;
                 case AudioChannel.Effects: effectsVolume = value; break;
                 case AudioChannel.Interface: interfaceVolume = value; break;
+                case AudioChannel.Music: musicVolume = value; break;
                 default: masterVolume = value; break;
             }
         }

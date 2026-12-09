@@ -88,6 +88,8 @@ namespace Homebound.Runtime.Audio
         /// <summary>現在的地點是不是月台／營運中的車廂（測試、除錯用）。</summary>
         public bool OnPlatform => _isPlatform;
         public bool InCar => _isCar;
+        /// <summary>行駛聲現在多大（0–1，營運中的車廂；停站、不在車廂是 0）：背景音樂在行駛中壓低一點用。</summary>
+        public float RunLevel { get; private set; }
 
         public void Init(GameRoot root, AudioService audio)
         {
@@ -114,6 +116,7 @@ namespace Homebound.Runtime.Audio
         void Enter(LocationRoot location)
         {
             _location = location;
+            RunLevel = 0f;
             TrainCarLocation car = location != null ? location.GetComponent<TrainCarLocation>() : null;
             _isCar = car != null && !car.InDepot;
             _isPlatform = location != null && location.GetComponent<StationPlatformLocation>() != null;
@@ -303,6 +306,7 @@ namespace Homebound.Runtime.Audio
                 }
             }
             float run = Mathf.Sqrt(ratio) * (1f - 0.25f * approach);
+            RunLevel = run;
             float runPitch = (0.82f + 0.18f * ratio) * (1f - 0.06f * approach);
             float idle = Mathf.Sqrt(1f - ratio);
             if (!_audio.IsLoopPlaying(RunLoop)) _audio.StartLoop(RunLoop, Sounds.AmbTrainRun, null, run, runPitch);

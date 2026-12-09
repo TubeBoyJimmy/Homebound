@@ -94,18 +94,8 @@ namespace Homebound.Runtime.Settings
             if (!Mathf.Approximately(asset.shadowDistance, meters)) asset.shadowDistance = meters;
         }
 
-        public bool SetUpscaling(UpscalingMode mode, string method)
-        {
-            if (mode == UpscalingMode.Off)
-            {
-                if (UpscalingSettings.Current != UpscalingMode.Off) UpscalingSettings.Restore();
-                return true;
-            }
-            if (UpscalingSettings.Current == mode && (string.IsNullOrEmpty(method) || UpscalingSettings.ActiveMethod == method)) return true;
-            // 指定的方法這台機器沒有時，改用自動（照優先順序）
-            if (!string.IsNullOrEmpty(method) && !UpscalingSettings.AvailableMethods().Contains(method)) method = "";
-            return UpscalingSettings.Apply(mode, method);
-        }
+        // 選回「自動」會真的換成自動選的那一個；這一檔不能用的方法改用自動；VR 時把桌面套用過的還原（都在 ApplySaved 裡）
+        public bool SetUpscaling(UpscalingMode mode, string method) => UpscalingSettings.ApplySaved(mode, method);
 
         public void SetPostProcessing(Camera camera, bool on)
         {
@@ -119,7 +109,7 @@ namespace Homebound.Runtime.Settings
     /// 把 <see cref="GameSettings"/> 套用到遊戲：每個場景的根物件（GameRoot、標題的 TitleRoot）開機時加上這個元件，全部套用一次，
     /// 之後訂閱 <see cref="GameSettings.Changed"/>，改了哪一類就套用哪一類。
     /// <list type="bullet">
-    /// <item>音效：總音量、靜音 → AudioListener.volume。環境聲、音效、介面聲只存值、發事件（聲音系統合併時接）。</item>
+    /// <item>音效：總音量、靜音 → AudioListener.volume。環境聲、音效、介面聲、音樂由聲音系統（AudioService）自己收「音效」這一類的事件、套用到各自的群組。</item>
     /// <item>顯示、解析度：<b>只在建置版套用</b>（Editor 裡可以操作、會存，但不改 Editor 的視窗）。</item>
     /// <item>特效：超解析度（<see cref="UpscalingSettings"/>，VR 時它自己會擋）、鏡頭的後製開關（換了鏡頭會再套用一次）、
     /// 陰影距離（只動桌面畫質 PC_RPAsset；Editor 離開 Play Mode 時還原，不會把 .asset 存成改過的樣子）。</item>
@@ -154,6 +144,7 @@ namespace Homebound.Runtime.Settings
         public static SettingsRuntime Instance { get; private set; }
 
         Camera _camera;
+        bool _vr;
         // 超解析度套不上去時再試幾次（開機的頭幾幀管線還沒建好、放大器的清單還是空的：有放大器架構時 DLSS、FSR2 要等管線建好才列得出來）
         const int UpscalingRetries = 20;
         const float UpscalingRetryInterval = 0.5f;
@@ -185,11 +176,17 @@ namespace Homebound.Runtime.Settings
         void LateUpdate()
         {
             // 換了鏡頭（桌面 ⇄ VR）：特效那一類再套用一次（後製開關套到新的鏡頭；超解析度在 VR 時不作用，回到桌面要補回來）
+            // 進出 VR 也算（頭盔啟動和鏡頭換掉不一定在同一幀）：進 VR 時要把桌面的抗鋸齒還原成 MSAA
             Camera main = Camera.main;
-            if (main != _camera)
+            bool vr = UpscalingSettings.IsVrActive;
+            if (main != _camera || vr != _vr)
             {
                 _camera = main;
-                if (main != null) Apply(SettingsCategory.Effects);
+                if (main != null)
+                {
+                    _vr = vr;
+                    Apply(SettingsCategory.Effects);
+                }
             }
             if (_upscalingRetriesLeft > 0 && Time.unscaledTime >= _nextUpscalingRetry)
             {

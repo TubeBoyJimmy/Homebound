@@ -30,8 +30,11 @@ namespace Homebound.Editor.Audio
         public const string LibraryPath = "Assets/Homebound/Content/ContentLibrary.asset";
         /// <summary>循環的檔長於這麼多秒就用 Compressed In Memory（Vorbis）。</summary>
         public const float CompressAbove = 3f;
-        /// <summary>Vorbis 的品質（0–1）。環境聲是雜訊為主，0.6 已經聽不出差別。</summary>
-        public const float VorbisQuality = 0.6f;
+        /// <summary>
+        /// Vorbis 的品質（0–1）。2026-12-09 量過（AgentScripts/VorbisProbe）：高頻都留著（8 kHz 以上的能量幾乎不變），
+        /// 但環境聲是雜訊為主（壓縮最難的那種），0.6 時波形的訊號雜訊比只有 17–24 dB；0.8 多 2–3.5 dB，循環的檔都很短，記憶體多一點點而已。
+        /// </summary>
+        public const float VorbisQuality = 0.8f;
 
         /// <summary>
         /// 每個 id 的預設（群組、音量、音高範圍、3D 的距離……）。保守：環境聲在那裡但不吵、介面最小。
@@ -66,8 +69,9 @@ namespace Homebound.Editor.Audio
             { Sounds.DoorOpen, new Mix { Volume = 0.4f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
             { Sounds.DoorClose, new Mix { Volume = 0.45f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
             { Sounds.CarArrival, new Mix { Volume = 0.22f } },
-            // 玩家自己的腳步：2D，不屬於地點
-            { Sounds.StepHard, new Mix { Volume = 0.3f, PitchMin = 0.94f, PitchMax = 1.06f, FollowsLocation = false } },
+            // 玩家自己的腳步：2D，不屬於地點。2026-12-09 重做（8 個變化、0.30 秒，有早期反射）：A 加權的能量比舊的大約 2 dB → 0.3 降到 0.24；
+            // 音高的隨機縮小到 ±3%（FootstepAudio 每一步再加 ±3%、音量 0.84–1）
+            { Sounds.StepHard, new Mix { Volume = 0.24f, PitchMin = 0.97f, PitchMax = 1.03f, FollowsLocation = false } },
             { Sounds.UiAdvance, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
             { Sounds.UiChoice, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
             { Sounds.PhoneMessage, new Mix { Group = SoundGroup.Interface, Volume = 0.22f, FollowsLocation = false } },

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using Homebound.Runtime.Locations;
+using Homebound.Runtime.Menu;
+using Homebound.Runtime.Settings;
 
 namespace Homebound.Runtime.Audio
 {
@@ -92,6 +94,12 @@ namespace Homebound.Runtime.Audio
     /// <item>跟著物件的聲音（PlayOn、有 follow 的循環）：每一幀把音源移到物件的位置；物件不見了就停掉。</item>
     /// <item>測試時靜音（<see cref="SilentForTests"/>）：請求照樣記帳、音源照樣在播，但實際音量是 0。
     /// 沒有視窗的 Unity（-batchmode）也一樣（<see cref="SilentInBatchMode"/>）。</item>
+    /// <item>四個群組的音量（環境、音效、介面、音樂）讀遊戲設定（<see cref="GameSettings.Volume01"/>，改了收 <see cref="GameSettings.Changed"/>）：
+    /// 設定是預設值時就是原本調好的混音（<see cref="DefaultAmbienceVolume"/>…），設定的數字照比例放大縮小。
+    /// <b>總音量和靜音由設定直接放在 AudioListener.volume 上，這裡不去動它。</b></item>
+    /// <item>背景音樂（<see cref="MusicDirector"/>）的音源也從這個池借：不會被效果音搶走，不算在 <see cref="VoicesInUse"/>、<see cref="ActiveLoopCount"/> 裡
+    /// （池的總數照樣是 <see cref="MaxVoices"/>）。</item>
+    /// <item>暫停（<see cref="GamePause.IsPaused"/>）：環境聲和音效的循環壓低到 <see cref="PausedLoopLevel"/>，新的音效不播（照樣記帳）；介面的聲音、音樂照樣。關上後恢復。</item>
     /// </list>
     /// 這個元件不自己決定「什麼時候響」：那是掛在它底下的 <see cref="CommuteAudio"/>、<see cref="UiAudio"/>、<see cref="FootstepAudio"/> 的事，
     /// 它們各自去看現有的公開狀態。
@@ -109,6 +117,11 @@ namespace Homebound.Runtime.Audio
         public const float OneShotStopFade = 0.08f;
         /// <summary>記帳保留最近幾筆。</summary>
         public const int HistorySize = 512;
+        /// <summary>暫停選單開著時，環境聲和音效的循環壓到這麼大（0–1；0.3 秒滑過去，關上後 0.5 秒滑回來）。</summary>
+        public const float PausedLoopLevel = 0.25f;
+
+        /// <summary>現在這個場景的聲音服務（遊戲的 GameRoot 建的、或標題畫面的；沒有就是 null）。除錯面板用。</summary>
+        public static AudioService Current { get; private set; }
 
         /// <summary>
         /// 測試時靜音：打開時所有請求照樣記帳（測試查得到要求過什麼），音源照樣播，但實際音量是 0。
@@ -122,6 +135,7 @@ namespace Homebound.Runtime.Audio
         static void ResetStatics()
         {
             SilentForTests = false;
+            Current = null;
         }
 
         /// <summary>
@@ -134,12 +148,18 @@ namespace Homebound.Runtime.Audio
         /// <summary>現在是不是靜音（測試、或沒有視窗的 Unity）：請求照樣記帳、音源照樣在播，實際音量是 0。</summary>
         public bool Muted => SilentForTests || (_batchMode && SilentInBatchMode);
 
-        // ---- 預設的音量（保守：環境聲「在那裡但不吵」，介面最小）----
+        // ---- 預設的音量（保守：環境聲「在那裡但不吵」，介面最小；音樂是襯底）----
+        // 遊戲設定是預設值（環境 80、音效 100、介面 80、音樂 60）時，群組的音量就是這幾個數字；設定改了照比例放大縮小（見 GroupGainFromSettings）。
 
         public const float DefaultMasterVolume = 0.8f;
         public const float DefaultAmbienceVolume = 0.7f;
         public const float DefaultEffectsVolume = 0.85f;
         public const float DefaultInterfaceVolume = 0.6f;
+        /// <summary>
+        /// 音樂的群組（設定是預設的 60 時）。音樂的檔都調到一樣的響度（約 -21 LU），乘上總音量 0.8、這個 0.45、曲目表的 0.5，
+        /// 在遊戲裡大約比月台的環境聲小 2–4 dB（A 加權），對話時再壓低 5 dB。
+        /// </summary>
+        public const float DefaultMusicVolume = 0.45f;
 
         sealed class Voice
         {
@@ -167,6 +187,8 @@ namespace Homebound.Runtime.Audio
             public float LoopPitch = 1f;
             public float Intended;
             public long Sequence;
+            /// <summary>背景音樂借去的音源（MusicDirector 管；不會被搶）。</summary>
+            public bool Music;
         }
 
         readonly Voice[] _voices = new Voice[MaxVoices];
@@ -174,7 +196,10 @@ namespace Homebound.Runtime.Audio
         readonly Dictionary<string, int> _counts = new Dictionary<string, int>(64, StringComparer.Ordinal);
         readonly Dictionary<string, int> _lastClip = new Dictionary<string, int>(64, StringComparer.Ordinal);
         readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
-        readonly float[] _groupVolumes = { DefaultAmbienceVolume, DefaultEffectsVolume, DefaultInterfaceVolume };
+        readonly float[] _groupVolumes = { DefaultAmbienceVolume, DefaultEffectsVolume, DefaultInterfaceVolume, DefaultMusicVolume };
+        readonly Dictionary<string, int[]> _lastClipInSet = new Dictionary<string, int[]>(8, StringComparer.Ordinal);
+        readonly Dictionary<string, AudioClip> _lastPlayed = new Dictionary<string, AudioClip>(64, StringComparer.Ordinal);
+        float _pauseLevel = 1f;
         SoundBank _bank;
         LocationSwitcher _switcher;
         long _sequence;
@@ -203,10 +228,56 @@ namespace Homebound.Runtime.Audio
 
         public float GroupVolume(SoundGroup group) => _groupVolumes[(int)group];
 
-        /// <summary>群組的音量（0–1）。</summary>
+        /// <summary>群組的音量（0–1）。遊戲設定改了（音效那一類）的時候會照設定重設。</summary>
         public void SetGroupVolume(SoundGroup group, float volume)
         {
             _groupVolumes[(int)group] = Mathf.Clamp01(volume);
+        }
+
+        /// <summary>暫停時循環的音量倍率（1 = 沒有暫停；暫停時往 <see cref="PausedLoopLevel"/> 滑）。</summary>
+        public float PauseLevel => _pauseLevel;
+
+        /// <summary>
+        /// 某個群組照遊戲設定的音量：設定是預設值時 = 程式調好的預設（Default*Volume），設定的數字照比例放大縮小（例如環境聲預設 80，調到 100 → ×1.25）；
+        /// 靜音時 0。總音量不在這裡（設定直接放在 AudioListener.volume 上）。
+        /// </summary>
+        public static float GroupGainFromSettings(SoundGroup group, GameSettings settings)
+        {
+            AudioChannel channel;
+            float baseline;
+            switch (group)
+            {
+                case SoundGroup.Ambience: channel = AudioChannel.Ambience; baseline = DefaultAmbienceVolume; break;
+                case SoundGroup.Interface: channel = AudioChannel.Interface; baseline = DefaultInterfaceVolume; break;
+                case SoundGroup.Music: channel = AudioChannel.Music; baseline = DefaultMusicVolume; break;
+                default: channel = AudioChannel.Effects; baseline = DefaultEffectsVolume; break;
+            }
+            float defaultSetting = GameSettings.DefaultVolume(channel) / 100f;
+            float value = settings != null ? settings.Volume01(channel) : defaultSetting;
+            return defaultSetting > 0f ? Mathf.Clamp01(baseline * value / defaultSetting) : 0f;
+        }
+
+        void OnEnable()
+        {
+            GameSettings.Changed += OnSettingsChanged;
+            ApplySettings();
+        }
+
+        void OnDisable()
+        {
+            GameSettings.Changed -= OnSettingsChanged;
+        }
+
+        void OnSettingsChanged(SettingsCategory category)
+        {
+            if (category == SettingsCategory.Audio) ApplySettings();
+        }
+
+        /// <summary>四個群組的音量照遊戲設定（開機時、設定的「音效」改了的時候）。</summary>
+        public void ApplySettings()
+        {
+            GameSettings settings = GameSettings.Current;
+            for (int g = 0; g < _groupVolumes.Length; g++) _groupVolumes[g] = GroupGainFromSettings((SoundGroup)g, settings);
         }
 
         /// <summary>
@@ -221,6 +292,23 @@ namespace Homebound.Runtime.Audio
             go.AddComponent<CommuteAudio>().Init(root, audio);
             go.AddComponent<UiAudio>().Init(root, audio);
             go.AddComponent<FootstepAudio>().Init(root, audio);
+            go.AddComponent<MenuAudio>().Init(audio);
+            go.AddComponent<MusicDirector>().Init(audio, root, root.Content != null && root.Content.sounds != null ? root.Content.sounds.music : null);
+            return audio;
+        }
+
+        /// <summary>
+        /// 標題畫面用的聲音（標題場景沒有 GameRoot：由 <see cref="AudioBootstrap"/> 在標題場景載入時建立）：服務本身＋背景音樂（固定放「散步」）＋選單的聲音。
+        /// </summary>
+        public static AudioService CreateForTitle(SoundBank bank)
+        {
+            var go = new GameObject("Audio");
+            AudioService audio = go.AddComponent<AudioService>();
+            audio.Init(bank, null);
+            go.AddComponent<MenuAudio>().Init(audio);
+            MusicDirector music = go.AddComponent<MusicDirector>();
+            music.Init(audio, null, bank != null ? bank.music : null);
+            music.ForcedPlaylist = MusicPlaylist.Stroll;
             return audio;
         }
 
@@ -241,7 +329,10 @@ namespace Homebound.Runtime.Audio
                 if (!_counts.ContainsKey(id)) _counts.Add(id, 0);
             // 先放好每個 id 的欄位：之後播放時只改值，不配置記憶體
             foreach (string id in _counts.Keys)
+            {
                 if (!_lastClip.ContainsKey(id)) _lastClip.Add(id, -1);
+                if (!_lastPlayed.ContainsKey(id)) _lastPlayed.Add(id, null);
+            }
             if (!_initialized)
             {
                 for (int i = 0; i < MaxVoices; i++)
@@ -259,6 +350,13 @@ namespace Homebound.Runtime.Audio
                 _initialized = true;
             }
             _location = LocationRoot.Current;
+            Current = this;
+            // 有好幾個變化的聲音：先放好「每一組上一次用哪個」的欄位（之後播放不配置記憶體）
+            if (_bank != null)
+                foreach (SoundEntry e in _bank.entries)
+                    if (e != null && !string.IsNullOrEmpty(e.id) && e.clips != null && e.clips.Count > 1 && !_lastClipInSet.ContainsKey(e.id))
+                        _lastClipInSet.Add(e.id, new[] { -1, -1, -1, -1 });
+            ApplySettings();
         }
 
         // ---- 播放 ----
@@ -267,6 +365,21 @@ namespace Homebound.Runtime.Audio
         public bool Play(string id, float volume = 1f)
         {
             return StartOneShot(id, SoundRequestKind.Play, false, Vector3.zero, null, volume);
+        }
+
+        /// <summary>播一次（2D），指定音高的倍率（1 = 原本；再乘上聲音表的音高範圍）。選單的「移動」「返回」用同一個短音換音高。</summary>
+        public bool Play(string id, float volume, float pitch)
+        {
+            return StartOneShot(id, SoundRequestKind.Play, false, Vector3.zero, null, volume, pitch);
+        }
+
+        /// <summary>
+        /// 有好幾個變化的聲音，只在其中一組裡挑（變化的編號 % sets == set；同一組裡隨機、不連續兩次同一個）：
+        /// 腳步左右腳輪流（0、2、4、6 左腳，1、3、5、7 右腳）。2D。
+        /// </summary>
+        public bool PlayVariant(string id, int set, int sets, float volume = 1f, float pitch = 1f)
+        {
+            return StartOneShot(id, SoundRequestKind.Play, false, Vector3.zero, null, volume, pitch, set, sets);
         }
 
         /// <summary>在世界座標播一次（3D；聲音表沒標 3D 的照樣當 2D 播）。</summary>
@@ -281,15 +394,20 @@ namespace Homebound.Runtime.Audio
             return StartOneShot(id, SoundRequestKind.PlayOn, true, target != null ? target.position : Vector3.zero, target, volume);
         }
 
-        bool StartOneShot(string id, SoundRequestKind kind, bool positional, Vector3 position, Transform follow, float volume)
+        bool StartOneShot(string id, SoundRequestKind kind, bool positional, Vector3 position, Transform follow, float volume,
+            float pitch = 1f, int set = 0, int sets = 1)
         {
             SoundEntry entry = Lookup(id);
             Record(id, kind, null, entry != null);
             if (entry == null) return false;
-            AudioClip clip = PickClip(entry);
+            // 暫停選單開著：不會有新的音效、環境聲冒出來（照樣記帳）；介面的聲音照樣播
+            if (GamePause.IsPaused && entry.group != SoundGroup.Interface) return false;
+            AudioClip clip = sets > 1 ? PickClipInSet(entry, set, sets) : PickClip(entry);
             if (clip == null) return false;
+            if (_lastPlayed.ContainsKey(id)) _lastPlayed[id] = clip;
             Voice v = Acquire();
             Configure(v, entry, clip, positional && entry.spatial, false);
+            if (pitch > 0f && Mathf.Abs(pitch - 1f) > 1e-4f) v.BasePitch *= Mathf.Clamp(pitch, 0.25f, 3f);
             v.HasFollow = follow != null;
             v.Follow = follow;
             v.Transform.position = position;
@@ -367,12 +485,114 @@ namespace Homebound.Runtime.Audio
             v.LoopPitch = Mathf.Clamp(pitch, 0.1f, 3f);
         }
 
-        /// <summary>全部停掉（循環淡出 <see cref="MinLoopFade"/> 秒，其他的很快淡出）。</summary>
+        // ---- 背景音樂的音源（MusicDirector 用）----
+
+        /// <summary>
+        /// 借一個音源放音樂（2D；loop：無縫循環的曲子）：先用空的，沒有空的就搶一個效果音（最小聲、最舊的；循環最後才搶）。
+        /// 音樂的音源不會被效果音搶走，不算在 <see cref="VoicesInUse"/>、<see cref="ActiveLoopCount"/> 裡。回傳編號（借不到是 -1）。
+        /// 音量從 0 開始：用 <see cref="SetMusicVolume"/> 設（淡入淡出由 MusicDirector 做）。
+        /// </summary>
+        public int StartMusic(AudioClip clip, bool loop)
+        {
+            if (clip == null || !_initialized) return -1;
+            Voice v = Acquire();
+            if (v == null || v.Music) return -1;
+            AudioSource s = v.Source;
+            s.Stop();
+            s.clip = clip;
+            s.loop = loop;
+            s.spatialBlend = 0f;
+            s.priority = 0; // 最高：引擎的聲道不夠時也不會被切掉
+            s.pitch = 1f;
+            s.volume = 0f;
+            v.InUse = true;
+            v.Music = true;
+            v.Entry = null;
+            v.Id = clip.name;
+            v.Loop = loop;
+            v.LoopKey = null;
+            v.Stopping = false;
+            v.LocationBound = false;
+            v.Location = null;
+            v.HasFollow = false;
+            v.Follow = null;
+            v.BasePitch = 1f;
+            v.LoopPitch = 1f;
+            v.RequestVolume = 0f;
+            v.StartTime = Time.unscaledTime;
+            v.EndTime = float.PositiveInfinity;
+            v.Intended = 0f;
+            s.Play();
+            for (int i = 0; i < _voices.Length; i++)
+                if (_voices[i] == v) return i;
+            return -1;
+        }
+
+        /// <summary>音樂的音量（0–1，MusicDirector 算好的：曲子的音量 × 淡入淡出 × 壓低）；實際 = 總音量 × 音樂的群組 × 這個（靜音時 0）。</summary>
+        public void SetMusicVolume(int handle, float volume)
+        {
+            Voice v = MusicVoice(handle);
+            if (v == null) return;
+            v.RequestVolume = Mathf.Clamp01(volume);
+            Apply(v, Time.unscaledTime);
+        }
+
+        /// <summary>還回音樂的音源（MusicDirector 先淡到 0 再還）。</summary>
+        public void StopMusic(int handle)
+        {
+            Voice v = MusicVoice(handle);
+            if (v != null) Release(v);
+        }
+
+        /// <summary>這個音樂的音源還在（沒有被還回去）。</summary>
+        public bool IsMusicVoice(int handle) => MusicVoice(handle) != null;
+
+        /// <summary>音樂的音源現在播到第幾秒（AudioSource.time；沒有視窗的 Unity 不一定可靠，MusicDirector 自己用時間算）。</summary>
+        public float MusicTime(int handle)
+        {
+            Voice v = MusicVoice(handle);
+            return v != null ? v.Source.time : 0f;
+        }
+
+        /// <summary>音樂的音源沒有靜音時應該有的音量（總音量 × 群組 × 要求的）。</summary>
+        public float MusicIntended(int handle)
+        {
+            Voice v = MusicVoice(handle);
+            return v != null ? v.Intended : 0f;
+        }
+
+        /// <summary>音樂的音源實際的音量（AudioSource.volume；測試時靜音是 0）。</summary>
+        public float MusicSourceVolume(int handle)
+        {
+            Voice v = MusicVoice(handle);
+            return v != null ? v.Source.volume : 0f;
+        }
+
+        /// <summary>音樂借去的音源數。</summary>
+        public int MusicVoicesInUse
+        {
+            get
+            {
+                int count = 0;
+                foreach (Voice v in _voices)
+                    if (v != null && v.InUse && v.Music) count++;
+                return count;
+            }
+        }
+
+        Voice MusicVoice(int handle)
+        {
+            if (handle < 0 || handle >= _voices.Length) return null;
+            Voice v = _voices[handle];
+            return v != null && v.InUse && v.Music ? v : null;
+        }
+
+        /// <summary>全部停掉（循環淡出 <see cref="MinLoopFade"/> 秒，其他的很快淡出）。背景音樂不在這裡（MusicDirector 管）。</summary>
         public void StopAll()
         {
             foreach (Voice v in _voices)
             {
-                if (v == null || !v.InUse || v.Stopping) continue;
+                if (v == null || !v.InUse || v.Stopping || v.Music) continue;
                 if (v.Loop) Record(v.Id, SoundRequestKind.StopLoop, v.LoopKey, true);
                 BeginStop(v, v.Loop ? MinLoopFade : OneShotStopFade);
             }
@@ -415,19 +635,19 @@ namespace Homebound.Runtime.Audio
             {
                 int count = 0;
                 foreach (Voice v in _voices)
-                    if (v != null && v.InUse && v.Loop && !v.Stopping) count++;
+                    if (v != null && v.InUse && v.Loop && !v.Stopping && !v.Music) count++;
                 return count;
             }
         }
 
-        /// <summary>現在用掉的音源數（含淡出中的）。</summary>
+        /// <summary>效果音、環境聲現在用掉的音源數（含淡出中的；不含背景音樂借去的，見 <see cref="MusicVoicesInUse"/>）。</summary>
         public int VoicesInUse
         {
             get
             {
                 int count = 0;
                 foreach (Voice v in _voices)
-                    if (v != null && v.InUse) count++;
+                    if (v != null && v.InUse && !v.Music) count++;
                 return count;
             }
         }
@@ -437,7 +657,7 @@ namespace Homebound.Runtime.Audio
         {
             int count = 0;
             foreach (Voice v in _voices)
-                if (v != null && v.InUse && v.Id == id) count++;
+                if (v != null && v.InUse && !v.Music && v.Id == id) count++;
             return count;
         }
 
@@ -447,12 +667,12 @@ namespace Homebound.Runtime.Audio
             into.Clear();
             foreach (Voice v in _voices)
             {
-                if (v == null || !v.InUse || !v.Loop || v.LoopKey == null) continue;
+                if (v == null || !v.InUse || !v.Loop || v.LoopKey == null || v.Music) continue;
                 into.Add(new LoopStatus(v.LoopKey, v.Id, v.LoopVolume, v.LoopPitch, v.Source.volume, v.Intended, v.Stopping));
             }
         }
 
-        /// <summary>每個音源現在實際的音量（AudioSource.volume）裡最大的一個（測試時靜音應該是 0）。</summary>
+        /// <summary>每個音源（含背景音樂）現在實際的音量（AudioSource.volume）裡最大的一個（測試時靜音應該是 0）。</summary>
         public float MaxSourceVolume
         {
             get
@@ -464,17 +684,20 @@ namespace Homebound.Runtime.Audio
             }
         }
 
-        /// <summary>沒有靜音時應該有的音量裡最大的一個（測試用來確認「有在播，只是被靜音」）。</summary>
+        /// <summary>效果音、環境聲沒有靜音時應該有的音量裡最大的一個（測試用來確認「有在播，只是被靜音」；不含背景音樂）。</summary>
         public float MaxIntendedVolume
         {
             get
             {
                 float max = 0f;
                 foreach (Voice v in _voices)
-                    if (v != null && v.InUse) max = Mathf.Max(max, v.Intended);
+                    if (v != null && v.InUse && !v.Music) max = Mathf.Max(max, v.Intended);
                 return max;
             }
         }
+
+        /// <summary>這個 id 最近一次真的播出去的檔（有好幾個變化時看挑了哪一個；沒有就是 null）。</summary>
+        public AudioClip LastClip(string id) => id != null && _lastPlayed.TryGetValue(id, out AudioClip clip) ? clip : null;
 
         /// <summary>開機以來這個 id 被要求過幾次（Play／PlayAt／PlayOn／StartLoop）。</summary>
         public int RequestCount(string id)
@@ -519,7 +742,7 @@ namespace Homebound.Runtime.Audio
             bool any = false;
             foreach (Voice v in _voices)
             {
-                if (v == null || !v.InUse || !v.Loop) continue;
+                if (v == null || !v.InUse || !v.Loop || v.Music) continue;
                 sb.Append(any ? "、" : "").Append(v.Id).Append(' ').Append(v.LoopVolume.ToString("F2"));
                 if (v.Stopping) sb.Append("（淡出）");
                 any = true;
@@ -535,7 +758,15 @@ namespace Homebound.Runtime.Audio
                     sb.Append(i > 1 ? "、" : "").Append(r.Id).Append(' ').Append(r.GameTime.ToString("F1")).Append('s');
                 }
             }
+            if (GamePause.IsPaused) sb.Append("；暫停中（循環壓低）");
             return sb.ToString();
+        }
+
+        /// <summary>除錯面板的一行：<see cref="Describe"/>＋現在的背景音樂（會配置字串）。</summary>
+        public string DebugLine()
+        {
+            MusicDirector music = GetComponent<MusicDirector>();
+            return Describe() + "；" + (music != null ? music.Describe() : "音樂：沒有");
         }
 
         // ---- 內部 ----
@@ -573,6 +804,7 @@ namespace Homebound.Runtime.Audio
             float now = Time.unscaledTime;
             foreach (Voice v in _voices)
             {
+                if (v.Music) continue; // 背景音樂的音源不搶
                 float age = Mathf.Min(30f, now - v.StartTime);
                 float score = v.Intended + (v.Loop ? 100f : 0f) + (v.Stopping ? -10f : 0f) - age * 0.001f;
                 if (score < bestScore)
@@ -581,7 +813,7 @@ namespace Homebound.Runtime.Audio
                     best = v;
                 }
             }
-            Release(best);
+            if (best != null) Release(best);
             return best;
         }
 
@@ -602,6 +834,32 @@ namespace Homebound.Runtime.Audio
             }
             _lastClip[entry.id] = index;
             return clips[index];
+        }
+
+        /// <summary>只在一組（編號 % sets == set）裡挑：隨機、不連續兩次同一個。</summary>
+        AudioClip PickClipInSet(SoundEntry entry, int set, int sets)
+        {
+            List<AudioClip> clips = entry.clips;
+            if (clips == null || clips.Count == 0) return null;
+            sets = Mathf.Clamp(sets, 1, 4);
+            set = ((set % sets) + sets) % sets;
+            int inSet = (clips.Count - set + sets - 1) / sets;
+            if (inSet <= 0) return PickClip(entry);
+            if (!_lastClipInSet.TryGetValue(entry.id, out int[] last))
+            {
+                last = new[] { -1, -1, -1, -1 };
+                _lastClipInSet.Add(entry.id, last);
+            }
+            int k;
+            if (inSet == 1) k = 0;
+            else if (last[set] < 0) k = Mathf.Min(inSet - 1, (int)(NextRandom() * inSet));
+            else
+            {
+                k = Mathf.Min(inSet - 2, (int)(NextRandom() * (inSet - 1)));
+                if (k >= last[set]) k++;
+            }
+            last[set] = k;
+            return clips[set + k * sets];
         }
 
         /// <summary>[0, 1) 的亂數（xorshift，不配置記憶體）。</summary>
@@ -666,6 +924,9 @@ namespace Homebound.Runtime.Audio
             v.Location = null;
             v.Stopping = false;
             v.Intended = 0f;
+            v.Music = false;
+            v.Source.loop = false;
+            v.Source.priority = 128;
         }
 
         /// <summary>淡入淡出的包絡（0–1）。</summary>
@@ -678,9 +939,18 @@ namespace Homebound.Runtime.Audio
 
         void Apply(Voice v, float now)
         {
+            if (v.Music)
+            {
+                float music = _masterVolume * _groupVolumes[(int)SoundGroup.Music] * v.RequestVolume;
+                v.Intended = music;
+                v.Source.volume = Muted ? 0f : music;
+                return;
+            }
             SoundEntry e = v.Entry;
             float scene = v.LocationBound ? _sceneFade : 1f;
-            float intended = _masterVolume * _groupVolumes[(int)e.group] * e.volume * v.RequestVolume * v.SmoothedLoopVolume * Envelope(v, now) * scene;
+            // 暫停時環境聲和音效的循環壓低（介面不壓）
+            float paused = v.Loop && e.group != SoundGroup.Interface ? _pauseLevel : 1f;
+            float intended = _masterVolume * _groupVolumes[(int)e.group] * e.volume * v.RequestVolume * v.SmoothedLoopVolume * Envelope(v, now) * scene * paused;
             v.Intended = intended;
             v.Source.volume = Muted ? 0f : intended;
             v.Source.pitch = v.BasePitch * v.LoopPitch;
@@ -701,11 +971,20 @@ namespace Homebound.Runtime.Audio
             bool leaving = transitioning && current != null && current == _transitionFrom;
             _sceneFade = Mathf.MoveTowards(_sceneFade, leaving ? 0f : 1f, dt / LocationSwitcher.FadeSeconds);
             if (current != _location) _location = current;
+            // 暫停：0.3 秒壓下去、0.5 秒回來（用不受時間縮放影響的時間：暫停時 timeScale 是 0）
+            bool paused = GamePause.IsPaused;
+            _pauseLevel = Mathf.MoveTowards(_pauseLevel, paused ? PausedLoopLevel : 1f, dt * (1f - PausedLoopLevel) / (paused ? 0.3f : 0.5f));
 
             float smoothing = 1f - Mathf.Exp(-dt / 0.06f);
             foreach (Voice v in _voices)
             {
                 if (v == null || !v.InUse) continue;
+                if (v.Music)
+                {
+                    // 背景音樂：MusicDirector 管開始、結束、音量；這裡只照群組的音量、靜音套用
+                    Apply(v, now);
+                    continue;
+                }
                 // 屬於地點的聲音：地點換掉（舊的刪掉）就停掉
                 if (v.LocationBound && v.Location != current && !v.Stopping) BeginStop(v, v.Loop ? MinLoopFade : OneShotStopFade);
                 // 跟著的物件不見了：停掉
@@ -733,6 +1012,7 @@ namespace Homebound.Runtime.Audio
         {
             foreach (Voice v in _voices)
                 if (v != null && v.Source != null) v.Source.Stop();
+            if (Current == this) Current = null;
         }
     }
 }

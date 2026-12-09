@@ -26,7 +26,7 @@ namespace Homebound.Runtime.Audio
         public const string DoorClose = "door_close";
         /// <summary>快到站的車內提示音（單音兩下，2D）。</summary>
         public const string CarArrival = "car_arrival";
-        /// <summary>硬地板的腳步（3 個變化，2D）。</summary>
+        /// <summary>硬地板的腳步（8 個變化：0、2、4、6 是左腳，1、3、5、7 是右腳；2D。FootstepAudio 左右輪流）。</summary>
         public const string StepHard = "step_hard";
         /// <summary>對話前進（2D）。</summary>
         public const string UiAdvance = "ui_advance";

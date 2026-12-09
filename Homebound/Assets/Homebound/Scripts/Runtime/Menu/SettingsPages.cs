@@ -83,9 +83,10 @@ namespace Homebound.Runtime.Menu
             return new List<MenuItem>
             {
                 Volume("master", "settings.audio.master", AudioChannel.Master, "settings.audio.master.help"),
-                Volume("ambience", "settings.audio.ambience", AudioChannel.Ambience, "settings.audio.pending.help"),
-                Volume("effects", "settings.audio.effects", AudioChannel.Effects, "settings.audio.pending.help"),
-                Volume("interface", "settings.audio.interface", AudioChannel.Interface, "settings.audio.pending.help"),
+                Volume("music", "settings.audio.music", AudioChannel.Music, "settings.audio.music.help"),
+                Volume("ambience", "settings.audio.ambience", AudioChannel.Ambience, "settings.audio.ambience.help"),
+                Volume("effects", "settings.audio.effects", AudioChannel.Effects, "settings.audio.effects.help"),
+                Volume("interface", "settings.audio.interface", AudioChannel.Interface, "settings.audio.interface.help"),
                 MenuItem.Toggle("mute", () => S("settings.audio.mute"), () => Cur.muted, v => Edit(SettingsCategory.Audio, s => s.muted = v),
                     () => S("settings.audio.mute.help")),
                 Reset(ctx, SettingsCategory.Audio),
@@ -245,19 +246,22 @@ namespace Homebound.Runtime.Menu
                 i => Edit(SettingsCategory.Effects, s => s.upscalingMode = modes[i].ToString()),
                 () => S("settings.effects.upscaling.help")));
 
-            items.Add(MenuItem.Choice("upscaling_method", () => S("settings.effects.method"), MethodNames,
+            // 方法的清單照現在這一檔列（MethodsFor）：存的方法這一檔不能用時顯示成「自動」（實際套用時也是用自動的，見 UpscalingSettings.ResolveMethod）
+            MenuItem method = MenuItem.Choice("upscaling_method", () => S("settings.effects.method"), MethodNames,
                 () =>
                 {
-                    List<string> methods = UpscalingSettings.AvailableMethods();
+                    List<string> methods = UpscalingSettings.MethodsFor(Cur.UpscalingModeValue);
                     int i = methods.IndexOf(Cur.upscalingMethod);
                     return i < 0 ? 0 : i + 1;
                 },
                 i =>
                 {
-                    List<string> methods = UpscalingSettings.AvailableMethods();
+                    List<string> methods = UpscalingSettings.MethodsFor(Cur.UpscalingModeValue);
                     Edit(SettingsCategory.Effects, s => s.upscalingMethod = i <= 0 || i > methods.Count ? "" : methods[i - 1]);
                 },
-                () => S("settings.effects.method.help")));
+                () => S("settings.effects.method.help"));
+            method.Enabled = () => Cur.UpscalingModeValue != UpscalingMode.Off;
+            items.Add(method);
 
             items.Add(MenuItem.Toggle("post_processing", () => S("settings.effects.post"), () => Cur.postProcessing,
                 v => Edit(SettingsCategory.Effects, s => s.postProcessing = v), () => S("settings.effects.post.help")));
@@ -315,13 +319,27 @@ namespace Homebound.Runtime.Menu
             return list;
         }
 
-        /// <summary>放大的方法：第一個是「自動」，其他照 <see cref="UpscalingSettings.AvailableMethods"/> 現場列出來；沒有中文名稱的顯示原名。</summary>
+        /// <summary>
+        /// 抗鋸齒／放大的方法：第一個是「自動」（後面寫出這台電腦現在會用哪一個），其他是現在這一檔可以用的
+        /// （<see cref="UpscalingSettings.MethodsFor"/>，現場列出來）：原生抗鋸齒有 TAA、沒有 FSR 1.0；放大的檔位相反。
+        /// 關的時候只有一個「—」（這一列不能選）。沒有中文名稱的顯示原名。
+        /// </summary>
         public static IReadOnlyList<string> MethodNames()
         {
-            var list = new List<string> { S("settings.effects.method.auto") };
-            foreach (string method in UpscalingSettings.AvailableMethods()) list.Add(MethodName(method));
+            UpscalingMode mode = Cur.UpscalingModeValue;
+            if (mode == UpscalingMode.Off) return new List<string> { S("settings.effects.method.off") };
+            string auto = UpscalingSettings.ChooseMethod(mode);
+            var list = new List<string>
+            {
+                auto.Length > 0 ? MenuStrings.Format("settings.effects.method.auto_is", MethodName(auto, mode)) : S("settings.effects.method.auto"),
+            };
+            foreach (string method in UpscalingSettings.MethodsFor(mode)) list.Add(MethodName(method, mode));
             return list;
         }
+
+        /// <summary>方法在這一檔的名稱：原生抗鋸齒的 DLSS 就是 DLAA，寫出來。</summary>
+        public static string MethodName(string method, UpscalingMode mode) =>
+            method == UpscalingSettings.Dlss && mode == UpscalingMode.NativeAA ? MenuStrings.GetOr("settings.upscaling.method.dlaa", "DLSS (DLAA)") : MethodName(method);
 
         public static string MethodName(string method)
         {

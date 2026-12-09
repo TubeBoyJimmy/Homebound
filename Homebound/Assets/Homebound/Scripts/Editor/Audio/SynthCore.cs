@@ -236,13 +236,29 @@ namespace Homebound.Editor.Audio
             for (int i = 0; i < samples.Length; i++) samples[i] *= gain;
         }
 
-        /// <summary>轉成 16 位元整數（四捨五入、超出範圍就夾住；正常的流程不會超出，-3 dBFS 以下）。</summary>
+        /// <summary>16 位元抖動（TPDF）的固定種子：同樣的取樣永遠轉成同樣的位元組。</summary>
+        public const ulong DitherSeed = 0x7D1D9E37UL;
+
+        /// <summary>
+        /// 轉成 16 位元整數：先加 TPDF 抖動（兩個均勻亂數相減，±1 LSB 的三角分布，固定種子）再四捨五入，超出範圍就夾住
+        /// （正常的流程不會超出，最大值都在 -3 dBFS 以下）。
+        /// <para>
+        /// 為什麼要抖動：不加的話，量化誤差在很小聲的地方（淡出的尾巴、殘響的尾音）會跟著訊號走，變成和訊號相關的「顆粒」雜音。
+        /// 2026-12-09 量過（tools-music/fidelity.py）：-60 dBFS 以下的尾巴，誤差只比訊號小 33–40 dB，而且集中在訊號的泛音上。
+        /// 抖動之後誤差變成和訊號無關的平坦雜訊（約 -96 dBFS），聽起來是極小的「嘶」，不是顆粒。
+        /// </para>
+        /// 數位靜音（剛好是 0 的取樣）不加：單次的聲音頭尾照樣是 0，安靜的地方照樣完全安靜。
+        /// </summary>
         public static short[] ToPcm16(double[] samples)
         {
             var pcm = new short[samples.Length];
+            var dither = new SynthRandom(DitherSeed);
             for (int i = 0; i < samples.Length; i++)
             {
-                double v = Math.Round(samples[i] * 32767.0);
+                double x = samples[i];
+                // 每個取樣都抽兩個亂數（不管是不是 0）：抖動的序列只和位置有關
+                double d = dither.NextDouble() - dither.NextDouble();
+                double v = x == 0.0 ? 0.0 : Math.Round(x * 32767.0 + d);
                 if (v > 32767.0) v = 32767.0;
                 if (v < -32768.0) v = -32768.0;
                 pcm[i] = (short)v;
@@ -281,6 +297,9 @@ namespace Homebound.Editor.Audio
                     result[i] += amp * Strike(t, Math.Min(attack, 0.002), tau) * bp.Process(rng.Bipolar());
                 }
             }
+            // 結尾淡出（最後 8 毫秒或十分之一）：衰減還沒完的模態被緩衝區的長度切斷，會留下一個小小的「喀」。
+            // 2026-12-09 量過：煞車停住那一下在 0.40 秒還有 -38 dB、關門的悶響 -46 dB 就被切掉
+            FadeOut(result, 1, Math.Min(Frames(0.008), Math.Max(1, n / 10)));
             return result;
         }
 
@@ -329,52 +348,21 @@ namespace Homebound.Editor.Audio
             return result;
         }
 
-        /// <summary>簡單的殘響（提示音用）：4 條並聯的梳狀濾波器（迴授裡有低通，高頻散得快）＋2 個串聯的全通。</summary>
+        /// <summary>
+        /// 殘響（提示音、腳步用；單聲道進、單聲道出）：<see cref="RoomReverb"/>（8 條梳狀＋4 個全通，比較密）的左聲道。
+        /// rt60：衰減 60 dB 要幾秒；wet：濕聲的量；damping：高頻散得多快；tailSeconds：後面多留多長給尾巴。輸出 = 乾＋濕×wet。
+        /// <para>2026-12-09 以前是 4 條梳狀＋2 個全通：回聲太稀（50–150 毫秒的回聲密度只有 0.35）、有 7.4 毫秒週期的顫動，尾巴聽起來一粒一粒、金屬感。</para>
+        /// </summary>
         public static double[] Reverb(double[] dry, double rt60, double wet, double damping, double tailSeconds)
         {
             int n = dry.Length + Frames(tailSeconds);
             var output = new double[n];
-            int[] combDelays = { Frames(0.0297), Frames(0.0371), Frames(0.0411), Frames(0.0437) };
-            int[] allpassDelays = { Frames(0.0050), Frames(0.0017) };
-            var combs = new double[combDelays.Length][];
-            var combIndex = new int[combDelays.Length];
-            var combFilter = new double[combDelays.Length];
-            var combGain = new double[combDelays.Length];
-            for (int k = 0; k < combDelays.Length; k++)
-            {
-                combs[k] = new double[combDelays[k]];
-                combGain[k] = Math.Pow(10.0, -3.0 * combDelays[k] / (rt60 * SampleRate));
-            }
-            var allpasses = new double[allpassDelays.Length][];
-            var allpassIndex = new int[allpassDelays.Length];
-            for (int k = 0; k < allpassDelays.Length; k++) allpasses[k] = new double[allpassDelays[k]];
-
+            var reverb = new RoomReverb(rt60, damping);
             for (int i = 0; i < n; i++)
             {
                 double x = i < dry.Length ? dry[i] : 0.0;
-                double sum = 0.0;
-                for (int k = 0; k < combs.Length; k++)
-                {
-                    double[] line = combs[k];
-                    double y = line[combIndex[k]];
-                    combFilter[k] = y * (1.0 - damping) + combFilter[k] * damping;
-                    line[combIndex[k]] = x + combFilter[k] * combGain[k];
-                    combIndex[k] = (combIndex[k] + 1) % line.Length;
-                    sum += y;
-                }
-                double s = sum * 0.25;
-                for (int k = 0; k < allpasses.Length; k++)
-                {
-                    // Schroeder 全通：v = x + g·v[n−D]；y = −g·v + v[n−D]
-                    double[] line = allpasses[k];
-                    double buffered = line[allpassIndex[k]];
-                    double v = s + 0.6 * buffered;
-                    double y = -0.6 * v + buffered;
-                    line[allpassIndex[k]] = v;
-                    allpassIndex[k] = (allpassIndex[k] + 1) % line.Length;
-                    s = y;
-                }
-                output[i] = x + s * wet;
+                reverb.Process(x, x, out double l, out _);
+                output[i] = x + l * wet;
             }
             return output;
         }

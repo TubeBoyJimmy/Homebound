@@ -189,7 +189,8 @@ namespace Homebound.Tests.EditMode
                 { Sounds.TrainBrake, (2.2, 2.8) }, { Sounds.TrainDepart, (4.5, 5.5) }, { Sounds.DoorChime, (1.4, 1.8) },
                 { Sounds.DoorOpen, (TrainExteriorSpec.DoorOpenSeconds + 0.1, TrainExteriorSpec.DoorOpenSeconds + 0.5) },
                 { Sounds.DoorClose, (TrainExteriorSpec.DoorCloseSeconds + 0.2, TrainExteriorSpec.DoorCloseSeconds + 0.6) },
-                { Sounds.CarArrival, (1.0, 1.4) }, { Sounds.StepHard, (0.12, 0.18) }, { Sounds.UiAdvance, (0.03, 0.0999) },
+                // 腳步：2026-12-09 重做（交辦的人轉達使用者「step 聽起來很假」），多了很短的室內反射，0.30 秒（原本 0.14–0.16 秒）
+                { Sounds.CarArrival, (1.0, 1.4) }, { Sounds.StepHard, (0.25, 0.35) }, { Sounds.UiAdvance, (0.03, 0.0999) },
                 { Sounds.UiChoice, (0.05, 0.1499) }, { Sounds.PhoneMessage, (0.4, 0.6) },
             };
             foreach (SoundRecipe recipe in SoundRecipes.All)
