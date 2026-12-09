@@ -154,6 +154,11 @@ namespace Homebound.Runtime.Settings
         public static SettingsRuntime Instance { get; private set; }
 
         Camera _camera;
+        // 超解析度套不上去時再試幾次（開機的頭幾幀管線還沒建好、放大器的清單還是空的：有放大器架構時 DLSS、FSR2 要等管線建好才列得出來）
+        const int UpscalingRetries = 20;
+        const float UpscalingRetryInterval = 0.5f;
+        int _upscalingRetriesLeft;
+        float _nextUpscalingRetry;
 
         /// <summary>在場景的根物件上加這個元件（已經有就不加），全部套用一次。</summary>
         public static SettingsRuntime EnsureOn(GameObject host)
@@ -185,6 +190,13 @@ namespace Homebound.Runtime.Settings
             {
                 _camera = main;
                 if (main != null) Apply(SettingsCategory.Effects);
+            }
+            if (_upscalingRetriesLeft > 0 && Time.unscaledTime >= _nextUpscalingRetry)
+            {
+                _nextUpscalingRetry = Time.unscaledTime + UpscalingRetryInterval;
+                GameSettings s = GameSettings.Current;
+                if (s.UpscalingModeValue == UpscalingMode.Off || UpscalingSettings.IsVrActive) _upscalingRetriesLeft = 0;
+                else _upscalingRetriesLeft = Target.SetUpscaling(s.UpscalingModeValue, s.upscalingMethod) ? 0 : _upscalingRetriesLeft - 1;
             }
         }
 
@@ -220,7 +232,10 @@ namespace Homebound.Runtime.Settings
                     }
                     break;
                 case SettingsCategory.Effects:
-                    target.SetUpscaling(s.UpscalingModeValue, s.upscalingMethod);
+                    // 套不上去就過一會兒再試（LateUpdate）；設定是「關」時不用
+                    _upscalingRetriesLeft = target.SetUpscaling(s.UpscalingModeValue, s.upscalingMethod) || s.UpscalingModeValue == UpscalingMode.Off
+                        ? 0 : UpscalingRetries;
+                    _nextUpscalingRetry = Time.unscaledTime + UpscalingRetryInterval;
                     target.SetShadowDistance(s.ShadowDistanceInMeters);
                     Camera main = Camera.main;
                     if (main != null) target.SetPostProcessing(main, s.postProcessing);
