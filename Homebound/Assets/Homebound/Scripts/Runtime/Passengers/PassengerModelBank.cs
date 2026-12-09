@@ -268,6 +268,7 @@ namespace Homebound.Runtime.Passengers
             GameObject owner = instance.gameObject;
             owner.name = "原件 " + entry.id;
             owner.transform.SetParent(_holder.transform, false);
+            ConvertToProjectShader(owner);
 
             Animator ownerAnimator = owner.GetComponent<Animator>();
             if (ownerAnimator == null || !ownerAnimator.isHuman || ownerAnimator.avatar == null || !ownerAnimator.avatar.isValid)
@@ -762,6 +763,21 @@ namespace Homebound.Runtime.Passengers
             go.transform.localScale = donorBone.localScale;
             byName[donorBone.name] = go.transform;
             return go.transform;
+        }
+
+        /// <summary>
+        /// 母版的 MToon10 材質一律換成專案自己的版本（<see cref="CharacterFade.FadeShader"/>，和女主角載入時做的一樣）：
+        /// 平常的畫面相同，多了移動向量的 pass——時間累積的抗鋸齒（預設的 STP、TAA、DLSS）才不會在乘客身上拖影。
+        /// 2026-12-09 實測：沒有換色的乘客材質原本還是 UniVRM 的 MToon10（沒有那個 pass），車廂裡 273 個材質有 117 個。
+        /// 在原件上換（材質是共用的），之後複製出來的範本、乘客都跟著是新的；換不了的（不是 MToon10）保持原樣。
+        /// </summary>
+        static void ConvertToProjectShader(GameObject model)
+        {
+            Shader shader = CharacterFade.FadeShader;
+            if (shader == null) return;
+            foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
+                foreach (Material m in r.sharedMaterials)
+                    if (m != null) CharacterFade.TryConvert(m, shader);
         }
 
         static void FollowHairMaterials(GameObject prefab, PassengerTemplate hair)

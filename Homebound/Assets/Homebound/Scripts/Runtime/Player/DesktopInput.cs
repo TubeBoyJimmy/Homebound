@@ -5,6 +5,8 @@ using UnityEngine.InputSystem.Controls;
 using Homebound.Interaction;
 using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Interactables;
+using Homebound.Runtime.Menu;
+using Homebound.Runtime.Settings;
 
 namespace Homebound.Runtime.Player
 {
@@ -12,6 +14,8 @@ namespace Homebound.Runtime.Player
     /// 桌面輸入：讀鍵盤和滑鼠，產生移動、轉頭和意圖。
     /// 「讀按鍵」在這裡；「依準心和按鍵決定意圖」在 DesktopIntentMapper，可以單獨測試。
     /// 游標不會在開機時自動鎖定：在遊戲畫面點一下才鎖，按 Esc 或切換視窗就解除。
+    /// Esc 同時打開暫停選單（2026-12-09）；暫停選單開著時這裡什麼都不讀（<see cref="GamePause.BlocksGameplayInput"/>），關上時游標照原本的樣子鎖回去。
+    /// 轉頭的靈敏度、反轉 Y 軸照遊戲設定（<see cref="GameSettings"/>；預設和原本一樣）。
     /// 對話進行中：不能走動（可以轉頭）；E、空白鍵或 Enter 繼續，數字鍵送出「選擇」意圖；其他動作暫停，
     /// 所以對話中按 E 不會抓東西或遞東西。
     /// </summary>
@@ -26,6 +30,7 @@ namespace Homebound.Runtime.Player
         bool _locked;
         bool _lockedThisFrame;
         bool _grabbedByHolding;
+        bool _relockAfterPause;
         GUIStyle _promptStyle;
 
         public IInteractable Aimed => _aimed;
@@ -49,7 +54,7 @@ namespace Homebound.Runtime.Player
             get
             {
                 Keyboard kb = Keyboard.current;
-                if (kb == null || InDialogue) return Vector2.zero;
+                if (kb == null || InDialogue || GamePause.BlocksGameplayInput) return Vector2.zero;
                 float x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
                 float y = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
                 return new Vector2(x, y);
@@ -60,8 +65,12 @@ namespace Homebound.Runtime.Player
         {
             get
             {
-                if (!_locked || DrivingFixedMechanism) return Vector2.zero;
-                return PointerDelta;
+                if (!_locked || DrivingFixedMechanism || GamePause.BlocksGameplayInput) return Vector2.zero;
+                // 設定的靈敏度、反轉 Y 軸只作用在轉頭（拖吧台的機構照原本的比例）
+                GameSettings settings = GameSettings.Current;
+                Vector2 look = PointerDelta * settings.MouseSensitivityScale;
+                if (settings.invertY) look.y = -look.y;
+                return look;
             }
         }
 
@@ -82,6 +91,16 @@ namespace Homebound.Runtime.Player
 
         void Update()
         {
+            if (GamePause.BlocksGameplayInput)
+            {
+                _aimed = null;
+                return;
+            }
+            if (_relockAfterPause)
+            {
+                _relockAfterPause = false;
+                if (Application.isFocused) SetLocked(true);
+            }
             UpdateCursorLock();
             _aimed = DesktopAim.FindTarget(_camera);
             if (!_locked || _router == null) return;
@@ -181,9 +200,12 @@ namespace Homebound.Runtime.Player
             _lockedThisFrame = false;
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
-            if (_locked && kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                SetLocked(false);
+                // Esc：解除游標鎖定並打開暫停選單（打不開時，例如換地點中，就只解除鎖定，和以前一樣）
+                bool wasLocked = _locked;
+                if (_locked) SetLocked(false);
+                if (GamePause.Request()) _relockAfterPause = wasLocked;
                 return;
             }
             if (!_locked && Application.isFocused && mouse != null && mouse.leftButton.wasPressedThisFrame)
@@ -212,6 +234,7 @@ namespace Homebound.Runtime.Player
 
         void OnGUI()
         {
+            if (GamePause.BlocksGameplayInput) return; // 暫停選單開著：準心和提示不畫
             if (_promptStyle == null)
             {
                 _promptStyle = new GUIStyle(GUI.skin.label)
@@ -229,7 +252,7 @@ namespace Homebound.Runtime.Player
             {
                 // 對話中，畫面下方是對話框，提示改放在畫面中間
                 float y = InDialogue ? cy - 15f : screen.y - 60f;
-                GUI.Label(new Rect(cx - 300f, y, 600f, 30f), "點一下遊戲畫面開始操作（Esc 解除）", _promptStyle);
+                GUI.Label(new Rect(cx - 300f, y, 600f, 30f), "點一下遊戲畫面開始操作（Esc 選單）", _promptStyle);
                 return;
             }
 

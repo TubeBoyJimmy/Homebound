@@ -5,6 +5,7 @@ using UnityEngine.Rendering.Universal;
 using Homebound.Core;
 using Homebound.Interaction;
 using System.Collections.Generic;
+using Homebound.Runtime.Audio;
 using Homebound.Runtime.Characters;
 using Homebound.Runtime.Commute;
 using Homebound.Runtime.Content;
@@ -13,6 +14,7 @@ using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Locations;
+using Homebound.Runtime.Menu;
 using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Player;
 
@@ -114,6 +116,9 @@ namespace Homebound.Runtime
         /// <summary>手機（M5 第四批：桌面按 Tab；訊息和通勤筆記）。</summary>
         public Homebound.Runtime.Phone.PhoneView Phone { get; private set; }
 
+        /// <summary>聲音（M5 第七批）：播放用聲音表的 id；通勤、介面、腳步的聲音由它底下的元件自己看狀態決定什麼時候響。</summary>
+        public AudioService Audio { get; private set; }
+
         void Awake()
         {
             // 同意請求不合格（例如她永遠會答應，R6）時這裡就會丟出例外，不會帶著錯的資料開始遊戲
@@ -138,6 +143,10 @@ namespace Homebound.Runtime
 
         void Start()
         {
+            // 從標題進來時照標題選的模式、地點開機（沒有經過標題時是 null：測試、直接開場景，行為和以前一樣）
+            LaunchRequest launch = GameLaunch.TakeForGameRoot();
+            launch?.ApplyTo(ref startMode, ref startLocation, content);
+
             var dialogueGo = new GameObject("Dialogue");
             Dialogue = dialogueGo.AddComponent<DialogueHost>();
             Dialogue.Init(content != null ? content.dialogue : null);
@@ -187,12 +196,14 @@ namespace Homebound.Runtime
             Commute.Init(this);
             Phone = gameObject.AddComponent<Homebound.Runtime.Phone.PhoneView>();
             Phone.Init(this);
+            Audio = AudioService.Create(this);
             Locations.Adopt(_firstLocation);
 
             Overlay.Init(State, Router, Events);
             Overlay.Passengers = Passengers;
             Overlay.Locations = Locations;
             Overlay.Commute = Commute;
+            GameMenus.Attach(this, launch); // 設定套用一次、暫停選單（Esc）、參觀模式
             if (startMode == GameStartMode.Commute) Commute.Begin();
         }
 
@@ -206,6 +217,7 @@ namespace Homebound.Runtime
 
         void Update()
         {
+            if (GamePause.BlocksGameplayInput) return; // 暫停選單開著時 F12 不切換
             Keyboard kb = Keyboard.current;
             if (kb != null && kb[PlayerModeToggleKey].wasPressedThisFrame) TryTogglePlayerMode(out _);
         }

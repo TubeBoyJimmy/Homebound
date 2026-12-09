@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "sections": [
+    {
+      "id": "models",
+      "titleKey": "credits.section.models",
+      "entries": [
+        {
+          "id": "heroine_model",
+          "name": "ユズキ（VRM）",
+          "roleKey": "credits.role.heroine_model",
+          "author": "Tovie",
+          "license": "VRoid Hub",
+          "licenseKey": "credits.license.vroid_hub",
+          "url": "hub.vroid.com",
+          "source": "STATUS.md §1「女主角模型」「女主角的檢查」（2026-12-05 查證：模型檔和 VRoid Hub 頁面都允許改造、再配布，不需標示作者）；Assets/Homebound/Content/VR/Hands/HB_PlayerHand.provenance.json 的 meta（模型檔裡的授權欄位原文：author Tovie、title ユズキ、otherLicenseUrl 是 hub.vroid.com/license?…credit=unnecessary&modification=allow&redistribution=allow…）；執行時 ModelLicenseReader 讀到的 meta",
+          "hidden": false
+        },
+        {
+          "id": "vr_hands",
+          "name": "HB_PlayerHand",
+          "roleKey": "credits.role.vr_hands",
+          "author": "Tovie（原模型）／本專案",
+          "license": "VRoid Hub",
+          "licenseKey": "credits.license.vroid_hub",
+          "url": "",
+          "source": "Assets/Homebound/Content/VR/Hands/HB_PlayerHand.provenance.json（來源：Heroine.vrm 的手；修改：比例、細分；貼圖、袖口、手勢是程式產生）；STATUS.md §8「手 v1」那一項（照女主角的 VRoid 手改成男性比例的動漫手）",
+          "hidden": false
+        },
+        {
+          "id": "passengers",
+          "name": "背景乘客（6 套母版）",
+          "roleKey": "credits.role.passengers",
+          "author": "本專案",
+          "license": "本專案",
+          "licenseKey": "credits.license.project",
+          "url": "",
+          "source": "docs/passenger-integration-plan.md（模型檔在 StreamingAssets/Characters/Passengers/，不進版本控制；檔內授權都是「所有人可用」）；STATUS.md §1「乘客母版接進遊戲」",
+          "hidden": false
+        }
+      ]
+    },
+    {
+      "id": "animation",
+      "titleKey": "credits.section.animation",
+      "entries": [
+        {
+          "id": "quaternius_ual",
+          "name": "Universal Animation Library（Standard）",
+          "roleKey": "credits.role.mannequin",
+          "author": "Quaternius",
+          "license": "CC0 1.0",
+          "licenseKey": "",
+          "url": "quaternius.com",
+          "source": "Assets/ThirdParty/Quaternius/UniversalAnimationLibrary/License.txt（CC0 1.0 Universal、Models by @Quaternius）；STATUS.md §1「人形動畫」；官方頁 https://quaternius.com/packs/universalanimationlibrary.html（2026-12-09 搜尋確認）",
+          "hidden": false
+        }
+      ]
+    },
+    {
+      "id": "software",
+      "titleKey": "credits.section.software",
+      "entries": [
+        {
+          "id": "unity",
+          "name": "Unity 6000.6.12f1",
+          "roleKey": "credits.role.engine",
+          "author": "Unity Technologies",
+          "license": "Unity Terms of Service",
+          "licenseKey": "credits.license.unity_terms",
+          "url": "unity.com",
+          "source": "ProjectSettings/ProjectVersion.txt（m_EditorVersion: 6000.6.12f1）",
+          "hidden": false
+        },
+        {
+          "id": "urp",
+          "name": "Universal Render Pipeline 17.6.0",
+          "roleKey": "credits.role.urp",
+          "author": "Unity Technologies",
+          "license": "Unity Companion License",
+          "licenseKey": "credits.license.unity_companion",
+          "url": "",
+          "source": "Packages/manifest.json（com.unity.render-pipelines.universal 17.6.0）；Library/PackageCache/com.unity.render-pipelines.universal@*/LICENSE.md",
+          "hidden": false
+        },
+        {
+          "id": "input_system",
+          "name": "Input System 1.20.1",
+          "roleKey": "credits.role.input",
+          "author": "Unity Technologies",
+          "license": "Unity Companion License",
+          "licenseKey": "credits.license.unity_companion",
+          "url": "",
+          "source": "Packages/manifest.json（com.unity.inputsystem 1.20.1）；套件的 LICENSE.md",
+          "hidden": false
+        },
+        {
+          "id": "ugui",
+          "name": "uGUI 2.6.0",
+          "roleKey": "credits.role.ugui",
+          "author": "Unity Technologies",
+          "license": "Unity Companion License",
+          "licenseKey": "credits.license.unity_companion",
+          "url": "",
+          "source": "Packages/manifest.json（com.unity.ugui 2.6.0）；套件的 LICENSE.md",
+          "hidden": false
+        },
+        {
+          "id": "xr",
+          "name": "XR Interaction Toolkit 3.7.0、OpenXR Plugin 1.19.0、XR Core Utilities 2.6.0、XR Plug-in Management 4.7.0",
+          "roleKey": "credits.role.xr",
+          "author": "Unity Technologies",
+          "license": "Unity Companion License",
+          "licenseKey": "credits.license.unity_companion",
+          "url": "",
+          "source": "Packages/manifest.json、Packages/packages-lock.json（版本）；各套件的 LICENSE.md（OpenXR：套件原始碼是 Unity Companion License）",
+          "hidden": false
+        },
+        {
+          "id": "xri_samples",
+          "name": "XR Interaction Toolkit 範例（Starter Assets）",
+          "roleKey": "credits.role.xr_samples",
+          "author": "Unity Technologies",
+          "license": "Unity Companion License",
+          "licenseKey": "credits.license.unity_companion",
+          "url": "",
+          "source": "Assets/Samples/XR Interaction Toolkit/（STATUS.md §3：XRI 3.7.0 的範例）；VrPlayerRig.BuildVignette 用的 TunnelingVignette",
+          "hidden": false
+        },
+        {
+          "id": "univrm",
+          "name": "UniVRM 0.131.4（UniGLTF、VRM-1.0、MToon10）",
+          "roleKey": "credits.role.vrm",
+          "author": "VRM Consortium、ousttrue、Masataka SUMI（MToon）",
+          "license": "MIT",
+          "licenseKey": "",
+          "url": "github.com/vrm-c/UniVRM",
+          "source": "Packages/manifest.json（#v0.131.4）；Library/PackageCache/com.vrmc.gltf@*/LICENSE.md（MIT, Copyright (c) 2018 ousttrue）；Assets/Homebound/Shaders/MToon10Fade/LICENSE.md（MIT, Copyright (c) 2020 VRM Consortium, Copyright (c) 2018 Masataka SUMI for MToon）和 SOURCE.md",
+          "hidden": false
+        },
+        {
+          "id": "yarn_spinner",
+          "name": "Yarn Spinner 3.3.2",
+          "roleKey": "credits.role.yarn",
+          "author": "Yarn Spinner Pty. Ltd.",
+          "license": "MIT",
+          "licenseKey": "",
+          "url": "github.com/YarnSpinnerTool/YarnSpinner-Unity",
+          "source": "Packages/manifest.json（#v3.3.2）；Library/PackageCache/dev.yarnspinner.unity@*/LICENSE.md（MIT, Copyright (c) 2025 Yarn Spinner Pty. Ltd.）；STATUS.md §2「Yarn Spinner 相容性」",
+          "hidden": false
+        },
+        {
+          "id": "yarn_spinner_bundled",
+          "name": "ANTLR4（BSD 3-Clause）、Google Protocol Buffers（BSD 3-Clause）、CsvHelper（Apache 2.0）、.NET Foundation 的函式庫（MIT）、Unity-SerializableDictionary（MIT）",
+          "roleKey": "credits.role.yarn_deps",
+          "author": "The ANTLR Project、Google Inc.、CsvHelper 的作者、.NET Foundation and Contributors、Mathieu Le Ber",
+          "license": "BSD 3-Clause、Apache 2.0、MIT",
+          "licenseKey": "",
+          "url": "",
+          "source": "Library/PackageCache/dev.yarnspinner.unity@*/Third-Party Notices.txt（套件內附元件的授權全文；範例才用的 Comfortaa 字型沒有列，遊戲裡沒有用到）",
+          "hidden": false
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "titleKey": "credits.section.tools",
+      "entries": [
+        {
+          "id": "blender",
+          "name": "Blender 5.2.5 LTS",
+          "roleKey": "credits.role.blender",
+          "author": "Blender Foundation",
+          "license": "GNU GPL v3 or later",
+          "licenseKey": "",
+          "url": "blender.org",
+          "source": "STATUS.md §5.3c（版本）；docs/passenger-integration-plan.md（Codex 用 Blender 做乘客的射線檢查）；授權：docs.blender.org「About Free Software and the GPL」（2026-12-09 搜尋確認：發行的程式是 GNU GPL v3 or later）",
+          "hidden": false
+        },
+        {
+          "id": "mpfb",
+          "name": "MPFB 2.0.18",
+          "roleKey": "credits.role.mpfb",
+          "author": "MakeHuman Community",
+          "license": "GPLv3（程式）／CC0 1.0（素材）",
+          "licenseKey": "",
+          "url": "",
+          "source": "STATUS.md §5.3c（版本；授權讀自下載的 LICENSE.md：程式 GPLv3，素材整包 CC0 1.0，輸出不主張權利）",
+          "hidden": false
+        },
+        {
+          "id": "makehuman_assets",
+          "name": "MakeHuman system assets",
+          "roleKey": "credits.role.makehuman_assets",
+          "author": "MakeHuman Community",
+          "license": "CC0 1.0",
+          "licenseKey": "",
+          "url": "",
+          "source": "STATUS.md §5.3c（cc0_inventory.json：94 項全部 CC0）、§8 第 54 項",
+          "hidden": false
+        },
+        {
+          "id": "vrm_addon",
+          "name": "VRM Add-on for Blender 4.10.5",
+          "roleKey": "credits.role.vrm_addon",
+          "author": "saturday06",
+          "license": "待確認（授權檔名有 MIT 選項，原文沒有讀到）",
+          "licenseKey": "",
+          "url": "",
+          "source": "STATUS.md §5.3c（版本）；授權沒有確認：2026-12-09 搜尋只看到 GitHub 上的授權檔名 LICENSE_(OPTION1)_MIT.txt，原文沒有讀到。使用者確認之後再打開；使用者 2026-12-09：不確定 Blender 那邊用了什麼（模型從頭到尾是 Agent 做的），所以維持不顯示",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "made",
+      "titleKey": "credits.section.made",
+      "entries": [
+        {
+          "id": "scenes",
+          "name": "Homebound",
+          "roleKey": "credits.role.scenes",
+          "author": "本專案",
+          "license": "本專案",
+          "licenseKey": "credits.license.project",
+          "url": "",
+          "source": "Assets/Homebound/Scripts/Runtime/Locations/（每個地點的建造器）、Scripts/Runtime/Barista/（咖啡器材）；STATUS.md §1「M2.5 車廂外觀」（程式產生的材質）。專案裡除了 Quaternius 的動畫檔和手的貼圖，沒有其他模型或圖片檔",
+          "hidden": false
+        }
+      ]
+    },
+    {
+      "id": "references",
+      "titleKey": "credits.section.references",
+      "entries": [
+        {
+          "id": "coffee_equipment",
+          "name": "La Marzocco Strada X、La Marzocco Leva X、Mahlkönig EK43、Mahlkönig E80S GbW",
+          "roleKey": "credits.role.coffee_reference",
+          "author": "La Marzocco、Mahlkönig",
+          "license": "商標屬於各自的權利人",
+          "licenseKey": "credits.license.trademark",
+          "url": "",
+          "source": "使用者提供的參考照片（不在專案裡）；DESIGN.md §5 M5「第五批」「第六批」（器材鎖定的版本；模型上不放商標）。使用者 2026-12-09 決定在銘謝寫出完整的型號",
+          "hidden": false
+        }
+      ]
+    },
+    {
+      "id": "assistance",
+      "titleKey": "credits.section.assistance",
+      "entries": [
+        {
+          "id": "ai_assistance",
+          "name": "Claude Code、Codex、Qwen",
+          "roleKey": "credits.role.ai",
+          "author": "Anthropic、OpenAI、Alibaba Cloud",
+          "license": "—",
+          "licenseKey": "",
+          "url": "",
+          "source": "STATUS.md（幫手、Codex 的交接與成果）；docs/passenger-integration-plan.md 開頭。使用者 2026-12-09 決定寫出（原話：可以寫：Claude Code、Codex、Qwen）",
+          "hidden": false
+        }
+      ]
+    }
+  ]
+}

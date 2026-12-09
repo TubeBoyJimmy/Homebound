@@ -76,6 +76,19 @@ namespace Homebound.Runtime.Rendering.Lab
             s_touched = false;
         }
 
+        /// <summary>
+        /// 設定選單「特效」頁的「實驗功能」：兩個開關登記進去，和 PageUp／PageDown 是同一組狀態（哪邊改，另一邊都跟著）。
+        /// 開關會存在設定檔，下次進遊戲照存的值打開。排在 SubsystemRegistration 之後（那時各系統的靜態狀態都重設好了）。
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void RegisterInSettings()
+        {
+            Homebound.Runtime.Settings.ExperimentalFeatures.Register("lab_reflections", "螢幕空間反射（預覽）",
+                () => WantReflections, on => WantReflections = on, () => ReflectionsBlocked.Length > 0 ? ReflectionsBlocked : null);
+            Homebound.Runtime.Settings.ExperimentalFeatures.Register("lab_indirect", "光線追蹤的間接光（預覽）",
+                () => WantIndirect, on => WantIndirect = on, () => IndirectBlocked.Length > 0 ? IndirectBlocked : null);
+        }
+
         static void OnBeforeRender()
         {
             Keyboard kb = Keyboard.current;

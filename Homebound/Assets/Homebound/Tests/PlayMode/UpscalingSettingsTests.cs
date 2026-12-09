@@ -238,6 +238,20 @@ namespace Homebound.Tests.PlayMode
         }
 
         [Test]
+        public void AppliedOnDesktop_ThenVrStarts_ApplyingAgainRestoresTheAsset()
+        {
+            string before = Snapshot();
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Stp };
+            Assert.IsTrue(UpscalingSettings.Apply(UpscalingMode.NativeAA), "桌面：套上原生抗鋸齒");
+            Assert.AreNotEqual(before, Snapshot());
+            // 【自動測試】假裝切到 VR：設定在換了鏡頭時會再套用一次，這時要把桌面的改動還原（VR 維持 MSAA）
+            UpscalingSettings.VrActiveOverride = () => true;
+            Assert.IsFalse(UpscalingSettings.Apply(UpscalingMode.NativeAA), "VR 時套不上去");
+            Assert.AreEqual(before, Snapshot(), "而且把桌面時改的還原了");
+            Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current);
+        }
+
+        [Test]
         public void OnlyThePcAssetIsEverTouched()
         {
             var before = new Dictionary<RenderPipelineAsset, string>();

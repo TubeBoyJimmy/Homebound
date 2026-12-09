@@ -332,7 +332,7 @@ namespace Homebound.Runtime.DebugTools
             string upscaling = UpscalingStatusLine();
             if (upscaling.Length > 0) _text.AppendLine(upscaling);
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
             return _text.ToString();
         }
 

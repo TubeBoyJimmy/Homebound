@@ -33,6 +33,9 @@ namespace Homebound.Runtime.Content
         [Tooltip("女主角的通勤習慣（星期幾、各時段的權重）")]
         public CommuteScheduleAsset heroineSchedule;
 
+        [Tooltip("聲音表（M5 第七批）：Assets/Homebound/Content/Audio/SoundBank.asset。檔案和這張表由選單「Homebound／聲音／重新產生全部」建立")]
+        public Audio.SoundBank sounds;
+
         [Tooltip("路線的數字（M5 第四批）：期限、週末、好結局要等幾天、戒心的門檻和躲你的天數、手機訊息的機率")]
         public RouteSettings route = new RouteSettings();
 

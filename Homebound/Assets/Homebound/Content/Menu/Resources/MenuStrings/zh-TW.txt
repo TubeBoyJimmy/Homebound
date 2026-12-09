@@ -1,0 +1,294 @@
+# 選單的字串表：繁體中文（台灣）。格式：一行一筆「鍵 = 值」；# 開頭是註解；值裡的 \n 是換行；{0}、{1} 是程式填進去的值。
+# 每個語言一份，鍵要完全一樣（EditMode 測試會檢查）。加語言：複製這個檔，改 @code、@name 和每一個值。
+@code = zh-TW
+@name = 繁體中文
+
+# ---- 共用 ----
+common.on = 開
+common.off = 關
+common.cancel = 取消
+common.ok = 知道了
+common.back = 返回
+common.close = 關閉
+
+# ---- 標題 ----
+title.tagline = 下班之後，回家的路上
+title.continue = 繼續遊戲
+title.continue.summary = 第 {0} 天・{1}
+title.continue.none = 還沒有存檔
+title.continue.unreadable = 存檔讀不出來
+title.start = 開始遊戲
+title.start.detail = 從第 1 天開始
+title.tour = 場景選擇
+title.tour.detail = 參觀模式：自由走走，不會存檔
+title.settings = 遊戲設定
+title.settings.detail = 音效、顯示、解析度、特效、語言、操作
+title.credits = 銘謝
+title.credits.detail = 使用的素材和工具
+title.quit = 遊戲退出
+
+# ---- 對話框 ----
+dialog.continue_failed.title = 存檔讀不出來
+dialog.continue_failed.message = 沒辦法繼續上次的進度：{0}
+dialog.new_game.title = 開始新的遊戲？
+dialog.new_game.message = 現在的進度（{0}）會被新的遊戲取代。\n舊的進度會另外留一份備份檔。
+dialog.new_game.message_unreadable = 現在的存檔讀不出來，開始新的遊戲會取代它。\n舊的存檔會另外留一份備份檔。
+dialog.new_game.confirm = 開始新的遊戲
+dialog.quit.title = 離開遊戲？
+dialog.quit.message = 要關掉遊戲嗎？
+dialog.quit.message_commute = 進度只會保留到上一次存檔（每天睡覺時存）。
+dialog.quit.confirm = 離開遊戲
+dialog.to_title.title = 回到主選單？
+dialog.to_title.message = 進度只會保留到上一次存檔（每天睡覺時存）。
+dialog.to_title.confirm = 回主選單
+dialog.switch_failed.title = 現在不能換地點
+dialog.switch_failed.message = {0}
+dialog.switch_failed.no_game = 遊戲還沒準備好
+dialog.resolution.title = 保留這個解析度？
+dialog.resolution.message = 已經換成 {0}。\n{1} 秒內沒有選「保留」，就會換回原本的解析度。
+dialog.resolution.message_editor = 已經記下 {0}（在編輯器裡不會真的改變解析度）。\n{1} 秒內沒有選「保留」，就會換回原本的設定。
+dialog.resolution.revert = 換回原本的
+dialog.resolution.keep = 保留
+
+# ---- 暫停 ----
+pause.title = 暫停
+pause.subtitle.tour = 參觀模式・{0}
+pause.resume = 回到遊戲
+pause.settings = 遊戲設定
+pause.change_location = 換地點
+pause.change_location.detail = 參觀別的地方
+pause.to_title = 回主選單
+pause.to_title.detail_commute = 進度保留到上一次存檔
+pause.quit = 遊戲退出
+
+# ---- 場景選擇（參觀模式）----
+tour.title = 場景選擇
+tour.subtitle = 參觀模式：自由走動，不會存檔、不會發生事件，也不會改變你們的關係。
+tour.footer = 規則和正式遊戲一樣：私人的地點她不在場，也沒有其他乘客。
+tour.tag.public = 公開的地點
+tour.tag.public_passengers = 公開的地點・有乘客
+tour.tag.private = 私人的地點・只有你
+tour.preview.public = 公開的地點。她如果會在這裡，就在平常的位置。
+tour.preview.public_passengers = 公開的地點。她如果會在這裡，就在平常的位置。\n也有其他乘客和客人。
+tour.preview.private = 私人的地點。參觀時她不在場，也沒有其他人。\n她只有在親口答應之後，才會和你一起來這種地方。
+tour.preview.bar = 吧台的矮門打開，可以直接走進吧台練習沖咖啡。
+tour.preview.rules = 參觀模式不會存檔，也不會發生事件。按 Esc 可以換地點或回主選單。
+tour.cafe_bar = {0}（吧台開放）
+tour.cafe_bar.detail = 直接練習沖咖啡
+tour.badge = 參觀模式
+tour.badge.hint = Esc：選單
+
+# ---- 地點的名稱（沒有的地點顯示定義檔的名稱）----
+location.station_platform = 月台
+location.train_car = 營運中的車廂
+location.home_street = 住家附近的街道
+location.apartment_elevator = 公寓電梯
+location.his_room = 他的住處
+location.depot_car = 機廠車廂
+location.apartment_elevator_stuck = 公寓電梯（受困）
+location.cafe = 咖啡廳
+location.aquarium = 水族館
+location.park = 公園
+location.restaurant = 餐廳
+location.cinema = 電影院
+
+# ---- 關係的階段（存檔摘要）----
+stage.Recognized = 認得臉
+stage.Acquaintance = 點頭之交
+stage.Chatting = 聊得來
+stage.Friends = 朋友
+stage.Dating = 曖昧
+stage.Lovers = 戀人
+
+# ---- 遊戲設定 ----
+settings.title = 遊戲設定
+settings.tab.audio = 音效
+settings.tab.display = 顯示
+settings.tab.resolution = 解析度
+settings.tab.effects = 特效
+settings.tab.language = 語言
+settings.tab.controls = 操作
+settings.footer.saved = 離開設定時會自動存檔。
+settings.footer.editor = 在編輯器裡這一頁照樣可以改、會存，但不會改變編輯器的視窗；打包好的遊戲才會套用。
+settings.footer.language = 目前只有選單有英文；對話、手機、提示還是繁體中文。
+settings.footer.controls = 按鍵還不能重新指定（之後再做）。
+settings.editor_not_applied = 在編輯器裡不會套用
+settings.reset = 恢復預設值
+settings.reset.help = 這一頁的設定全部改回預設值。
+
+settings.audio.master = 總音量
+settings.audio.master.help = 整個遊戲的音量。
+settings.audio.ambience = 環境聲
+settings.audio.effects = 音效
+settings.audio.interface = 介面聲
+settings.audio.pending.help = 聲音還在做：這個值先存起來，有聲音之後就會用上。
+settings.audio.mute = 靜音
+settings.audio.mute.help = 暫時關掉所有聲音，音量的設定不變。
+
+settings.display.window = 視窗模式
+settings.display.window.fullscreen = 全螢幕
+settings.display.window.borderless = 無邊框視窗
+settings.display.window.windowed = 視窗
+settings.display.window.help = 全螢幕：獨佔整個螢幕。無邊框視窗：蓋滿螢幕，切換到別的程式比較快。視窗：可以和別的程式並排。
+settings.display.vsync = 垂直同步
+settings.display.vsync.help = 讓畫面跟著螢幕的更新率，不會有撕裂的橫線。打開時，幀率上限由螢幕決定。
+settings.display.fps = 幀率上限
+settings.display.fps.unlimited = 不限
+settings.display.fps.value = {0} fps
+settings.display.fps.help = 每秒最多畫幾張。限制一下可以讓顯示卡安靜、省電。
+settings.display.ui_scale = 介面大小
+settings.display.ui_scale.help = 選單的文字和按鈕的大小。
+
+settings.resolution.choice = 解析度
+settings.resolution.choice.help = 這台螢幕支援的解析度和更新率。選好之後按「套用」。
+settings.resolution.current = 現在
+settings.resolution.native = 照螢幕原本的解析度
+settings.resolution.apply = 套用
+settings.resolution.apply.help = 換成選的解析度；15 秒內要確認，不然會換回來。
+
+settings.effects.upscaling = 抗鋸齒和超解析度
+settings.effects.upscaling.help = 原生抗鋸齒：不降解析度，讓邊緣和細線更平順（預設）。品質、平衡、效能：用比較低的解析度算圖、再放大成畫面的大小。關：原本的 MSAA 4×。VR 時不套用。
+settings.effects.method = 放大的方法
+settings.effects.method.auto = 自動（照優先順序）
+settings.effects.method.help = 這台電腦可以用的方法。超解析度關著時不作用。
+settings.effects.post = 後製效果
+settings.effects.post.help = 色調、燈光的光暈。關掉會比較省，但畫面比較平。
+settings.effects.shadow = 陰影的距離
+settings.effects.shadow.near = 近（{0} 公尺）
+settings.effects.shadow.medium = 中（{0} 公尺）
+settings.effects.shadow.far = 遠（{0} 公尺）
+settings.effects.shadow.help = 多遠的東西有影子。遠一點比較好看，近一點比較省。
+settings.effects.experimental = 實驗功能
+settings.effects.experimental.help = 還在試驗的功能，可能不穩定。
+
+settings.upscaling.mode.Off = 關（MSAA 4×）
+settings.upscaling.mode.NativeAA = 原生抗鋸齒
+settings.upscaling.mode.Quality = 品質
+settings.upscaling.mode.Balanced = 平衡
+settings.upscaling.mode.Performance = 效能
+settings.upscaling.method.dlss = DLSS
+settings.upscaling.method.fsr2 = FSR 2
+settings.upscaling.method.stp = STP（時間累積）
+settings.upscaling.method.fsr1 = FSR 1.0
+settings.upscaling.method.bilinear = 雙線性
+settings.upscaling.method.taa = TAA（URP 內建）
+
+settings.language.menus_only = 目前只有選單翻譯；對話、手機、提示還是繁體中文
+settings.language.help = 選單的語言。
+
+settings.controls.sensitivity = 滑鼠靈敏度
+settings.controls.sensitivity.help = 用滑鼠轉頭時轉多快。
+settings.controls.invert_y = 反轉 Y 軸
+settings.controls.invert_y.help = 滑鼠往上推時往下看。
+settings.controls.vr = VR
+settings.controls.vr_turn = 轉向方式
+settings.controls.vr_turn.snap = 每次轉一個角度
+settings.controls.vr_turn.smooth = 平滑轉向
+settings.controls.vr_turn.help = 右搖桿的轉向。每次轉一個角度比較不會暈。
+settings.controls.vr_snap = 每次轉的角度
+settings.controls.vr_snap.value = {0} 度
+settings.controls.vr_snap.help = 每次轉一個角度時，一次轉多少。
+settings.controls.vr_walk = 走路速度
+settings.controls.vr_walk.normal = 一般
+settings.controls.vr_walk.fast = 快
+settings.controls.vr_walk.help = 進 VR 時的走路速度。遊戲中按下左搖桿也可以切換。
+settings.controls.keys_desktop = 按鍵一覽（鍵盤、滑鼠）
+settings.controls.keys_vr = 按鍵一覽（VR 手把）
+
+keys.desktop.move.action = 走動
+keys.desktop.move.key = W A S D
+keys.desktop.look.action = 轉頭
+keys.desktop.look.key = 滑鼠（先點一下遊戲畫面）
+keys.desktop.action.action = 動作：拿、按、坐下、遞東西、繼續對話
+keys.desktop.action.key = E
+keys.desktop.release.action = 放開手上的東西
+keys.desktop.release.key = F
+keys.desktop.wave.action = 揮手
+keys.desktop.wave.key = Q
+keys.desktop.choose.action = 選對話的選項
+keys.desktop.choose.key = 數字鍵 1–9
+keys.desktop.phone.action = 手機
+keys.desktop.phone.key = Tab
+keys.desktop.menu.action = 選單（暫停）
+keys.desktop.menu.key = Esc
+keys.desktop.vr_toggle.action = 切換桌面／VR
+keys.desktop.vr_toggle.key = F12
+keys.vr.move.action = 移動
+keys.vr.move.key = 左搖桿
+keys.vr.turn.action = 轉向
+keys.vr.turn.key = 右搖桿
+keys.vr.trigger.action = 選擇、按、坐下
+keys.vr.trigger.key = 扳機
+keys.vr.grip.action = 抓、放開
+keys.vr.grip.key = 握把
+keys.vr.stand.action = 站起來
+keys.vr.stand.key = A／X
+keys.vr.menu.action = 選單
+keys.vr.menu.key = 左手 B／Y
+keys.vr.walk_speed.action = 切換走路速度
+keys.vr.walk_speed.key = 按下左搖桿
+
+# ---- 按鍵提示（畫面最下面）----
+hint.select = 選擇
+hint.adjust = 調整
+hint.confirm = 確認
+hint.back = 返回
+hint.resume = 回到遊戲
+hint.cancel = 取消
+hint.tabs = 換分頁
+hint.scroll = 捲動
+hint.vr = 手把指著按扳機：選擇、調整（指左半邊減、右半邊加）　左手 B／Y：關閉
+hint.vr.dialog = 手把指著按扳機選擇　左手 B／Y：關閉
+key.updown = ↑ ↓
+key.leftright = ← →
+key.confirm = Enter
+key.back = Esc
+key.tabs = Q ／ E
+key.wheel = 滾輪
+pad.updown = 十字鍵
+pad.leftright = 十字鍵 ← →
+pad.confirm = A
+pad.back = B
+pad.tabs = LB ／ RB
+
+# ---- VR 選單 ----
+vr.menu.game_menu = 遊戲選單（設定、回主選單、退出）
+vr.menu.game_menu_unavailable = 遊戲選單現在打不開
+
+# ---- 銘謝 ----
+credits.title = 銘謝
+credits.subtitle = 這個遊戲用了下面這些素材、程式和工具，謝謝它們的作者。
+credits.section.models = 角色模型
+credits.section.animation = 動畫
+credits.section.software = 程式套件和引擎
+credits.section.tools = 開發工具
+credits.section.made = 本專案製作
+credits.section.references = 外形的參考
+credits.section.assistance = 開發協助
+credits.role.heroine_model = 女主角的模型
+credits.role.vr_hands = VR 裡玩家的手（從女主角模型的手改成男性的比例）
+credits.role.passengers = 背景乘客的模型
+credits.role.mannequin = 沒有乘客模型時的人偶、人形動畫
+credits.role.engine = 遊戲引擎
+credits.role.urp = 畫面的算圖
+credits.role.input = 鍵盤、滑鼠、手把、VR 手把的輸入
+credits.role.ugui = 選單的畫面
+credits.role.xr = VR：頭盔、手把、移動
+credits.role.xr_samples = 移動時畫面邊緣變暗的效果（XR Interaction Toolkit 的範例）
+credits.role.vrm = 讀取 VRM 角色模型、MToon 著色器（角色的淡出、乘客的換色是本專案修改的版本）
+credits.role.yarn = 對話腳本
+credits.role.yarn_deps = Yarn Spinner 內附的元件
+credits.role.blender = 3D 模型的製作
+credits.role.mpfb = 背景乘客的試作：人體、衣服
+credits.role.makehuman_assets = 背景乘客的試作用的素材
+credits.role.vrm_addon = Blender 讀寫 VRM
+credits.role.scenes = 車廂、月台、街道、咖啡廳等地點，咖啡器材（以程式產生）
+credits.role.coffee_reference = 咖啡器材的外形參考（遊戲裡的模型沒有任何品牌的字樣）
+credits.role.ai = 開發過程有 AI 助理協助：寫程式、寫文件、部分模型的製作
+credits.license.vroid_hub = VRoid Hub 的使用條件（允許改造、再配布；不需標示作者）
+credits.license.unity_companion = Unity Companion License
+credits.license.unity_terms = Unity 的服務條款
+credits.license.project = 本專案
+credits.license.trademark = 商標屬於各自的權利人
+settings.experimental.lab_reflections = 螢幕空間反射（預覽；PageUp）
+settings.experimental.lab_indirect = 光線追蹤的間接光（預覽；PageDown）

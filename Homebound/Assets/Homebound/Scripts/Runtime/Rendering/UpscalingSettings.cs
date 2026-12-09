@@ -148,7 +148,12 @@ namespace Homebound.Runtime.Rendering
                 Restore();
                 return true;
             }
-            if (IsVrActive) return false;
+            if (IsVrActive)
+            {
+                // 桌面時套用過、之後切到 VR：設定會再套用一次（換了鏡頭），這時把桌面的改動還原，VR 維持原本的 MSAA
+                Restore();
+                return false;
+            }
             UniversalRenderPipelineAsset asset = PcAsset();
             if (asset == null) return false;
             if (string.IsNullOrEmpty(method)) method = ChooseMethod(mode);
