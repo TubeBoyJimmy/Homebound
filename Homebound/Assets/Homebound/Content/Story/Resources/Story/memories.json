@@ -23,7 +23,7 @@
     { "id": "unforgettable_hill_trail", "kind": "Unforgettable", "venue": "hill_trail", "title": "山上，難忘的那一天", "text": "下山的路上她說腿好痠，可是今天的每一步，都很值得。", "callbackNode": "" },
     { "id": "unforgettable_amusement_park", "kind": "Unforgettable", "venue": "amusement_park", "title": "遊樂園，難忘的那一天", "text": "她說今天笑太多，臉好痠。回家的路上，她還在笑。", "callbackNode": "Callback_unforgettable_amusement_park" },
 
-    { "id": "badge_returned", "kind": "Event", "venue": "", "title": "撿到她的員工證", "text": "她掉了員工證，你追上去還她。那是你們第一次說話。", "callbackNode": "Callback_badge_returned" },
+    { "id": "badge_returned", "kind": "Event", "venue": "", "title": "撿到她的員工證", "text": "她掉了員工證，你撿起來還她。她說謝謝的聲音，好小。", "callbackNode": "Callback_badge_returned" },
     { "id": "first_talk", "kind": "Event", "venue": "", "title": "第一次聊開", "text": "她說：我們每天搭同一班車，卻是第一次好好聊天。", "callbackNode": "Callback_first_talk" },
     { "id": "exchanged_contacts", "kind": "Event", "venue": "", "title": "交換了聯絡方式", "text": "她的大頭貼是巷口的橘貓。她特別說：不是我養的喔。", "callbackNode": "Callback_exchanged_contacts" },
     { "id": "first_date", "kind": "Event", "venue": "", "title": "第一次約會", "text": "站前那家開到很晚的咖啡廳。她說一個人的時候，一直不好意思進去。", "callbackNode": "Callback_first_date" },

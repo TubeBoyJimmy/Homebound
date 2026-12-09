@@ -341,7 +341,7 @@ namespace Homebound.Tests.PlayMode
 
             var seen = new List<string>();
             yield return ContinueUntilChoiceOrEnd(seen);
-            Assert.IsTrue(seen.Any(l => l.Contains("下一站就到了")), string.Join("／", seen));
+            Assert.IsTrue(seen.Any(l => l.Contains("站門邊就好")), string.Join("／", seen));
             yield return Choose("好，那你站穩喔。");
             yield return ContinueUntilChoiceOrEnd(seen);
             Assert.IsNull(State.ActiveEvent);

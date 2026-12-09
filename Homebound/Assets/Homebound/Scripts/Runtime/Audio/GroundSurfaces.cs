@@ -33,6 +33,10 @@ namespace Homebound.Runtime.Audio
         /// <summary>機廠的車廂、受困的電梯：地點的程式裡沒有常數（Music.PlaylistFor 也是直接寫字串），這裡集中寫一次。</summary>
         public const string DepotCarId = "depot_car";
         public const string ElevatorStuckId = "apartment_elevator_stuck";
+        /// <summary>第八批的新去處裡，地點的程式還沒進主專案的三個（進來之後和它們的 Spec 的 LocationId 是同一個字串）。</summary>
+        public const string AmusementParkId = "amusement_park";
+        public const string ArcadeId = "arcade";
+        public const string HillTrailId = "hill_trail";
 
         /// <summary>這個地點（大部分的地方）的地面。</summary>
         public static GroundSurface ForLocation(string locationId)
@@ -55,6 +59,12 @@ namespace Homebound.Runtime.Audio
                 case AquariumSpec.LocationId:
                     return GroundSurface.Carpet;
                 case ParkSpec.LocationId: return GroundSurface.Gravel;
+                // 第八批的新去處：海邊的木棧道、百貨的磁磚、遊樂園的地磚廣場、電玩場所的地毯、山上的土和碎石
+                case BeachSpec.LocationId: return GroundSurface.Wood;
+                case DepartmentStoreSpec.LocationId: return GroundSurface.Hard;
+                case AmusementParkId: return GroundSurface.Asphalt;
+                case ArcadeId: return GroundSurface.Carpet;
+                case HillTrailId: return GroundSurface.Gravel;
                 default: return GroundSurface.Hard;
             }
         }
@@ -65,7 +75,17 @@ namespace Homebound.Runtime.Audio
         public static GroundSurface At(string locationId, Vector3 localPosition)
         {
             if (locationId == CommuteLoop.RoomId && localPosition.z < HisRoomSpec.FlooringStartZ) return GroundSurface.Hard;
+            // 海邊：木棧道和展望台以外（西端的沙地、從松林進來的小路）不是木板。沙自己的腳步聲還沒做，先用最接近的碎石
+            if (locationId == BeachSpec.LocationId && !OnBeachBoards(localPosition)) return GroundSurface.Gravel;
             return ForLocation(locationId);
+        }
+
+        /// <summary>海邊：這個位置是不是在木板上（步道，或往海那一側伸出去的展望台）。</summary>
+        static bool OnBeachBoards(Vector3 p)
+        {
+            bool promenade = p.x >= BeachSpec.PromenadeWestX && p.x <= BeachSpec.PromenadeEastX && p.z >= BeachSpec.PromenadeLandZ && p.z <= BeachSpec.PromenadeSeaZ;
+            bool lookout = p.x >= BeachSpec.LookoutXMin && p.x <= BeachSpec.LookoutXMax && p.z > BeachSpec.PromenadeSeaZ && p.z <= BeachSpec.LookoutSeaZ;
+            return promenade || lookout;
         }
 
         /// <summary>這一種地面的腳步聲的 id。</summary>

@@ -75,6 +75,17 @@ namespace Homebound.Tests.EditMode
             Assert.AreEqual(GroundSurface.Wood, GroundSurfaces.ForLocation(CommuteLoop.RoomId), "他的住處：木質地板");
             Assert.AreEqual(GroundSurface.Hard, GroundSurfaces.At(CommuteLoop.RoomId, new Vector3(0f, 0f, HisRoomSpec.FlooringStartZ - 0.3f)), "他的住處的玄關：磁磚");
             Assert.AreEqual(GroundSurface.Wood, GroundSurfaces.At(CommuteLoop.RoomId, new Vector3(0f, 0f, HisRoomSpec.FlooringStartZ + 1f)));
+            // 第八批的新去處
+            Vector3 onPromenade = new Vector3(0f, 0f, BeachSpec.PromenadeSeaZ / 2f);
+            Vector3 onLookout = new Vector3((BeachSpec.LookoutXMin + BeachSpec.LookoutXMax) / 2f, 0f, BeachSpec.LookoutSeaZ - 0.5f);
+            Vector3 onSand = new Vector3(BeachSpec.PromenadeWestX - 3f, 0f, 2f);
+            Assert.AreEqual(GroundSurface.Wood, GroundSurfaces.At(BeachSpec.LocationId, onPromenade), "海邊的木棧道");
+            Assert.AreEqual(GroundSurface.Wood, GroundSurfaces.At(BeachSpec.LocationId, onLookout), "看夕陽的展望台也是木板");
+            Assert.AreEqual(GroundSurface.Gravel, GroundSurfaces.At(BeachSpec.LocationId, onSand), "西端的沙地：不是木板的聲音");
+            Assert.AreEqual(GroundSurface.Hard, GroundSurfaces.ForLocation(DepartmentStoreSpec.LocationId), "百貨：磁磚");
+            Assert.AreEqual(GroundSurface.Asphalt, GroundSurfaces.ForLocation(GroundSurfaces.AmusementParkId), "遊樂園：地磚的廣場");
+            Assert.AreEqual(GroundSurface.Carpet, GroundSurfaces.ForLocation(GroundSurfaces.ArcadeId), "電玩場所：地毯");
+            Assert.AreEqual(GroundSurface.Gravel, GroundSurfaces.ForLocation(GroundSurfaces.HillTrailId), "山上的步道：土和碎石");
             // 每一種地面都有自己的一組聲音
             Assert.AreEqual(Sounds.Steps.Length, System.Enum.GetValues(typeof(GroundSurface)).Length);
             Assert.AreEqual(Sounds.Steps.Length, Sounds.Steps.Distinct().Count());

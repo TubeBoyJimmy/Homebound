@@ -1,10 +1,14 @@
-// E14 一日店長（M5 第五批）：她提議借吧台，你煮咖啡給她喝。台詞是草稿，你可以全部改寫。
+// E14 一日店長（M5 第五批）：她提議借吧台，你煮咖啡給她喝。
 // 流程在 E14BarShift.cs：E14_Start（開場）→ 每端一杯上來跑一次 E14_Taste（最多三杯）→ E14_End（收工）。
 // 她點的只是建議：端別的上來她照樣喝；做壞了她也不會生氣，沒有任何扣分。只有收工時加一次分（一杯都沒做就不加）。
 // 讀這一杯的函式（BaristaYarnActions）：drink_kind() Espresso／PourOver／空字串（還沒煮好）、drink_grade() Great／Good／Poor、
 // drink_taste() Sour／Balanced／Bitter、drink_has("TooFast" 等)、drink_from() strada／leva／pour_over、drink_matches()、
-// drink_next()、cups_served()、great_cups()。
+// drink_next()、cups_served()（包括正在喝的這一杯）、great_cups()。
 // 兩個檢查：沒有接觸（杯子放在檯面上，她自己拿）；其他客人只是背景，沒有任何「被看到」的判斷。吧台不賣酒（R8）。
+// 第八批（lines）：和 Act_cafe_barista_for_her（她坐在吧台對面、看你準備）合成一場：開場之後先走那一段，再開始第一杯。
+//   那一段只在約會有「她的事」的資料時才有（date_activity_node() 不是空字串；和 DateActivity 一樣，沒有資料時什麼都不做）。
+//   喝到偏酸、順口的那一杯時她說出喜歡清爽的咖啡（likes_bright_coffee）；收工時留下回憶 bar_shift；
+//   「下次換你煮給我喝？」時她說想學（wants_pour_over）；你已經知道的話，多一個「記得」的選項。
 
 title: E14_Start
 ---
@@ -15,6 +19,9 @@ title: E14_Start
     她: 哇……從吧台裡面看出來，是這種感覺啊。
     她: 老闆說器材都可以用，用完放回原位就好。
 <<endif>>
+<<if date_activity_node() != "">>
+    <<detour Act_cafe_barista_for_her>>
+<<endif>>
 （吧台上的器材都可以用。做好的那一杯，放到她面前檯面上的出杯位置。）
 （想收工的時候，按檯面右邊的鈴。）
 她: 那……第一杯我想喝義式濃縮。哪一台都可以。
@@ -22,7 +29,13 @@ title: E14_Start
 
 title: E14_Taste
 ---
-（她雙手捧起杯子，聞了聞，喝了一口。）
+<<if cups_served() <= 1>>
+    （她雙手捧起杯子，先聞了一下，才喝了一口。）
+<<elseif cups_served() == 2>>
+    （她把杯子拉到面前，低頭看了一眼顏色，才喝。）
+<<else>>
+    （這一杯她沒有等它涼，捧起來就喝了一口。）
+<<endif>>
 <<if drink_kind() == "">>
     <<face Surprised>>
     她: 嗯……？這杯好像還沒煮好？
@@ -46,13 +59,14 @@ title: E14_Taste
             她: ……好乾淨的味道。香氣一直留在嘴裡。
         <<endif>>
         <<if drink_has("GoodPreinfusion")>>
-            她: 剛剛你是先讓粉慢慢濕透，才開始加壓的對吧？我有偷看。
+            她: 剛剛你是先讓粉慢慢濕透，才開始加壓的對吧？我有偷看。那叫預浸。
         <<endif>>
         她: 這杯拿出去賣也沒問題吧，店長。
     <<elseif drink_grade() == "Good">>
         <<face Happy>>
         <<if drink_taste() == "Sour">>
-            她: 嗯，好喝。稍微偏酸一點點……不過我喜歡這種清爽的。
+            她: 嗯，好喝。稍微偏酸一點點……不過我喜歡這種清爽的。第一口酸，後面會甜。
+            <<learn "likes_bright_coffee">>
         <<elseif drink_taste() == "Bitter">>
             她: 嗯，好喝。尾巴有一點苦，配蛋糕應該剛好。
         <<else>>
@@ -110,12 +124,21 @@ title: E14_End
     <<else>>
         她: 謝謝招待，店長。
     <<endif>>
+    <<memory "bar_shift">>
+    -> 說好的。下次換你站進來，我教你。 <<if knows("wants_pour_over")>>
+        <<use "wants_pour_over">>
+        <<face Surprised>>
+        她: ……你還記得。
+        <<face Happy>>
+        她: 好。我會是很囉嗦的徒弟。第一杯，你要負責喝完喔。
     -> 下次再煮給你喝。
-        她: 嗯，說好了。
+        她: 嗯，說好了喔。
     -> 下次換你煮給我喝？
         <<face Surprised>>
-        她: 我、我只會泡即溶的……不過，我可以學。
+        她: 我、我只會泡即溶的……
         <<face Happy>>
+        她: ……不過，我可以學。
+        <<learn "wants_pour_over">>
     <<relate 1 2 1 "當了一日店長，煮咖啡給她喝">>
     <<flag "bar_unlocked">>
 <<endif>>

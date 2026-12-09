@@ -52,15 +52,104 @@ title: DateActivity
 
 title: TrainChat_Start
 ---
+// 第八批（lines）：開場不要每天一樣——照階段的招呼（三種）＋照心情的那一句（三種），都照「這是第幾次在車上聊」輪流（visited_count，
+// Yarn 內建的函式：這一次遊戲裡走過這個節點幾次；讀檔之後從頭算）。她說「還好啦」的時候通常不好：朋友以後她會自己補一句。
+// 結尾還是最後兩句（電車慢下來的旁白、她的一句話）；她的那一句照階段和心情。
 （你走到她旁邊。她抬起頭，看到是你，輕輕點了點頭。）
-<<if mood() == "Tired">>
-    她: ……啊，是你。今天好累。
-<<elseif mood() == "Stressed">>
-    她: 嗯？……沒事，只是還在想公司的事。
+<<if stage() <= 2>>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: 啊，是你。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: ……啊，你好。今天也是這一節車廂。
+    <<else>>
+        她: 你走過來，是要找我說話嗎？……好啊。
+    <<endif>>
+<<elseif stage() == 3>>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: 啊，是你。我剛好在發呆。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 你今天也是從那扇門上來的吧。……我看到了。
+    <<else>>
+        她: 你來了。我剛剛還在想，晚一點要不要傳訊息給你。
+    <<endif>>
+<<elseif stage() == 4>>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: ……你來了。我剛剛一直看著那扇門。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 我就知道你會走過來。
+    <<else>>
+        她: 終於。……從上車我就在等了。
+    <<endif>>
 <<else>>
-    她: 啊，是你。
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: 等你好久了。……騙你的，才兩站。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 來得剛好。今天想跟你說的事，有三件。
+    <<else>>
+        她: ……嗯。你在旁邊，車廂好像就變安靜了。
+    <<endif>>
+<<endif>>
+<<if mood() == "Tired">>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: ……今天好累。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 抱歉，今天腦袋轉不動。說話可能會慢一點。
+    <<else>>
+        她: ……今天不太想說話。這不是討厭你喔。
+    <<endif>>
+<<elseif mood() == "Stressed">>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: 嗯？……沒事，只是還在想公司的事。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 還好啦。
+        <<if stage() >= 3>>
+            她: ……好吧，不太好。
+        <<endif>>
+    <<else>>
+        她: 今天的會，開到我都不知道自己在說什麼了。
+    <<endif>>
+<<elseif mood() == "Happy">>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: 今天我心情很好喔。……看得出來嗎？
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 今天做完了一件拖了好久的事。……要聽嗎？
+    <<else>>
+        她: 你今天看起來也不錯。……我是說，氣色。
+    <<endif>>
+<<else>>
+    <<if visited_count("TrainChat_Start") % 3 == 0>>
+        她: 今天的車，晃得剛剛好。
+    <<elseif visited_count("TrainChat_Start") % 3 == 1>>
+        她: 那個看報紙的大叔，今天也在第二根扶桿旁邊。……我的通勤同事。
+    <<else>>
+        （她看了一眼窗外。外面的燈，一盞一盞往後跑。）
+    <<endif>>
 <<endif>>
 <<detour TopicMenu>>
 （電車慢了下來，廣播說快到站了。）
-她: 時間過得好快。
+<<if stage() == 5>>
+    <<if visited_count("TrainChat_Start") % 2 == 0>>
+        她: ……到了。明天也一起，說好了喔。
+    <<else>>
+        她: 今天也是在你旁邊下車。……嗯，很好。
+    <<endif>>
+<<elseif mood() == "Tired">>
+    <<if visited_count("TrainChat_Start") % 2 == 0>>
+        她: ……到了？好快。
+    <<else>>
+        她: ……謝謝你。今天有人說話，撐得過去。
+    <<endif>>
+<<elseif stage() <= 2>>
+    <<if visited_count("TrainChat_Start") % 2 == 0>>
+        她: 時間過得好快。
+    <<else>>
+        她: ……啊，快到了。謝謝你陪我聊。
+    <<endif>>
+<<else>>
+    <<if visited_count("TrainChat_Start") % 2 == 0>>
+        她: 時間過得好快。
+    <<else>>
+        她: ……快到了。下次，換我走過去找你。
+    <<endif>>
+<<endif>>
 ===

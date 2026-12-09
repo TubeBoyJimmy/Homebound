@@ -50,6 +50,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5d4d648f5753b684581b6681b691ac74, type: 2}
   - {fileID: 11400000, guid: b1d2fdf1145db5742af2841aa1439db0, type: 2}
   - {fileID: 11400000, guid: 8d4fb6294678e2f478a4d80be2989f58, type: 2}
+  - {fileID: 11400000, guid: 35ac20954ab2e7d45a9ce3270ce0c212, type: 2}
+  - {fileID: 11400000, guid: 5a6d83e07d89c5d4d8dc0763d2b6c8e9, type: 2}
+  - {fileID: 11400000, guid: 08331a9ab3f4e4d49972342df8c664b7, type: 2}
+  - {fileID: 11400000, guid: 15de9d5e1881a22429194851b63959e2, type: 2}
   passengerModel: {fileID: 919132149155446097, guid: 09d353651a78c7a47bc0cfa31997dc75, type: 3}
   passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}

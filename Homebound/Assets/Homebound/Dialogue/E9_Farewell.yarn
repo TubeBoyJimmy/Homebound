@@ -1,16 +1,50 @@
-// E9 送她到路口（M5 第四批；DESIGN.md §2.7 的 E9 告白在這裡問）：從咖啡廳出來，走到要分開的路口。台詞是草稿，你可以全部改寫。
+// E9 送她到路口（M5 第四批；DESIGN.md §2.7 的 E9 告白在這裡問）：從約會的地方出來，走到要分開的 T 字路口（她轉進西邊的巷子）。
 // 曖昧：可以告白（confess，「戀人」的里程碑）。她可以答應，也可以說「還不到時候」：不扣分，好好接受信任增加（R10），下次約會還可以再問。
 // 曖昧以上：可以問要不要來你家（come_over）；戀人而且她心情好時，她也可能自己提出（你可以婉拒，R5、R6）。
 // 她答應來你家之後，同行的目的地換成你的住處。同行只代表她在場，到了那裡要做的事另外問（R4、R11）。
 // 兩個檢查：告白是一句話，這個事件裡沒有接觸；路上沒有任何「有沒有人」的判斷。
 // 第八批：告白多了「能不能開口」的條件（知道她的事、回憶、好感、信任；Core 的 StoryRules）。還不到時「告白」這個選項不出現（can_ask），
 //   改成你心裡的一句話（confess_missing()：facts、memories、affection、trust）。這些條件不是她拒絕你的理由（R4）：到了之後她照舊可以說「還不到時候」。
+// 第八批（lines）：
+//   - 道別的選單之前，有一個「記得」的小選單：照這是第幾次送她到路口輪流（visited_count，三種：巷口的貓、三樓的樓梯、巷口的販賣機），
+//     你知道那件事才出現（不知道就直接道別）。道別的那個選單不放「記得」的選項（流程那邊會在那裡加送禮物的選項）。
+//   - 你心裡的那一句話：每一種缺的東西各三種寫法，照這是第幾次輪流。回憶不夠時，數量夠了、卻還沒有一天是「難忘」的，說的是另一句。
+//   - 她答應告白的那一刻留下回憶 confession。
 
 title: E9_Start
 ---
 （走到路口，她停下腳步。）
 她: 我家往這邊。……今天謝謝你。
 <<relate 0 1 0 "送她到路口">>
+<<if visited_count("E9_Start") % 3 == 0 and knows("neighborhood_cat")>>
+    -> 幫我跟「課長」說晚安。 <<if knows("neighborhood_cat")>>
+        <<use "neighborhood_cat">>
+        <<face Happy>>
+        她: 噗。……牠才不會理你。
+        她: 不過我會幫你說。牠如果打呵欠，就算收到了。
+    -> 今天很開心。
+        她: ……嗯。我也是。
+    -> 巷子裡很暗，走路小心。
+        她: 很短的巷子，三分鐘就到了。……謝謝。
+<<elseif visited_count("E9_Start") % 3 == 1 and knows("weak_stamina")>>
+    -> 回去還有三樓要爬。慢慢爬。 <<if knows("weak_stamina")>>
+        <<use "weak_stamina">>
+        她: ……你連這個都記得。
+        她: 好。今天爬到二樓半，休息一下再爬。
+    -> 今天很開心。
+        她: ……嗯。我也是。
+    -> 回去早點睡。
+        她: 嗯。今天應該一躺下就睡著了。
+<<elseif visited_count("E9_Start") % 3 == 2 and knows("cocoa_first_winter")>>
+    -> 巷口的販賣機，今天也亮著吧。 <<if knows("cocoa_first_winter")>>
+        <<use "cocoa_first_winter">>
+        她: ……嗯。一定亮著。
+        她: 不過今天，不用買了。……今天不是那種晚上。
+    -> 今天很開心。
+        她: ……嗯。我也是。
+    -> 巷子裡很暗，走路小心。
+        她: 很短的巷子，三分鐘就到了。……謝謝。
+<<endif>>
 <<if stage() == 4>>
     <<jump E9_Dating>>
 <<else>>
@@ -21,11 +55,49 @@ title: E9_Start
 title: E9_Dating
 ---
 <<if confess_missing() == "facts">>
-    （……還想再多了解她一點。）
+    <<if visited_count("E9_Dating") % 3 == 0>>
+        （……還想再多了解她一點。）
+    <<elseif visited_count("E9_Dating") % 3 == 1>>
+        （……她喜歡什麼、怕什麼、為什麼一個人來這裡。我知道的，還太少。）
+    <<else>>
+        （……她心裡還有很多話，我還沒聽她說過。）
+    <<endif>>
 <<elseif confess_missing() == "memories">>
-    （……我們一起做過的事，好像還不多。）
-<<elseif confess_missing() != "">>
-    （……還不是說那句話的時候。）
+    <<if memory_count() >= 4 and not (has_memory("unforgettable_cafe") or has_memory("unforgettable_park") or has_memory("unforgettable_aquarium") or has_memory("unforgettable_restaurant") or has_memory("unforgettable_cinema") or has_memory("unforgettable_department_store") or has_memory("unforgettable_arcade") or has_memory("unforgettable_beach") or has_memory("unforgettable_hill_trail") or has_memory("unforgettable_amusement_park"))>>
+        <<if visited_count("E9_Dating") % 3 == 0>>
+            （……一起去過不少地方了。可是，還沒有一天是她會記一輩子的。）
+        <<elseif visited_count("E9_Dating") % 3 == 1>>
+            （……想為她安排一天。照她喜歡的，讓她回家之後還一直想起來的那種。）
+        <<else>>
+            （……今天很好。可是我想要的，是她過了很久還會提起的那一天。）
+        <<endif>>
+    <<else>>
+        <<if visited_count("E9_Dating") % 3 == 0>>
+            （……我們一起做過的事，好像還不多。）
+        <<elseif visited_count("E9_Dating") % 3 == 1>>
+            （……除了這段回家的路，我們還沒有一起去過幾個地方。）
+        <<else>>
+            （……想跟她多去幾個地方。多一點只屬於我們兩個的事。）
+        <<endif>>
+    <<endif>>
+<<elseif confess_missing() == "affection">>
+    <<if visited_count("E9_Dating") % 3 == 0>>
+        （……還不是說那句話的時候。）
+    <<elseif visited_count("E9_Dating") % 3 == 1>>
+        （……想再多讓她開心一點。等她想到我的時候，會先笑出來，再說。）
+    <<else>>
+        （……她今天笑了幾次？下次，想讓她多笑幾次。）
+    <<endif>>
+<<elseif confess_missing() == "trust">>
+    <<if visited_count("E9_Dating") % 3 == 0>>
+        （……她還在看我是什麼樣的人。慢慢來。）
+    <<elseif visited_count("E9_Dating") % 3 == 1>>
+        （……說好的事，一件一件做到。等她放心了，再說。）
+    <<else>>
+        （……她不太會麻煩別人。要等她覺得，依賴我也沒關係。）
+    <<endif>>
+<<elseif can_ask("confess")>>
+    （……今天，說得出口。）
 <<endif>>
 -> 有件事，想趁今天告訴你。 <<if can_ask("confess")>>
     <<jump E9_Confess>>
@@ -45,7 +117,11 @@ title: E9_Confess
     她: ……
     <<face Happy>>
     她: 我也是。每天上車之前，都會先找你在哪裡。
+    <<memory "confession">>
     她: 所以……嗯。請多指教。
+    <<if knows("transfer_offer")>>
+        她: 年底要回覆公司的那件事……我想，我已經知道要怎麼回答了。
+    <<endif>>
     <<relate 2 5 3 "告白，她答應了">>
     <<flag "confessed">>
     她: 那……明天見。這次是約好的喔。
@@ -75,14 +151,14 @@ title: E9_ConfessRefused
 
 title: E9_Lovers
 ---
-（她沒有馬上走，手指輕輕勾著包包的背帶。）
+（她沒有馬上走，手指勾著包包的背帶，一下一下地轉。）
 <<if mood() == "Happy">>
     她: ……還不太想回家。可以去你那邊坐一下嗎？
     <<offer "come_over" "好啊，我泡茶給你喝。" "今天房間很亂，下次好嗎？">>
     <<if consent() == "accepted">>
         <<jump E9_GoingUp>>
     <<elseif consent() == "declined">>
-        她: 好吧，那下次。你要先整理喔。
+        她: 好吧，那下次。你要先整理喔。……我會突擊檢查。
         <<jump E9_Goodbye>>
     <<else>>
         <<jump E9_LoversChoice>>
@@ -136,6 +212,12 @@ title: E9_GoingUp
 title: E9_Goodbye
 ---
 <<face Happy>>
-她: 嗯。明天見。
-（她揮了揮手，轉進巷子裡。）
+<<if stage() == 5>>
+    她: 嗯。明天見。……說好了喔。
+<<elseif mood() == "Tired">>
+    她: 嗯……明天見。
+<<else>>
+    她: 嗯。明天見。
+<<endif>>
+（她揮了揮手，轉進巷子裡。走了幾步，又回頭看了一眼。）
 ===

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d834291a7b4cb04abc50902ff6a7a9d, type: 3}
+  m_Name: DepartmentStore
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Locations.LocationDefinition
+  id: department_store
+  displayName: "\u767E\u8CA8\u7684\u79AE\u54C1\u6A13\u5C64"
+  privacy: 0
+  hasPassengers: 1
+  prefab: {fileID: 3801263500352643051, guid: 6a8843d1f72aaf4439e7b9a4ece6a7d7, type: 3}

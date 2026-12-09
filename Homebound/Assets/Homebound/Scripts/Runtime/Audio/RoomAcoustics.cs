@@ -111,6 +111,17 @@ namespace Homebound.Runtime.Audio
                 "同一座電梯", -600f),
             new RoomPreset(CommuteLoop.RoomId, "他的住處", 0.68f, 0.55f, -100f, -400f, -200f, 0.004f, 1220f, 0.006f, 100f, 100f,
                 "一般的房間：一房一廳約 3×7×2.4 m，有家具、沙發、窗簾，殘響約 0.4–0.5 秒"),
+            // ---- 第八批的新去處（2026-12-10 合併時先給合理的初值；它們自己的環境聲——海浪、機台、賣場的背景音——還沒做）----
+            new RoomPreset(BeachSpec.LocationId, "海邊", 0.9f, 0.35f, -1000f, -900f, -1800f, 0.035f, -700f, 0.03f, 35f, 55f,
+                "最開闊：面前是海、腳下是木棧道和沙，聲音幾乎都散掉；只有背後的黑松林散回來一點點，高頻被吃掉"),
+            new RoomPreset(DepartmentStoreSpec.LocationId, "百貨的禮品樓層", 1.2f, 0.6f, -150f, -400f, -350f, 0.010f, 250f, 0.018f, 100f, 100f,
+                "大賣場：約 20×16×3.2 m（約 1,000 m³），磁磚地面是硬的，但吸音的天花板、整排的商品和書會吸音、擴散：殘響約 0.8–1.0 秒，平滑、不金屬"),
+            new RoomPreset(GroundSurfaces.AmusementParkId, "遊樂園", 1.2f, 0.5f, -650f, -600f, -1100f, 0.022f, -480f, 0.03f, 55f, 70f,
+                "戶外的廣場：和街道差不多開放，四周的攤位、設施反射一點點"),
+            new RoomPreset(GroundSurfaces.ArcadeId, "電玩場所", 0.75f, 0.5f, -100f, -500f, -250f, 0.006f, 300f, 0.010f, 100f, 100f,
+                "室內、天花板低、鋪地毯，機台很多（擴散得很均勻、吸掉高頻）：殘響短，約 0.5–0.6 秒"),
+            new RoomPreset(GroundSurfaces.HillTrailId, "山上的步道", 1.1f, 0.35f, -900f, -900f, -1600f, 0.03f, -500f, 0.035f, 45f, 60f,
+                "樹林裡：樹幹之間散回來一點、葉子吃掉高頻，幾乎沒有殘響"),
         };
 
         /// <summary>不認得的地點：一般的房間。</summary>
