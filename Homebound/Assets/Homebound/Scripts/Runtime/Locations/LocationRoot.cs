@@ -32,6 +32,7 @@ namespace Homebound.Runtime.Locations
 
         readonly List<LocationSpawnPoint> _spawns = new List<LocationSpawnPoint>();
         readonly List<PassengerSpot> _passengerSpots = new List<PassengerSpot>();
+        readonly List<GazeTarget> _gazeTargets = new List<GazeTarget>();
 
         public LocationDefinition Definition => definition;
         public string Id => definition != null && !string.IsNullOrEmpty(definition.id) ? definition.id : name;
@@ -41,6 +42,8 @@ namespace Homebound.Runtime.Locations
         public bool IsBuilt { get; private set; }
         public IReadOnlyList<LocationSpawnPoint> Spawns => _spawns;
         public IReadOnlyList<PassengerSpot> PassengerSpots => _passengerSpots;
+        /// <summary>坐著的背景人物會看的東西（沒有的地點，他們照坐姿動畫原本的樣子）。</summary>
+        public IReadOnlyList<GazeTarget> GazeTargets => _gazeTargets;
 
         public void SetDefinition(LocationDefinition value)
         {
@@ -74,6 +77,15 @@ namespace Homebound.Runtime.Locations
             spot.Configure(pose);
             _passengerSpots.Add(spot);
             return spot;
+        }
+
+        /// <summary>
+        /// 加一個「坐著的背景人物會看的東西」（銀幕、水槽、海）：localPosition 是地點的區域座標；
+        /// 離座位 maxDistance 公尺以內、而且在那個人前方的才會看（見 Passengers 的 PassengerSeatedGaze）。
+        /// </summary>
+        public void AddGazeTarget(Vector3 localPosition, float maxDistance)
+        {
+            _gazeTargets.Add(new GazeTarget(localPosition, maxDistance));
         }
 
         public LocationSpawnPoint FindSpawn(string id)

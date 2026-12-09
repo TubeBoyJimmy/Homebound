@@ -39,4 +39,21 @@ namespace Homebound.Runtime.Locations
             pose = spotPose;
         }
     }
+
+    /// <summary>
+    /// 坐著的背景人物會看的東西（電影院的銀幕、水族館的水槽、海…；地點用 <see cref="LocationRoot.AddGazeTarget"/> 加）。
+    /// 位置是地點的區域座標；離座位 <see cref="MaxDistance"/> 公尺以內、而且在那個人前方的才會看。
+    /// 只影響背景人物頭的方向，他們不會注意到任何事（R15）。
+    /// </summary>
+    public readonly struct GazeTarget
+    {
+        public readonly Vector3 LocalPosition;
+        public readonly float MaxDistance;
+
+        public GazeTarget(Vector3 localPosition, float maxDistance)
+        {
+            LocalPosition = localPosition;
+            MaxDistance = maxDistance;
+        }
+    }
 }

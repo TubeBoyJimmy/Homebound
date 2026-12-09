@@ -1220,6 +1220,59 @@ namespace Homebound.Tests.PlayMode
             Debug.Log("電影院的觀眾：" + string.Join("；", log));
         }
 
+        /// <summary>
+        /// 觀眾看銀幕（2026-12-10，用她本人看電影院時發現的）：坐著的背景人物用的是通勤的坐姿，頭微微低著——在電車上很自然，
+        /// 在電影院就像整排的人都在滑手機。地點指定「坐著的人會看的東西」（銀幕的中心），每個坐著的觀眾的頭朝向它
+        /// （<see cref="PassengerSeatedGaze"/>；目標是固定的一點，不會跟著任何人：R15）。每個人轉過去的程度不太一樣。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Audience_LookAtTheScreen_NotDownAtTheirLaps()
+        {
+            Assert.AreEqual(1, _root.GazeTargets.Count, "電影院有一個「坐著的人會看的東西」：銀幕");
+            Vector3 screen = _root.transform.TransformPoint(_root.GazeTargets[0].LocalPosition);
+            Assert.Less(Vector3.Distance(screen, _root.transform.TransformPoint(new Vector3(0f, S.ScreenCenterY, S.ScreenZ))), 0.01f, "就是銀幕的中心");
+
+            var library = LocationTestUtil.LoadAsset<Homebound.Runtime.Content.ContentLibrary>("Assets/Homebound/Content/ContentLibrary.asset");
+            var heroine = LocationTestUtil.LoadAsset<CharacterDefinition>("Assets/Homebound/Characters/Heroine.asset");
+            var crowd = new GameObject("【自動測試】觀眾").AddComponent<PassengerCrowd>();
+            _people.Add(crowd.gameObject);
+            crowd.Init(library.passengerModel, heroine.animatorController, library.passengerCatalog);
+            crowd.Populate(_root, PassengerDensity.Crowded, 20261210, 3);
+            if (!crowd.HasModel || crowd.Count == 0) Assert.Ignore("這台電腦沒有乘客的模型（人偶也沒有）：在有模型的地方跑");
+            CharacterBody[] seated = crowd.Passengers.Where(b => b != null && b.Seat != null).ToArray();
+            Assert.Greater(seated.Length, 10, "擁擠的時候坐著的觀眾很多");
+            foreach (CharacterBody b in seated)
+            {
+                PassengerSeatedGaze gaze = b.GetComponent<PassengerSeatedGaze>();
+                Assert.IsNotNull(gaze, $"{b.name}（座位 {b.Seat.SitPosition}）要看銀幕");
+                Assert.Less(Vector3.Distance(gaze.Target, screen), 0.01f, "看的是銀幕的中心");
+                Assert.That(gaze.Weight, Is.InRange(0.7f, 1f));
+                b.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+            Assert.Greater(seated.Select(b => Mathf.RoundToInt(b.GetComponent<PassengerSeatedGaze>().Weight * 100f)).Distinct().Count(), 3, "每個人轉過去的程度不太一樣");
+            foreach (CharacterBody standing in crowd.Passengers.Where(b => b != null && b.Seat == null))
+                Assert.IsNull(standing.GetComponent<PassengerSeatedGaze>(), "站著的人不加（他們照站的方向）");
+
+            // 頭真的抬起來了：同一個人，有、沒有這個元件各等幾幀，比頭的方向（往座位面對的方向看過去的那個向量抬高了多少）
+            for (int i = 0; i < 6; i++) yield return null;
+            var with = seated.Select(b => b.Animator.GetBoneTransform(HumanBodyBones.Head).rotation).ToArray();
+            foreach (CharacterBody b in seated) b.GetComponent<PassengerSeatedGaze>().enabled = false;
+            for (int i = 0; i < 6; i++) yield return null;
+            float lifted = 0f, turned = 0f;
+            for (int i = 0; i < seated.Length; i++)
+            {
+                Quaternion without = seated[i].Animator.GetBoneTransform(HumanBodyBones.Head).rotation;
+                Quaternion delta = with[i] * Quaternion.Inverse(without);
+                lifted += (delta * seated[i].Seat.FacingDirection).y;
+                turned += Quaternion.Angle(with[i], without);
+            }
+            lifted /= seated.Length;
+            turned /= seated.Length;
+            Debug.Log($"電影院的觀眾看銀幕：{seated.Length} 人，頭平均轉了 {turned:F1} 度、往前看的方向平均抬高 {lifted:F3}");
+            Assert.Greater(turned, 4f, "頭有轉（沒有的話是 IK 沒有作用）");
+            Assert.Greater(lifted, 0.04f, "平均是抬起來看銀幕，不是更低");
+        }
+
         // ---- 量亮度的小工具（和 AquariumPlayTests 同一個做法） ----
 
         Vector3 FaceCenter(SeatSpot seat) => new Vector3(seat.SitPosition.x, seat.SurfaceHeight + 0.70f, seat.SitPosition.z);

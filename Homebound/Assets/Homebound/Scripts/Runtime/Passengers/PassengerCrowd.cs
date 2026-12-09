@@ -244,6 +244,7 @@ namespace Homebound.Runtime.Passengers
                 {
                     body.SitOn(placement.Seat, animate: false);
                     body.Animator.Play(CharacterAnimatorIds.SitIdle, 0, placement.Phase);
+                    AimSeatedHead(body, placement, location);
                 }
                 else
                 {
@@ -252,6 +253,35 @@ namespace Homebound.Runtime.Passengers
                 }
                 body.Animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             }
+        }
+
+        /// <summary>
+        /// 坐著的背景人物看向這個地點「會看的東西」（<see cref="LocationRoot.GazeTargets"/>：電影院的銀幕…）：挑在他前方、夠近的裡面最近的一個。
+        /// 沒有合適的就不加，照坐姿動畫原本的樣子（通勤的坐姿，頭微微低著）。每個人轉過去的程度不太一樣——
+        /// 用已經抽好的起始時間算，不另外抽亂數（多抽一次，後面洗站位的結果就會不同）。
+        /// </summary>
+        static void AimSeatedHead(CharacterBody body, Placement placement, LocationRoot location)
+        {
+            if (body == null || placement.Seat == null || location == null || location.GazeTargets.Count == 0) return;
+            Vector3 seat = placement.Seat.SeatCenter;
+            Vector3 forward = Flat(placement.Seat.FacingDirection);
+            bool found = false;
+            float best = float.MaxValue;
+            Vector3 target = default;
+            foreach (GazeTarget candidate in location.GazeTargets)
+            {
+                Vector3 world = location.transform.TransformPoint(candidate.LocalPosition);
+                Vector3 to = world - seat;
+                float distance = to.magnitude;
+                if (distance > candidate.MaxDistance || distance < PassengerSeatedGaze.MinDistance || distance >= best) continue;
+                if (Vector3.Angle(forward, Flat(to)) > PassengerSeatedGaze.MaxYawDegrees) continue;
+                found = true;
+                best = distance;
+                target = world;
+            }
+            if (!found) return;
+            float weight = 0.72f + 0.24f * Mathf.Repeat(placement.Phase * 7.13f, 1f);
+            body.gameObject.AddComponent<PassengerSeatedGaze>().Init(body.Animator, target, weight);
         }
 
         /// <summary>從原本那串亂數抽一位乘客的動作快慢、人偶外觀、起始時間（順序不能改：改了，後面洗站位的結果就會不同）。</summary>

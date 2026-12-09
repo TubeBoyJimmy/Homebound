@@ -83,6 +83,8 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(S.HeroineRowSpawnId, S.HeroineRowSpot, S.HeroineRowYaw);
             root.AddSpawn(S.HeroineAisleSpawnId, S.HeroineAisleSpot, S.HeroineAisleYaw);
             root.AddPassengerSpot(PassengerPose.Stand, S.StandingSpot, S.StandingYaw);
+            // 坐著的觀眾看銀幕（不加的話他們是通勤的坐姿：整排低著頭，像在滑手機）
+            root.AddGazeTarget(new Vector3(0f, S.ScreenCenterY, S.ScreenZ), S.Depth + 5f);
             Tiers = root.gameObject.AddComponent<CinemaTiers>();
             Tiers.Setup(root);
             probe.RenderProbe();
