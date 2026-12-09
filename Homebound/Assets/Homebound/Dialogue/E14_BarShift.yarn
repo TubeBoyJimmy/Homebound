@@ -1,0 +1,123 @@
+// E14 一日店長（M5 第五批）：她提議借吧台，你煮咖啡給她喝。台詞是草稿，你可以全部改寫。
+// 流程在 E14BarShift.cs：E14_Start（開場）→ 每端一杯上來跑一次 E14_Taste（最多三杯）→ E14_End（收工）。
+// 她點的只是建議：端別的上來她照樣喝；做壞了她也不會生氣，沒有任何扣分。只有收工時加一次分（一杯都沒做就不加）。
+// 讀這一杯的函式（BaristaYarnActions）：drink_kind() Espresso／PourOver／空字串（還沒煮好）、drink_grade() Great／Good／Poor、
+// drink_taste() Sour／Balanced／Bitter、drink_has("TooFast" 等)、drink_from() strada／leva／pour_over、drink_matches()、
+// drink_next()、cups_served()、great_cups()。
+// 兩個檢查：沒有接觸（杯子放在檯面上，她自己拿）；其他客人只是背景，沒有任何「被看到」的判斷。吧台不賣酒（R8）。
+
+title: E14_Start
+---
+<<face Happy>>
+<<if has_flag("bar_unlocked")>>
+    她: 店長，今天也麻煩你了。
+<<else>>
+    她: 哇……從吧台裡面看出來，是這種感覺啊。
+    她: 老闆說器材都可以用，用完放回原位就好。
+<<endif>>
+（吧台上的器材都可以用。做好的那一杯，放到她面前檯面上的出杯位置。）
+（想收工的時候，按檯面右邊的鈴。）
+她: 那……第一杯我想喝義式濃縮。哪一台都可以。
+===
+
+title: E14_Taste
+---
+（她雙手捧起杯子，聞了聞，喝了一口。）
+<<if drink_kind() == "">>
+    <<face Surprised>>
+    她: 嗯……？這杯好像還沒煮好？
+    <<face Happy>>
+    她: 沒關係，慢慢來。我不趕時間。
+<<else>>
+    <<if not drink_matches()>>
+        <<if drink_wanted() == "pour_over">>
+            她: 咦，我點的是手沖……不過這杯我也想喝。
+        <<elseif drink_wanted() == "espresso">>
+            她: 咦，我點的是義式……不過這杯我也想喝。
+        <<else>>
+            她: 這杯是另一台做的吧？沒關係，我也想喝喝看。
+        <<endif>>
+    <<endif>>
+    <<if drink_grade() == "Great">>
+        <<face Happy>>
+        <<if drink_kind() == "Espresso">>
+            她: ……好喝。一點都不刺，最後還有一點甜甜的。
+        <<else>>
+            她: ……好乾淨的味道。香氣一直留在嘴裡。
+        <<endif>>
+        <<if drink_has("GoodPreinfusion")>>
+            她: 剛剛你是先讓粉慢慢濕透，才開始加壓的對吧？我有偷看。
+        <<endif>>
+        她: 這杯拿出去賣也沒問題吧，店長。
+    <<elseif drink_grade() == "Good">>
+        <<face Happy>>
+        <<if drink_taste() == "Sour">>
+            她: 嗯，好喝。稍微偏酸一點點……不過我喜歡這種清爽的。
+        <<elseif drink_taste() == "Bitter">>
+            她: 嗯，好喝。尾巴有一點苦，配蛋糕應該剛好。
+        <<else>>
+            她: 嗯，好喝。很順口。
+        <<endif>>
+    <<else>>
+        <<face Surprised>>
+        <<if drink_has("Spilled")>>
+            她: 剛剛水灑到外面了對不對？我看到了。……味道有點淡。
+        <<elseif drink_has("NoBloom")>>
+            她: 嗯……有點澀。是不是一開始沒有先讓粉悶一下？
+        <<elseif drink_has("TooFast") or drink_has("TooCoarse")>>
+            她: 嗯……好酸。流得很快對吧，像水一樣。
+        <<elseif drink_has("TooSlow") or drink_has("TooFine")>>
+            她: 嗚，好苦。……滴了好久才滴完對不對。
+        <<elseif drink_has("UnderDosed")>>
+            她: 味道有點薄……粉是不是放得不太夠？
+        <<elseif drink_has("LightTamp") or drink_has("UnevenTamp")>>
+            她: 嗯……有點水水的。粉餅是不是沒有壓平？
+        <<elseif drink_has("TooLittle")>>
+            她: 只有一點點耶。……好濃。
+        <<elseif drink_has("TooMuch")>>
+            她: 好大一杯。……味道被水沖淡了。
+        <<elseif drink_has("UnevenPour")>>
+            她: 嗯……味道有點散。水是不是都澆在同一個地方？
+        <<else>>
+            她: 嗯……這杯有點微妙。
+        <<endif>>
+        <<face Happy>>
+        她: 不過是你煮的，我會喝完。下一杯一定更好。
+    <<endif>>
+<<endif>>
+（她把杯子裡剩下的喝完，把空杯推了回來。）
+<<if drink_next() == "pour_over">>
+    她: 下一杯，我想喝手沖。可以嗎？
+<<elseif drink_next() == "leva">>
+    她: 最後一杯……我想看你用那台有拉桿的機器。拉下去的樣子好像很帥。
+<<elseif drink_next() == "strada">>
+    她: 最後一杯，換另一台試試看？有撥桿的那一台。
+<<elseif drink_next() == "espresso">>
+    她: 下一杯，我想喝義式濃縮。
+<<endif>>
+===
+
+title: E14_End
+---
+<<if cups_served() == 0>>
+    她: 今天先到這裡？好。下次再喝你煮的。
+<<else>>
+    <<face Happy>>
+    <<if great_cups() >= 2>>
+        她: 今天的咖啡，是我喝過最好喝的。……不是客套話喔。
+    <<elseif cups_served() >= 3>>
+        她: 三杯都喝完了。今天晚上大概會睡不著……不過很值得。
+    <<else>>
+        她: 謝謝招待，店長。
+    <<endif>>
+    -> 下次再煮給你喝。
+        她: 嗯，說好了。
+    -> 下次換你煮給我喝？
+        <<face Surprised>>
+        她: 我、我只會泡即溶的……不過，我可以學。
+        <<face Happy>>
+    <<relate 1 2 1 "當了一日店長，煮咖啡給她喝">>
+    <<flag "bar_unlocked">>
+<<endif>>
+（你把器材放回原位，從吧台裡走出來。）
+===

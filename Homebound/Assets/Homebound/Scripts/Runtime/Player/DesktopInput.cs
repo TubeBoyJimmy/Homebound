@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using Homebound.Interaction;
 using Homebound.Runtime.Dialogue;
+using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.Player
 {
@@ -23,6 +24,8 @@ namespace Homebound.Runtime.Player
         InteractionRouter _router;
         IInteractable _aimed;
         bool _locked;
+        bool _lockedThisFrame;
+        bool _grabbedByHolding;
         GUIStyle _promptStyle;
 
         public IInteractable Aimed => _aimed;
@@ -57,11 +60,25 @@ namespace Homebound.Runtime.Player
         {
             get
             {
+                if (!_locked || DrivingFixedMechanism) return Vector2.zero;
+                return PointerDelta;
+            }
+        }
+
+        /// <summary>滑鼠這一幀的移動量（和轉頭同一個比例，單位是度）。游標沒鎖定時是 0。</summary>
+        Vector2 PointerDelta
+        {
+            get
+            {
                 if (!_locked) return Vector2.zero;
                 Mouse mouse = Mouse.current;
                 return mouse == null ? Vector2.zero : mouse.delta.ReadValue() * LookSensitivity;
             }
         }
+
+        /// <summary>正握著固定的機構（撥桿、拉霸、刻度盤）：滑鼠拿去拖它，鏡頭不轉（M5 第五批）。</summary>
+        public bool DrivingFixedMechanism =>
+            _router != null && _router.HeldIn(DesktopIntentMapper.Hand) is IHandDriven driven && driven.LocksLook;
 
         void Update()
         {
@@ -76,10 +93,55 @@ namespace Homebound.Runtime.Player
             }
 
             DesktopKeys keys = ReadKeys();
-            if (!keys.Any) return;
-            _intents.Clear();
-            DesktopIntentMapper.Map(keys, _aimed, _router, _intents);
-            foreach (Intent intent in _intents) _router.Submit(intent);
+            if (keys.Any)
+            {
+                _intents.Clear();
+                DesktopIntentMapper.Map(keys, _aimed, _router, _intents);
+                foreach (Intent intent in _intents) _router.Submit(intent);
+            }
+            HandleUse();
+        }
+
+        /// <summary>
+        /// 滑鼠左鍵（M5 第五批）：對準固定的機構按住＝握住、放開＝放手；握著的東西（機構或工具）每一幀收到滑鼠的移動量。
+        /// 「點一下鎖定游標」的那一下不算。
+        /// </summary>
+        void HandleUse()
+        {
+            Mouse mouse = Mouse.current;
+            if (mouse == null) return;
+            bool down = !_lockedThisFrame && mouse.leftButton.wasPressedThisFrame;
+            bool up = mouse.leftButton.wasReleasedThisFrame;
+            bool held = !_lockedThisFrame && mouse.leftButton.isPressed;
+            if (down)
+            {
+                Intent? grab = DesktopIntentMapper.ResolveUseDown(_aimed, _router);
+                if (grab.HasValue && _router.Submit(grab.Value).Accepted) _grabbedByHolding = true;
+            }
+            if (_router.HeldIn(DesktopIntentMapper.Hand) is IHandDriven driven && !(driven is Object destroyed && destroyed == null))
+            {
+                Ray ray = _camera != null ? new Ray(_camera.transform.position, _camera.transform.forward) : default;
+                bool hit = Physics.Raycast(ray, out RaycastHit info, DesktopAim.Reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                driven.DriveByPointer(new PointerDrive
+                {
+                    Delta = PointerDelta,
+                    Scroll = mouse.scroll.ReadValue().y / 120f,
+                    Use = held,
+                    UseDown = down,
+                    UseUp = up,
+                    Aimed = _aimed,
+                    AimRay = ray,
+                    HasAimPoint = hit,
+                    AimPoint = hit ? info.point : Vector3.zero,
+                    DeltaTime = Time.deltaTime,
+                });
+            }
+            if (up)
+            {
+                Intent? release = DesktopIntentMapper.ResolveUseUp(_router, _grabbedByHolding);
+                _grabbedByHolding = false;
+                if (release.HasValue) _router.Submit(release.Value);
+            }
         }
 
         void HandleDialogueKeys()
@@ -116,6 +178,7 @@ namespace Homebound.Runtime.Player
 
         void UpdateCursorLock()
         {
+            _lockedThisFrame = false;
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
             if (_locked && kb != null && kb.escapeKey.wasPressedThisFrame)
@@ -124,7 +187,10 @@ namespace Homebound.Runtime.Player
                 return;
             }
             if (!_locked && Application.isFocused && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
                 SetLocked(true);
+                _lockedThisFrame = true;
+            }
         }
 
         void OnApplicationFocus(bool hasFocus)

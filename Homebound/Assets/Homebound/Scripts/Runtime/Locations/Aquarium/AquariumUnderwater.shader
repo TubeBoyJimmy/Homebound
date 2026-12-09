@@ -1,0 +1,160 @@
+// 大水槽裡面的沙地、岩石、後壁、側壁（Homebound/Aquarium Underwater）：不透明，顏色用頂點色。
+// 光照是自己算的（水裡從上面來的光、越深越暗、朝上的面有會動的水波光影），再依視線在水裡走的距離混進水的顏色：
+// 遠處的後壁幾乎就是水的顏色，看起來就是「有深度的藍色漸層」。不用即時燈、不投影子；支援 VR 的單通道實例化。
+Shader "Homebound/Aquarium Underwater"
+{
+    Properties
+    {
+        _BaseColor ("顏色", Color) = (1, 1, 1, 1)
+        _CausticStrength ("水波光", Float) = 1.2
+        _CausticScale ("水波光的密度（每公尺幾張）", Float) = 0.45
+        [NoScaleOffset] _CausticTex ("水波光影（灰階）", 2D) = "black" {}
+        _LightDir ("水裡的光的方向（往光源）", Vector) = (0.2, 1, -0.25, 0)
+        _LightColor ("水裡的光", Color) = (0.85, 0.95, 1, 1)
+        _AmbientColor ("環境光", Color) = (0.10, 0.22, 0.30, 1)
+        _DeepColor ("深處的水色", Color) = (0.02, 0.09, 0.20, 1)
+        _ShallowColor ("水面附近的水色", Color) = (0.14, 0.42, 0.56, 1)
+        _WaterPlaneZ ("水從哪裡開始（壓克力的水那一側，z）", Float) = 9.75
+        _WaterFloorY ("沙地的高度", Float) = 0.3
+        _WaterSurfaceY ("水面的高度", Float) = 4.6
+        _FogDensity ("水的濁度（每公尺）", Float) = 0.2
+        _DeepLight ("最深處的亮度（水面是 1）", Float) = 0.35
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half _CausticStrength;
+            float _CausticScale;
+            float4 _LightDir;
+            half4 _LightColor;
+            half4 _AmbientColor;
+            half4 _DeepColor;
+            half4 _ShallowColor;
+            float _WaterPlaneZ;
+            float _WaterFloorY;
+            float _WaterSurfaceY;
+            float _FogDensity;
+            half _DeepLight;
+        CBUFFER_END
+
+        #include "AquariumCommon.hlsl"
+
+        struct Attributes
+        {
+            float3 positionOS : POSITION;
+            float3 normalOS : NORMAL;
+            half4 color : COLOR;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+        };
+        ENDHLSL
+
+        Pass
+        {
+            Name "Forward"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull Back
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                half4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionWS = TransformObjectToWorld(v.positionOS);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.color = v.color;
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float3 n = normalize(i.normalWS);
+                float3 cameraWS = GetCameraPositionWS();
+                float3 l = normalize(_LightDir.xyz);
+                float depth01 = saturate((i.positionWS.y - _WaterFloorY) / max(_WaterSurfaceY - _WaterFloorY, 1e-3));
+                half lightLevel = lerp(_DeepLight, 1.0, depth01);
+                half3 water = WaterColorAt(i.positionWS.y, _WaterFloorY, _WaterSurfaceY, _DeepColor.rgb, _ShallowColor.rgb);
+                half3 albedo = i.color.rgb * _BaseColor.rgb;
+
+                half ndl = saturate(dot(n, l) * 0.65 + 0.35);
+                half3 color = albedo * (_LightColor.rgb * ndl * lightLevel + _AmbientColor.rgb);
+                half up = saturate(n.y);
+                half caustic = CausticPattern(i.positionWS.xz * _CausticScale, _HbAquaTime);
+                color += _LightColor.rgb * albedo * caustic * up * up * _CausticStrength * lightLevel;
+
+                float path = WaterPathLength(cameraWS, i.positionWS, _WaterPlaneZ);
+                half fog = 1.0 - exp(-_FogDensity * path);
+                color = lerp(color, water, fog);
+                return half4(color, 1.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            Cull Back
+            ZWrite On
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
+
+            struct DepthVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            DepthVaryings DepthVert(Attributes v)
+            {
+                DepthVaryings o = (DepthVaryings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionCS = TransformObjectToHClip(v.positionOS);
+                return o;
+            }
+
+            half DepthFrag(DepthVaryings i) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                return i.positionCS.z;
+            }
+            ENDHLSL
+        }
+    }
+    Fallback Off
+}

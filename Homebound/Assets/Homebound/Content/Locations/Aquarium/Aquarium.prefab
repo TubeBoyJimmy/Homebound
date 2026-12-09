@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &9200834165517598112
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8121498723745470451}
+  - component: {fileID: 5252133427610873351}
+  - component: {fileID: 6574146160589575937}
+  m_Layer: 0
+  m_Name: Aquarium
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8121498723745470451
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200834165517598112}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5252133427610873351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200834165517598112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a740d1abb1dbef4b903df10ae05123f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Locations.AquariumLocation
+  fishTemplate: {fileID: 2100000, guid: afe96b3eae0456d4db8d2af1e246d1ac, type: 2}
+  jellyTemplate: {fileID: 2100000, guid: af0aca7a47d2fd14ca9daad3bd3e083c, type: 2}
+  underwaterTemplate: {fileID: 2100000, guid: 5b996b1906770a84cbcdfb3d5de586bb, type: 2}
+  glowTemplate: {fileID: 2100000, guid: 9140c8934faa5f341b88415f9fe65cb8, type: 2}
+--- !u!114 &6574146160589575937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9200834165517598112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98277869bc7483e45a22459390235908, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Locations.LocationRoot
+  definition: {fileID: 11400000, guid: 7d77074e404664b4baf0d8435aca8027, type: 2}

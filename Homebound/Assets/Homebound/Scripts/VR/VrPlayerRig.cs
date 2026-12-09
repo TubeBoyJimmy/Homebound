@@ -85,7 +85,8 @@ namespace Homebound.VR
         InputAction _headPosition;
         InputAction _headTrackingState;
         VrPoseDriverGuard _headGuard;
-        readonly PickupItem[] _carried = new PickupItem[2];
+        readonly ICarried[] _carried = new ICarried[2];
+        System.Action<HandSide, float, float> _barHaptics;
         readonly List<Object> _created = new List<Object>();
         readonly FadeProvider _fade = new FadeProvider();
         SeatSpot _seat;
@@ -228,6 +229,9 @@ namespace Homebound.VR
             gameObject.AddComponent<VrPassengerClipGuard>().Init(this);
 
             _router.IntentHandled += OnIntentHandled;
+            // 咖啡吧台的震動（到底、卡榫、鎖上）：交給吧台用（Runtime 不引用 VR 組件）
+            _barHaptics = (side, strength, seconds) => { VrHand hand = Hand(side); if (hand != null) hand.Pulse(strength, seconds); };
+            Homebound.Runtime.Barista.BarStation.GlobalHaptics = _barHaptics;
             InputSystem.onDeviceChange += OnDeviceChange;
             Application.focusChanged += OnFocusChanged;
         }
@@ -385,7 +389,7 @@ namespace Homebound.VR
             switch (intent.Kind)
             {
                 case IntentKind.Grab:
-                    if (intent.Target is PickupItem item)
+                    if (intent.Target is ICarried item)
                     {
                         item.AttachTo(Hand(intent.Hand).AttachPoint);
                         _carried[hand] = item;
@@ -664,6 +668,7 @@ namespace Homebound.VR
         void ReleaseResources()
         {
             if (_router != null) _router.IntentHandled -= OnIntentHandled;
+            if (Homebound.Runtime.Barista.BarStation.GlobalHaptics == _barHaptics) Homebound.Runtime.Barista.BarStation.GlobalHaptics = null;
             InputSystem.onDeviceChange -= OnDeviceChange;
             Application.focusChanged -= OnFocusChanged;
             _headPosition?.Dispose();

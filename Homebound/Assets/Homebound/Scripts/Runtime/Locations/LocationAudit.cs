@@ -11,6 +11,15 @@ namespace Homebound.Runtime.Locations
     /// 每個地點都要通過的共通檢查（像編譯器的警告）。地點建好之後呼叫，回傳問題清單；空的就是合格。
     /// 每個地點的測試都要呼叫 <see cref="Check"/>，並另外呼叫 <see cref="FindWalkableInsideSolids"/> 確認走路範圍沒有穿過實心的東西。
     /// </summary>
+    /// <summary>
+    /// 共通檢查「準心對不對得到」時，這個東西要改檢查誰（選用）。例如放了東西的放置點：它自己的碰撞體關著，
+    /// 準心對到的是上面那個東西，所以檢查那個東西。回傳 null 就照常檢查自己。
+    /// </summary>
+    public interface IAuditAimTarget
+    {
+        Component AuditAimTarget { get; }
+    }
+
     public static class LocationAudit
     {
         /// <summary>站著時眼睛的高度（和桌面玩家一樣）。</summary>
@@ -66,7 +75,9 @@ namespace Homebound.Runtime.Locations
                 }
                 if (behaviour is SeatSpot seat && walkable != null && !walkable.Contains(seat.StandPosition))
                     problems.Add(label + $" 站起來的位置 {seat.StandPosition:F2} 不在可走範圍內");
-                if (walkable != null && !CanAimAt(walkable, behaviour))
+                // 放了東西的放置點：準心對到的是上面那個東西，檢查它
+                Component aimAt = behaviour is IAuditAimTarget stand && stand.AuditAimTarget != null ? stand.AuditAimTarget : behaviour;
+                if (walkable != null && !CanAimAt(walkable, aimAt))
                     problems.Add(label + " 從走得到的位置都對不到準心（被擋住或太遠）");
             }
             return problems;

@@ -76,7 +76,8 @@ namespace Homebound.Runtime.DebugTools
             }
             if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
             if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
-            if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
+            if (kb.f8Key.wasPressedThisFrame && shift) ToggleCafeBar();
+            else if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
             if (kb.f9Key.wasPressedThisFrame && Commute != null)
             {
                 if (shift) Commute.DebugJumpToDeadline();
@@ -115,6 +116,18 @@ namespace Homebound.Runtime.DebugTools
         }
 
         static readonly Mood[] MoodOrder = { Mood.Neutral, Mood.Happy, Mood.Tired, Mood.Stressed };
+
+        /// <summary>
+        /// Shift+F8：在咖啡廳裡開放／關閉吧台（矮門打開、吧台裡面走得進去；M5 第五批的除錯鍵，正式的時機由事件決定）。
+        /// 回傳做了什麼（不在咖啡廳時說明原因）。
+        /// </summary>
+        public string ToggleCafeBar()
+        {
+            CafeBar bar = CafeBar.Current;
+            if (bar == null) return "這裡不是咖啡廳";
+            bool open = !bar.IsOpen;
+            return bar.SetOpen(open, out string why) ? (open ? "吧台開放了（矮門打開）" : "吧台關起來了") : "關不了：" + why;
+        }
 
         /// <summary>F5：女主角換下一種心情（除錯用；正式的每日心情在 M5 決定）。回傳新的心情。</summary>
         public static Mood CycleHeroineMood(GameState state)
@@ -198,7 +211,7 @@ namespace Homebound.Runtime.DebugTools
                 _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F9 跳到期限那天（選班次時）");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
             return _text.ToString();
         }
 

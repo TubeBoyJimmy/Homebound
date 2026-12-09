@@ -54,6 +54,13 @@ namespace Homebound.Runtime.Dialogue
         [YarnCommand("face")]
         public static void Face(string expression) => Require("face")?.Face(expression);
 
+        /// <summary>
+        /// <c>&lt;&lt;go_to "park"&gt;&gt;</c>：約會的去處（M5 第五批）。把今天同行的目的地換成這個地點：只能是這個事件裡她剛答應的那個請求自己列出的地點，
+        /// 而且是登記過的 Public 地點、在約會地點表裡、現在開著。不能換就不換（記一個警告）。用 can_go() 當選項的條件。
+        /// </summary>
+        [YarnCommand("go_to")]
+        public static void GoTo(string destinationId) => Require("go_to")?.GoTo(destinationId);
+
         // ---- 函式 ----
 
         /// <summary><c>can_ask("greet")</c>：玩家現在能不能提出這個請求（用在選項的條件）。</summary>
@@ -89,6 +96,29 @@ namespace Homebound.Runtime.Dialogue
         /// <summary><c>has_flag("e1_badge_returned")</c>：有沒有這個旗標。</summary>
         [YarnFunction("has_flag")]
         public static bool HasFlag(string name) => DialogueBridge.Current != null && DialogueBridge.Current.HasFlag(name);
+
+        /// <summary>
+        /// <c>can_go("park")</c>：約會的去處，現在能不能選這個地點（go_to 的檢查都過，而且地點現在開著；水族館只有準時下班的班次之後開）。
+        /// 用在選項的條件。
+        /// </summary>
+        [YarnFunction("can_go")]
+        public static bool CanGo(string destinationId) => DialogueBridge.Current != null && DialogueBridge.Current.CanGo(destinationId);
+
+        /// <summary><c>open_spots()</c>：現在可以選的約會地點有幾個（含主要目的地）。只有 1 個時台詞不顯示「去哪裡」的選項。</summary>
+        [YarnFunction("open_spots")]
+        public static int OpenSpots() => DialogueBridge.Current?.OpenSpots ?? 0;
+
+        /// <summary><c>going_to()</c>：今天同行的目的地 id（例如 cafe、park、aquarium）；沒有同行就是空字串。</summary>
+        [YarnFunction("going_to")]
+        public static string GoingTo() => DialogueBridge.Current?.GoingTo ?? string.Empty;
+
+        /// <summary><c>held_drink()</c>：你手上拿著販賣機的哪一種飲料（coffee、green_tea、cocoa；沒有就是空字串）。公園的約會（E15）用。</summary>
+        [YarnFunction("held_drink")]
+        public static string HeldDrink() => DialogueBridge.Current?.HeldDrink ?? string.Empty;
+
+        /// <summary><c>watching()</c>：你現在看著哪一種魚（sardines、ray、shark、turtle、jellyfish；沒有就是空字串）。水族館的約會（E16）用。</summary>
+        [YarnFunction("watching")]
+        public static string Watching() => DialogueBridge.Current?.Watching ?? string.Empty;
 
         static DialogueBridge Require(string command)
         {

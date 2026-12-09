@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Homebound.Interaction;
+using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.Player
 {
@@ -48,6 +49,8 @@ namespace Homebound.Runtime.Player
             if (held != null)
             {
                 if (aimed is IOfferRecipient) return Intent.Offer(Hand, aimed);
+                // 用手上的工具對它做事（例如拿著沖煮把手敲敲渣桶）；工具留在手上
+                if (aimed is IToolTarget) return Intent.Use(Hand, aimed);
                 if (aimed is ISeat && !state.IsSeated) return Intent.Sit(aimed);
                 return null;
             }
@@ -59,21 +62,49 @@ namespace Homebound.Runtime.Player
             return null;
         }
 
+        /// <summary>
+        /// 按下滑鼠左鍵（M5 第五批的「按住＝握住」）：手是空的、準心對著固定的機構（撥桿、拉霸、刻度盤）→ 握住它。
+        /// 其他情況不產生意圖（拿著工具時，左鍵是「用」，直接交給工具，見 DesktopInput）。
+        /// </summary>
+        public static Intent? ResolveUseDown(IInteractable aimed, InteractionRouter state)
+        {
+            if (state.HeldIn(Hand) != null || aimed is ICharacterTarget) return null;
+            return aimed is IHandDriven driven && driven.LocksLook ? Intent.Grab(Hand, aimed) : (Intent?)null;
+        }
+
+        /// <summary>放開滑鼠左鍵：剛才是用左鍵握住的固定機構 → 放開。</summary>
+        public static Intent? ResolveUseUp(InteractionRouter state, bool grabbedByHolding)
+        {
+            if (!grabbedByHolding) return null;
+            return state.HeldIn(Hand) is IHandDriven driven && driven.LocksLook ? Intent.Release(Hand) : (Intent?)null;
+        }
+
         /// <summary>畫面提示，例如「[E] 抓住 吊環」「[F] 放開」。沒有可做的事時回傳空字串。</summary>
         public static string PromptFor(IInteractable aimed, InteractionRouter state)
         {
             string text = string.Empty;
+            IGrabbable held = state.HeldIn(Hand);
+            // 握著固定的機構：只顯示怎麼操作它
+            if (held is IHandDriven fixedMechanism && fixedMechanism.LocksLook)
+                return fixedMechanism.PointerHint + "    [F] 放開";
             Intent? primary = ResolvePrimary(aimed, state);
             if (primary.HasValue)
             {
                 // 對方現在不收這個東西時，直接說原因，不顯示按了也沒用的「[E] 遞給」
-                if (primary.Value.Kind == IntentKind.Offer && aimed is IOfferRecipient recipient
-                    && !recipient.CanReceive(state.HeldIn(Hand), out string reason))
-                    text = reason;
+                if (primary.Value.Kind == IntentKind.Offer && aimed is IOfferRecipient recipient)
+                    text = recipient.CanReceive(held, out string reason) ? "[E] 放到 " + aimed.InteractableName : reason;
+                else if (primary.Value.Kind == IntentKind.Use && aimed is IToolTarget target)
+                    text = target.CanUse(held, out string why) ? "[E] " + target.UseVerb(held) : why ?? string.Empty;
+                else if (primary.Value.Kind == IntentKind.Grab && aimed is IHandDriven mechanism && mechanism.LocksLook)
+                    text = "[按住左鍵] 握住 " + aimed.InteractableName;
                 else
                     text = "[E] " + primary.Value;
+                // 對角色遞東西維持原本的說法
+                if (primary.Value.Kind == IntentKind.Offer && aimed is ICharacterTarget && aimed is IOfferRecipient who && who.CanReceive(held, out _))
+                    text = "[E] " + primary.Value;
             }
-            if (state.HeldIn(Hand) != null) text += (text.Length > 0 ? "    " : string.Empty) + "[F] 放開";
+            if (held is IHandDriven tool && tool.PointerHint.Length > 0) text += (text.Length > 0 ? "    " : string.Empty) + tool.PointerHint;
+            if (held != null) text += (text.Length > 0 ? "    " : string.Empty) + "[F] 放開";
             return text;
         }
     }

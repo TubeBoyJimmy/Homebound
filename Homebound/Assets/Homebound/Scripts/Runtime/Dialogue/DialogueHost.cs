@@ -30,6 +30,20 @@ namespace Homebound.Runtime.Dialogue
         /// 只給台詞用（例如末班車上不說「今天好早」）。她答不答應不看這個（R9：判斷函式不接收時間和情境）。
         /// </summary>
         public Func<DeparturePeriod> PeriodProvider { get; set; }
+
+        /// <summary>
+        /// 約會的去處（M5 第五批，對話的 <c>go_to</c>、<c>can_go</c>、<c>open_spots</c>）在執行時的檢查：這個地點在這個下班時段之後
+        /// 能不能當約會的去處（登記過的 Public 地點、在約會地點表裡、現在開著，R17 的第二層）。回傳 null 代表可以，不然是原因。
+        /// 由通勤流程設定；沒有設定時一律不能換（不知道地點是不是 Public，就不讓她換過去）。
+        /// </summary>
+        public Func<string, DeparturePeriod, string> DestinationCheck { get; set; }
+
+        /// <summary>對話的 <c>held_drink()</c>：玩家手上拿著販賣機的哪一種飲料（coffee、green_tea、cocoa；沒有就是空字串）。由通勤流程設定。</summary>
+        public Func<string> HeldDrinkProvider { get; set; }
+
+        /// <summary>對話的 <c>watching()</c>：玩家現在看著哪一種魚（sardines、ray、shark、turtle、jellyfish；沒有就是空字串）。由通勤流程設定。</summary>
+        public Func<string> WatchingProvider { get; set; }
+
         public bool HasProject => _runner != null;
         public bool IsRunning => _runner != null && _runner.IsDialogueRunning;
 
@@ -65,7 +79,8 @@ namespace Homebound.Runtime.Dialogue
             if (!Project.NodeNames.Contains(startNode)) throw new ArgumentException($"對話專案裡沒有節點 {startNode}", nameof(startNode));
 
             _stop = new CancellationTokenSource();
-            var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token, PeriodProvider);
+            var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token, PeriodProvider,
+                DestinationCheck, HeldDrinkProvider, WatchingProvider);
             DialogueBridge.Current = bridge;
             try
             {

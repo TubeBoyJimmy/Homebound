@@ -32,6 +32,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 15274a19c94ba1e4eb7e8e11eec9282c, type: 2}
   - {fileID: 11400000, guid: fe30c818cf5dca8429d706d148072a29, type: 2}
   - {fileID: 11400000, guid: 5fe81385b4bf83d4eab4279897c41c4a, type: 2}
+  - {fileID: 11400000, guid: 769ec528c86e22c4b85e1dfdfa1a98dc, type: 2}
+  - {fileID: 11400000, guid: 43a85988d525e8543b46863cbf117f19, type: 2}
+  - {fileID: 11400000, guid: e2b6a05a8d5e20a4d9d6f2af1a93f8a1, type: 2}
   locations:
   - {fileID: 11400000, guid: fb0552e079276ab46b293756104f1d76, type: 2}
   - {fileID: 11400000, guid: 2a7aebbc1ffe44c4a9eda7d8ff433bbd, type: 2}
@@ -41,6 +44,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 67cdfd051876d1b42a3c788ca58d3e27, type: 2}
   - {fileID: 11400000, guid: 332032061139be940b10def63107e9e7, type: 2}
   - {fileID: 11400000, guid: 883ea178eecfd164980c02afb233233f, type: 2}
+  - {fileID: 11400000, guid: 7d77074e404664b4baf0d8435aca8027, type: 2}
+  - {fileID: 11400000, guid: 5d4d648f5753b684581b6681b691ac74, type: 2}
   passengerModel: {fileID: 919132149155446097, guid: 09d353651a78c7a47bc0cfa31997dc75, type: 3}
   passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}
@@ -57,3 +62,89 @@ MonoBehaviour:
     hintChanceFriends: 0.6
     hintChanceDating: 0.8
     hintChanceLovers: 0.95
+  coffee:
+    espressoDoseG: 18
+    espressoDoseToleranceG: 1
+    espressoYieldG: 36
+    espressoYieldGreatG: 3
+    espressoYieldOkG: 8
+    espressoSecondsGreatMin: 24
+    espressoSecondsGreatMax: 31
+    espressoSecondsOkMin: 19
+    espressoSecondsOkMax: 38
+    tampEnough: 0.6
+    tampLevelDegrees: 4
+    preinfusionSecondsMin: 3
+    preinfusionSecondsMax: 12
+    preinfusionDiscount: 0.4
+    fullPressureBar: 9
+    puckSoakG: 28
+    soakGPerBarSecond: 0.52
+    flowGPerBarSecond: 0.185
+    looseTampFlowFactor: 1.8
+    unevenTampFlowFactor: 1.35
+    lowDoseExponent: 2
+    lateFlowGain: 0.25
+    leverLineBar: 2.5
+    leverPeakBar: 9
+    leverEndBar: 4
+    leverStrokeG: 62
+    leverFlowScale: 1.5
+    pourDoseG: 15
+    pourWaterG: 240
+    pourWaterGreatG: 12
+    pourWaterOkG: 30
+    bloomWaterMinG: 20
+    bloomWaterMaxG: 60
+    bloomSeconds: 15
+    pourSecondsGreatMin: 145
+    pourSecondsGreatMax: 185
+    pourSecondsOkMin: 115
+    pourSecondsOkMax: 220
+    grindMin: 1
+    grindMax: 16
+    grindTarget: 9
+    grindGreat: 1
+    grindOk: 2.5
+    evenPourMin: 0.6
+    spillToleranceG: 15
+    drainSecondsAtTarget: 15
+    drainGrindExponent: 1.5
+    groundsHoldGPerG: 2
+    dripperCapacityG: 320
+    pourTimeScale: 2
+  barista:
+    socketCaptureRadius: 0.12
+    itemReturnSeconds: 0.25
+    mechanismReleaseDistance: 0.3
+    groupSeatRadius: 0.09
+    groupUnseatDistance: 0.18
+    groupLockDegrees: 40
+    groupUnlockFraction: 0.2
+    groupAutoLockSeconds: 0.3
+    paddleMaxDegrees: 80
+    paddleDeadDegrees: 8
+    paddlePreinfusionDegrees: 35
+    paddlePreinfusionBar: 3
+    paddlePointerGain: 2.5
+    leverDownDegrees: 95
+    leverCockedFraction: 0.93
+    leverLetGoFraction: 0.8
+    leverSnapBackDegreesPerSecond: 240
+    leverPointerGain: 3
+    grinderGramsPerSecond: 4.5
+    tampDepthMeters: 0.015
+    tampAlignRadius: 0.035
+    tampSecondsToFull: 1
+    tampWobbleGain: 1.2
+    knockSpeed: 0.35
+    knockRadius: 0.07
+    ek43StartGrind: 6
+    dialPointerGain: 4
+    kettleMaxFlow: 9
+    kettleStartTilt: 12
+    kettleFullTilt: 55
+    kettleMinDesktopFlow: 2
+    hapticClick: 0.35
+    hapticLimit: 0.6
+    hapticSeconds: 0.04

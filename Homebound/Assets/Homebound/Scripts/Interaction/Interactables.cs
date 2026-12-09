@@ -14,6 +14,26 @@ namespace Homebound.Interaction
         void OnReleased(HandSide hand);
     }
 
+    /// <summary>
+    /// 抓之前要先問的東西（選用）：現在能不能抓（例如正在萃取的沖煮把手、彈簧還在回彈的拉霸）。
+    /// 沒有實作這個介面的 <see cref="IGrabbable"/> 一律可以抓。
+    /// </summary>
+    public interface IGrabGate : IGrabbable
+    {
+        bool CanGrab(HandSide hand, out string reason);
+    }
+
+    /// <summary>
+    /// 可以「用手上的工具對它做事」的目標（M5 第五批，例如敲渣桶）：工具留在手上，不像遞東西那樣交出去。
+    /// </summary>
+    public interface IToolTarget : IInteractable
+    {
+        bool CanUse(IGrabbable tool, out string reason);
+        void Use(IGrabbable tool, HandSide hand);
+        /// <summary>提示文字用的動詞，例如「敲掉粉餅」。</summary>
+        string UseVerb(IGrabbable tool);
+    }
+
     /// <summary>可以按的東西：按鈕。</summary>
     public interface IPressable : IInteractable
     {

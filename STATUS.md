@@ -1,6 +1,8 @@
 # 《Homebound》（暫名）專案現狀
 
-> 更新：2026-12-09 清晨（你的決定：**路線骨幹 commit（一次）**；頭盔回來前直接做第五批的前半，後面的（手沖、一日店長、公園、水族館）也接著做；Strada 用 2 沖煮頭、四台器材我先做之後再精修、器材上不放商標、順序照建議。§9 第 65、66、68 項）
+> 更新：2026-12-09 傍晚（**第五批做完了、已 commit**（你同意的）。你接著提的三件事在 §9 第 70–72 項：器材外觀照真實照片再修、水族館加夢幻感的光、再搭餐廳和電影院。以下是做完當時寫的：第五批做完了，還沒 commit：咖啡吧台（四台器材的精修外觀、桌面和 VR 的手都做得完一杯義式和一杯手沖）、「一日店長」（E14）、約會的去處可以選公園和水族館（E15、E16）。主專案 EditMode 389／389、PlayMode 415／415，機器人玩家走到好結局。要你決定：commit（§9 第 69 項）。另外有一個轉出去的任務在跑：電車的外觀、進站離站、車門（`E:\Dev\hb\tools-train\`）。細節在 §8 第 75 項）
+> 之前：2026-12-09 上午（第五批進行中，還沒 commit：咖啡的規則、握著操作的機構、一杯義式和一杯手沖（桌面和模擬的 VR 手都做得完，外觀先用方塊）、咖啡廳第 2 版（吧台走得進去、她的吧台椅）做好了；公園、水族館的幫手在做；「一日店長」的事件、選去處還沒做。細節在 §8 第 75 項）
+> 之前：2026-12-09 清晨（你的決定：**路線骨幹 commit（一次，`58dd192`）**；頭盔回來前直接做第五批的前半，後面的（手沖、一日店長、公園、水族館）也接著做；Strada 用 2 沖煮頭、四台器材我先做之後再精修、器材上不放商標、順序照建議。§9 第 65、66、68 項）
 > 之前：2026-12-09 深夜（**路線骨幹做完了**（當時還沒 commit）：桌面模式可以從第 1 天玩到結局——邀約、咖啡廳、送她到路口、告白、來你家、手機、三種結局、壞結局的路（§8 第 74 項）。要你決定的在 §9 第 62–68 項。下一批（咖啡吧台、公園、水族館）的設計提案寫在 DESIGN.md §5 M5「第五批」。收尾前的檢查另外抓到、修掉她坐沙發時懸空和小腿穿進沙發（§8 第 74 項）。測試：EditMode 303、PlayMode 294 全部通過（PlayMode 約 539 秒））
 > 之前：2026-12-09（你的決定：這一批 commit；低面數的版本等戴頭盔量過再說；**頭盔送修，大約一週（到 12 月 16 日前後）沒有 VR**，這段時間先做桌面模式的路線本體。§9 第 57–59、62 項）
 > 之前：2026-12-08 深夜（上一批已 commit（`f879046`）。這一輪做的（2026-12-09 你同意後 commit）：**女主角站著換成放鬆的站姿**（§8 第 72 項）；**Codex 修好了澄的裙裝（v1.6），主專案複驗通過、已打勾，那套衣服上場了**（§8 第 73 項）；第 71 項的一個更正。要你決定的在 §9 第 58–61 項。測試：EditMode 250、PlayMode 264 全部通過）
@@ -40,6 +42,7 @@
 | 女主角的放鬆站姿 | ✅ 做完、已 commit（2026-12-08 做，2026-12-09 你同意後 commit；§8 第 72 項）：她站著不再握拳、兩腳張開，改成站直、手垂在兩側；站著說話的動作也換成配得上的版本（腳留在原地、手在肚子前面比劃）。只有她用這一份，乘客和共用的動畫不受影響。R16 的低角度檢查重跑過，結果和之前一樣（0） |
 | 澄的裙裝上場了 | ✅ 已 commit（2026-12-08 做，2026-12-09 你同意後 commit；§8 第 73 項）：Codex 照交接修好了內層的上緣（v1.6），在主專案重跑完整格點，裙底和腰際都是 0，目錄打勾了。女款的衣服變成三款，款式（臉＋髮型＋衣服）從 45 種變 54 種；擁擠 83 人時 54 種全部用上 |
 | 路線骨幹（M5 第四批） | ✅ 做完，2026-12-09 你同意後 commit（§8 第 74 項）：<br>・**走得到底了**：朋友 → 車上邀她下班後去咖啡廳（第一次約會 → 曖昧）→ 之後可以一直約 → 送她到路口時告白（她可以說還不到時候，不扣分，下次再問）→ 戀人 → 好結局<br>・**同行**：她答應一起去之後，下車時她在你旁邊、一起到咖啡廳、一起走到路口；答應來你家時一起進電梯、進你的住處（一般版本：喝茶聊天，然後她回家）。她進 Private 地點只有這一個入口<br>・**結局**：好（成為戀人後 10 個通勤日）、普通（第 12 週的星期五還不是戀人）、壞（一再不尊重界線，她躲你三次就不再出現）<br>・**手機**（Tab）：她的訊息（今天搭哪班）、通勤筆記；選班次時看得到<br>・**節奏**：她每個時段有一班慣用的車（85%），週末跳過；模擬 2000 份存檔，有禮貌的玩家約 95% 好結局<br>・除錯：Shift+F5 數值 +10、Shift+F9 跳到期限那天；F11 多了車上的邀約 |
+| 咖啡吧台、約會的去處（M5 第五批） | ✅ **做完了、已 commit**（2026-12-09；§8 第 75 項；設計、合約和「做出來的樣子」在 DESIGN.md §5 M5「第五批」）。主專案 EditMode 389／389、PlayMode 415／415；機器人玩家 38 個通勤日走到好結局（中途經過一日店長）。之後補上的：四台器材的精修外觀、E14 一日店長、選去處＋E15 公園＋E16 水族館、VR 的手沖測試、吧台轉 270 度的測試。以下是做的過程中寫的：<br>・✅ **咖啡的規則**（純規則）：義式萃取、拉霸的彈簧、手沖；照目標做是「很棒、剛好」，太快偏酸、太慢偏苦<br>・✅ **握著操作的機構**：鉸鏈（撥桿、拉霸、刻度盤）、放置點、拿在手上的工具。桌面是「對準、按住左鍵拖」，VR 是握住跟著手；工具沒放到放置點會飛回原位<br>・✅ **一杯義式**（Strada 的撥桿、Leva 的拉霸、定量磨豆、填壓、敲渣）和**一杯手沖**（EK43 的刻度盤、細口壺繞圈注水、下壺倒進馬克杯）：桌面和模擬的 VR 手都做得完；外觀現在是方塊<br>・✅ **咖啡廳第 2 版**：器材放上吧台、矮門可以打開、吧台後面走得進去；她的吧台椅（座面 0.64 m＋腳踏桿，低角度檢查通過）；出杯的位置在她面前的檯面上、離她的身體半公尺<br>・⏳ 幫手：公園、水族館各一個在做；器材的精修外觀（義式、手沖各一個）說明書和副本都備好了，等前兩個做完再派（系統記憶體同時撐不了五個 Unity）<br>・還沒做：「一日店長」的事件和台詞、選去處、公園和水族館的事件、合併、模擬重跑<br>・除錯：Shift+F8 開關咖啡廳的吧台 |
 | 下一步 | **現在做**：第五批（咖啡吧台「一日店長」、公園、水族館；設計在 DESIGN.md §5 M5 第五批）。你 2026-12-09 決定的順序：吧台的機構和一杯義式 → 器材模型和咖啡廳第 2 版 → 手沖 → 「一日店長」的事件 → 公園、水族館和選去處；頭盔回來後調手感。<br>想改再說：路線的幾個預設（第 62–64 項）。<br>等你：看一眼車廂截圖（R2 的簽核，第 50、60 項）。<br>等頭盔回來：效能、視線高度、街道、手 v1、她的新站姿（第 57 項）；手機和結局畫面的 VR 版、咖啡吧台的手感也要那時候調；低面數的版本看量出來的結果再決定（第 59 項） |
 
 ## 2. 驗證結果（2026-12-06）
@@ -310,14 +313,17 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
   - 裙裝：`Scripts/VR/VrPassengerClipGuard.cs`（新）、`VrPlayerRig.cs`、`PassengerPresence.cs`；測試 `Tests/PlayMode/VR/PassengerSkirtSweep.cs`、`PassengerSkirtR16Tests.cs`（新）。
   - 三項都改到的：`PassengerCatalog.cs`、`PassengerCrowd.cs`、`PassengerModelBank.cs`、`PassengerCatalogBuilder.cs`、`Content/Passengers/PassengerCatalog.asset`；測試 `Tests/EditMode/PassengerCatalogTests.cs`、`Tests/PlayMode/M5PassengerMasterPlayTests.cs`。
   - 文件：STATUS.md、DESIGN.md、`docs/passenger-integration-plan.md`。兩份交接文件和字幕檔照舊不放；給 Codex 的第二份交接 `docs/codex-handoff-passengers-2.md` 等你看過，也先不放。
-- 2026-12-09 清晨你同意一次 commit（路線骨幹，§8 第 74 項；§9 第 66 項）：
+- 2026-12-09 清晨你同意一次 commit（`58dd192`；路線骨幹，§8 第 74 項；§9 第 66 項）：
   - 規則：`Scripts/Core/Company/`、`Route/`、`Phone/`（新）、`Relationships/DailyMood.cs`（新），以及 `Consent/`、`Events/EventSession.cs`、`GameState.cs`、`Relationships/`、`Save/SaveData.cs`、`Transit/CommuteSchedule.cs`、`ContentRules.cs`。
   - 流程和畫面：`Scripts/Runtime/Commute/CommuteLoop.cs`、`EndingTexts.cs`（新）、`Locations/LocationSwitcher.cs`、`Events/`（四個新事件、`EventRunner.cs`）、`Phone/`（新）、`Dialogue/`、`DebugTools/DebugOverlay.cs`、`Characters/CharacterBody.cs`、`Interactables/SeatSpot.cs`、`Content/`、`GameRoot.cs`。
   - 地點：`Scripts/Runtime/Locations/Cafe/`、`Content/Locations/Cafe/`（新）；住家街道、月台的出生點；他的住處的沙發（`Apartment/HisRoomSpec.cs`、`HisRoomLocation.cs`）。
   - 內容：四個同意請求、四個事件、四份台詞（新），`ContentLibrary.asset`、三個舊事件、`HeroineSchedule.asset`、兩份舊台詞。
   - 測試：`RouteCoreTests.cs`、`RouteContentTests.cs`、`M5RoutePlayTests.cs`、`M5RouteBotTests.cs`、`CafeSpecTests.cs`、`CafePlayTests.cs`（新），和七個改過的測試檔。
   - 文件：STATUS.md、DESIGN.md。四份交接文件和字幕檔照舊不放。
-  - 咖啡廳是幫手在專案副本 `E:/Dev/hb/cafe`（分支 `homebound/cafe`，沒有 commit）搭的，檔案已經複製進主專案；你同意 commit 之後把副本和分支刪掉。
+  - 咖啡廳是幫手在專案副本 `E:/Dev/hb/cafe`（分支 `homebound/cafe`，沒有 commit）搭的，檔案已經複製進主專案；commit 之後副本和分支已經刪掉（刪之前確認過副本裡的檔案主專案都有）。
+- 2026-12-09 的第五批（§8 第 75 項）做完了；你 2026-12-09 同意 commit（§9 第 69 項；一次，就是寫下這一行的這個 commit）。專案副本在 `E:/Dev/hb/`，分支 `homebound/<同名>`，都沒有 commit：
+  `bar-espresso`、`bar-pourover`、`dates`（三個都做完、已合併、Unity 已關；第五批 commit 之後可以刪）、`train`（你另外開的 session 在做電車的外觀和車門；做完合併之後再刪）。
+  `aquarium`、`park`、`vrpour` 這三個名字已經不在了：做完之後我把同一個資料夾改名、清乾淨，接著給下一個工作用（aquarium → dates、park → vrpour → train）。
 - 2026-12-09 你同意 commit（`29d85bd`；2026-12-08 這一批：女主角的放鬆站姿、澄的裙裝打勾；§9 第 58 項）：
   - 新增：`Scripts/Editor/HeroineStandBuilder.cs`、`Animation/Heroine/`（兩個片段、`Heroine.overrideController`）、測試 `Tests/EditMode/HeroineStandTests.cs`。
   - 修改：`Characters/Heroine.asset`（改用她自己的換片段設定）、`PassengerCrowd.cs`（乘客用底下共用的 Animator）、`PassengerStandClipBuilder.cs`、`Animation/Passengers/` 的六個片段（瘦身，數值一樣）、`PassengerCatalogBuilder.cs` 和 `Content/Passengers/PassengerCatalog.asset`（澄的裙裝打勾）、測試 `M2CharacterPlayTests.cs`、`M5PassengerMasterPlayTests.cs`。
@@ -762,6 +768,117 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
       另外有一個要指定才跑的 `M5RouteBotTests`：用真的骰子一天一天玩到結局（結果見上；沙發改完之後重跑一次，結果一樣，302 秒）。
     - **沒做的**（都寫在 DESIGN.md 的「這一批不做」）：E3 擠車、E7 下雨共傘、E6 電梯受困、E5 末班車睡過頭、E2 正式的按法、用手機開口問、她走路、VR 版的手機和結局畫面（VR 只有提示列會說一聲）。
 
+75. （2026-12-09，你說「順序照你建議」「後續可以接著做」）**第五批：咖啡吧台、約會的去處**。計畫、合約、驗收在 DESIGN.md §5 M5「第五批」。這一項隨著進度更新；**全部還沒 commit**。
+    - **咖啡的規則**（`Scripts/Core/Coffee/`，純規則）：`CoffeeSettings`（目標和容許範圍，內容清單的 `coffee` 可以改）、`EspressoShot`（給它壓力，它算吸水、滴出多少）、
+      `LeverSpring`（拉霸的彈簧）、`PourOverBrew`（注水、悶蒸、濾杯裡的水位、流到下壺）、`DrinkResult`（三級＋味道＋哪裡特別）。
+      - 義式：9 bar 約 6 秒滴第一滴、36 g 約 26 秒。預浸（低壓的那幾秒）評分時打四折，有做預浸的那一杯碼表上久一點不會被扣。粉不夠、沒壓、壓歪都會流得快。
+      - 拉霸：拉到底是水壓（預浸），放手之後壓力從 9 bar 一路降到 4；活塞一次推 62 g，放到走完會有 42 g 左右（比目標多），所以要自己在 36 g 的時候把杯子拿走——杯子拿走的那一刻就是這一杯的結果。
+      - 手沖：碼表和濾杯滴水的速度預設是 2 倍（碼表上的 2 分 40 秒，實際等 1 分 20 秒；`coffee.pourTimeScale` 設 1 就是真實的節奏）。悶蒸要「注一點就停、停夠久」才算；只沖中間或一直沖濾紙邊算不均勻；刻度越細滴越慢。
+      - 目標數字（義式 18 g／36 g／24–31 秒；手沖 15 g／240 g／2:25–3:05、刻度 9）是常見的做法，沒有特別查證。
+    - **握著操作的機構**（`Scripts/Runtime/Barista/`、`Scripts/Runtime/Interactables/`）：抓和放照樣是原本的意圖；握著時手怎麼動是連續的輸入（`IHandDriven`）。
+      - `HingeControl`（鉸鏈：看手繞著軸心的位置，或看手自己轉了多少）、`ItemSocket`（放置點：桌面是對準它按 E，VR 是在它旁邊放開握把）、`CarryItem`（工具：沒放到放置點就飛回原位）。
+      - 新的意圖只有一個「使用」（拿著工具對目標做事、工具留在手上：敲渣、倒豆子、倒粉、把下壺倒進杯子）。R13 的白名單沒有變，對角色照樣拒絕。
+      - 桌面：多了「按住左鍵」——對準撥桿、拉霸、刻度盤按住就握住，拖滑鼠，放開就放手（握著時鏡頭不轉）；拿著填壓器、水壺時按住就是用。
+      - VR：握住之後每一幀跟著手；手離握點 30 公分自動放開；沖煮把手靠近沖煮頭會被吸住，握柄從左邊轉到正前方就是鎖緊（會震一下）；濾杯往敲渣桶的橫桿敲下去才算敲渣（慢慢放下去不算）。
+        原本「把東西伸向對方停 0.5 秒＝遞出去」的手勢改成只對角色有效（不然工具會被吸進放置點）。
+      - 手感的數字都在內容清單的 `barista`（`BaristaFeel`）：頭盔回來調手感只改數字。
+    - **器材**（功能）：兩台義式機各兩個沖煮頭（把手的插槽、杯位、秒數和克數的七段顯示）、定量磨豆機（太早拿走粉就不夠）、填壓墊和填壓器、敲渣桶、
+      EK43（豆倉、刻度盤、開關、接粉杯）、手沖架（濾杯、電子秤、下壺）、細口壺、濃縮杯 4 個、馬克杯 2 個（太高，放不進沖煮頭下面）、出杯的位置。
+      位置集中在 `BaristaLayout`（安裝點）；外觀和功能分開（`IBarVisuals`：義式一半、手沖一半），現在用方塊版 `BoxBarVisuals`。
+    - **咖啡廳第 2 版**：收銀搬到吧台南段；西段整段是器材；矮門改成可以打開的（`CafeBar.SetOpen`：門貼到北牆、碰撞體關掉、可走範圍多了通道和工作走道）；平常關著。
+      - 她的吧台座位：手沖區對面的吧台椅（座面 0.64 m）。她的坐姿是照 0.46 m 調的，所以坐上來時整個人抬高 16.4 公分、腳踩在同高度的腳踏桿上（先用臨時的椅子試過才定案）。
+        旁邊還有一張你可以坐的。背景客人不會坐這兩張。這是全店唯一不是 0.46 m 的座位。
+      - **R13**：出杯的位置在檯面上、離客人那一側的邊緣 16 公分，離她的身體約 0.54 m（手要進到她身體表面 3 公分內才算碰到）。「模擬的手做完三杯、戒心不變」的測試還沒寫。
+      - **R16**（只數像素、不存圖；吧台椅比地板高，眼睛高度從真正的地板算起）：空地上的臨時椅子、咖啡廳裡最終的擺設各量一次，結果一樣——
+        站姿 0／6,930、坐姿（端莊模式開）0／7,007、從旁邊那張椅子看 0／702；對照組（端莊模式關）數得到（12／539）。
+        紀錄：`E:\Dev\hb\bar-check\heroine-barstool064-open-space-r16-2026-12-09.txt`、`heroine-cafe-counter-stool-r16-2026-12-09.txt`。
+      - 畫面：`E:\Dev\hb\bar-check\cafe2_from_behind_counter.png`（你站在手沖區看她）、`cafe2_from_work_aisle_south.png`（吧台裡面）、`box_barista_wide.png`（方塊版的整排器材）。
+    - **測試**（到這裡為止）：規則 `CoffeeRulesTests` 20 個；桌面 `BaristaPlayTests` 19 個（一杯 Strada、一杯 Leva、一杯手沖、做壞的幾種、放置點、鉸鏈、提示文字）；
+      模擬的 VR 手 `VrBaristaTests` 3 個（兩隻手走完一杯義式的每個動作、拉霸、自動放開）；咖啡廳 `CafeSpecTests`、`CafePlayTests` 改成第 2 版。
+    - **幫手和合併**（2026-12-09 下午的狀況；說明書都在 `E:\Dev\hb\tools-<名稱>\BRIEF.md`）：
+      - ✅ **水族館**、✅ **公園**：做完、已經複製進主專案、登記進內容清單（`aquarium`、`park`）。主專案跑過 `AquariumSpecTests` 18、`AquariumPlayTests` 16、`ParkSpecTests` 18、`ParkPlayTests` 14，全過。
+        公園幫手的提醒：VR 用 Mobile 畫質時水面沒有倒影、地面只吃得到 4 盞燈（地面合併成一大塊）；`HomeStreetMaterials` 遠景大樓的 `tileMeters` 疑似寫反（它沒改、我還沒查）；
+        從約會長椅到「離開」有 17.6 m（要走回入口）。兩個副本的 Unity 都關了。
+      - ✅ **她坐約會長椅的檢查**（主專案、有模型；`AgentScripts/DateSeatShot.cs`、暫存區的 `bin/datecheck.sh`；紀錄和截圖在 `E:\Dev\hb\date-check\`）：
+        水族館、公園兩邊她的髖高都是 0.566（和電車長椅一樣）、膝蓋在座墊前緣前面 5.3／7.3 公分。
+        低角度檢查：水族館 站 0／6,930、坐 0／6,370、旁邊 0／702、對照 26／490。**公園出現 1 個像素的讀數**（站 1／6,930、坐 5／6,370，每個都只有 1 像素；旁邊 0／702；對照 26／490）：
+        原因是背景的草木（她淡出時的網點露出後面偏綠的樹籬，被後製推過標記色的門檻），不是真的看得到。**已證實**：
+        檢查工具加了「環境塗黑」的模式（`LowAngleModestyProbe.RunAllFadeOnNamedSeatNeutral`：她以外的 105 個 Renderer 換成純黑、照樣擋住視線，關掉後製和霧），
+        在公園重跑：站 0／6,930、坐 0／6,370、旁邊 0／702；對照組和沒塗黑時一模一樣（26／490、最多 56 像素），表示量得一樣靈敏。
+        紀錄 `heroine-park-date-bench-r16-neutral-2026-12-09.txt`。之後有綠色植物的地點都用這個模式量。
+      - ✅ **裙裝背景人物**在新地點的完整格點（`SkirtOutfits_FullGrid_WritesTheReport`，要加 `--include-explicit true` 才會跑）：水族館 6,048 個角度、公園 6,048 個角度，
+        連同車廂、月台、咖啡廳，裙底和腰際都是 0（通過）。地點變多後這個測試要 3 分鐘出頭、第一次跑超過了它自己的時間上限，我把上限改成 15 分鐘後重跑：通過（181 秒）。
+        報告 `E:\Dev\hb\date-check\passenger-skirt-r16-f_sumi-with-park-aquarium-2026-12-09.txt`。
+      - ✅ **義式器材的精修外觀**（Strada、Leva、E80S、把手、填壓器、濃縮杯、填壓墊、敲渣桶）：幫手做完、已經複製進主專案（`Scripts/Runtime/Barista/Refined/Espresso/` 9 個檔、`Tests/PlayMode/BarRefinedEspressoTests.cs`），
+        咖啡廳的吧台改用它（`CafeBar.CreateVisuals()`：`new BarVisuals(new RefinedEspressoVisuals(), null)`，手沖那一半還是方塊版）。主專案：`BarRefinedEspressoTests` 8／8、`CafePlayTests` 17／17。
+        義式這一半 32,496 個三角形、8 個材質。咖啡廳真正燈光下的截圖：`E:\Dev\hb\date-check\cafe_refined_*.png`（看過：輪廓和特徵都看得出是哪一台，金屬不會偏藍）。副本的 Unity 關了。
+        幫手建議但我還沒動的安裝點：`SpoutY` 和把手放在墊上的高度差 1 公分（建議 0.235）；Leva 的顯示器比機身頂還高（它加了顯示器座；實機的螢幕在沖煮頭的高度）；
+        拉霸握把的頂（0.784）略高於整台的公開高度（0.775）；外框的前緣沒有常數（建議加 `TrayFrontZ`）；填壓墊的折邊超出檯面邊緣 2.6 公分。
+      - ✅ **吧台轉 270 度也測過了（桌面）**：咖啡廳裡的吧台是轉 270 度的，之前的測試只在不轉的吧台上跑。`BaristaPlayTests` 改成兩個方向各跑一次（`[TestFixture(0f)]`、`[TestFixture(270f)]`），38 個全過。
+        VR 的那一組（`VrBaristaTests`）還只跑不轉的方向：測試裡手的走位寫死了世界座標的方向，要整組改成相對於吧台——併進「VR 的手沖測試」那個幫手的工作。
+      - ✅ **手沖器材的精修外觀**（EK43、手沖架、濾杯、電子秤、壺座、細口壺、下壺、馬克杯、豆杯、接粉杯）：你另外開的 session（全程 Opus）做完了，
+        回報在 `E:\Dev\hb\tools-bar-pourover\REPORT.md`，截圖在 `E:\Dev\hb\bar-pourover-shots\`。已經複製進主專案（`Scripts/Runtime/Barista/Refined/PourOver/` 7 個檔、`Tests/PlayMode/BarRefinedPourOverTests.cs`；
+        它的 `Refined.meta` 沒有複製，用義式那一半的），咖啡廳的吧台兩半都用精修版（`new BarVisuals(new RefinedEspressoVisuals(), new RefinedPourOverVisuals())`）。
+        主專案：`BarRefinedPourOverTests` 8／8、`CafePlayTests` 17／17。手沖這一半 14,474 個三角形、8 個材質。咖啡廳實際燈光下的截圖：`E:\Dev\hb\date-check\cafe_full_*.png`。
+        **它自己說明的限制**：它的工具看不到照片，EK43 是照文字描述和安裝點做的；磨豆室的「橫躺圓筒」只凸出 8 公釐（刻度盤的安裝點離機身正面只有 1.2 公分）、豆倉比實機矮（上面要留位置給刻度的數字）。
+        我看過：高塔、正面的大刻度盤和水滴形旋鈕、下面的出粉管和夾袋夾、上面的錐形豆倉都有，看得出是哪一類的機器；像不像 EK43 請你看了再說。
+        它建議但我還沒動的安裝點：出粉口（z 0.22）和接粉杯（z 0.18）沒有對齊；粉床的錐度比真的 V60 瘦高；濾杯的螺旋肋沒做（濾紙一直在，看不到）。
+      - ✅ **選去處＋E15 公園＋E16 水族館**（幫手做完，已經合併進主專案；副本 `E:\Dev\hb\dates` 的 Unity 關了；做出來的樣子寫在 DESIGN.md §5 M5 第五批「做出來的樣子（2026-12-09）」）：
+        改了 15 個現有檔案（Core 的同意和同行、`CommuteLoop`、`EventRunner`、`DialogueBridge`／`DialogueHost`／`HomeboundYarnActions`、E11 的台詞、`GoOut.asset`、內容清單、`ParkVending`、`M5RoutePlayTests`）、
+        新增 13 個（`DateSpots`、`E15ParkDate`、`E16AquariumDate`、`ParkVendingMachine`、`ParkDrinkCan`、`FishGaze`、兩份台詞、兩個事件定義檔、`DateDestinationRuleTests`、`DateSpotTests`、`M5DatePlayTests`）。
+        它做到最後一步時被 API 的內容過濾中斷過一次，我請它接著收尾才交回報。合併時和主專案沒有任何衝突（我在它跑的時候沒動那些檔案）。
+        主專案（有模型）驗收：EditMode 389／389；`M5DatePlayTests` 12／12（含她坐長椅、你坐旁邊的兩個）、`M5RoutePlayTests` 14／14、`E14BarShiftTests` 3／3、`ParkPlayTests` 14／14、`AquariumPlayTests` 16／16。
+        我自己審過：Core 的規則（只有她剛答應的那一次事件裡能換、只能換到那個請求自己列的地點、同一天）、執行時的把關（登記過的 Public 地點而且現在開著）、公園和水族館的台詞（沒有接觸、沒有旁觀者玩法、不賣酒）。
+        公園遞飲料：罐子放在她旁邊的座墊上，側面離她的身體 6.8 公分（我在測試裡補量的）。
+      - 📤 **電車的外觀、進站離站、車門開關：轉給你另外開的第二個 session（全程 Opus）**。你 2026-12-09 下午說非 Fable 的用量還很多、再要一個可以發派的任務。
+        說明書 `E:\Dev\hb\tools-train\BRIEF.md`；副本 `E:\Dev\hb\train`（已同步成主專案的樣子，基準線 `tools-train\baseline\`）；回報會寫在 `E:\Dev\hb\tools-train\REPORT.md`。
+        它可以動的現有檔案：`StationPlatformLocation`、`TrainCarBuilder`、`TrainCarLocation`、`WindowScenery`、`CommuteLoop`（只能加唯讀的屬性、把「下車」改成只有開門的那一側）、月台和車廂的測試。**它在跑的時候我不動這些檔案**。
+        合併的方法：`python -I -X utf8 E:\Dev\hb\tools-train\merge_changed.py train tools-train check`（再 `copy`），然後在主專案重跑測試。
+        下一批可以轉出去的候選：音效（程式產生）、VR 版的手機和結局畫面、E6 電梯受困。
+        這個幫手會改共用的檔案（Core 的同意和同行、`CommuteLoop`、`EventRunner`、`DialogueBridge`、`HomeboundYarnActions`、E11 的台詞、內容清單、`M5RoutePlayTests`）：**它在跑的時候我不動這些檔案**；
+        合併時拿副本和基準線比，改過的檔案整個複製回主專案。副本沒有模型，她坐長椅的部分要在主專案驗。
+      - ✅ **VR 的手沖測試＋VR 測試在轉 270 度的吧台上也過了**（幫手做完，已經合併；副本 `E:\Dev\hb\vrpour` 的 Unity 關了）：
+        - 新的 `Tests/PlayMode/VR/VrPourOverTests.cs`：兩隻模擬的 VR 手從豆子做到出杯（倒豆 → 轉刻度 → 用食指戳開關 → 倒粉 → 悶蒸 → 繞圈注水 → 倒進馬克杯 → 出杯），結果「很棒」；
+          水壺的傾斜角對水量、沒對到濾杯是浪費、放手飛回壺座；沒悶蒸／只沖中間／倒到外面各做得出對應的結果；刻度盤。兩個方向（不轉、轉 270 度）都跑。
+        - `VrBaristaTests` 打開了 270 度：6／6。**機構沒有偷用世界座標的方向**——原本的 3 個失敗全是測試裡手的走位寫死了方向。
+        - 它修的一個缺陷：VR 把水倒到濾杯杯口外面那一圈時，不會記成「灑了」（桌面會）。改了 `Kettle.cs`、`PourOverStation.cs`（`SpillReach`），桌面的行為不變。
+        - 它發現、我修的：**VR 拿著水壺時扣到扳機，會對濾杯「換濾紙」，把正在沖的那一壺清掉**。`VrIntentMapper` 改成和桌面同一個規則：拿著東西的那隻手，扳機只會「用手上的工具對它做事」，不會按東西
+          （要按就用空著的手，或用手指戳按鈕）。測試 `Trigger_WhileHoldingTheKettle_DoesNotChangeTheFilter_AnEmptyHandDoes`。
+        - 主專案：`VrPourOverTests` 14／14、`VrBaristaTests` 6／6、`BaristaPlayTests` 38／38。
+        - 它列的、**戴頭盔之後要調的**：水壺開始出水的角度（12 度，手放鬆拿著就會細細地流，悶蒸一直不算；建議試 15–18）；水量的斜率（手晃 5 度水量差每秒 1 g，太難就把最大角度拉到 65–70）；
+          壺嘴離手 31 公分（手腕偏 2 度落點移 1 公分）；悶蒸要拿著不動 7.5 秒（偏久，可以縮短或在秤上顯示倒數）；刻度盤只看手腕的轉動（像搖把一樣繞著盤邊走不會動）；豆杯、接粉杯一翻就倒完；下壺倒進馬克杯偏寬鬆。
+          手沖工具有些手感數字還寫死在程式裡（下壺、豆杯、接粉杯的傾倒角度和速度、EK43 的磨豆速度），要調之前先搬到 `BaristaFeel`。
+        - 它提到、沒處理的：從沖煮頭握起把手時握柄的角度會跳一下（不影響功能，戴頭盔看得到）；下壺、豆杯、接粉杯在目標以外的地方傾斜不會倒出來（寬鬆的設計）。
+      - 主專案的 Unity：下午三個背景 Unity 同時跑時記憶體只剩 1.2 GB，我關掉過一次；兩個外觀的工作做完之後又開回來了（有視窗）。同時最多「主專案＋2 個背景 Unity」比較安全。
+      - 記憶體：這台電腦同時最多「主專案＋2～3 個背景 Unity」；你的手沖 session 在跑的時候，我只再開一個。
+    - ✅ **E14「一日店長」做好了**（主專案，2026-12-09 下午）：
+      - 流程：前三次咖啡廳約會之後（E12 的「之後的約會」），她提議借吧台（`E12_BarOffer`；你可以婉拒，不扣分）→ 你答應 → 約會結束 → 畫面淡出「開店」
+        （矮門打開、器材歸位、檯面上多一個收工的鈴；你站到出杯位置後面，她自己坐到吧台椅）→ 事件 `E14_bar_shift`：她點一杯（義式 → 手沖 → 另一台義式機），
+        你做好放到出杯位置，她喝、照這一杯的結果說話（很棒／不錯／做壞了各有台詞，做壞的原因也分：流太快、太慢、粉太少、沒壓平、沒悶蒸、水澆不均勻、灑出來……）；
+        最多三杯，隨時可以按鈴收工 → 收工時加一次分（`relate 1 2 1`；一杯都沒做就不加）、第一次設旗標 `bar_unlocked` → 淡出「收店」→ 照常從門口離開、送她到路口。
+        她點的只是建議：端別的上來她照樣喝、不扣分。當店長的時候不能直接從門口走（提示先按鈴）。
+      - 檔案：`Scripts/Runtime/Events/E14BarShift.cs`（事件＋開店收店的流程 `Drive`）、`E12CafeDate.cs`（她的提議）、`Dialogue/E14_BarShift.yarn`、`E12_CafeDate.yarn`、
+        `Scripts/Runtime/Barista/DrinkTasting.cs`（她正在喝的那一杯）、`Scripts/Runtime/Dialogue/BaristaYarnActions.cs`（台詞用的函式：`drink_grade()`、`drink_taste()`、`drink_has()`、`drink_from()`、`drink_matches()`、`cups_served()` 等）、
+        `Cup.Source`（這一杯是哪一台做的）、`Content/Events/E14_BarShift.asset`（`AgentScripts/BuildBarShiftContent.cs` 建的）、`CommuteLoop` 三處（搜尋 E14）、`EventRunner` 一筆。
+      - 測試：`E14BarShiftTests` 3 個（答應 → 開店 → 三杯各有對的反應 → 收工加分一次 → 收店 → 離開；婉拒不扣分；提早按鈴、空杯不算、手上的東西放回去、進行中不能直接走），主專案全過。
+        機器人玩家遇到她的提議會答應、等她說完開場就按鈴收工（不加分，所以路線的數字不變）。
+      - ✅ R13（`VrBarShiftR13Tests`，主專案、有模型）：她坐在吧台椅上，模擬的 VR 手把三杯放到出杯位置、再按收工的鈴——個人空間的事件 0 次、信任和戒心不變，
+        手離她的身體最近 0.33 m（碰到的門檻是 3 cm）；最後故意把手伸進她的身體會被算一次（偵測是開著的）。
+      - ✅ 有模型的截圖：`E:\Dev\hb\date-check\barshift_from_behind_the_bar.png`（你在吧台裡看她）、`barshift_from_the_customer_side.png`（她坐吧台椅、腳踩腳踏桿、檯面上的鈴）。器材還是方塊版。
+      - ✅ 模擬（`RouteOdds.FinalWithBarShift`，2,000 份存檔 × 三種玩家）：每次約會都當一日店長，一共發生 9,626 次，階段和結局的數字和原本**完全一樣**——
+        它從第 4 次約會才出現，那時候都已經是戀人了，所以不影響路線的快慢。文件上的數字不用改。
+      - 全部測試（合併公園、水族館、E14 之後，主專案）：EditMode 361／361、PlayMode 350／350（585 秒）。之後又加了 `VrBarShiftR13Tests` 1 個（通過）。
+    - ✅ **收尾（2026-12-09 傍晚，主專案、有模型）**：
+      - 全部測試：EditMode 389／389、PlayMode 415／415（712 秒）。機器人玩家（合併選去處之後重跑）：38 個通勤日走到好結局，各階段的日子和之前一樣（3／11／19／22／28），第 4 次約會經過一日店長。
+        報告 `E:\Dev\hb\date-check\route-bot-20261205-with-dates-2026-12-09.txt`。
+      - R17「改壞會失敗」：暫時把 `his_room`（Private）加進 `go_out` 的替代目的地 → `DateSpotTests` 3 個失敗（第一個的訊息就是「替代目的地一定要是 Public（R17）」）；還原之後 15／15。
+      - 咖啡廳換上精修外觀之後：即時燈 13 盞（投影 2 盞）、MeshRenderer 151 個（上限 170）、碰撞體 131 個；吧台的器材一共約 4.7 萬個三角形（義式 32,496＋手沖 14,474）。
+      - 手沖工具原本寫死在程式裡的 9 個手感數字搬進 `BaristaFeel`（下壺、豆杯、接粉杯的傾倒角度和速度、EK43 的磨豆速度）：頭盔回來調手感時，數字都在同一個地方。
+      - 宣告完成前顧問提醒、我補做的檢查：內容清單實際載入的手感數字（搬進 `BaristaFeel` 的 9 個都是原本的值、`Validate()` 沒有問題）；公園和水族館的台詞從頭讀到尾；
+        VR 的對話選項和選單不經過扳機的那條規則（拿著飲料的手照樣可以選）；收工的鈴從開店時站的位置用桌面的準心對得到（加進 `E14BarShiftTests`）；主專案沒有殘留的暫時場景。
+      - 沒做、留著的：街道遠景大樓的貼圖重複次數疑似寫反（`HomeStreetMaterials` 的 `FarFacade` 是 1/24，公園同樣的做法要 24 才看得到窗戶；從街上幾乎看不到那幾棟，我沒改）；
+        水族館整體很暗（設計上是暗的展示廳，她的臉看得清楚、偏冷色；要不要補光看你）；精修外觀的幫手建議的幾個安裝點（見上面兩項）；EK43 像不像請你看。
+
 ## 9. 待你決定（2026-12-06 下午整理）
 
 **這一輪（E1 機率、M5 第三批、VR 基底）**
@@ -842,7 +959,7 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
     - 照 Codex 交接的閘門，P1（接進遊戲）要等你看過車廂截圖（§2 的 2026-12-07 截圖列）。不用回答問題，看過說一聲「可以」，或叫我直接照規劃做就好。
     - 看截圖時請順便看紺青西裝像不像學生制服（R2，§8 第 67 項）。這是內容規則，不是角色外觀的喜好。
 47. ✅ 2026-12-07 Codex 已核實男款基底 **officeMan**。該檔的下載紀錄對上 VRoid Hub 發布者 deth 的作品，版本為 `3621921732950747001`，原檔與官方紀錄同為 14,701,872 bytes。允許改造、再配布、性相關表現及商用，免署名；作品附加條件禁止單獨販售模型。三款衍生 VRM 的來源紀錄已更新。[作品頁](https://hub.vroid.com/en/characters/9109863938196909985/models/8965265124728465474) · [核對紀錄](E:/Dev/hb/passenger-hq-check/p0/officeMan-source.json)
-48. ✅ 2026-12-07 commit 之後已刪除兩個副本和分支。刪之前逐檔比對過：內容都在主專案裡（只差行尾符號，和我合併後在街道測試加的三行）；兩個分支都沒有自己的 commit；沒有開著的 Unity。副本裡才有的幫手小工具留在 `E:Devhb	ools-hands2`（6 個）、`E:Devhb	ools-street2`（1 個）。截圖 `E:Devhbhands2-shots`、`E:Devhbstreet2-shots` 和幫手的暫存 `E:Devhbhands2-scratch`（1.9 MB）、`E:Devhbstreet2-scratch`（24 MB）都留著。原本的問題：**幫手副本**：`E:\Dev\hb\hands2`、`E:\Dev\hb\street2` 都已合併進主專案。照之前的做法，commit 之後我刪掉副本和分支（`homebound/vr-hands-v1`、`homebound/street-mansion`）。`E:\Dev\hb\passengers` 見第 43 項。
+48. ✅ 2026-12-07 commit 之後已刪除兩個副本和分支。刪之前逐檔比對過：內容都在主專案裡（只差行尾符號，和我合併後在街道測試加的三行）；兩個分支都沒有自己的 commit；沒有開著的 Unity。副本裡才有的幫手小工具留在 `E:\Dev\hb\tools-hands2`（6 個）、`E:\Dev\hb\tools-street2`（1 個）。截圖 `E:\Dev\hb\hands2-shots`、`E:\Dev\hb\street2-shots` 和幫手的暫存 `E:\Dev\hb\hands2-scratch`（1.9 MB）、`E:\Dev\hb\street2-scratch`（24 MB）都留著。原本的問題：**幫手副本**：`E:\Dev\hb\hands2`、`E:\Dev\hb\street2` 都已合併進主專案。照之前的做法，commit 之後我刪掉副本和分支（`homebound/vr-hands-v1`、`homebound/street-mansion`）。`E:\Dev\hb\passengers` 見第 43 項。
 
 **這一輪（2026-12-07 晚上，乘客母版接進遊戲）**
 
@@ -917,6 +1034,21 @@ unity command script eval "Homebound.Editor.CharacterAnimatorBuilder.Build(); re
       頭盔回來那天就有東西可以上手試，剩下的只有「手感」（撥桿的阻力、拉霸的行程、填壓的力道）要戴著調。
     - B：先做路上的事件（E3 擠車、E7 下雨共傘、E6 電梯受困、E5 末班車睡過頭、E2 正式的按法），這些完全是桌面能驗的；咖啡吧台等頭盔回來再開始。
     - 不管選哪個，等頭盔的還有：效能、視線高度、街道、手 v1、她的新站姿、裙裝乘客的保護、VR 版的手機和結局畫面（現在 VR 裡看不到手機和結局面板，只有提示列會說一聲）。
+69. ✅ 2026-12-09 你的決定（原話：「都commit吧」）：**第五批一次 commit**（「咖啡吧台和一日店長、約會的去處（M5 第五批）」）。原本的問題：第五批要不要 commit（2026-12-09 傍晚做完，§8 第 75 項）。
+    - 會放進去的：`Homebound/Assets/Homebound/` 底下第五批所有的新檔和修改（Core 的咖啡規則和換去處的規則、`Scripts/Runtime/Barista/`、咖啡廳第 2 版、公園、水族館、E14／E15／E16 的事件和台詞、
+      內容定義檔、測試）、`ProjectSettings` 裡 Yarn 自動產生的宣告檔、`STATUS.md`、`DESIGN.md`。四份交接文件和字幕檔照舊不放。
+    - commit 之後我會刪掉做完的三個副本和分支（`bar-espresso`、`bar-pourover`、`dates`）；`train` 等電車那個任務做完、合併之後再刪。
+    - 電車的任務（另一個 session 在做）不在這一次裡：它做完我再合併、驗收，另外問你。
+    - 順便請你看的（都不擋 commit）：① EK43 像不像（它是照文字描述做的）；② 水族館要不要補光；③ 一日店長的台詞是草稿；④ 街道遠景大樓那個疑點要不要改。
+    - 等頭盔回來要調的：水壺出水的角度和斜率、悶蒸要停幾秒、刻度盤的轉法、撥桿和拉霸的手感（數字都在 `BaristaFeel`）；公園在 VR 的 Mobile 畫質下水面沒有倒影。
+70. （2026-12-09 你看了第五批之後說的，原話）「但其實相關咖啡設備外觀都不像 尤其磨豆機差很多 但概念都有了 元素也有 可以再優化 或是需要我找真實圖片?」
+    → **器材外觀第二輪**：照真實的照片修，先修兩台磨豆機（EK43、E80S），再修兩台義式機。幫手自己去找原廠的產品照片；你手邊有照片的話放 `E:\Dev\hb\refs\<機型>\` 會更準。
+    第一輪受限於安裝點（例如 EK43 的刻度盤離機身正面只有 1.2 公分）的地方，第二輪可以連安裝點一起調。
+71. （同上，原話）「水族館真的很暗，我覺得可以試當加入夢幻感十足的光源，若能利用光線追蹤我會很感激」
+    → **水族館的光第二版**：加夢幻感的光源；光線追蹤先查這一版的 URP 支不支援、VR 撐不撐得住，再決定做成桌面的畫質選項或用別的做法做出類似的效果。
+72. （同上，原話）「另外，可以再搭建個餐廳、電影院等場景」
+    → **新的約會去處：餐廳、電影院**（照公園、水族館的做法：地點 → 接進約會地點表 → 事件和台詞 → 有模型的座位和低角度檢查）。
+73. （同上，原話）「台詞等細節我人在上班 遠端不方便確認」→ 台詞維持草稿，等你有空再看（E14、E15、E16 和之前的都是）。
 
 **上一輪（M5 第一批、第二批）**
 

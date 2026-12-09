@@ -22,3 +22,6 @@ MonoBehaviour:
     isMilestone: 0
     milestoneStage: 0
     companionDestination: cafe
+    alternativeDestinations:
+    - park
+    - aquarium

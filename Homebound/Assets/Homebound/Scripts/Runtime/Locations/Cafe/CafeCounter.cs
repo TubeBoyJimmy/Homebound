@@ -1,4 +1,5 @@
 using UnityEngine;
+using Homebound.Runtime.Interactables;
 using S = Homebound.Runtime.Locations.CafeSpec;
 using P = Homebound.Runtime.Locations.CafeProps;
 
@@ -8,10 +9,10 @@ namespace Homebound.Runtime.Locations
     /// 咖啡廳的吧台（東側，L 形）：靠入口轉角的糕點展示櫃、面向東牆座位區的南段、面向主走道的西段
     /// （收銀、兩台義式咖啡機、兩台磨豆機、手沖區）、靠東牆的後櫃（水槽、小烤箱）、牆上的層架和菜單板、員工進出的矮門。
     /// <para>
-    /// 下一批要做「站進吧台操作咖啡器材」：檯面（高 0.90、深 0.72）和吧台後面的工作走道（<see cref="CafeSpec.CounterWorkArea"/>，
-    /// 淨寬 0.95，地板上不放任何東西）照交辦指定的尺寸留好。咖啡機和磨豆機這一版只是簡單的箱形佔位，之後會整台換掉。
+    /// 第 2 版（M5 第五批）：西段的檯面（高 0.90、深 0.72）整段是咖啡吧台的器材和工具（<see cref="CafeBar"/> 建的，這裡不做）；
+    /// 吧台後面的工作走道（<see cref="CafeSpec.CounterWorkArea"/>，淨寬 0.95）地板上不放任何東西，借吧台時走得進去。
     /// </para>
-    /// 沒有店員；這一版吧台裡面不能進去。沒有任何酒類：器具只有咖啡機、磨豆機、手沖壺、杯子、罐子、糕點。
+    /// 沒有店員；吧台裡面平常不能進去，借吧台時矮門會打開（CafeBar）。沒有任何酒類：器具只有咖啡機、磨豆機、手沖壺、杯子、罐子、糕點。
     /// 外觀合併進網格；每一段有一個不可見的碰撞體，名字和 <see cref="CafeSpec.Footprint"/> 一致。
     /// </summary>
     public static class CafeCounter
@@ -20,13 +21,13 @@ namespace Homebound.Runtime.Locations
         const float Slab = 0.04f;
         const float Overhang = 0.03f;
 
-        public static void Build(ApartmentParts parts, CafeLathe lathe, CafeMaterials m, Transform solids, System.Random random)
+        public static void Build(ApartmentParts parts, CafeLathe lathe, CafeMaterials m, Transform solids, Transform seats, System.Random random)
         {
             BuildShowcase(parts, m, solids, random);
             BuildSouthCounter(parts, lathe, m, solids, random);
             BuildWestCounter(parts, lathe, m, solids);
             BuildBackCounter(parts, lathe, m, solids, random);
-            BuildGate(parts, m, solids);
+            BuildBarStools(parts, m, seats);
         }
 
         // ---- 糕點展示櫃 ----
@@ -124,7 +125,8 @@ namespace Homebound.Runtime.Locations
             float z = (f.ZMin + f.ZMax) / 2f;
             int[] colors = { P.DarkGreen, P.Mustard, P.DarkRed, P.Navy };
             for (int i = 0; i < colors.Length; i++)
-                P.Canister(parts, m, new Vector3(f.XMin + 0.22f + i * 0.17f, y, z - 0.12f), 0.062f, 0.15f + 0.02f * (i % 2), colors[i]);
+                P.Canister(parts, m, new Vector3(f.XMin + 0.46f + i * 0.14f, y, z - 0.18f), 0.058f, 0.15f + 0.02f * (i % 2), colors[i]);
+            BuildRegister(parts, m);
             // 自助的水：不鏽鋼的水壺（把手朝吧台裡面）和直筒水杯
             var pitcher = new Vector3(f.XMin + 1.02f, y, z - 0.08f);
             lathe.Add(m.Stainless, pitcher, new[]
@@ -144,102 +146,72 @@ namespace Homebound.Runtime.Locations
         }
 
         /// <summary>
-        /// 西段（面向主走道）：南端是收銀（斜放的平板、取餐的托盤），中間是兩台義式咖啡機和兩台磨豆機的佔位，北端是手沖區。
-        /// 器材的正面朝吧台裡面（+X），客人看到的是器材的背面。
+        /// 西段（面向主走道）：整段檯面留給咖啡吧台的器材和工具（第 2 版，由 <see cref="CafeBar"/> 用 Barista.BarBench 建；
+        /// 器材的正面朝吧台裡面，客人看到的是器材的背面）。這裡只做櫃身，和客人那一面吧台椅腳邊的腳踏桿。
         /// </summary>
         static void BuildWestCounter(ApartmentParts parts, CafeLathe lathe, CafeMaterials m, Transform solids)
         {
             S.Footprint f = S.CounterWest;
             CounterBlock(parts, m, solids, f, Vector3.left);
-            float y = f.Height;
-            float x = (f.XMin + f.XMax) / 2f;
 
-            // 收銀：斜放的平板（面向吧台裡面，螢幕沒亮，沒有任何字）
-            float registerZ = (S.RegisterFromZ + S.RegisterToZ) / 2f;
-            var register = new Vector3(f.XMax - 0.20f, y, registerZ + 0.08f);
-            parts.Box(m.Black, register + Vector3.up * 0.008f, new Vector3(0.16f, 0.016f, 0.14f));
-            parts.Box(m.Black, register + new Vector3(-0.02f, 0.07f, 0f), new Vector3(0.02f, 0.12f, 0.03f), Quaternion.Euler(0f, 0f, -20f));
-            Quaternion tilt = Quaternion.Euler(0f, 0f, -62f);
-            parts.Box(m.Black, register + new Vector3(0.005f, 0.15f, 0f), new Vector3(0.20f, 0.012f, 0.27f), tilt);
-            parts.Box(m.Dark, register + new Vector3(0.005f, 0.15f, 0f) + tilt * new Vector3(0f, 0.0065f, 0f), new Vector3(0.18f, 0.001f, 0.25f), tilt);
-            // 客人那一側：木托盤上兩杯咖啡（取餐）、一小疊紙巾
-            var tray = new Vector3(f.XMin + 0.19f, y, registerZ + 0.04f);
-            parts.Box(m.TableTop, tray + Vector3.up * 0.008f, new Vector3(0.24f, 0.016f, 0.34f));
-            P.CupAndSaucer(parts, m, tray + new Vector3(0f, 0.016f, -0.08f), 200f);
-            P.CupAndSaucer(parts, m, tray + new Vector3(0f, 0.016f, 0.08f), 160f);
-            parts.Box(m.Paper, new Vector3(f.XMin + 0.40f, y + 0.02f, S.RegisterFromZ + 0.09f), new Vector3(0.11f, 0.04f, 0.11f));
-
-            // 器材的佔位
-            foreach (S.Equipment e in S.CounterEquipment)
-            {
-                var p = new Vector3(x, y, e.CenterZ);
-                if (e.IsGrinder) GrinderPlaceholder(parts, lathe, m, p, e);
-                else EspressoPlaceholder(parts, m, p, e);
-            }
-
-            // 手沖區：手沖架、手沖壺、一個咖啡豆罐
-            float pourZ = (S.PourOverFromZ + S.PourOverToZ) / 2f;
-            P.PourOverStand(parts, lathe, m, new Vector3(x + 0.04f, y, pourZ - 0.06f), Vector3.forward);
-            P.Kettle(parts, lathe, m, new Vector3(x + 0.18f, y, S.PourOverToZ - 0.10f), 235f);
-            P.Canister(parts, m, new Vector3(f.XMin + 0.14f, y, pourZ + 0.12f), 0.055f, 0.14f, P.DarkGreen);
+            // 腳踏桿：沿著兩張吧台椅那一段，頂面的高度就是她坐著時腳底的高度
+            float x = f.XMin - S.BarFootrestFromCounter;
+            float y = S.BarFootrestHeight - S.BarFootrestRadius;
+            float from = S.PlayerBarStool.z - 0.32f;
+            float to = Mathf.Min(S.HeroineBarStool.z + 0.32f, f.ZMax - 0.03f);
+            parts.Rod(m.Brass, new Vector3(x, y, from), new Vector3(x, y, to), S.BarFootrestRadius, 10);
+            foreach (float z in new[] { from + 0.06f, (from + to) / 2f, to - 0.06f })
+                parts.Rod(m.Brass, new Vector3(x, y, z), new Vector3(f.XMin, y, z), 0.008f, 8);
         }
 
         /// <summary>
-        /// 義式咖啡機的佔位（下一批會整台換掉）：不鏽鋼的箱形機身（店員那一側上面往前伸、下面是滴水盤）、兩個沖煮頭和把手、
-        /// 頂上的溫杯架和幾個杯子。p 是機身底面的中心；正面朝 +X。沒有任何文字、標誌。
+        /// 收銀（第 2 版搬到南段靠糕點櫃的那一頭）：斜放的平板，面向吧台裡面（+Z），螢幕沒亮、沒有任何字；
+        /// 客人那一側是木托盤上的兩杯咖啡（取餐）和一小疊紙巾。
         /// </summary>
-        static void EspressoPlaceholder(ApartmentParts parts, CafeMaterials m, Vector3 p, S.Equipment e)
+        static void BuildRegister(ApartmentParts parts, CafeMaterials m)
         {
-            float w = e.Width, d = e.Depth, h = e.Height;
-            float front = p.x + d / 2f;
-            float back = p.x - d / 2f;
-            const float baseH = 0.10f;
-            const float hood = 0.14f;
-            // 底座（含滴水盤）、後半的機身、頂蓋
-            parts.Box(m.Stainless, new Vector3(p.x, p.y + 0.02f + baseH / 2f, p.z), new Vector3(d, baseH, w));
-            parts.Box(m.Black, new Vector3(front - 0.13f, p.y + 0.02f + baseH + 0.001f, p.z), new Vector3(0.22f, 0.002f, w - 0.12f));
-            parts.Box(m.Stainless, new Vector3(back + (d - 0.26f) / 2f, p.y + (0.02f + baseH + h - hood) / 2f, p.z), new Vector3(d - 0.26f, h - hood - baseH - 0.02f, w));
-            parts.Box(m.Stainless, new Vector3(p.x, p.y + h - hood / 2f, p.z), new Vector3(d, hood, w));
-            foreach (float s in new[] { -1f, 1f })
-                parts.Box(m.Black, new Vector3(p.x - 0.02f, p.y + (0.02f + h) / 2f, p.z + s * (w / 2f + 0.001f)), new Vector3(d - 0.08f, h - 0.04f, 0.012f));
-            // 客人看到的背面：一條深色的飾條
-            parts.Box(m.Dark, new Vector3(back - 0.001f, p.y + h * 0.55f, p.z), new Vector3(0.002f, 0.05f, w - 0.10f));
-            // 沖煮頭和把手（朝店員）
-            foreach (float s in new[] { -1f, 1f })
-            {
-                var head = new Vector3(front - 0.12f, p.y + h - hood, p.z + s * 0.19f);
-                parts.Rod(m.Chrome, head, head + Vector3.down * 0.06f, 0.034f, 14);
-                parts.Disc(m.Chrome, head + Vector3.down * 0.075f, Vector3.up, 0.038f, 0.03f, 14);
-                parts.Rod(m.Black, head + new Vector3(0.03f, -0.075f, 0f), head + new Vector3(0.17f, -0.09f, 0f), 0.013f, 8);
-            }
-            // 頂上的溫杯架和杯子
-            float topY = p.y + h;
-            foreach (float s in new[] { -1f, 1f })
-                parts.Rod(m.Chrome, new Vector3(back + 0.02f, topY + 0.03f, p.z + s * (w / 2f - 0.02f)), new Vector3(front - 0.02f, topY + 0.03f, p.z + s * (w / 2f - 0.02f)), 0.005f, 6);
-            parts.Rod(m.Chrome, new Vector3(back + 0.02f, topY + 0.03f, p.z - w / 2f + 0.02f), new Vector3(back + 0.02f, topY + 0.03f, p.z + w / 2f - 0.02f), 0.005f, 6);
-            for (int col = 0; col < 5; col++)
-                P.CupStack(parts, m, new Vector3(p.x - 0.08f + (col % 2) * 0.12f, topY, p.z - w / 2f + 0.12f + col * 0.145f), 1 + col % 2);
+            Vector3 register = S.RegisterPosition;
+            // 原本的零件是面向 +X 做的：整組轉到面向 +Z
+            Quaternion turn = Quaternion.Euler(0f, -90f, 0f);
+            parts.Box(m.Black, register + Vector3.up * 0.008f, new Vector3(0.14f, 0.016f, 0.16f));
+            parts.Box(m.Black, register + turn * new Vector3(-0.02f, 0.07f, 0f), new Vector3(0.02f, 0.12f, 0.03f), turn * Quaternion.Euler(0f, 0f, -20f));
+            Quaternion tilt = turn * Quaternion.Euler(0f, 0f, -62f);
+            parts.Box(m.Black, register + turn * new Vector3(0.005f, 0.15f, 0f), new Vector3(0.20f, 0.012f, 0.27f), tilt);
+            parts.Box(m.Dark, register + turn * new Vector3(0.005f, 0.15f, 0f) + tilt * new Vector3(0f, 0.0065f, 0f), new Vector3(0.18f, 0.001f, 0.25f), tilt);
+            var tray = new Vector3(register.x + 0.02f, register.y, S.CounterSouthZ + 0.17f);
+            parts.Box(m.TableTop, tray + Vector3.up * 0.008f, new Vector3(0.34f, 0.016f, 0.24f));
+            P.CupAndSaucer(parts, m, tray + new Vector3(-0.08f, 0.016f, 0f), 110f);
+            P.CupAndSaucer(parts, m, tray + new Vector3(0.08f, 0.016f, 0f), 70f);
+            parts.Box(m.Paper, new Vector3(register.x + 0.27f, register.y + 0.02f, S.CounterSouthZ + 0.12f), new Vector3(0.11f, 0.04f, 0.11f));
         }
 
+        // ---- 吧台椅 ----
+
         /// <summary>
-        /// 磨豆機的佔位（下一批會整台換掉）：黑色的箱形機身、上面半透明的豆槽、店員那一側的出粉口。p 是底面的中心；正面朝 +X。
+        /// 兩張吧台椅（客人那一面、手沖區的對面）：圓形的皮面座墊（SeatSpot，座面高 <see cref="CafeSpec.BarStoolSeatHeight"/>）、
+        /// 一支中柱、圓盤底座。面向吧台（+X）；站起來是往後退到走道上。椅腳很細，不做碰撞體（座墊自己有）。
         /// </summary>
-        static void GrinderPlaceholder(ApartmentParts parts, CafeLathe lathe, CafeMaterials m, Vector3 p, S.Equipment e)
+        static void BuildBarStools(ApartmentParts parts, CafeMaterials m, Transform seats)
         {
-            float w = e.Width, d = e.Depth, h = e.Height;
-            float body = h * 0.56f;
-            const float bodyDepth = 0.26f;
-            float bx = p.x - d / 2f + bodyDepth / 2f + 0.02f;
-            parts.Box(m.Black, new Vector3(bx, p.y + body / 2f, p.z), new Vector3(bodyDepth, body, w - 0.02f));
-            parts.Box(m.Black, new Vector3(p.x + d / 2f - 0.07f, p.y + 0.012f, p.z), new Vector3(0.14f, 0.024f, w - 0.06f));
-            parts.Box(m.Chrome, new Vector3(bx + bodyDepth / 2f + 0.03f, p.y + body - 0.10f, p.z), new Vector3(0.06f, 0.04f, 0.05f));
-            float hopper = h - body - 0.02f;
-            float r = Mathf.Min(w / 2f - 0.02f, 0.10f);
-            lathe.Add(m.HopperGlass, new Vector3(bx, p.y + body, p.z), new[]
+            var stools = new (string name, Vector3 position)[]
             {
-                new Vector2(r * 0.5f, 0f), new Vector2(r, hopper * 0.45f), new Vector2(r, hopper),
-            }, 16, capBottom: true);
-            parts.Disc(m.Black, new Vector3(bx, p.y + h - 0.01f, p.z), Vector3.up, r + 0.004f, 0.02f, 16);
+                (S.HeroineBarSeatName, S.HeroineBarStool),
+                (S.PlayerBarSeatName, S.PlayerBarStool),
+            };
+            Quaternion facing = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            foreach ((string name, Vector3 p) in stools)
+            {
+                float seatBottom = S.BarStoolSeatHeight - S.BarStoolSeatThickness;
+                parts.Disc(m.Black, new Vector3(p.x, 0.012f, p.z), Vector3.up, 0.19f, 0.024f, 20);
+                parts.Rod(m.Chrome, new Vector3(p.x, 0.02f, p.z), new Vector3(p.x, seatBottom, p.z), 0.022f, 10);
+                parts.Disc(m.Black, new Vector3(p.x, seatBottom - 0.012f, p.z), Vector3.up, S.BarStoolSeatSize / 2f - 0.02f, 0.024f, 16);
+                GameObject cushion = ApartmentParts.Object3D(seats, name, CarMeshes.Cube,
+                    new Vector3(p.x, S.BarStoolSeatHeight - S.BarStoolSeatThickness / 2f, p.z),
+                    new Vector3(S.BarStoolSeatSize, S.BarStoolSeatThickness, S.BarStoolSeatSize), facing, m.Leather);
+                cushion.AddComponent<BoxCollider>();
+                // 往後站起來（前面是吧台）；椅面很小，坐在正中間
+                cushion.AddComponent<SeatSpot>().Configure(-S.BarStoolStandBack, 0f);
+            }
         }
 
         // ---- 後櫃 ----
@@ -348,19 +320,27 @@ namespace Homebound.Runtime.Locations
         // ---- 員工進出的矮門 ----
 
         /// <summary>
-        /// 吧台西段北端到北牆之間的木頭矮門（關著）：碰撞體是實心的，這一版從客席走不進吧台。
-        /// 下一批要讓玩家進吧台時，把這扇門打開（或拿掉碰撞體），通道是 <see cref="CafeSpec.CounterEntry"/>。
+        /// 吧台西段北端到北牆之間的木頭矮門。平常關著（碰撞體是實心的，從客席走不進吧台）；借吧台時由 <see cref="CafeBar"/> 打開：
+        /// 整扇門繞著北牆那一端的鉸鏈轉 90 度、貼到北牆上，碰撞體關掉。所以它是獨立的物件，不併進大網格。
+        /// 回傳鉸鏈的物件（轉它就是開門）；solid 是門的碰撞體。
         /// </summary>
-        static void BuildGate(ApartmentParts parts, CafeMaterials m, Transform solids)
+        public static Transform BuildGate(Transform interior, CafeMaterials m, Transform solids, out Collider solid)
         {
             S.Footprint f = S.StaffGate;
             float x = (f.XMin + f.XMax) / 2f;
-            float zMid = (f.ZMin + f.ZMax) / 2f;
-            parts.Box(m.CounterWood, new Vector3(x, (0.12f + f.Height) / 2f, zMid), new Vector3(0.035f, f.Height - 0.12f, f.SizeZ - 0.04f));
-            parts.Box(m.CounterTop, new Vector3(x, f.Height + 0.01f, zMid), new Vector3(0.09f, 0.02f, f.SizeZ - 0.02f));
-            parts.Box(m.Brass, new Vector3(x - 0.02f, 0.5f, f.ZMax - 0.03f), new Vector3(0.012f, 0.08f, 0.03f));
-            parts.Box(m.Brass, new Vector3(x - 0.02f, 0.8f, f.ZMax - 0.03f), new Vector3(0.012f, 0.08f, 0.03f));
-            ApartmentParts.Solid(solids, f.Name, f.Center, f.Size);
+            float length = f.SizeZ;
+            var hinge = new GameObject("吧台的矮門（鉸鏈）").transform;
+            hinge.SetParent(interior, false);
+            hinge.localPosition = new Vector3(x, 0f, f.ZMax - 0.01f);
+            // 門板從鉸鏈往 −Z 伸出去
+            ApartmentParts.Object3D(hinge, "門板", CarMeshes.Cube, new Vector3(0f, (0.12f + f.Height) / 2f, -length / 2f),
+                new Vector3(0.035f, f.Height - 0.12f, length - 0.04f), Quaternion.identity, m.CounterWood);
+            ApartmentParts.Object3D(hinge, "門板的頂條", CarMeshes.Cube, new Vector3(0f, f.Height + 0.01f, -length / 2f),
+                new Vector3(0.09f, 0.02f, length - 0.02f), Quaternion.identity, m.CounterTop);
+            foreach (float y in new[] { 0.5f, 0.8f })
+                ApartmentParts.Object3D(hinge, "鉸鏈片", CarMeshes.Cube, new Vector3(-0.02f, y, -0.02f), new Vector3(0.012f, 0.08f, 0.03f), Quaternion.identity, m.Brass);
+            solid = ApartmentParts.Solid(solids, f.Name, f.Center, f.Size).GetComponent<Collider>();
+            return hinge;
         }
     }
 }

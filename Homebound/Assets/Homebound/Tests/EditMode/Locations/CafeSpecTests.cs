@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Homebound.Runtime.Characters;
+using Homebound.Runtime.Barista;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Passengers;
 using S = Homebound.Runtime.Locations.CafeSpec;
@@ -64,43 +65,122 @@ namespace Homebound.Tests.EditMode
             Assert.GreaterOrEqual(S.CounterEntry.height, 0.80f, "進吧台的通道寬");
             Assert.IsTrue(S.StaffGate.Overlaps(S.CounterEntry), "通道現在由矮門擋住");
 
-            // 這一版客人不進吧台：工作走道和通道都不在可走範圍內
+            // 平常（矮門關著）客人不進吧台：工作走道和通道都不在可走範圍內
             RectWalkableArea area = S.CreateWalkable();
             for (float x = work.xMin; x <= work.xMax; x += 0.1f)
                 for (float z = work.yMin; z <= work.yMax; z += 0.1f)
-                    Assert.IsFalse(area.Contains(new Vector3(x, 0f, z)), $"吧台裡面的 ({x:F2}, {z:F2}) 這一版不能走");
+                    Assert.IsFalse(area.Contains(new Vector3(x, 0f, z)), $"矮門關著時，吧台裡面的 ({x:F2}, {z:F2}) 不能走");
             Assert.IsFalse(area.Contains(new Vector3(S.CounterEntry.center.x, 0f, S.CounterEntry.center.y)));
         }
 
+        /// <summary>
+        /// 第 2 版：咖啡吧台（Barista.BarBench）整排放得進吧台西段的檯面；吧台座標換算成咖啡廳的座標是對的
+        /// （器材的正面朝吧台裡面、出杯的位置在客人那一側的檯面上）。
+        /// </summary>
         [Test]
-        public void CounterEquipment_PlaceholdersFitOnTheCounter_SideBySide()
+        public void Bar_FitsOnTheWestCounter_AndFacesTheStaffSide()
         {
-            S.Equipment[] equipment = S.CounterEquipment;
-            Assert.AreEqual(2, equipment.Count(e => !e.IsGrinder), "兩台義式咖啡機");
-            Assert.AreEqual(2, equipment.Count(e => e.IsGrinder), "兩台磨豆機");
-            float cursor = S.RegisterToZ;
-            foreach (S.Equipment e in equipment)
+            Assert.AreEqual(S.CounterDepth, BaristaLayout.CounterDepth, 1e-4f, "吧台的檯面深和咖啡吧台的配置一樣");
+            Assert.AreEqual(S.CounterWest.XMax, S.BarOrigin.x, 1e-4f, "原點在吧台裡面那一側的邊緣");
+            Assert.AreEqual(S.CounterHeight, S.BarOrigin.y, 1e-4f, "原點在檯面上");
+            Assert.GreaterOrEqual(S.BarOrigin.z, S.CounterWest.ZMin, "器材那一排從吧台西段的南端開始");
+            Assert.LessOrEqual(S.BarOrigin.z + BaristaLayout.Length, S.CounterWest.ZMax + 1e-4f, $"整排（{BaristaLayout.Length} m）放得進西段");
+            // 吧台座標的 +X（操作者的右手邊）往北、+Z（往客人）往主走道
+            Vector3 right = S.BarToWorld(Vector3.right) - S.BarOrigin;
+            Vector3 toCustomer = S.BarToWorld(Vector3.forward) - S.BarOrigin;
+            Assert.Less(Vector3.Distance(right, Vector3.forward), 1e-4f);
+            Assert.Less(Vector3.Distance(toCustomer, Vector3.left), 1e-4f);
+            // 出杯的位置：在檯面上、靠客人那一側、離檯面邊緣十幾公分
+            Vector3 serving = S.BarToWorld(BaristaLayout.ServingSpot);
+            Assert.AreEqual(S.CounterHeight, serving.y, 1e-4f);
+            Assert.That(serving.x - S.CounterWest.XMin, Is.InRange(0.10f, 0.25f), "出杯的位置離客人那一側的檯面邊緣");
+            Assert.That(serving.z, Is.InRange(S.CounterWest.ZMin, S.CounterWest.ZMax));
+            // 收銀搬到南段
+            Assert.That(S.RegisterPosition.x, Is.InRange(S.CounterSouth.XMin, S.CounterSouth.XMax), "收銀在吧台南段的檯面上");
+            Assert.That(S.RegisterPosition.z, Is.InRange(S.CounterSouth.ZMin, S.CounterSouth.ZMax));
+        }
+
+        /// <summary>
+        /// 兩張吧台椅（她的吧台座位和旁邊那一張）：正對出杯的位置；她坐著時身體離出杯的位置夠遠（R13：把杯子放上去不算碰她）；
+        /// 膝蓋、腳尖不碰到吧台；背景客人不會坐；站起來的位置和 heroine_bar 都在走道上；椅子後面還留得出走道。
+        /// </summary>
+        [Test]
+        public void BarStools_FaceTheServingSpot_ClearOfTheCounter_AndLeaveTheAisleOpen()
+        {
+            Vector3 hers = S.HeroineBarStool, mine = S.PlayerBarStool;
+            Vector3 serving = S.BarToWorld(BaristaLayout.ServingSpot);
+            Assert.AreEqual(serving.z, hers.z, 1e-4f, "她的椅子正對出杯的位置");
+            Assert.AreEqual(S.BarStoolSpacing, Vector3.Distance(hers, mine), 1e-4f);
+            // 她的髖關節在椅子中心；腳尖在髖關節前面 0.458、膝蓋 0.363（量過的）
+            float toCounter = S.CounterWest.XMin - hers.x;
+            Assert.GreaterOrEqual(toCounter, 0.458f + 0.02f, "腳尖離吧台正面至少 2 公分");
+            // 身體（軀幹前緣約在髖關節前面 0.12）離出杯的位置
+            float bodyToServing = serving.x - (hers.x + 0.12f);
+            Assert.GreaterOrEqual(bodyToServing, 0.30f, $"她的身體離出杯的位置 {bodyToServing:F2} m（R13）");
+            // 腳踏桿：頂面就是她坐著時腳底的高度；在腳的下面（腳踝在髖關節前面 0.35、腳尖 0.46）
+            Assert.That(S.BarFootrestHeight, Is.InRange(0.12f, 0.22f), $"腳踏桿高 {S.BarFootrestHeight:F3} m");
+            float railX = S.CounterWest.XMin - S.BarFootrestFromCounter;
+            Assert.That(railX - hers.x, Is.InRange(0.30f, 0.46f), "腳踏桿在她的腳掌下面");
+            Assert.That(S.BarStoolSeatHeight, Is.InRange(S.CounterHeight - 0.30f, S.CounterHeight - 0.22f), "座面比檯面低 22–30 公分");
+
+            // 背景客人不會坐：兩張都在 heroine_bar 的 1.0 公尺內（乘客系統留空 1.2 公尺）
+            foreach (Vector3 stool in new[] { hers, mine })
             {
-                Assert.GreaterOrEqual(e.FromZ, cursor - 1e-4f, $"{e.Name}（z = {e.CenterZ}）和前一台重疊");
-                Assert.LessOrEqual(e.Depth, S.CounterDepth, $"{e.Name} 比檯面深");
-                if (e.IsGrinder)
-                {
-                    Assert.That(e.Width, Is.InRange(0.22f, 0.26f), "磨豆機寬約 24 公分");
-                    Assert.That(e.Depth, Is.InRange(0.34f, 0.41f), "磨豆機深 34–41 公分");
-                    Assert.That(e.Height, Is.InRange(0.63f, 0.83f), "磨豆機高 63–83 公分");
-                }
-                else
-                {
-                    Assert.That(e.Width, Is.InRange(0.80f, 0.83f), "義式咖啡機寬 80–83 公分");
-                    Assert.That(e.Depth, Is.InRange(0.65f, 0.69f), "義式咖啡機深 65–69 公分");
-                    Assert.That(e.Height, Is.InRange(0.50f, 0.78f), "義式咖啡機高 50–78 公分");
-                }
-                cursor = e.ToZ;
+                Assert.LessOrEqual(Vector3.Distance(stool, S.HeroineBarSpot), 1.0f);
+                Assert.Less(Vector3.Distance(stool, S.HeroineBarSpot), PassengerCrowd.HeroineClearance);
             }
-            Assert.LessOrEqual(cursor, S.PourOverFromZ + 1e-4f, "最後一台器材和手沖區重疊");
-            Assert.GreaterOrEqual(S.RegisterFromZ, S.CounterWest.ZMin - 1e-4f);
-            Assert.LessOrEqual(S.PourOverToZ, S.CounterWest.ZMax + 1e-4f);
-            Assert.GreaterOrEqual(S.PourOverToZ - S.PourOverFromZ, 0.5f, "手沖區至少 0.5 m 長");
+            RectWalkableArea area = S.CreateWalkable();
+            Assert.IsTrue(area.Contains(S.HeroineBarSpot), "heroine_bar 在走道上");
+            foreach (Vector3 stool in new[] { hers, mine })
+            {
+                Assert.IsFalse(area.Contains(stool), "椅子本身不能走");
+                Assert.IsTrue(area.Contains(stool + Vector3.left * S.BarStoolStandBack), "從吧台椅往後站起來的位置在走道上");
+            }
+            // 椅子後面到約會桌之間還是一條走道
+            float aisle = (hers.x - S.BarStoolBlockRadius) - (S.DateTableCenterX + S.TableWidth / 2f);
+            Assert.GreaterOrEqual(aisle, 0.9f, $"吧台椅後面的走道淨寬 {aisle:F2} m");
+            // 她站在 heroine_table（約會桌旁）、heroine_bar 都不會擋住另一個位置
+            Assert.GreaterOrEqual(Vector3.Distance(S.HeroineBarSpot, S.HeroineTableSpot), 0.8f);
+        }
+
+        /// <summary>
+        /// 借吧台時（矮門打開）：從客席走得進吧台、走得到每台器材前面；平常（矮門關著）走不進去。
+        /// 走進去的路離她的吧台椅夠遠（她坐著時不會擋路，你也不會擠到她）。
+        /// </summary>
+        [Test]
+        public void BarOpen_YouCanWalkBehindTheCounter_Closed_YouCannot()
+        {
+            RectWalkableArea closed = S.CreateWalkable();
+            RectWalkableArea open = S.CreateWalkable(barOpen: true);
+            Vector3[] path = S.PathIntoBar;
+            Assert.IsTrue(closed.Contains(path[0]) && open.Contains(path[0]), "路線的起點在客席");
+            for (int i = 0; i + 1 < path.Length; i++)
+            {
+                for (float t = 0f; t <= 1f; t += 0.05f)
+                {
+                    Vector3 p = Vector3.Lerp(path[i], path[i + 1], t);
+                    Assert.IsTrue(open.Contains(p), $"矮門打開時，路線上的 {p} 要能走");
+                    Assert.GreaterOrEqual(Vector3.Distance(p, S.HeroineBarStool), 0.6f, $"路線上的 {p} 離她的吧台椅太近");
+                }
+            }
+            Assert.IsFalse(closed.Contains(path[1]), "矮門關著時走不進吧台");
+            Assert.IsFalse(closed.Contains(path[path.Length - 1]));
+            // 工作走道上，每台器材前面都站得到（吧台座標的 x 從 0.3 到 3.0）
+            for (float x = 0.3f; x <= 3.0f; x += 0.3f)
+            {
+                Vector3 stand = S.BarToWorld(new Vector3(x, 0f, -0.40f));
+                stand.y = 0f;
+                Assert.IsTrue(open.Contains(stand), $"器材前面的 {stand}（吧台座標 x = {x:F1}）要能站");
+                Assert.IsFalse(closed.Contains(stand));
+            }
+            // 不管開不開，檯面、後櫃、糕點櫃都不能走；客席的範圍不變
+            foreach (RectWalkableArea area in new[] { closed, open })
+            {
+                Assert.IsFalse(area.Contains(new Vector3(S.CounterWest.Center.x, 0f, S.CounterWest.Center.z)));
+                Assert.IsFalse(area.Contains(new Vector3(S.BackCounter.Center.x, 0f, S.BackCounter.Center.z)));
+                Assert.IsTrue(area.Contains(S.StartSpot));
+                Assert.IsTrue(area.Contains(S.HeroineTableSpot));
+            }
         }
 
         [Test]
@@ -403,7 +483,8 @@ namespace Homebound.Tests.EditMode
                 Assert.GreaterOrEqual(Vector3.Distance(spot, S.HeroineTableSpot), PassengerCrowd.HeroineClearance, "等餐的位置不在她身邊留空的範圍內");
                 Assert.GreaterOrEqual(Vector3.Distance(spot, S.StartSpot), PassengerCrowd.PlayerStartClearance, "等餐的位置不在玩家起點留空的範圍內");
                 Assert.That(S.CounterFrontX - spot.x, Is.InRange(0.3f, 0.45f), "站在吧台前面");
-                Assert.That(spot.z, Is.InRange(S.Showcase.ZMin, S.RegisterToZ), "在糕點櫃或收銀前面");
+                Assert.That(spot.z, Is.InRange(S.Showcase.ZMin, S.Showcase.ZMax + 0.60f), "在糕點櫃前面或它的轉角");
+                Assert.GreaterOrEqual(Vector3.Distance(spot, S.HeroineBarSpot), PassengerCrowd.HeroineClearance, "等餐的位置不在吧台椅那邊留空的範圍內");
                 area.BlockCircle(spot, PassengerPresence.DefaultStandingRadius);
             }
             area.BlockCircle(S.HeroineTableSpot, CharacterPresence.DefaultKeepOutRadius);

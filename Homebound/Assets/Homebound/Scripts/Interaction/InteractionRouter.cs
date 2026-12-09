@@ -58,6 +58,7 @@ namespace Homebound.Interaction
                     if (_held[hand] != null) return Reject(intent, "這隻手已經拿著東西");
                     if (!(intent.Target is IGrabbable grabbable)) return Reject(intent, "這個東西不能抓");
                     if (_held[0] == grabbable || _held[1] == grabbable) return Reject(intent, "已經抓著了");
+                    if (grabbable is IGrabGate gate && !gate.CanGrab(intent.Hand, out reason)) return Reject(intent, reason);
                     _held[hand] = grabbable;
                     grabbable.OnGrabbed(intent.Hand);
                     return IntentResult.Accept(intent);
@@ -117,6 +118,15 @@ namespace Homebound.Interaction
                     left.OnLeft();
                     return IntentResult.Accept(intent);
                 }
+                case IntentKind.Use:
+                {
+                    IGrabbable tool = _held[hand];
+                    if (tool == null) return Reject(intent, "手上沒有東西可以用");
+                    if (!(intent.Target is IToolTarget target)) return Reject(intent, "這個東西不能這樣用");
+                    if (!target.CanUse(tool, out reason)) return Reject(intent, reason);
+                    target.Use(tool, intent.Hand);
+                    return IntentResult.Accept(intent);
+                }
                 default:
                     return Reject(intent, $"不支援的動作：{intent.Kind}");
             }
@@ -140,6 +150,7 @@ namespace Homebound.Interaction
                 case IntentKind.Choose: return "選擇";
                 case IntentKind.Sit: return "坐下";
                 case IntentKind.Stand: return "站起來";
+                case IntentKind.Use: return "使用";
                 default: return kind.ToString();
             }
         }

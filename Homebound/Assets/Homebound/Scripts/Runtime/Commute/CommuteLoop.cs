@@ -30,7 +30,10 @@ namespace Homebound.Runtime.Commute
         Riding,
         /// <summary>住家站月台（下車之後）。</summary>
         HomePlatform,
-        /// <summary>站前的咖啡廳（她答應一起去的那一天，M5 第四批）。</summary>
+        /// <summary>
+        /// 在約會的地點（她答應一起去的那一天）。名稱沿用 M5 第四批的「咖啡廳」，M5 第五批之後代表約會地點表（<see cref="DateSpots"/>）裡的
+        /// 任何一個地點：咖啡廳、公園、水族館，三個走同一套流程。
+        /// </summary>
         Cafe,
         /// <summary>送她到路口（住家街道的 T 字路口；從咖啡廳出來之後，M5 第四批）。</summary>
         Farewell,
@@ -49,6 +52,11 @@ namespace Homebound.Runtime.Commute
     /// 送她到路口（道別；曖昧時可以告白、可以問要不要來你家）。她答應來你家時，兩個人一起到公寓門口 → 電梯 → 你的住處（一般版本的事件），
     /// 然後她回家。她在不在場，一律看 Core 的「同行」（<see cref="Company"/>：只能從被接受的同意建立，當天有效）；
     /// 她還不會走路，所以一起移動的路段都用淡出淡入帶過。一天結束時更新戒心、檢查結局（<see cref="RouteDirector"/>）。
+    /// </para>
+    /// <para>
+    /// M5 第五批（約會的去處）：咖啡廳那一段改成照約會地點表（<see cref="DateSpots"/>）走——她答應之後選的地點（咖啡廳、公園、水族館）
+    /// 都是同一套流程：出站 → 那個地點（她坐在 date_seat_heroine）→ 你在 date_seat_player 坐下就開始那個地點的約會事件 → 離開 → 送她到路口。
+    /// 咖啡廳的行為和原本完全一樣。
     /// </para>
     /// <list type="bullet">
     /// <item>「今天是哪一天」固定在出發那天（<see cref="CommuteDayPlan"/>）：末班車過了午夜，乘客、她的行程、事件都還是出發那天。</item>
@@ -115,17 +123,16 @@ namespace Homebound.Runtime.Commute
 
         /// <summary>
         /// 她答應一起去某個地點（同行的目的地）之後，通勤流程會照順序開始哪些事件：
-        /// 咖啡廳 → 約會（E12）、送她到路口（E9）；你的住處 → 來你家（E13）。不認得的目的地回傳空的清單。
+        /// 約會地點表（<see cref="DateSpots"/>）的地點 → 那個地點的約會（咖啡廳 E12、公園 E15、水族館 E16）、送她到路口（E9）；
+        /// 你的住處 → 來你家（E13）。不認得的目的地回傳空的清單。
         /// 內容檢查用它確認「要先約會、再在道別時問」這種兩步的里程碑走得到。
         /// </summary>
         public static IReadOnlyList<string> EventsAfterCompanion(string destinationId)
         {
-            switch (destinationId)
-            {
-                case CafeId: return new[] { E12CafeDate.EventId, E9Farewell.EventId };
-                case RoomId: return new[] { E13Visit.EventId };
-                default: return Array.Empty<string>();
-            }
+            DateSpot spot = DateSpots.Find(destinationId);
+            if (spot != null) return new[] { spot.EventId, E9Farewell.EventId };
+            if (destinationId == RoomId) return new[] { E13Visit.EventId };
+            return Array.Empty<string>();
         }
 
         GameRoot _root;
@@ -151,6 +158,8 @@ namespace Homebound.Runtime.Commute
         bool _visitTried;
         bool _sheIsLeaving;
         bool _dateLeaveHinted;
+        /// <summary>今天去了約會地點表的哪個地點（出站時決定；她晚上的訊息用）。沒有去就是 null。</summary>
+        string _dateSpotToday;
 
         public CommutePhase Phase { get; private set; } = CommutePhase.Off;
         /// <summary>事件會不會照機率自動發生。測試只看流程時關掉（不用靠骰子），除錯觸發不受影響。</summary>
@@ -195,6 +204,24 @@ namespace Homebound.Runtime.Commute
                     && Phase != CommutePhase.DaySummary
                 ? (Plan.Day, Plan.Period)
                 : ((int, DeparturePeriod)?)null;
+            // 約會的去處（M5 第五批）：台詞的 go_to／can_go／open_spots 在執行時的檢查（登記過的 Public 地點、在約會地點表裡、現在開著，R17），
+            // 和台詞讀場景的兩個函式（held_drink：你手上的飲料；watching：你看著哪一種魚）。照 period() 的做法由這裡接進對話，
+            // 對話那一層不直接找場景物件。玩家（桌面／VR）切換之後照樣讀得到新的鏡頭。
+            if (root.Dialogue != null)
+            {
+                root.Dialogue.DestinationCheck = (id, period) =>
+                    DateSpots.WhyNotDestination(id, root.Content != null ? root.Content.FindLocation(id) : null, period);
+                root.Dialogue.HeldDrinkProvider = () => ParkDrinkCan.HeldBy(root.Router);
+                root.Dialogue.WatchingProvider = () => FishGaze.Watching(PlayerCamera());
+            }
+        }
+
+        /// <summary>玩家的鏡頭（VR 是頭盔）；切換桌面／VR 時舊的玩家可能已經刪掉，那時候是 null。</summary>
+        Camera PlayerCamera()
+        {
+            IPlayerRig rig = _root != null ? _root.Rig : null;
+            if (rig == null || (rig is UnityEngine.Object unityObject && unityObject == null)) return null;
+            return rig.Camera;
         }
 
         // ---- 開始、選下班時間 ----
@@ -303,9 +330,11 @@ namespace Homebound.Runtime.Commute
             _root.State.Company.End();
             _dateTried = false;
             _dateLeaveHinted = false;
+            E14BarShift.ResetFlow(); // E14：新的一天，一日店長的流程歸零
             _farewellTried = false;
             _visitTried = false;
             _sheIsLeaving = false;
+            _dateSpotToday = null;
             EndingOnScreen = Ending.None;
             CommuteMinute = Math.Max(0, Plan.Departure.departureMinute - PlatformLeadMinutes);
             // 一天的開始直接設定時鐘（新遊戲開機時時鐘是 18:40，選了 18:40 的車要回到 18:37 在月台等）；之後時間只往前走
@@ -545,8 +574,9 @@ namespace Homebound.Runtime.Commute
                     Say(Accompanied ? "她和你一起下車了。出站：樓梯在月台中間。" : "出站：樓梯在月台中間。");
                     break;
                 case CommutePhase.Cafe:
+                    // 約會的地點（約會地點表）：出口在 start 正後方（三個地點同一個合約）；提示照地點說（咖啡廳是對面，長椅是旁邊）
                     AddExit("離開", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnLeaveCafe);
-                    Say("她已經坐下了：對準她對面的座位按 E 坐下。", StreetHintSeconds);
+                    Say(SpotOrCafe(location).ArrivalHint, StreetHintSeconds);
                     break;
                 case CommutePhase.Farewell:
                     // 道別的事件在 UpdateFarewell 開始（等換地點結束、她站好）；事件結束之後才有「回家」
@@ -594,17 +624,33 @@ namespace Homebound.Runtime.Commute
         }
 
         /// <summary>
-        /// 咖啡廳：你在她對面的座位坐下，約會的事件就開始（只試一次；她不在場、或事件開始不了時不會卡住，照樣可以離開）。
+        /// 這個地點在約會地點表裡的那一筆。不在表裡時（正常的流程不會發生：出站時只會帶到表裡的地點）當成咖啡廳，維持原本的行為。
+        /// </summary>
+        static DateSpot SpotOrCafe(LocationRoot location)
+        {
+            DateSpot spot = location != null ? DateSpots.Find(location.Id) : null;
+            return spot ?? DateSpots.Cafe;
+        }
+
+        /// <summary>現在所在的約會地點（<see cref="CommutePhase.Cafe"/> 這個階段用）。</summary>
+        DateSpot CurrentDateSpot() => SpotOrCafe(_root.Location);
+
+        /// <summary>
+        /// 約會的地點（約會地點表：咖啡廳、公園、水族館）：你在那個地點的 date_seat_player 坐下（咖啡廳是她對面，長椅是她旁邊），
+        /// 那個地點的約會事件就開始（只試一次；她不在場、或事件開始不了時不會卡住，照樣可以離開）。
         /// </summary>
         void UpdateCafe()
         {
             if (_dateTried)
             {
+                // 一日店長（E14）：約會裡你答應了她的提議時，約會結束之後接著進行（開店、事件、收店）；進行中這裡不做別的事
+                // （只在咖啡廳有作用：別的約會地點沒有吧台，CafeBar.Current 是 null）
+                if (E14BarShift.Drive(_root)) return;
                 // 約會結束了：提示一次怎麼離開（你還坐著）
                 if (!_dateLeaveHinted && !Busy())
                 {
                     _dateLeaveHinted = true;
-                    if (_root.Router.IsSeated) Say("可以走了：按 E 站起來，到門口對準出口按 E 離開。", StreetHintSeconds);
+                    if (_root.Router.IsSeated) Say(CurrentDateSpot().LeaveHint, StreetHintSeconds);
                 }
                 return;
             }
@@ -614,26 +660,31 @@ namespace Homebound.Runtime.Commute
                 _dateTried = true; // 她不在（例如沒有同行就被帶到這裡）：沒有約會，可以直接離開
                 return;
             }
-            if (!(_root.Router.CurrentSeat is SeatSpot seat) || seat.name != CafePlayerSeatName) return;
+            if (!(_root.Router.CurrentSeat is SeatSpot seat) || seat.name != CurrentDateSpot().PlayerSeatName) return;
             StartDate();
         }
 
         void StartDate()
         {
             _dateTried = true;
-            if (!_root.Events.TryStartIgnoringChance(E12CafeDate.EventId, out string why))
+            if (!_root.Events.TryStartIgnoringChance(CurrentDateSpot().EventId, out string why))
                 Say("（約會的事件沒有開始：" + why + "）");
         }
 
         void OnLeaveCafe()
         {
             if (Phase != CommutePhase.Cafe) return;
-            if (!_dateTried && HeroineIsHere())
+            if (E14BarShift.InProgress)
             {
-                Say("她在等你：先到她對面的座位坐下。");
+                Say("還在當店長：先按吧台檯面上的鈴收工。"); // E14 進行中不能直接走
                 return;
             }
-            // 離開咖啡廳：路人的人數回到這個時段平常的樣子
+            if (!_dateTried && HeroineIsHere())
+            {
+                Say(CurrentDateSpot().WaitHint);
+                return;
+            }
+            // 離開約會的地點：路人的人數回到這個時段平常的樣子
             _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
             // 有同行才有「送她到路口」；沒有的話（例如除錯跳過）直接回到街上
             if (Accompanied) Go(CommutePhase.Farewell, StreetId, HomeStreetSpec.JunctionSpawnId);
@@ -770,11 +821,13 @@ namespace Homebound.Runtime.Commute
         void OnExitStation()
         {
             CompanionPlan plan = CompanionToday();
-            if (plan != null && plan.DestinationId == CafeId && _root.Content != null && _root.Content.FindLocation(CafeId) != null)
+            DateSpot spot = plan != null ? DateSpots.Find(plan.DestinationId) : null;
+            if (spot != null && _root.Content != null && _root.Content.FindLocation(spot.LocationId) != null)
             {
-                // 咖啡廳的客人照時段，但不會像尖峰的電車那樣坐滿（換地點失敗時下面的 Go 不會動到人數以外的東西）
-                _root.Passengers.SetTargetDensity(CafeDensityFor(Plan.Period));
-                Go(CommutePhase.Cafe, CafeId, LocationRoot.DefaultSpawnId);
+                // 約會的地點（約會地點表）：背景人物照那個地點和時段（咖啡廳不會像尖峰的電車那樣坐滿；換地點失敗時下面的 Go 不會動到人數以外的東西）
+                _root.Passengers.SetTargetDensity(spot.DensityFor(Plan.Period));
+                Go(CommutePhase.Cafe, spot.LocationId, LocationRoot.DefaultSpawnId);
+                if (Phase == CommutePhase.Cafe) _dateSpotToday = spot.LocationId;
             }
             else if (plan != null && plan.DestinationId == RoomId)
                 Go(CommutePhase.Street, StreetId, HomeStreetSpec.ApartmentEntranceSpawnId);
@@ -868,7 +921,8 @@ namespace Homebound.Runtime.Commute
                         else if (r.IsRefusalByCharacter) text = text ?? PhoneTexts.AfterInviteRefused;
                         break;
                     case "go_out":
-                        if (r.IsAccepted) text = text ?? PhoneTexts.AfterDate(day);
+                        // 再約一次：照今天去的約會地點說（咖啡廳是原本的 PhoneTexts.AfterDate；公園、水族館的話在約會地點表）
+                        if (r.IsAccepted) text = text ?? (DateSpots.Find(_dateSpotToday) ?? DateSpots.Cafe).NightMessage(day);
                         else if (r.IsRefusalByCharacter) text = text ?? PhoneTexts.AfterInviteRefused;
                         break;
                     case "exchange_contacts":
@@ -1008,11 +1062,12 @@ namespace Homebound.Runtime.Commute
             CharacterActor heroine = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
             SeatSpot current = heroine != null && heroine.Body != null ? heroine.Body.Seat : null;
             if (current != null && current.transform.IsChildOf(location.transform)) return current;
-            // 咖啡廳：她坐在約會那一桌、靠牆的位子（M5 第四批）
-            if (location.Definition.id == CafeId)
+            // 約會的地點（約會地點表）：她坐在約會的那個位子（咖啡廳是約會那一桌靠牆的位子，M5 第四批；公園、水族館是約會長椅的那一格）
+            DateSpot spot = DateSpots.Find(location.Definition.id);
+            if (spot != null)
             {
-                foreach (SeatSpot cafeSeat in location.GetComponentsInChildren<SeatSpot>())
-                    if (cafeSeat.name == CafeHeroineSeatName) return cafeSeat;
+                foreach (SeatSpot dateSeat in location.GetComponentsInChildren<SeatSpot>())
+                    if (dateSeat.name == spot.HeroineSeatName) return dateSeat;
                 return null;
             }
             if (location.Definition.id != CarId) return null;
@@ -1259,7 +1314,7 @@ namespace Homebound.Runtime.Commute
                 case CommutePhase.OriginPlatform: return "公司站月台";
                 case CommutePhase.Riding: return "搭乘中";
                 case CommutePhase.HomePlatform: return "住家站月台";
-                case CommutePhase.Cafe: return "咖啡廳";
+                case CommutePhase.Cafe: return "約會的地點";
                 case CommutePhase.Farewell: return "送她到路口";
                 case CommutePhase.Street: return "回家的路上";
                 case CommutePhase.Elevator: return "公寓電梯";

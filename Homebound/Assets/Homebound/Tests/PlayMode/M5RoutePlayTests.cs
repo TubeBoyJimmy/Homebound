@@ -31,7 +31,10 @@ namespace Homebound.Tests.PlayMode
         const string Heroine = CharacterIds.Heroine;
 
         const string AskFirstDate = "車站前那家咖啡廳好像開到很晚。下車之後，要不要一起去坐一下？";
-        const string AskGoOut = "今天下車之後，要不要再去那家咖啡廳？";
+        /// <summary>再約一次（go_out）：M5 第五批之後問句不指定地點，她答應之後才選去哪裡。</summary>
+        const string AskGoOut = "今天下車之後，要不要再一起去哪裡坐坐？";
+        /// <summary>選去處的第一個選項（主要的目的地）：咖啡廳。這個檔案的測試走的都是咖啡廳。</summary>
+        const string WhereCafe = "站前那家咖啡廳。";
         const string Confess = "有件事，想趁今天告訴你。";
         const string AskComeOver = "我家就在前面。要不要上來喝杯茶再回去？";
         const string GoodbyeDating = "路上小心。明天車上見。";
@@ -249,12 +252,16 @@ namespace Homebound.Tests.PlayMode
 
         static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
-        /// <summary>在車上邀她去咖啡廳（你問），她答應；回傳後已經到了住家站的月台。</summary>
+        /// <summary>
+        /// 在車上邀她去咖啡廳（你問），她答應；回傳後已經到了住家站的月台。
+        /// 再約一次（go_out）時她答應之後會問去哪裡（M5 第五批）：選咖啡廳（第一個選項）。第一次約會固定是咖啡廳，不會問。
+        /// </summary>
         IEnumerator InviteOnTheTrain(List<string> seen, string askOption)
         {
             yield return Board();
             StartEvent(E11AfterWorkInvite.EventId);
-            yield return PlayDialogue(seen, askOption);
+            if (askOption == AskGoOut) yield return PlayDialogue(seen, askOption, WhereCafe);
+            else yield return PlayDialogue(seen, askOption);
             Assert.IsNotNull(State.Company.Current, "她答應了：今天有同行。看過的台詞：" + string.Join("／", seen));
             Assert.AreEqual(CommuteLoop.CafeId, State.Company.Current.DestinationId);
             Assert.IsTrue(Loop.Accompanied);
@@ -396,7 +403,7 @@ namespace Homebound.Tests.PlayMode
             float seatedHips = animator.GetBoneTransform(HumanBodyBones.Hips).position.y;
 
             StartEvent(E11AfterWorkInvite.EventId);
-            yield return PlayDialogue(seen, AskGoOut);
+            yield return PlayDialogue(seen, AskGoOut, WhereCafe);
             Assert.IsNotNull(State.Company.Current, string.Join("／", seen));
             yield return RideHomeAndAlight();
             yield return null;
@@ -574,7 +581,7 @@ namespace Homebound.Tests.PlayMode
 
             // 沙盒的車廂：她答應去咖啡廳
             StartEvent(E11AfterWorkInvite.EventId);
-            yield return PlayDialogue(seen, AskGoOut);
+            yield return PlayDialogue(seen, AskGoOut, WhereCafe);
             Assert.AreEqual(CommuteLoop.CafeId, State.Company.Current.DestinationId);
             Assert.IsTrue(Root.Locations.TryEnter(room, LocationRoot.DefaultSpawnId, out string why), why);
             yield return WaitForSwitch();

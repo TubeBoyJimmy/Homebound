@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Homebound.Core
 {
@@ -11,18 +12,47 @@ namespace Homebound.Core
         public int ResolutionSequence { get; }
         public string CharacterId { get; }
         public string RequestId { get; }
-        /// <summary>目的地的地點 id。</summary>
-        public string DestinationId { get; }
+        /// <summary>
+        /// 目前的目的地的地點 id。她答應的請求有列出替代的目的地時（M5 第五批，約會的去處），可以在 <see cref="AllowedDestinations"/> 之間換
+        /// （<see cref="Company"/>），換了之後還是同一個計畫。
+        /// </summary>
+        public string DestinationId { get; private set; }
+        /// <summary>
+        /// 這個計畫可以去的地點（唯讀）：主要的目的地（第一個，就是請求的 companionDestination）＋請求列出的替代目的地。
+        /// 沒有替代目的地的請求（例如 <c>come_over</c>）只有一個。
+        /// </summary>
+        public IReadOnlyList<string> AllowedDestinations { get; }
         /// <summary>只在這一天有效（通勤時是出發那天，末班車過了午夜也不變）。</summary>
         public int Day { get; }
 
-        internal CompanionPlan(int resolutionSequence, string characterId, string requestId, string destinationId, int day)
+        internal CompanionPlan(int resolutionSequence, string characterId, string requestId, string destinationId, int day,
+            IEnumerable<string> alternativeDestinations = null)
         {
             ResolutionSequence = resolutionSequence;
             CharacterId = characterId;
             RequestId = requestId;
             DestinationId = destinationId;
             Day = day;
+            var allowed = new List<string> { destinationId };
+            if (alternativeDestinations != null)
+                foreach (string alternative in alternativeDestinations)
+                    if (!string.IsNullOrEmpty(alternative) && !allowed.Contains(alternative)) allowed.Add(alternative);
+            AllowedDestinations = allowed.AsReadOnly();
+        }
+
+        /// <summary>這個地點在不在這個計畫自己那份「可以去的地點」裡（主要目的地也算）。</summary>
+        public bool CanGoTo(string destinationId)
+        {
+            if (string.IsNullOrEmpty(destinationId)) return false;
+            foreach (string allowed in AllowedDestinations)
+                if (allowed == destinationId) return true;
+            return false;
+        }
+
+        /// <summary>換目的地：只有 <see cref="Company.ChangeDestination"/> 檢查過之後會呼叫。</summary>
+        internal void MoveTo(string destinationId)
+        {
+            DestinationId = destinationId;
         }
 
         public override string ToString()
@@ -37,6 +67,8 @@ namespace Homebound.Core
     /// <list type="bullet">
     /// <item>只能從被接受的同意結果建立，而且那個請求要有設目的地（R4）。她拒絕、玩家婉拒、沒設目的地的請求都建不出來。</item>
     /// <item>綁一個請求、一個目的地、一天。同一時間只有一個計畫；隔天就不算，不存檔（R11：同意只在當下有效）。</item>
+    /// <item>換目的地（M5 第五批，約會的去處）：只能換到這個計畫自己那份清單裡的地點（她答應的那個請求自己列出的），同一個角色、同一天；
+    /// 換了之後還是同一個計畫。只有 Core 的事件流程能換，而且只在她剛答應的那個事件裡（<see cref="EventSession.ChooseDestination"/>，R11）。</item>
     /// <item>只代表「她在場」。到了目的地要做的任何事，照樣要另外問。</item>
     /// <item>她進 Private 地點的唯一入口：地點系統只在 <see cref="Allows"/> 成立時才把她放進去（R17）；
     /// 除錯的換地點、預覽場景沒有計畫，所以帶不進去。</item>
@@ -50,6 +82,7 @@ namespace Homebound.Core
 
         /// <summary>
         /// 用一個被接受、有設目的地的同意結果建立同行（取代原本的計畫）。只有 Core 的事件流程（EventSession）會呼叫。
+        /// 計畫記住這個請求列出的替代目的地（<see cref="CompanionPlan.AllowedDestinations"/>）。
         /// </summary>
         internal CompanionPlan Grant(ConsentResolution resolution, int day)
         {
@@ -59,7 +92,7 @@ namespace Homebound.Core
             if (string.IsNullOrEmpty(resolution.CompanionDestination))
                 throw new InvalidOperationException($"同意請求 {resolution.RequestId} 沒有設同行的目的地。");
             Current = new CompanionPlan(resolution.Sequence, resolution.CharacterId, resolution.RequestId,
-                resolution.CompanionDestination, day);
+                resolution.CompanionDestination, day, resolution.AlternativeDestinations);
             return Current;
         }
 
@@ -73,6 +106,30 @@ namespace Homebound.Core
         public bool Allows(string characterId, string destinationId, int day)
         {
             return IsWith(characterId, day) && Current.DestinationId == destinationId;
+        }
+
+        /// <summary>
+        /// 這一天、這個角色的同行計畫能不能換到這個地點：要有計畫、同一個角色、同一天，而且地點在這個計畫自己那份清單裡
+        /// （現在的目的地也算，換過去等於不變）。只回答能不能，不會換。
+        /// Core 不知道地點是不是 Public：那一層由內容檢查和執行時的對話指令另外把關（R17）。
+        /// </summary>
+        public bool CanChangeDestination(string characterId, int day, string destinationId)
+        {
+            return IsWith(characterId, day) && Current.CanGoTo(destinationId);
+        }
+
+        /// <summary>
+        /// 換目的地：只能換到這個計畫自己那份清單裡的地點、同一個角色、同一天。換了之後還是同一個計畫
+        /// （同一個同意結果的流水號、同一個請求、同一天），只有目的地不同。
+        /// 清單以外的地點、別的角色、別的日子、沒有計畫：一律不換、回傳 false，不丟例外。
+        /// 不對外公開：只有 Core 的事件流程（<see cref="EventSession.ChooseDestination"/>，只在她剛答應的那個事件裡，R11）會呼叫，
+        /// 事件結束之後誰都不能回頭改去處。
+        /// </summary>
+        internal bool ChangeDestination(string characterId, int day, string destinationId)
+        {
+            if (!CanChangeDestination(characterId, day, destinationId)) return false;
+            Current.MoveTo(destinationId);
+            return true;
         }
 
         /// <summary>同行結束（到了、她回家了、一天結束）。可以重複呼叫。</summary>

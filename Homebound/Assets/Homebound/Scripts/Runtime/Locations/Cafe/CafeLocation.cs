@@ -77,7 +77,8 @@ namespace Homebound.Runtime.Locations
             BuildSideWindows(parts, m, solids);
             BuildBackDoors(parts, m);
             CafeFurniture.Build(parts, m, seats, solids);
-            CafeCounter.Build(parts, lathe, m, solids, random);
+            CafeCounter.Build(parts, lathe, m, solids, seats, random);
+            Transform gate = CafeCounter.BuildGate(interior, m, solids, out Collider gateSolid);
             BuildPlants(parts, lathe, m, solids, random);
             BuildDecor(parts, lathe, m);
             BuildLamps(parts, lathe, m);
@@ -109,7 +110,11 @@ namespace Homebound.Runtime.Locations
             root.SetWalkable(S.CreateWalkable());
             root.CameraBackground = CarLighting.NightSky;
             root.AddSpawn(LocationRoot.DefaultSpawnId, S.StartSpot, S.StartYaw);
+            // heroine_table 一定要排在 heroine_counter（吧台椅那邊）前面：沒指定出生點時她用第一個（約會桌旁邊）
             root.AddSpawn(S.HeroineTableSpawnId, S.HeroineTableSpot, S.HeroineTableYaw);
+            root.AddSpawn(S.HeroineBarSpawnId, S.HeroineBarSpot, S.HeroineBarYaw);
+            // 咖啡吧台：器材和工具建在吧台西段的檯面上（要在反射探針算圖之前建好）
+            root.gameObject.AddComponent<CafeBar>().Setup(root, interior, gate, gateSolid);
             foreach (Vector3 spot in S.WaitingSpots) root.AddPassengerSpot(PassengerPose.Stand, spot, S.WaitingYaw);
             probe.RenderProbe();
         }

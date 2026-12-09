@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Homebound.Runtime.Locations
+{
+    /// <summary>
+    /// 水族館的魚每一幀要在 CPU 上做的事，全部在 <see cref="Advance"/> 這一個入口（測試、量時間、截圖都用它）：
+    /// <list type="number">
+    /// <item>設定游動的時間（著色器的全域變數 <c>_HbAquaTime</c>：魚群每一條魚、擺尾、擺鰭、水母的開合、光束、水波光影都在著色器裡用它算）。</item>
+    /// <item>魚群的中心和形狀（<see cref="AquariumSpec.SchoolCenterAt"/>、<see cref="AquariumSpec.SchoolShapeAt"/>）交給魚群的材質，魚群的 FishMarker 放在中心。</item>
+    /// <item>大的動物（5 隻）沿著自己的封閉路線（<see cref="AquariumSwimLoop"/>）：設定位置和方向（FishMarker 在牠們身上，跟著動）。</item>
+    /// <item>每個水母水槽的 FishMarker 跟著整群一起上下漂（和著色器同一個式子 <see cref="AquariumSpec.JellyDrift"/>）。</item>
+    /// </list>
+    /// 不用任何 GPU 緩衝區（ComputeBuffer／GraphicsBuffer）：魚群和水母是合成好的網格，所以也沒有要釋放的緩衝區。
+    /// </summary>
+    public sealed class AquariumSwimmer : MonoBehaviour
+    {
+        public static readonly int TimeId = Shader.PropertyToID("_HbAquaTime");
+        public static readonly int SchoolCenterId = Shader.PropertyToID("_SchoolCenter");
+        public static readonly int SchoolShapeId = Shader.PropertyToID("_SchoolShape");
+
+        Material _school;
+        Transform _schoolMarker;
+        readonly List<(Transform body, AquariumSwimLoop loop)> _animals = new List<(Transform, AquariumSwimLoop)>();
+        readonly List<(Transform marker, Vector3 home, float phase)> _jellyGroups = new List<(Transform, Vector3, float)>();
+        float _time;
+
+        /// <summary>現在的游動時間（秒）。</summary>
+        public float SwimTime => _time;
+        public int AnimalCount => _animals.Count;
+        public int JellyGroupCount => _jellyGroups.Count;
+
+        public void SetSchool(Material schoolMaterial, Transform marker)
+        {
+            _school = schoolMaterial;
+            _schoolMarker = marker;
+        }
+
+        public void AddAnimal(Transform body, AquariumSwimLoop loop)
+        {
+            _animals.Add((body, loop));
+        }
+
+        /// <summary>水母水槽的標記：home 是整群在不漂的時候的中心。</summary>
+        public void AddJellyGroup(Transform marker, Vector3 home, float driftPhase)
+        {
+            _jellyGroups.Add((marker, home, driftPhase));
+        }
+
+        void Update()
+        {
+            Advance(_time + Time.deltaTime);
+        }
+
+        /// <summary>把所有的魚放到時間 time（秒）的位置。只看時間、沒有累積的狀態：同一個時間永遠是同一個畫面。</summary>
+        public void Advance(float time)
+        {
+            _time = time;
+            Shader.SetGlobalFloat(TimeId, time);
+            if (_school != null)
+            {
+                Vector3 center = AquariumSpec.SchoolCenterAt(time);
+                _school.SetVector(SchoolCenterId, center);
+                _school.SetVector(SchoolShapeId, AquariumSpec.SchoolShapeAt(time));
+                if (_schoolMarker != null) _schoolMarker.localPosition = center;
+            }
+            for (int i = 0; i < _animals.Count; i++)
+            {
+                (Transform body, AquariumSwimLoop loop) = _animals[i];
+                if (body != null) body.SetLocalPositionAndRotation(loop.PositionAt(time), loop.RotationAt(time));
+            }
+            for (int i = 0; i < _jellyGroups.Count; i++)
+            {
+                (Transform marker, Vector3 home, float phase) = _jellyGroups[i];
+                if (marker != null) marker.localPosition = home + Vector3.up * AquariumSpec.JellyDrift(time, phase);
+            }
+        }
+    }
+}

@@ -42,6 +42,24 @@ namespace Homebound.Runtime.Content
             return JsonUtility.FromJson<RouteSettings>(JsonUtility.ToJson(route ?? new RouteSettings()));
         }
 
+        [Tooltip("咖啡吧台：一杯義式、一杯手沖的目標和容許範圍（M5 第五批）。照自己的習慣改")]
+        public CoffeeSettings coffee = new CoffeeSettings();
+
+        [Tooltip("咖啡吧台的手感：吸住的距離、撥桿和拉霸的角度、滑鼠拖多少算多少、水壺的水量（M5 第五批；戴頭盔調手感改這裡）")]
+        public Barista.BaristaFeel barista = new Barista.BaristaFeel();
+
+        /// <summary>咖啡的數字（複本）。</summary>
+        public CoffeeSettings CoffeeSettings()
+        {
+            return JsonUtility.FromJson<CoffeeSettings>(JsonUtility.ToJson(coffee ?? new CoffeeSettings()));
+        }
+
+        /// <summary>吧台的手感（複本）。</summary>
+        public Barista.BaristaFeel BaristaFeel()
+        {
+            return JsonUtility.FromJson<Barista.BaristaFeel>(JsonUtility.ToJson(barista ?? new Barista.BaristaFeel()));
+        }
+
         /// <summary>依 id 找地點定義檔；找不到回傳 null。</summary>
         public Locations.LocationDefinition FindLocation(string id)
         {

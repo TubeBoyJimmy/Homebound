@@ -1,4 +1,5 @@
 using Homebound.Interaction;
+using Homebound.Runtime.Barista;
 using Homebound.Runtime.Commute;
 using Homebound.Runtime.Interactables;
 
@@ -26,10 +27,16 @@ namespace Homebound.VR
             return null;
         }
 
-        /// <summary>放開握把：這隻手拿著東西就放開。</summary>
-        public static Intent? ForGripRelease(HandSide hand, InteractionRouter state)
+        /// <summary>
+        /// 放開握把：這隻手拿著東西就放開。拿著的是吧台的工具、旁邊剛好有收得下它的放置點（<paramref name="socket"/>）時，
+        /// 改成放上去（M5 第五批；放置點不是角色，這和「把東西遞給她」的手勢無關）。
+        /// </summary>
+        public static Intent? ForGripRelease(HandSide hand, InteractionRouter state, ItemSocket socket = null)
         {
-            return state.HeldIn(hand) != null ? Intent.Release(hand) : (Intent?)null;
+            IGrabbable held = state.HeldIn(hand);
+            if (held == null) return null;
+            if (socket != null && !(socket is ICharacterTarget) && socket.CanReceive(held, out _)) return Intent.Offer(hand, socket);
+            return Intent.Release(hand);
         }
 
         /// <summary>按下扳機。手指方向對到的東西優先；那樣東西不能坐、不能按時，看手邊的按鈕或座位。</summary>
@@ -42,6 +49,10 @@ namespace Homebound.VR
         {
             if (target == null || target is ICharacterTarget) return null; // R13：扳機對角色不做任何事
             if (target is ISeat) return state.IsSeated ? (Intent?)null : Intent.Sit(target);
+            // 這隻手拿著東西：和桌面一樣（DesktopIntentMapper.ResolvePrimary），扳機只會「用手上的工具對它做事」，不會按東西。
+            // 不然拿著水壺對著濾杯時不小心扣到扳機，會變成「換濾紙」，把正在沖的那一壺清掉（2026-12-09）。
+            // 要按東西，用空著的那隻手；按鈕也可以照樣用手指戳（CanPoke）。
+            if (state.HeldIn(hand) != null) return target is IToolTarget ? Intent.Use(hand, target) : (Intent?)null;
             if (target is IPressable) return Intent.Press(hand, target);
             return null;
         }
@@ -64,6 +75,11 @@ namespace Homebound.VR
             string text = string.Empty;
             Intent? grip = ForGrip(hand, near, aimed, state);
             if (grip.HasValue) text = "握把：" + grip.Value;
+            else if (state.HeldIn(hand) is CarryItem carried)
+            {
+                ItemSocket socket = ItemSocket.FindFor(carried);
+                text = socket != null ? "放開握把：放到 " + socket.InteractableName : "放開握把：放回原位";
+            }
             else if (state.HeldIn(hand) != null) text = "放開握把：放開";
             Intent? trigger = ForTrigger(hand, aimed, near, state);
             if (trigger.HasValue) text += (text.Length > 0 ? "\n" : string.Empty) + "扳機：" + trigger.Value;

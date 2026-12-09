@@ -58,6 +58,18 @@ namespace Homebound.Core
         /// </summary>
         public string companionDestination = string.Empty;
 
+        /// <summary>
+        /// 替代的目的地（地點 id，M5 第五批「約會的去處」）：她答應之後，可以在主要的目的地（<see cref="companionDestination"/>）和這些地點之間
+        /// 選一個（<see cref="EventSession.ChooseDestination"/>）。空的＝只能去主要的目的地。
+        /// <list type="bullet">
+        /// <item>只能在她答應的那個事件裡選（同意只在當下有效，R11）；換了之後還是同一個同行計畫，只有目的地不同（<see cref="Company"/>）。</item>
+        /// <item>Core 不知道地點是公開還是私人的，所以「替代的目的地都要是 Public」另外由兩層把關：內容檢查（EditMode 測試），
+        /// 和執行時的對話指令（<c>go_to</c>：不是登記過的 Public 地點就不換）。她進 Private 地點的唯一入口是她親口答應去那裡（R17），
+        /// 所以主要目的地是 Private 的請求（例如 <c>come_over</c>）不能有替代的目的地。</item>
+        /// </list>
+        /// </summary>
+        public List<string> alternativeDestinations = new List<string>();
+
         public List<string> Validate()
         {
             var problems = new List<string>();
@@ -72,6 +84,22 @@ namespace Homebound.Core
                 problems.Add($"{id}：至少要有一個她會說「現在不要」的心情（R6：同意一定可能得到「不要」）");
             else if (AllMoods.TrueForAll(declineMoods.Contains))
                 problems.Add($"{id}：每一種心情都會拒絕，她永遠不會答應");
+            // 替代的目的地：一定要有主要的目的地；不能重複、不能和主要的目的地相同、不能是空的
+            if (alternativeDestinations != null && alternativeDestinations.Count > 0)
+            {
+                if (string.IsNullOrEmpty(companionDestination))
+                    problems.Add($"{id}：有替代的目的地，就一定要有主要的目的地（companionDestination）");
+                var seen = new HashSet<string>();
+                foreach (string alternative in alternativeDestinations)
+                {
+                    if (string.IsNullOrWhiteSpace(alternative))
+                        problems.Add($"{id}：替代的目的地不能是空的");
+                    else if (alternative == companionDestination)
+                        problems.Add($"{id}：替代的目的地 {alternative} 和主要的目的地一樣");
+                    else if (!seen.Add(alternative))
+                        problems.Add($"{id}：替代的目的地 {alternative} 重複了");
+                }
+            }
             return problems;
         }
     }
@@ -92,12 +120,18 @@ namespace Homebound.Core
         public RelationshipStage MilestoneStage { get; }
         /// <summary>這個請求帶的同行目的地（地點 id）；沒有就是空字串。只有被接受時才有意義（<see cref="Company"/>）。</summary>
         public string CompanionDestination { get; }
+        /// <summary>
+        /// 這個請求列出的替代目的地（唯讀的複本；沒有就是空的）。只有被接受、而且有主要目的地時才有意義：
+        /// 同行計畫記住「可以去的地點」＝主要目的地＋這些（<see cref="CompanionPlan.AllowedDestinations"/>）。
+        /// </summary>
+        public IReadOnlyList<string> AlternativeDestinations { get; }
 
         internal ConsentResolution(int sequence, string eventInstanceId, string requestId, string initiatorId,
             string responderId, ConsentOutcome outcome, bool isMilestone, RelationshipStage milestoneStage,
-            string companionDestination = null)
+            string companionDestination = null, IEnumerable<string> alternativeDestinations = null)
         {
             CompanionDestination = companionDestination ?? string.Empty;
+            AlternativeDestinations = (alternativeDestinations == null ? new List<string>() : new List<string>(alternativeDestinations)).AsReadOnly();
             Sequence = sequence;
             EventInstanceId = eventInstanceId;
             RequestId = requestId;

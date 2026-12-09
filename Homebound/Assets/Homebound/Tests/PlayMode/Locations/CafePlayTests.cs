@@ -73,13 +73,81 @@ namespace Homebound.Tests.PlayMode
             yield return null;
             Assert.AreEqual(S.LocationId, _root.Id);
             Assert.AreSame(_root, LocationRoot.Current);
+            // 第 2 版：吧台上的器材要站在吧台裡面才操作得到，所以共通檢查在「吧台開放」的狀態跑（客席的東西照樣對得到）
+            CafeBar bar = _root.GetComponent<CafeBar>();
+            Assert.IsNotNull(bar);
+            Assert.IsFalse(bar.IsOpen, "一開始吧台是關著的");
+            Assert.IsTrue(bar.SetOpen(true, out string why), why);
             List<string> problems = LocationAudit.Check(_root);
             Assert.IsEmpty(problems, Lines(problems));
+            List<string> openInside = LocationAudit.FindWalkableInsideSolids(_root, 0.05f, 40);
+            Assert.IsEmpty(openInside, "吧台開放時：" + Lines(openInside));
+            Assert.IsTrue(bar.SetOpen(false, out why), why);
             List<string> inside = LocationAudit.FindWalkableInsideSolids(_root, 0.25f, 40);
             Assert.IsEmpty(inside, Lines(inside));
             // 格子取細一點再查一次（桌子之間的空隙只有 0.30 公尺寬，0.25 的格子可能剛好跳過）
             List<string> fine = LocationAudit.FindWalkableInsideSolids(_root, 0.05f, 40);
             Assert.IsEmpty(fine, Lines(fine));
+        }
+
+        /// <summary>
+        /// 第 2 版：吧台的矮門。關著時門的碰撞體擋住通道、吧台裡面不能走；打開時門貼到北牆上、碰撞體關掉、從客席走得進吧台；
+        /// 兩張吧台椅是座位（面向吧台、往後站起來）；heroine_counter 在走道上。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Bar_GateOpensAndCloses_StoolsAreSeats_AndTheStationIsOnTheCounter()
+        {
+            yield return null;
+            CafeBar bar = _root.GetComponent<CafeBar>();
+            Collider gate = _root.GetComponentsInChildren<Collider>(true).Single(c => c.name == S.StaffGate.Name);
+            Vector3 inside = S.PathIntoBar[S.PathIntoBar.Length - 1];
+            Assert.IsTrue(gate.enabled);
+            Assert.IsFalse(_root.Walkable.Contains(inside));
+            Assert.IsTrue(bar.SetOpen(true, out string why), why);
+            Assert.IsFalse(gate.enabled, "打開：門的碰撞體關掉");
+            Assert.IsTrue(_root.Walkable.Contains(inside), "打開：吧台裡面走得進去");
+            HashSet<(int, int)> reachable = Flood(p => _root.Walkable.Contains(p), _root.FindSpawn(LocationRoot.DefaultSpawnId).Position);
+            Assert.IsTrue(reachable.Any(cell => S.CounterWorkArea.Contains(new Vector2(Point(cell).x, Point(cell).z))), "從店門走得到吧台裡面");
+            // 打開的門貼在北牆上：不擋通道
+            Transform hinge = _root.GetComponentsInChildren<Transform>().Single(t => t.name == "吧台的矮門（鉸鏈）");
+            foreach (Renderer r in hinge.GetComponentsInChildren<Renderer>())
+                Assert.GreaterOrEqual(r.bounds.min.z, S.Depth - 0.12f, $"{r.name} 打開之後要貼在北牆上");
+            Assert.IsTrue(bar.SetOpen(false, out why), why);
+            Assert.IsTrue(gate.enabled);
+            Assert.IsFalse(_root.Walkable.Contains(inside));
+
+            // 吧台椅
+            Assert.IsNotNull(bar.HeroineSeat);
+            Assert.IsNotNull(bar.PlayerSeat);
+            foreach (SeatSpot stool in new[] { bar.HeroineSeat, bar.PlayerSeat })
+            {
+                Assert.AreEqual(S.BarStoolSeatHeight, stool.SurfaceHeight, 1e-3f);
+                Assert.Greater(Vector3.Dot(stool.FacingDirection, Vector3.right), 0.99f, "面向吧台（+X）");
+                Assert.Less(stool.StandPosition.x, stool.SitPosition.x - 0.4f, "往後（走道）站起來");
+                Assert.IsTrue(_root.Walkable.Contains(stool.StandPosition));
+                Assert.AreEqual(0f, Vector3.Distance(stool.HipsPoint, stool.SeatCenter), 1e-4f, "坐在椅面正中間");
+            }
+            LocationSpawnPoint spawn = _root.FindSpawn(S.HeroineBarSpawnId);
+            Assert.IsNotNull(spawn);
+            Assert.IsTrue(_root.Walkable.Contains(spawn.Position));
+
+            // 器材建在吧台西段的檯面上：每個放置點、每個工具都在檯面的範圍裡、在檯面以上
+            Homebound.Runtime.Barista.BarStation station = bar.Station;
+            Assert.IsNotNull(station);
+            Assert.AreEqual(4, station.Groups.Count);
+            foreach (Homebound.Runtime.Barista.ItemSocket socket in station.Sockets)
+            {
+                Vector3 p = socket.transform.position;
+                Assert.That(p.x, Is.InRange(S.CounterWest.XMin, S.CounterWest.XMax + 0.02f), socket.InteractableName);
+                Assert.That(p.z, Is.InRange(S.CounterWest.ZMin, S.CounterWest.ZMax), socket.InteractableName);
+                Assert.GreaterOrEqual(p.y, S.CounterHeight - 1e-3f, socket.InteractableName);
+            }
+            // 出杯的位置在她的吧台椅正前方，隔著一段距離（R13：把杯子放上去不用把手伸向她）
+            Vector3 serving = station.ServingSpots[0].Socket.transform.position;
+            Assert.AreEqual(bar.HeroineSeat.SitPosition.z, serving.z, 0.01f);
+            Assert.GreaterOrEqual(serving.x - bar.HeroineSeat.SitPosition.x, 0.45f, "出杯的位置離她的椅子中心");
+            // 沒有遊戲的時候（這個測試是單獨搭的地點）器材照樣建得出來
+            Assert.IsNotNull(station.Router);
         }
 
         // ---- 2. 定義檔、prefab ----
@@ -110,7 +178,9 @@ namespace Homebound.Tests.PlayMode
             yield return null;
             Assert.IsTrue(fromPrefab.IsBuilt);
             Assert.AreEqual("cafe", fromPrefab.Id);
-            Assert.AreEqual(S.Seats.Length, fromPrefab.GetComponentsInChildren<SeatSpot>().Length);
+            Assert.AreEqual(S.Seats.Length + 2, fromPrefab.GetComponentsInChildren<SeatSpot>().Length, "一般座位＋兩張吧台椅");
+            Assert.IsNotNull(fromPrefab.GetComponent<CafeBar>(), "第 2 版：咖啡吧台");
+            Assert.IsNotNull(fromPrefab.GetComponent<CafeBar>().Station);
             Assert.IsNotNull(fromPrefab.FindSpawn(S.HeroineTableSpawnId));
         }
 
@@ -124,7 +194,8 @@ namespace Homebound.Tests.PlayMode
             LocationSpawnPoint heroine = _root.FindSpawn(S.HeroineTableSpawnId);
             Assert.IsNotNull(start, "要有 start 出生點");
             Assert.IsNotNull(heroine, "要有 heroine_table 出生點");
-            Assert.AreEqual(2, _root.Spawns.Count, "只有 start 和 heroine_table 兩個出生點");
+            Assert.AreEqual(3, _root.Spawns.Count, "start、heroine_table，和第 2 版多的 heroine_counter（吧台椅那邊）");
+            Assert.AreEqual(S.HeroineTableSpawnId, _root.Spawns.First(s => s.Id.StartsWith("heroine_")).Id, "沒指定時她用的是第一個：約會桌旁邊");
             Assert.AreSame(heroine, LocationSwitcher.HeroineSpotFor(_root), "換地點時她站在 heroine_table");
             Assert.IsTrue(_root.Walkable.Contains(start.Position), "start 在可走範圍內");
             Assert.IsTrue(_root.Walkable.Contains(heroine.Position), "heroine_table 在可走範圍內");
@@ -225,7 +296,7 @@ namespace Homebound.Tests.PlayMode
         {
             yield return null;
             SeatSpot[] seats = Seats();
-            Assert.AreEqual(16, seats.Length, "16 個座位");
+            Assert.AreEqual(18, seats.Length, "16 個座位＋第 2 版的兩張吧台椅");
             Assert.That(seats.Length, Is.InRange(14, 20));
             HashSet<(int, int)> reachable = Flood(p => _root.Walkable.Contains(p), _root.FindSpawn(LocationRoot.DefaultSpawnId).Position);
             foreach (SeatSpot seat in seats)
@@ -314,7 +385,15 @@ namespace Homebound.Tests.PlayMode
         {
             yield return null;
             foreach (SeatSpot seat in Seats())
-                Assert.That(seat.SurfaceHeight, Is.InRange(0.42f, 0.46f), $"座位 {seat.name} {seat.SitPosition:F2} 的座面高（不能有高腳椅、吧台椅）");
+            {
+                if (seat.name == S.HeroineBarSeatName || seat.name == S.PlayerBarSeatName)
+                {
+                    // 唯一的例外：她的吧台座位和旁邊那一張（2026-12-09 量過、跑過低角度檢查；背景客人不會坐，見 CafeSpec.BarStoolSeatHeight）
+                    Assert.AreEqual(S.BarStoolSeatHeight, seat.SurfaceHeight, 1e-3f, $"吧台椅 {seat.name} 的座面高");
+                    continue;
+                }
+                Assert.That(seat.SurfaceHeight, Is.InRange(0.42f, 0.46f), $"座位 {seat.name} {seat.SitPosition:F2} 的座面高（一般座位不能是高腳椅）");
+            }
             // 座面和電車長椅一樣高（0.46）：比它低的座位，穿裙子的乘客的 R16 低角度檢查沒過（2026-12-09，見 CafeSpec.BanquetteSeatHeight）
             Assert.AreEqual(TrainCarSpec.SeatSurfaceHeight, DateSeat(S.HeroineDateSeatName).SurfaceHeight, 1e-3f, "date_seat_heroine（卡座）的座面高");
             Assert.AreEqual(TrainCarSpec.SeatSurfaceHeight, DateSeat(S.PlayerDateSeatName).SurfaceHeight, 1e-3f, "date_seat_player（椅子）的座面高");
@@ -549,12 +628,15 @@ namespace Homebound.Tests.PlayMode
             {
                 bool interactable = c.GetComponentInParent<IInteractable>() != null;
                 bool solid = c.transform.parent != null && c.transform.parent.name == CafeLocation.SolidsGroupName;
-                Assert.IsTrue(interactable || solid, $"{c.name} 的碰撞體不是互動物件也不是實心物件");
+                // 咖啡吧台的器材自己有實心的機身（擋準心用），掛在吧台底下
+                bool barSolid = c.GetComponentInParent<Homebound.Runtime.Barista.BarStation>() != null && c.name.EndsWith("（實心）");
+                Assert.IsTrue(interactable || solid || barSolid, $"{c.name} 的碰撞體不是互動物件也不是實心物件");
             }
             Assert.AreEqual(1, _root.GetComponentsInChildren<ReflectionProbe>().Length, "一個反射探針");
             int renderers = _root.GetComponentsInChildren<MeshRenderer>().Length;
             Debug.Log($"咖啡廳：即時燈 {lights.Length} 盞（投影子 {shadowed.Length} 盞）、MeshRenderer {renderers} 個、碰撞體 {_root.GetComponentsInChildren<Collider>().Length} 個");
-            Assert.LessOrEqual(renderers, 110, "繪製的物件太多（裝飾零件要依材質合併）");
+            // 第 2 版多了咖啡吧台：器材、工具、顯示器都是獨立的物件（要能拿、能轉）。方塊版的外觀大約 90 個；精修版合併之後要再壓低
+            Assert.LessOrEqual(renderers, 170, "繪製的物件太多（裝飾零件要依材質合併）");
         }
 
         [UnityTest]
@@ -618,7 +700,13 @@ namespace Homebound.Tests.PlayMode
             var center = new Vector3(work.center.x, 1.01f, work.center.y);
             var half = new Vector3(work.width / 2f - 0.01f, 0.99f, work.height / 2f - 0.01f);
             Collider[] blocking = Physics.OverlapBox(center, half, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            Assert.IsEmpty(blocking.Select(c => c.name), "吧台後面的工作走道上有東西");
+            // 咖啡吧台上的東西（沖煮把手的握柄）會伸出檯面邊緣幾公分，那是正常的；但不能伸出超過 12 公分，也不能有東西立在地上
+            foreach (Collider c in blocking)
+            {
+                Assert.IsNotNull(c.GetComponentInParent<Homebound.Runtime.Barista.BarStation>(), $"吧台後面的工作走道上有東西：{c.name}");
+                Assert.LessOrEqual(c.bounds.max.x, work.xMin + 0.12f, $"{c.name} 伸進工作走道太多");
+                Assert.GreaterOrEqual(c.bounds.min.y, S.CounterHeight - 0.05f, $"{c.name} 比檯面低（立在走道上？）");
+            }
             // 外觀也不伸進去（合併的網格是整間店一個，所以用地板上方的幾條線檢查有沒有碰撞體以外的東西是做不到的；這裡只確認地板是平的）
             Assert.IsTrue(Physics.Raycast(center, Vector3.down, out RaycastHit floor, 2f), "工作走道底下沒有地板");
             Assert.AreEqual(0f, floor.point.y, 1e-3f, "工作走道的地板是平的（y = 0）");

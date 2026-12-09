@@ -14,6 +14,8 @@ using Homebound.Runtime.Characters;
 using Homebound.Runtime.Commute;
 using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Events;
+using Homebound.Runtime.Interactables;
+using Homebound.Runtime.Locations;
 using Homebound.Runtime.Passengers;
 using Homebound.Runtime.Save;
 
@@ -161,6 +163,12 @@ namespace Homebound.Tests.PlayMode
                 }
                 if (active != null || Root.Dialogue.IsRunning)
                 {
+                    // E14 一日店長：機器人不煮咖啡，她說完開場就按鈴收工（提早收工不加分也不扣分，路線的數字不變）
+                    if (Root.Events.ActiveScript is E14BarShift shift && shift.WaitingForDrink)
+                    {
+                        Transform bell = CafeBar.Current.Station.transform.Find(E14BarShift.BellName);
+                        Root.Router.Submit(Intent.Press(HandSide.Right, bell.GetComponent<PressButton>()));
+                    }
                     // E1：員工證掉在地上，撿起來還她
                     if (Root.Events.ActiveScript is E1DroppedBadge e1 && e1.Badge != null && Root.Router.HeldIn(HandSide.Right) == null)
                     {

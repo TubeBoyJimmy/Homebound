@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d834291a7b4cb04abc50902ff6a7a9d, type: 3}
+  m_Name: Aquarium
+  m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Locations.LocationDefinition
+  id: aquarium
+  displayName: "\u6C34\u65CF\u9928"
+  privacy: 0
+  hasPassengers: 1
+  prefab: {fileID: 9200834165517598112, guid: 246cdb419bf7e7c4ab1ad3192c65258c, type: 3}

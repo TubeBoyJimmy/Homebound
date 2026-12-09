@@ -38,6 +38,9 @@ namespace Homebound.Runtime.Events
             { E12CafeDate.EventId, new ScriptEntry { Type = typeof(E12CafeDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E9Farewell.EventId, new ScriptEntry { Type = typeof(E9Farewell), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E13Visit.EventId, new ScriptEntry { Type = typeof(E13Visit), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E14BarShift.EventId, new ScriptEntry { Type = typeof(E14BarShift), WhyNotNow = E14BarShift.WhyNotNow } },
+            { E15ParkDate.EventId, new ScriptEntry { Type = typeof(E15ParkDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E16AquariumDate.EventId, new ScriptEntry { Type = typeof(E16AquariumDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
         };
 
         GameState _state;

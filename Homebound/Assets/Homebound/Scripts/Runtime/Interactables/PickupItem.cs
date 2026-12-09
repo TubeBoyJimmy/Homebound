@@ -8,7 +8,7 @@ namespace Homebound.Runtime.Interactables
     /// 放開後恢復物理，自然掉下去。掛上手、放下的動作由 PlayerHands 負責。
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class PickupItem : MonoBehaviour, IGrabbable
+    public class PickupItem : MonoBehaviour, ICarried
     {
         [SerializeField] string displayName = "物品";
 

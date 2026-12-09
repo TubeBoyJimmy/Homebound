@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
 using Homebound.Interaction;
+using Homebound.Runtime.Barista;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Player;
 
@@ -176,6 +177,7 @@ namespace Homebound.VR
             WatchDriver();
             Refresh();
             if (ReadDeviceButtons) ReadButtons();
+            UpdateDriven(Time.deltaTime);
             UpdateHandle();
             UpdatePoke();
             UpdateOffer(Time.deltaTime);
@@ -290,10 +292,13 @@ namespace Homebound.VR
             return Submit(VrIntentMapper.ForGrip(Side, NearGrabbable, Aimed, _router));
         }
 
-        /// <summary>放開握把：放開這隻手的東西（對話中也可以放開）。</summary>
+        /// <summary>
+        /// 放開握把：放開這隻手的東西（對話中也可以放開）。拿著吧台的工具、旁邊有收得下它的放置點時，改成放上去。
+        /// </summary>
         public IntentResult? GripUp()
         {
-            return Submit(VrIntentMapper.ForGripRelease(Side, _router));
+            ItemSocket socket = _router.HeldIn(Side) is CarryItem carried ? ItemSocket.FindFor(carried) : null;
+            return Submit(VrIntentMapper.ForGripRelease(Side, _router, socket));
         }
 
         /// <summary>按下扳機：選單開著時交給選單；對話中交給對話框（繼續或選擇）；否則坐下或按下。</summary>
@@ -326,6 +331,41 @@ namespace Homebound.VR
         }
 
         // ---- 每一幀的判斷 ----
+
+        /// <summary>
+        /// 握著「握著操作的東西」（撥桿、拉霸、刻度盤、填壓器、沖煮把手；M5 第五批）：把這隻手現在的位置和旋轉交給它。
+        /// 固定的機構，手離握點太遠就自動放開（和吊環一樣）。測試可以直接呼叫。
+        /// </summary>
+        public void UpdateDriven(float deltaTime)
+        {
+            if (!(_router.HeldIn(Side) is IHandDriven driven)) return;
+            // 握著的東西所在的地點被刪掉了（正常流程換地點前會先確認手是空的；這裡是保險）
+            if (driven is Object unityObject && unityObject == null) return;
+            driven.DriveByHand(Side, transform.position, transform.rotation, deltaTime);
+            float limit = driven.AutoReleaseDistance;
+            if (limit > 0f && (driven.GripPoint - transform.position).sqrMagnitude > limit * limit)
+                _router.Submit(Intent.Release(Side));
+        }
+
+        /// <summary>震一下（強度 0–1、秒）。沒有手把、手把不支援時什麼都不做。</summary>
+        public void Pulse(float strength, float seconds)
+        {
+            LastPulse = strength;
+            PulseCount++;
+            if (_controls == null || !_controls.IsBound) return;
+            foreach (InputControl control in _controls.Grip.controls)
+            {
+                if (control.device is XRControllerWithRumble rumble)
+                {
+                    rumble.SendImpulse(Mathf.Clamp01(strength), Mathf.Max(0.01f, seconds));
+                    return;
+                }
+            }
+        }
+
+        /// <summary>震了幾次、最後一次的強度（測試用）。</summary>
+        public int PulseCount { get; private set; }
+        public float LastPulse { get; private set; }
 
         void UpdateHandle()
         {
@@ -366,7 +406,8 @@ namespace Homebound.VR
             Vector3 toHand = transform.position - head;
             if (new Vector2(toHand.x, toHand.z).magnitude < OfferMinReach) return null;
             IInteractable target = DesktopAim.FindTarget(new Ray(head, toHand.normalized));
-            return target is IOfferRecipient ? target : null;
+            // 這個手勢只用來把東西遞給角色；吧台的放置點也是「可以收東西的對象」，但不能用指的就吸過去
+            return target is IOfferRecipient && target is ICharacterTarget ? target : null;
         }
 
         // ---- 追蹤 ----

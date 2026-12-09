@@ -35,14 +35,27 @@ namespace Homebound.Runtime.Dialogue
         readonly CharacterActor _character;
         readonly Func<string, bool> _eventActions;
         readonly Func<DeparturePeriod> _period;
+        readonly Func<string, DeparturePeriod, string> _destinationCheck;
+        readonly Func<string> _heldDrink;
+        readonly Func<string> _watching;
 
         /// <param name="eventActions">目前事件自己的動作（<c>&lt;&lt;event 名稱&gt;&gt;</c>）；認得這個名稱時回傳 true。</param>
         /// <param name="dialogueToken">這段對話被停掉時會取消；等玩家回答她的邀請時用它，對話停掉就不算回答（R5）。</param>
         /// <param name="period">現在的下班時段（腳本的 period()）；沒有給就當成準時下班。</param>
+        /// <param name="destinationCheck">
+        /// 約會的去處在執行時的檢查（地點 id、時段 → null 代表可以，不然是原因）：登記過的 Public 地點、在約會地點表裡、現在開著（R17）。
+        /// 沒有給時一律不能換目的地。
+        /// </param>
+        /// <param name="heldDrink">腳本的 held_drink()：玩家手上拿著的飲料；沒有給就是空字串。</param>
+        /// <param name="watching">腳本的 watching()：玩家看著的魚；沒有給就是空字串。</param>
         public DialogueBridge(EventSession session, IDialogueChoices choices, CharacterActor character,
-            Func<string, bool> eventActions = null, CancellationToken dialogueToken = default, Func<DeparturePeriod> period = null)
+            Func<string, bool> eventActions = null, CancellationToken dialogueToken = default, Func<DeparturePeriod> period = null,
+            Func<string, DeparturePeriod, string> destinationCheck = null, Func<string> heldDrink = null, Func<string> watching = null)
         {
             _period = period;
+            _destinationCheck = destinationCheck;
+            _heldDrink = heldDrink;
+            _watching = watching;
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _choices = choices ?? throw new ArgumentNullException(nameof(choices));
             _character = character;
@@ -113,7 +126,75 @@ namespace Homebound.Runtime.Dialogue
         public string Mood => _session.Mood.ToString();
 
         /// <summary>下班時段：OnTime、Overtime、LastTrain。只給台詞用，不影響她的判斷（R9）。</summary>
-        public string Period => (_period != null ? _period() : DeparturePeriod.OnTime).ToString();
+        public string Period => CurrentPeriod.ToString();
+
+        DeparturePeriod CurrentPeriod => _period != null ? _period() : DeparturePeriod.OnTime;
+
+        // ---- 約會的去處（M5 第五批）----
+
+        /// <summary>
+        /// 現在不能選這個地點的原因；可以選時是 null。兩層都要過：
+        /// Core——這個事件裡她剛答應的同行計畫、那個請求自己列出的地點（<see cref="EventSession.CanChooseDestination"/>，R11）；
+        /// 執行時——登記過的 Public 地點、在約會地點表裡、現在開著（R17）。
+        /// </summary>
+        public string WhyNotGo(string destinationId)
+        {
+            if (string.IsNullOrEmpty(destinationId)) return "沒有指定地點";
+            if (!_session.CanChooseDestination(destinationId))
+                return "不是她在這個事件裡答應的那個同行可以去的地點（只能在她答應的那個請求自己列出的地點之間選）";
+            if (_destinationCheck == null) return "沒有地點的資料，確認不了是不是 Public 地點（R17）";
+            return _destinationCheck(destinationId, CurrentPeriod);
+        }
+
+        /// <summary>現在能不能選這個地點（腳本的 can_go()）。</summary>
+        public bool CanGo(string destinationId) => WhyNotGo(destinationId) == null;
+
+        /// <summary>
+        /// 把同行的目的地換成這個地點（腳本的 <c>&lt;&lt;go_to&gt;&gt;</c>）。兩層的檢查都過才換；不能換就不換，記一個警告。
+        /// 換了之後還是同一個同行計畫（她答應的是同一件事），只有目的地不同。
+        /// </summary>
+        public void GoTo(string destinationId)
+        {
+            string why = WhyNotGo(destinationId);
+            if (why == null && _session.ChooseDestination(destinationId)) return;
+            Debug.LogWarning($"事件 {_session.EventId}：不能把同行的目的地換成「{destinationId}」（{why ?? "規則核心不接受"}），維持原本的目的地");
+        }
+
+        /// <summary>現在可以選的地點有幾個（主要目的地也算；腳本的 open_spots()）。只有 1 個時台詞不顯示選項。</summary>
+        public int OpenSpots
+        {
+            get
+            {
+                int count = 0;
+                foreach (string destination in _session.DestinationChoices)
+                    if (CanGo(destination)) count++;
+                return count;
+            }
+        }
+
+        /// <summary>現在同行的目的地 id；沒有同行就是空字串（腳本的 going_to()）。</summary>
+        public string GoingTo => _session.CompanionDestination ?? string.Empty;
+
+        /// <summary>玩家手上拿著販賣機的哪一種飲料（腳本的 held_drink()）：coffee、green_tea、cocoa；沒有就是空字串。</summary>
+        public string HeldDrink => Read(_heldDrink, "held_drink");
+
+        /// <summary>玩家現在看著哪一種魚（腳本的 watching()）：sardines、ray、shark、turtle、jellyfish；沒有就是空字串。</summary>
+        public string Watching => Read(_watching, "watching");
+
+        /// <summary>讀場景的函式出錯時不能讓對話卡住：記下來，當成「沒有」。</summary>
+        static string Read(Func<string> provider, string name)
+        {
+            if (provider == null) return string.Empty;
+            try
+            {
+                return provider() ?? string.Empty;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"對話函式 {name}() 讀場景時出錯，當成空字串：{e.Message}");
+                return string.Empty;
+            }
+        }
 
         public int Stage => (int)_session.Stage;
 

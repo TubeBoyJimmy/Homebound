@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Homebound.Core
 {
@@ -13,12 +14,16 @@ namespace Homebound.Core
     /// <item>事件結束時清掉這個事件的同意與拒絕紀錄（R11）。</item>
     /// <item>同一天又問一次她已經拒絕過的事、又被拒絕：信任下降，好好接受也不加分（R10 的改寫，<see cref="SameDayRefusals"/>）；戒心增加。</item>
     /// <item>被接受、而且請求有設同行目的地：建立同行（<see cref="Company"/>），事件結束之後她當天還會和你一起去那個地點。</item>
+    /// <item>約會的去處（M5 第五批）：她答應的請求有列出替代的目的地時，只有在這個事件裡、只有她剛答應的那個同行計畫，
+    /// 可以在那份清單裡換目的地（<see cref="ChooseDestination"/>）。事件結束之後不能再回頭改去處（R11：同意只在當下有效）。</item>
     /// </list>
     /// </summary>
     public sealed class EventSession
     {
         readonly GameState _state;
         readonly Action<EventSession> _onEnded;
+        /// <summary>這個事件裡她答應而建立的同行計畫的流水號（同意結果的流水號從 1 開始；沒有就是 0）。</summary>
+        int _grantedSequence;
 
         public string EventId { get; }
         /// <summary>這一次事件的 id，例如 <c>E1_dropped_badge@d0#1</c>。同意與拒絕只在同一個 id 裡有效。</summary>
@@ -136,6 +141,53 @@ namespace Homebound.Core
             return _state.Relationships.HasFlag(CharacterId, flag);
         }
 
+        // ---- 約會的去處（M5 第五批）----
+
+        /// <summary>她今天（這個事件的日子）答應一起去的地點（同行的目的地）；沒有同行就是空字串。台詞的 <c>going_to()</c>。</summary>
+        public string CompanionDestination =>
+            _state.Company.IsWith(CharacterId, Day) ? _state.Company.Current.DestinationId : string.Empty;
+
+        /// <summary>
+        /// 這個事件裡她剛答應的同行計畫可以去的地點（主要目的地在第一個，再來是請求列出的替代目的地）。
+        /// 這個事件裡沒有她答應的同行、計畫已經被換掉、或事件已經結束時是空的。
+        /// 只是 Core 這一層的清單：地點是不是登記過的 Public 地點、現在開不開，由 Runtime 另外檢查（R17）。
+        /// </summary>
+        public IReadOnlyList<string> DestinationChoices
+        {
+            get
+            {
+                CompanionPlan plan = PlanGrantedHere();
+                return plan != null ? plan.AllowedDestinations : (IReadOnlyList<string>)Array.Empty<string>();
+            }
+        }
+
+        /// <summary>
+        /// 現在能不能把同行換到這個地點：只有這個事件裡她剛答應的那個計畫（還是目前的計畫、同一個角色、同一天），
+        /// 而且地點在那個計畫自己的清單裡。事件結束之後一律不行（R11）。不丟例外。
+        /// </summary>
+        public bool CanChooseDestination(string destinationId)
+        {
+            return PlanGrantedHere() != null && _state.Company.CanChangeDestination(CharacterId, Day, destinationId);
+        }
+
+        /// <summary>
+        /// 把同行換到這個地點（<see cref="CanChooseDestination"/> 成立時）；換了之後還是同一個計畫，只有目的地不同。
+        /// 不能換時什麼都不做、回傳 false，不丟例外。她答應的是「一起出去」這一件事，去哪裡是答應之後才選，不是另外三個請求（R7）。
+        /// </summary>
+        public bool ChooseDestination(string destinationId)
+        {
+            return PlanGrantedHere() != null && _state.Company.ChangeDestination(CharacterId, Day, destinationId);
+        }
+
+        /// <summary>這個事件裡她答應而建立、而且還是目前的那個同行計畫；沒有（或事件已經結束）時是 null。</summary>
+        CompanionPlan PlanGrantedHere()
+        {
+            if (IsEnded || _grantedSequence <= 0) return null;
+            CompanionPlan plan = _state.Company.Current;
+            return plan != null && plan.ResolutionSequence == _grantedSequence && plan.CharacterId == CharacterId && plan.Day == Day
+                ? plan : null;
+        }
+
         /// <summary>事件結束：清掉這個事件的同意與拒絕紀錄（R11）。可以重複呼叫。</summary>
         public void End()
         {
@@ -154,9 +206,10 @@ namespace Homebound.Core
             {
                 _state.Relationships.AdvanceStage(resolution);
             }
-            // 同行：她答應了「一起去某個地方」的請求 → 今天她會和你一起去（只代表她在場；到了那裡要做的事另外問）
+            // 同行：她答應了「一起去某個地方」的請求 → 今天她會和你一起去（只代表她在場；到了那裡要做的事另外問）。
+            // 記下是這個事件建立的：去哪裡只能在這個事件裡選（R11）
             if (resolution.IsAccepted && !string.IsNullOrEmpty(resolution.CompanionDestination))
-                _state.Company.Grant(resolution, Day);
+                _grantedSequence = _state.Company.Grant(resolution, Day).ResolutionSequence;
             return resolution;
         }
 

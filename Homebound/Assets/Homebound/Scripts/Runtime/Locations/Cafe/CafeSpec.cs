@@ -441,46 +441,58 @@ namespace Homebound.Runtime.Locations
         /// <summary>從客席進吧台的通道（吧台西段的北端到北牆，寬 0.85 公尺）：現在被矮門擋住。</summary>
         public static readonly Rect CounterEntry = Rect.MinMaxRect(CounterFrontX, CounterNorthZ, CounterFrontX + CounterDepth, Depth);
 
+        // ---- 咖啡吧台（第 2 版，M5 第五批）：器材和工具由 Barista.BarBench 照 BaristaLayout 建在吧台西段的檯面上 ----
+
         /// <summary>
-        /// 吧台西段檯面上的器材（這一版是簡單的箱形佔位，下一批會整台換成指定的型號）：沿著吧台的位置（z）、寬（沿 z）、深（沿 x）、高。
-        /// 尺寸照交辦給的大約數字：義式咖啡機寬 80–83、深 65–69、高 50–78 公分；磨豆機約 24 × 34–41、高 63–83 公分。
-        /// 正面朝吧台裡面（+X，店員那一側）。
+        /// 「吧台座標」的原點在咖啡廳裡的位置：檯面上、吧台裡面那一側的邊緣、器材那一排的南端。
+        /// 吧台座標的 +X（操作者的右手邊）是這裡的 +Z（往北），+Z（往客人）是這裡的 −X（往主走道）。
+        /// 器材的正面朝吧台裡面（+X），客人看到的是器材的背面。
         /// </summary>
-        public readonly struct Equipment
-        {
-            public readonly string Name;
-            public readonly float CenterZ;
-            public readonly float Width;
-            public readonly float Depth;
-            public readonly float Height;
-            public readonly bool IsGrinder;
+        public static readonly Vector3 BarOrigin = new Vector3(CounterFrontX + CounterDepth, CounterHeight, CounterSouthZ + ShowcaseLength + 0.05f);
+        public const float BarYaw = 270f;
+        public static Quaternion BarRotation => Quaternion.Euler(0f, BarYaw, 0f);
+        /// <summary>吧台座標 → 咖啡廳的座標。</summary>
+        public static Vector3 BarToWorld(Vector3 bar) => BarOrigin + BarRotation * bar;
 
-            public Equipment(string name, float centerZ, float width, float depth, float height, bool isGrinder)
-            {
-                Name = name;
-                CenterZ = centerZ;
-                Width = width;
-                Depth = depth;
-                Height = height;
-                IsGrinder = isGrinder;
-            }
+        /// <summary>收銀的平板（第 2 版搬到吧台南段靠糕點櫃的那一頭；西段整段留給器材）。</summary>
+        public static readonly Vector3 RegisterPosition = new Vector3(CounterFrontX + ShowcaseDepth + 0.20f, CounterHeight, CounterSouthZ + CounterDepth - 0.24f);
 
-            public float FromZ => CenterZ - Width / 2f;
-            public float ToZ => CenterZ + Width / 2f;
-        }
+        // ---- 吧台椅（她的吧台座位：「一日店長」時她坐在這裡看你做） ----
 
-        public static readonly Equipment[] CounterEquipment =
-        {
-            new Equipment("義式咖啡機（佔位）", 5.08f, 0.83f, 0.67f, 0.52f, false),
-            new Equipment("磨豆機（佔位）", 5.66f, 0.24f, 0.38f, 0.65f, true),
-            new Equipment("磨豆機（佔位）", 5.95f, 0.24f, 0.38f, 0.80f, true),
-            new Equipment("義式咖啡機（佔位）", 6.53f, 0.83f, 0.67f, 0.74f, false),
-        };
-        /// <summary>收銀（吧台西段的南端）和手沖區（北端）沿著吧台的範圍。</summary>
-        public const float RegisterFromZ = CounterSouthZ + ShowcaseLength;
-        public const float RegisterToZ = 4.62f;
-        public const float PourOverFromZ = 6.98f;
-        public const float PourOverToZ = CounterNorthZ;
+        // 物件名稱不用 bar 這個字：咖啡廳的測試會擋「名字像酒吧」的東西（R8，這裡不賣酒）
+        public const string HeroineBarSeatName = "counter_seat_heroine";
+        public const string PlayerBarSeatName = "counter_seat_player";
+        public const string HeroineBarSpawnId = "heroine_counter";
+        /// <summary>
+        /// 吧台椅的座面高 0.64 公尺（配 0.90 的檯面；吧台椅的座面通常比檯面低 25–30 公分，推估）。
+        /// 她的坐姿是照 0.46 的座位調的：坐上來時根節點會抬高 <see cref="BarFootrestHeight"/>，腳踩在同樣高度的腳踏桿上。
+        /// 2026-12-09 先用臨時的椅子試過：臀部貼著座面，低角度檢查（眼睛高度從真正的地板算起）通過。
+        /// 這是全咖啡廳唯一不是 0.46 的座位；背景客人不會坐（見 <see cref="HeroineBarSpot"/>）。
+        /// </summary>
+        public const float BarStoolSeatHeight = 0.64f;
+        public const float BarStoolSeatSize = 0.36f;
+        public const float BarStoolSeatThickness = 0.05f;
+        /// <summary>她坐著時髖關節離座面 0.09、坐姿的髖關節高 0.566（CharacterBody）：根節點抬高的量，也是腳踏桿頂面的高度。</summary>
+        public const float BarFootrestHeight = BarStoolSeatHeight + 0.09f - 0.566f;
+        /// <summary>椅子中心離吧台正面（客人那一面）多遠：她的膝蓋、腳尖剛好不碰到吧台（腳尖在椅子中心前面 0.46 公尺）。</summary>
+        public const float BarStoolFromCounter = 0.50f;
+        public const float BarStoolSpacing = 0.62f;
+        /// <summary>從吧台椅站起來：往後（走道）退多遠。</summary>
+        public const float BarStoolStandBack = 0.55f;
+        public const float BarStoolBlockRadius = 0.22f;
+        /// <summary>她的椅子：正對出杯的位置（手沖區的對面）。</summary>
+        public static Vector3 HeroineBarStool => new Vector3(CounterFrontX - BarStoolFromCounter, 0f, BarToWorld(Barista.BaristaLayout.ServingSpot).z);
+        /// <summary>她旁邊那一張（你也可以坐），在她的南邊。</summary>
+        public static Vector3 PlayerBarStool => HeroineBarStool + Vector3.back * BarStoolSpacing;
+        /// <summary>
+        /// heroine_counter：兩張吧台椅後面的走道上，面向吧台（+X）。兩張椅子離它都在 1.0 公尺以內
+        /// （背景客人不會坐 heroine_* 出生點 1.2 公尺內的座位，所以這兩張一定是空的）。
+        /// </summary>
+        public static Vector3 HeroineBarSpot => new Vector3(CounterFrontX - BarStoolFromCounter - 0.58f, 0f, (HeroineBarStool.z + PlayerBarStool.z) / 2f);
+        public const float HeroineBarYaw = 90f;
+        /// <summary>吧台正面的腳踏桿（沿著吧台椅那一段）：中心離吧台正面多遠；頂面的高度是 <see cref="BarFootrestHeight"/>。</summary>
+        public const float BarFootrestFromCounter = 0.12f;
+        public const float BarFootrestRadius = 0.014f;
 
         /// <summary>
         /// 所有實心的家具（碰撞體的名字就是 <see cref="Footprint.Name"/>；可走範圍扣掉它們）：三段卡座、花台、吧台各段，再加上每組桌椅。
@@ -565,22 +577,47 @@ namespace Homebound.Runtime.Locations
         public static float DateAisleWidth => CounterFrontX - (DateTableCenterX + TableWidth / 2f);
 
         /// <summary>
-        /// 可走範圍：客席（西牆到吧台前）和東牆座位區兩塊長方形，扣掉每件家具（往外加上留的距離）和櫥窗前的盆栽。
-        /// 吧台裡面不能進去（見 <see cref="CounterWorkArea"/>）。桌子之間 0.30 公尺寬的空隙也在範圍內（坐卡座的人從這裡進出）。
+        /// 可走範圍：客席（西牆到吧台前）和東牆座位區兩塊長方形，扣掉每件家具（往外加上留的距離）、櫥窗前的盆栽和兩張吧台椅。
+        /// 桌子之間 0.30 公尺寬的空隙也在範圍內（坐卡座的人從這裡進出）。
+        /// <para>
+        /// barOpen = false（平常）：吧台裡面不能進去，矮門關著。
+        /// barOpen = true（借吧台、「一日店長」）：矮門打開，多了進吧台的通道（<see cref="CounterEntry"/>）和吧台後面的工作走道
+        /// （<see cref="CounterWorkArea"/>）。換可走範圍由 <c>CafeBar.SetOpen</c> 做。
+        /// </para>
         /// </summary>
-        public static RectWalkableArea CreateWalkable()
+        public static RectWalkableArea CreateWalkable(bool barOpen = false)
         {
             var area = new RectWalkableArea()
                 .AddArea(-HalfWidth + WallMargin, CounterFrontX - FurnitureClearance, DoorWallMargin, Depth - WallMargin)
                 .AddArea(CounterFrontX - FurnitureClearance - 0.05f, HalfWidth - WallMargin, DoorWallMargin, CounterSouthZ - FurnitureClearance);
+            if (barOpen)
+            {
+                // 通道：從主走道（吧台正面以西）往東，穿過吧台北端和北牆之間，接到工作走道
+                area.AddArea(CounterFrontX - FurnitureClearance - 0.05f, CounterWorkArea.xMin + FurnitureClearance + 0.05f,
+                    CounterNorthZ + FurnitureClearance, Depth - WallMargin);
+                area.AddArea(CounterWorkArea.xMin + FurnitureClearance, CounterWorkArea.xMax - FurnitureClearance,
+                    CounterWorkArea.yMin + FurnitureClearance, Depth - WallMargin);
+            }
             foreach (Footprint f in Furniture)
             {
+                if (barOpen && f.Name == StaffGate.Name) continue;
                 Rect b = f.Blocked;
                 area.Block(b.xMin, b.xMax, b.yMin, b.yMax);
             }
             foreach (Vector3 plant in WindowPlants) area.BlockCircle(plant, WindowPlantRadius + FurnitureClearance);
+            area.BlockCircle(HeroineBarStool, BarStoolBlockRadius + FurnitureClearance);
+            area.BlockCircle(PlayerBarStool, BarStoolBlockRadius + FurnitureClearance);
             return area;
         }
+
+        /// <summary>從客席走進吧台、走到手沖區前面的路線（矮門打開時）。</summary>
+        public static Vector3[] PathIntoBar => new[]
+        {
+            new Vector3(CounterFrontX - 0.45f, 0f, CounterNorthZ + 0.42f),
+            new Vector3(CounterWorkArea.xMin + 0.40f, 0f, CounterNorthZ + 0.42f),
+            new Vector3(CounterWorkArea.xMin + 0.40f, 0f, BarToWorld(Barista.BaristaLayout.ServingSpot).z),
+            new Vector3(CounterWorkArea.xMin + 0.40f, 0f, BarOrigin.z + 0.5f),
+        };
 
         /// <summary>從 start 走到 heroine_table 的路線（轉角的點）：主走道 → 吧台前 → 約會桌旁。</summary>
         public static readonly Vector3[] PathToHeroineTable =

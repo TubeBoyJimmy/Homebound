@@ -28,6 +28,7 @@ namespace Homebound.Runtime.Content
                 isMilestone = d.isMilestone,
                 milestoneStage = d.milestoneStage,
                 companionDestination = d.companionDestination ?? string.Empty,
+                alternativeDestinations = d.alternativeDestinations == null ? new List<string>() : new List<string>(d.alternativeDestinations),
             };
         }
     }

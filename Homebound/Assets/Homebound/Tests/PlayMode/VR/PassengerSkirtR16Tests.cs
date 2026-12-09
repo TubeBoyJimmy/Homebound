@@ -156,7 +156,7 @@ namespace Homebound.Tests.VR
         /// 縮放最小最大、三種站姿、膝蓋開最大的都掃），結果寫到 Logs/passenger-skirt-r16-（代號）.txt。約兩分鐘。換了模型檔、改了站姿、坐法或縮放範圍之後手動跑；結論是「通過」才能在目錄打勾（r16Verified）並記下檔案的 SHA-256。
         /// 執行：unity command test run --mode playmode --include-explicit true --filter SkirtOutfits_FullGrid_WritesTheReport
         /// </summary>
-        [UnityTest, Explicit("完整格點，約兩分鐘；換模型檔、改站姿或坐法、加了有座位的地點之後手動跑")]
+        [UnityTest, Explicit("完整格點，約四分鐘（五個有座位的地點）；換模型檔、改站姿或坐法、加了有座位的地點之後手動跑"), Timeout(900000)]
         public IEnumerator SkirtOutfits_FullGrid_WritesTheReport()
         {
             yield return Boot();

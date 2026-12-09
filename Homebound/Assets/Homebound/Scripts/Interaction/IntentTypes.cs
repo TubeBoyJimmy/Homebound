@@ -7,7 +7,7 @@ namespace Homebound.Interaction
     /// 玩家能做的動作（DESIGN.md §2.9、§4.4）。
     /// 只描述「做什麼、對誰」，不描述用哪個裝置，所以桌面和 VR 共用。
     /// </summary>
-    public enum IntentKind { Grab, Release, Offer, Press, Gesture, Choose, Sit, Stand }
+    public enum IntentKind { Grab, Release, Offer, Press, Gesture, Choose, Sit, Stand, Use }
 
     public enum GestureKind { None, Wave, Nod, Shake }
 
@@ -73,6 +73,12 @@ namespace Homebound.Interaction
         public static Intent Stand()
         {
             return new Intent(IntentKind.Stand, HandSide.Right, null, GestureKind.None, -1);
+        }
+
+        /// <summary>用這隻手拿著的工具對目標做事（例如拿著沖煮把手敲敲渣桶）；工具留在手上。</summary>
+        public static Intent Use(HandSide hand, IInteractable target)
+        {
+            return new Intent(IntentKind.Use, hand, target, GestureKind.None, -1);
         }
 
         public override string ToString()

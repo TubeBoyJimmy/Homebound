@@ -18,7 +18,7 @@ namespace Homebound.Runtime.Player
         /// <summary>手和前面的東西之間至少留這麼多距離（公尺），拿著的物品才不會插進去。</summary>
         const float Clearance = 0.08f;
 
-        readonly PickupItem[] _carried = new PickupItem[2];
+        readonly ICarried[] _carried = new ICarried[2];
         Transform _right;
         Transform _left;
         InteractionRouter _router;
@@ -72,7 +72,7 @@ namespace Homebound.Runtime.Player
             switch (result.Intent.Kind)
             {
                 case IntentKind.Grab:
-                    if (result.Intent.Target is PickupItem item)
+                    if (result.Intent.Target is ICarried item)
                     {
                         item.AttachTo(AnchorOf(result.Intent.Hand));
                         _carried[hand] = item;
