@@ -16,9 +16,10 @@ namespace Homebound.Runtime.Locations
     /// 換地點（DESIGN.md §4.4 的 LocationService）：畫面淡出 → 刪掉目前的地點 → 從定義檔建出新的地點 → 玩家站到出生點 →
     /// 有乘客的地點放進乘客 → 發出「進入地點」訊號（§3.2）→ 淡入。換地點不做強制的鏡頭移動（§2.10），只用淡出淡入。
     /// <list type="bullet">
-    /// <item>女主角：新地點有 <c>heroine_*</c> 出生點時她站在那裡，沒有就不在場。<b>Private 地點她一律不在場</b>：
-    /// 和她一起進入「保證只有兩人」的地點，必須是事件在她明確同意之後的結果（R4、R17），
-    /// 換地點（除錯的 F8、預覽場景）不能繞過同意把兩人放進去，也不會發出「Private、兩人在場」的訊號。</item>
+    /// <item>女主角：新地點有 <c>heroine_*</c> 出生點時她站在那裡，沒有就不在場。<b>Private 地點她預設不在場</b>：
+    /// 和她一起進入「保證只有兩人」的地點，必須是事件在她明確同意之後的結果（R4、R17）。唯一的入口是「同行」
+    /// （Core 的 <see cref="Company"/>：只能從被接受的同意建立，綁那個地點和那一天，見 <see cref="HeroineMayEnterPrivate"/>）。
+    /// 換地點（除錯的 F8、預覽場景）沒有同行，不能繞過同意把兩人放進去，也不會發出「Private、兩人在場」的訊號。</item>
     /// <item>事件或對話進行中、手上拿著東西時不能換（地點刪掉時，事件要用的東西也會一起不見）。</item>
     /// <item>你坐著時先站起來（和按 E 站起來一樣經過意圖路由器）。</item>
     /// </list>
@@ -98,12 +99,57 @@ namespace Homebound.Runtime.Locations
         /// </summary>
         public bool HideHeroine { get; set; }
 
+        /// <summary>
+        /// 她在這個地點站哪一個 <c>heroine_*</c> 出生點（同一個地點有好幾個時，由通勤流程指定，例如月台上「等車」和「下車後在你旁邊」）；
+        /// 回傳 null 或找不到時用第一個。
+        /// </summary>
+        public Func<LocationRoot, string> HeroineSpawn { get; set; }
+
         Func<LocationRoot, bool> EffectiveHeroineFilter => HideHeroine ? (Func<LocationRoot, bool>)(_ => false) : HeroineFilter;
+
+        /// <summary>
+        /// 她能不能進這個 Private 地點（R17）：今天她答應過和你一起來這裡（同行，<see cref="Company.Allows"/>）。
+        /// 「今天」照事件用的日子（通勤時是出發那天）。沒有同行、目的地不是這裡、或已經隔天，都不行。
+        /// </summary>
+        public bool HeroineMayEnterPrivate(LocationRoot location)
+        {
+            if (_state == null || location == null || location.Definition == null) return false;
+            int today = _events != null ? _events.Today : _state.Clock.Day;
+            return _state.Company.Allows(CharacterIds.Heroine, location.Definition.id, today);
+        }
 
         /// <summary>依目前的條件重新決定她在不在目前的地點（例如通勤流程換了階段，或她的模型剛載入完成）。</summary>
         public void RefreshHeroine()
         {
-            PlaceHeroine(Current, EffectiveHeroineFilter, HeroineSeat);
+            Place(Current);
+        }
+
+        void Place(LocationRoot location)
+        {
+            PlaceHeroine(location, EffectiveHeroineFilter, HeroineSeat, HeroineMayEnterPrivate(location),
+                location != null && HeroineSpawn != null ? HeroineSpawn(location) : null);
+        }
+
+        /// <summary>
+        /// 不換地點的淡出淡入：畫面變黑時執行 midway（例如她回家了、讓她離開），再淡入。換地點、事件、對話進行中不能用。
+        /// 用來表現「一段不演出來的過程」，不做強制的鏡頭移動（§2.10）。
+        /// </summary>
+        public bool TryBlink(Action midway, out string whyNot)
+        {
+            whyNot = WhyNotNow();
+            if (whyNot != null) return false;
+            StartCoroutine(Blink(midway));
+            return true;
+        }
+
+        IEnumerator Blink(Action midway)
+        {
+            IsTransitioning = true;
+            yield return Fade(0f, 1f);
+            midway?.Invoke();
+            yield return null;
+            yield return Fade(1f, 0f);
+            IsTransitioning = false;
         }
 
         /// <summary>
@@ -176,7 +222,7 @@ namespace Homebound.Runtime.Locations
             if (_camera != null) _camera.backgroundColor = location.CameraBackground;
             LocationSpawnPoint spawn = location.FindSpawnOrDefault(spawnId);
             if (_player != null && spawn != null) _player.PlaceAt(spawn.Position, spawn.Facing);
-            PlaceHeroine(location, EffectiveHeroineFilter, HeroineSeat);
+            Place(location);
             if (_passengers != null && _state != null)
                 _passengers.Populate(location, _passengers.TargetDensity, _state.Seed, PassengerSeedDay ?? _state.Clock.Day);
             Publish(location);
@@ -191,12 +237,14 @@ namespace Homebound.Runtime.Locations
         /// 女主角站到這個地點的 <c>heroine_*</c> 出生點；沒有就讓她不在場。seatFor 給了座位時，她直接坐在那個位子上（一出場就坐著）。
         /// 她的模型載入要幾秒，載入完成時如果玩家已經換了地點，GameRoot 也會呼叫這裡把她放到正確的地方。
         /// </summary>
+        /// <param name="privateAllowed">這個地點是 Private 時，她能不能在場（只有同行允許時才是 true，R17）。</param>
+        /// <param name="spawnId">指定要站的 <c>heroine_*</c> 出生點；null 或找不到時用第一個。</param>
         public static void PlaceHeroine(LocationRoot location, Func<LocationRoot, bool> filter = null,
-            Func<LocationRoot, SeatSpot> seatFor = null)
+            Func<LocationRoot, SeatSpot> seatFor = null, bool privateAllowed = false, string spawnId = null)
         {
             CharacterActor heroine = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
             if (heroine == null || location == null) return;
-            LocationSpawnPoint spot = filter == null || filter(location) ? HeroineSpotFor(location) : null;
+            LocationSpawnPoint spot = filter == null || filter(location) ? HeroineSpotFor(location, privateAllowed, spawnId) : null;
             if (spot == null)
             {
                 heroine.gameObject.SetActive(false);
@@ -210,17 +258,24 @@ namespace Homebound.Runtime.Locations
                 if (heroine.Body.Seat != seat) heroine.Body.SitOn(seat, animate: false);
                 return;
             }
-            if (heroine.Body != null && heroine.Body.IsSeated) heroine.Body.StandUp(animate: false);
+            // 不管原本的座位還在不在（可能跟著舊地點刪掉了），都變回站姿再放到位置上
+            if (heroine.Body != null) heroine.Body.ResetToStanding();
             heroine.transform.SetPositionAndRotation(spot.Position, spot.Facing);
         }
 
         /// <summary>
-        /// 她在這個地點的位置：第一個 <c>heroine_*</c> 出生點。沒有，或地點是 Private 時回傳 null（她不在場）。
+        /// 她在這個地點的位置：指定的 <c>heroine_*</c> 出生點，沒指定（或找不到）就用第一個。沒有出生點時回傳 null（她不在場）。
+        /// 地點是 Private 時，只有 privateAllowed（同行允許，R17）才有位置；預設一律不在場。
         /// </summary>
-        public static LocationSpawnPoint HeroineSpotFor(LocationRoot location)
+        public static LocationSpawnPoint HeroineSpotFor(LocationRoot location, bool privateAllowed = false, string spawnId = null)
         {
             if (location == null) return null;
-            if (location.Definition != null && location.Definition.privacy == LocationPrivacy.Private) return null;
+            if (location.Definition != null && location.Definition.privacy == LocationPrivacy.Private && !privateAllowed) return null;
+            if (!string.IsNullOrEmpty(spawnId) && spawnId.StartsWith("heroine_"))
+            {
+                LocationSpawnPoint named = location.FindSpawn(spawnId);
+                if (named != null) return named;
+            }
             foreach (LocationSpawnPoint s in location.Spawns)
                 if (s.Id.StartsWith("heroine_")) return s;
             return null;

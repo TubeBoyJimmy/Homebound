@@ -211,6 +211,34 @@ namespace Homebound.Runtime.Characters
             Seat = null;
         }
 
+        /// <summary>
+        /// 直接變回站姿，不管座位還在不在。換地點時用：她坐著的座位會跟著舊地點一起刪掉，這時 <see cref="IsSeated"/> 已經是 false，
+        /// <see cref="StandUp"/> 什麼都不會做，但動畫、併腿、準心的形狀、走路時擋住你的形狀都還停在坐姿
+        /// （M5 第四批：她和你一起下車、一起離開咖啡廳之後還在場，才會遇到；以前她離開座位所在的地點就不在場了）。
+        /// 位置不動，由呼叫的人放到新的位置。
+        /// </summary>
+        public void ResetToStanding()
+        {
+            if (IsSeated)
+            {
+                StandUp(animate: false);
+                _hasSeatRoots = false;
+                _wasSitting = false;
+                return;
+            }
+            Seat = null; // 座位已經被刪掉時，這裡還留著一個失效的參考
+            _hasSeatRoots = false;
+            _wasSitting = false;
+            _postureWeight = 0f;
+            if (_animator != null && _animator.runtimeAnimatorController != null)
+            {
+                _animator.SetBool(CharacterAnimatorIds.SeatedParameter, false);
+                if (InSittingState()) _animator.Play(CharacterAnimatorIds.StandIdle, 0, 0f);
+            }
+            SetAimCapsule(seated: false, Vector3.zero);
+            if (_presence != null) _presence.SetStandingShape();
+        }
+
         void Update()
         {
             // 站起來的動畫（Sit_Exit）播完之前，人還在座位上，所以併腿要維持到離開所有坐姿狀態為止

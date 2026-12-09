@@ -34,6 +34,10 @@ namespace Homebound.Runtime.Events
             { E10PlatformMeet.EventId, new ScriptEntry { Type = typeof(E10PlatformMeet), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E4OvertimeMeet.EventId, new ScriptEntry { Type = typeof(E4OvertimeMeet), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E8ExchangeContacts.EventId, new ScriptEntry { Type = typeof(E8ExchangeContacts), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E11AfterWorkInvite.EventId, new ScriptEntry { Type = typeof(E11AfterWorkInvite), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E12CafeDate.EventId, new ScriptEntry { Type = typeof(E12CafeDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E9Farewell.EventId, new ScriptEntry { Type = typeof(E9Farewell), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
+            { E13Visit.EventId, new ScriptEntry { Type = typeof(E13Visit), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
         };
 
         GameState _state;
@@ -52,11 +56,23 @@ namespace Homebound.Runtime.Events
         /// </summary>
         public Func<(int day, DeparturePeriod period)?> CommuteDay { get; set; }
 
+        /// <summary>事件用的「今天」：通勤中是出發那天（末班車過了午夜也不變），其他時候是時鐘的日期。同行（Company）也用這個日子。</summary>
+        public int Today
+        {
+            get
+            {
+                (int day, DeparturePeriod period)? commute = CommuteDay?.Invoke();
+                return commute.HasValue ? commute.Value.day : (_state != null ? _state.Clock.Day : 0);
+            }
+        }
+
         public void Init(GameState state, DialogueHost dialogue, InteractionRouter router)
         {
             _state = state;
             Dialogue = dialogue;
             Router = router;
+            // 對話腳本的 period()：通勤中照出發的班次，其他時候照時鐘
+            if (dialogue != null) dialogue.PeriodProvider = () => CurrentContext(CharacterIds.Heroine).Period;
         }
 
         public static bool HasScript(string eventId) => Scripts.ContainsKey(eventId);

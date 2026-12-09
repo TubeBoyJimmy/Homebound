@@ -67,6 +67,10 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(HomeStreetSpec.StoreFrontSpawnId, HomeStreetSpec.StoreFrontSpot, HomeStreetSpec.StoreFrontYaw);
             root.AddSpawn(HomeStreetSpec.ApartmentEntranceSpawnId, HomeStreetSpec.ApartmentEntranceSpot, HomeStreetSpec.ApartmentEntranceYaw);
             root.AddSpawn(HomeStreetSpec.HeroineWalkSpawnId, HomeStreetSpec.HeroineWalkSpot, HomeStreetSpec.HeroineWalkYaw);
+            // heroine_walk 要排在她其他位置的前面：沒有指定位置時用第一個 heroine_* 出生點
+            root.AddSpawn(HomeStreetSpec.JunctionSpawnId, HomeStreetSpec.JunctionSpot, HomeStreetSpec.JunctionYaw);
+            root.AddSpawn(HomeStreetSpec.HeroineJunctionSpawnId, HomeStreetSpec.HeroineJunctionSpot, HomeStreetSpec.HeroineJunctionYaw);
+            root.AddSpawn(HomeStreetSpec.HeroineEntranceSpawnId, HomeStreetSpec.HeroineEntranceSpot, HomeStreetSpec.HeroineEntranceYaw);
             foreach ((Vector3 position, float yaw, string _) in HomeStreetSpec.PassengerSpots)
                 root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
 

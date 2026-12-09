@@ -21,7 +21,7 @@ MonoBehaviour:
     requiredPrivacy: 1
     requiresCharacterPresent: 1
     minimumStage: 0
-    maximumStage: 3
+    maximumStage: 5
     minimumFamiliarity: 0
     minimumAffection: 0
     minimumTrust: 0

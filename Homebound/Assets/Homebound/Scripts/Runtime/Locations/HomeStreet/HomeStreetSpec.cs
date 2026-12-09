@@ -363,6 +363,25 @@ namespace Homebound.Runtime.Locations
         public static readonly Vector3 HeroineWalkSpot = new Vector3(0.9f, 0f, -23.2f);
         public const float HeroineWalkYaw = 180f;
 
+        // 以下三個是 M5 第四批（路線骨幹）加的：她還不會走路，一起走的路段用淡出淡入帶過，所以「走到了」的位置各放一個出生點。
+        public const string JunctionSpawnId = "junction";
+        public const string HeroineJunctionSpawnId = "heroine_junction";
+        public const string HeroineEntranceSpawnId = "heroine_entrance";
+        /// <summary>
+        /// <c>junction</c>：送她到 T 字路口時你站的位置（主要道路上，路口的南邊一點），面向站在巷口的她。
+        /// 她從這裡轉進巷子（往西），你繼續往北走約 12 公尺就是公寓大樓。
+        /// </summary>
+        public static readonly Vector3 JunctionSpot = new Vector3(0.2f, 0f, SideStreetCenterZ - 1.0f);
+        public const float JunctionYaw = -48f;
+        /// <summary><c>heroine_junction</c>：她在巷口（主要道路靠巷子那一側），面向你。兩人相距約 1.5 公尺。</summary>
+        public static readonly Vector3 HeroineJunctionSpot = new Vector3(-0.9f, 0f, SideStreetCenterZ);
+        public const float HeroineJunctionYaw = 132f;
+        /// <summary>
+        /// <c>heroine_entrance</c>：一起回你家時，她在公寓大樓門前的步道上（你站在 <c>apartment_entrance</c>，她在你的左前方約 1.2 公尺），面向你。
+        /// </summary>
+        public static readonly Vector3 HeroineEntranceSpot = new Vector3(ApartmentFrontX - 1.9f, 0f, ApartmentDoorCenterZ + 0.8f);
+        public const float HeroineEntranceYaw = 130f;
+
         // ---- 乘客（路人）會站的位置 ----
 
         /// <summary>路人周圍玩家走不進去的半徑（之後的乘客系統；約 0.35 公尺）。</summary>

@@ -45,6 +45,15 @@ namespace Homebound.Core
         public Mood mood;
         public RelationshipStage stage;
         public List<string> flags = new List<string>();
+        /// <summary>
+        /// 戒心（M5 第四批，壞結局的路）：只因為不尊重界線而增加（未經邀請的接觸、同一天又問一次她拒絕過的事）。
+        /// 她拒絕你，戒心不會增加（R10）。到了門檻她會開始躲你（<see cref="RouteDirector"/>）。
+        /// </summary>
+        public int wariness;
+        /// <summary>她因為戒心開始躲你的次數：第一次換車廂、第二次換班次、第三次不再出現。</summary>
+        public int strikes;
+        /// <summary>她還要躲你幾個通勤日（0＝沒有在躲）。</summary>
+        public int avoidDaysLeft;
 
         public RelationshipState Clone()
         {
@@ -86,5 +95,7 @@ namespace Homebound.Core
         public RelationshipDelta Requested;
         /// <summary>夾在 0–100 之後實際發生的變化。</summary>
         public RelationshipDelta Applied;
+        /// <summary>這一次增加了多少戒心（只有不尊重界線時才不是 0）。</summary>
+        public int Wariness;
     }
 }

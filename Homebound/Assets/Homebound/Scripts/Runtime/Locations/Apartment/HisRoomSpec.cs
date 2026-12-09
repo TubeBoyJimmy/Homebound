@@ -136,8 +136,10 @@ namespace Homebound.Runtime.Locations
         public static readonly Footprint Closet = new Footprint("衣櫥", 0.825f, HalfWidth, RoomNearZ, 4.00f, CeilingHeight);
         /// <summary>書櫃（寬 0.70、深 0.30、高 1.80，推估）。</summary>
         public static readonly Footprint Bookshelf = new Footprint("書櫃", -HalfWidth, -1.225f, 3.60f, 4.30f, 1.80f);
-        /// <summary>兩人座沙發（寬 1.30、深 0.78、靠背高 0.78、座面高 0.40，推估），靠左牆、面向電視（+X）。</summary>
-        public static readonly Footprint Sofa = new Footprint("沙發", -HalfWidth, -0.745f, 4.50f, 5.80f, 0.78f, SeatingClearance);
+        /// <summary>
+        /// 兩人座沙發（寬 1.30、深 0.78，推估；座面高 <see cref="SofaSeatHeight"/>、靠背高 <see cref="SofaBackHeight"/>），靠左牆、面向電視（+X）。
+        /// </summary>
+        public static readonly Footprint Sofa = new Footprint("沙發", -HalfWidth, -0.745f, 4.50f, 5.80f, SofaBackHeight, SeatingClearance);
         /// <summary>矮桌（0.80 × 0.45、高 0.36，推估），在沙發和電視之間。</summary>
         public static readonly Footprint LowTable = new Footprint("矮桌", -0.225f, 0.225f, 4.75f, 5.55f, 0.36f, SeatingClearance);
         /// <summary>電視櫃（寬 1.20、深 0.40、高 0.40，推估）和 40 吋電視（頂端 1.02 m）。</summary>
@@ -163,11 +165,24 @@ namespace Homebound.Runtime.Locations
 
         // ---- 座位 ----
 
-        /// <summary>沙發的座墊：深 0.56、寬 0.54、厚 0.12，座面高 0.40（推估）；兩個座位的中心 z。</summary>
+        /// <summary>沙發的座墊：深 0.56、寬 0.54、厚 0.12（推估）；兩個座位的中心 z。</summary>
         public const float SofaSeatDepth = 0.56f;
         public const float SofaSeatWidth = 0.54f;
         public const float SofaSeatThickness = 0.12f;
-        public const float SofaSeatHeight = 0.40f;
+        /// <summary>
+        /// 座面高度和電車長椅一樣（<see cref="TrainCarSpec.SeatSurfaceHeight"/>，0.46 公尺）。原本是 0.40（推估的一般沙發高度）；
+        /// 2026-12-09 她第一次能坐在這裡（E13 來你家）時量到：她的坐姿是照 0.46 調的、根節點留在地板上，
+        /// 座面 0.40 時臀部比座面高 7.6 公分，看起來懸空。改法是同一張沙發換長一點的椅腳（8 → 14 公分），
+        /// 座墊、扶手、靠背整個往上 6 公分。R16 的低角度檢查兩個高度都做過（都通過）；之後改高度要重跑
+        /// （AgentScripts/LowAngleModestyProbe.RunAllFadeForVisit）。
+        /// </summary>
+        public const float SofaSeatHeight = TrainCarSpec.SeatSurfaceHeight;
+        /// <summary>椅腳的高度（原本 0.08；座面從 0.40 改成 0.46 時加長）。</summary>
+        public const float SofaLegHeight = 0.14f;
+        /// <summary>扶手頂端比座面高 0.18、靠背的骨架頂端比座面高 0.30、靠背（含靠墊）最高處比座面高 0.38（推估）。</summary>
+        public const float SofaArmTop = SofaSeatHeight + 0.18f;
+        public const float SofaBackFrameTop = SofaSeatHeight + 0.30f;
+        public const float SofaBackHeight = SofaSeatHeight + 0.38f;
         public const float SofaArmWidth = 0.10f;
         /// <summary>沙發靠背（含靠墊）的深度：座墊從這裡開始。</summary>
         public const float SofaBackDepth = 0.20f;
@@ -175,8 +190,14 @@ namespace Homebound.Runtime.Locations
         public static readonly float[] SofaSeatZ = { 4.875f, 5.425f };
         /// <summary>站起來往前（+X）走多遠：落在沙發和矮桌之間的那一條可走範圍中間。</summary>
         public const float SofaStandOffset = 0.56f;
-        /// <summary>坐姿的髖關節離靠背約 0.13 m（同 TrainCarSpec.HipsFromBackrest），所以臀部位置比座墊中心往後這麼多。</summary>
-        public const float SofaHipsBackOffset = SofaSeatDepth / 2f - 0.13f;
+        /// <summary>
+        /// 角色坐下時髖關節在座墊中心（不往後靠）。原本照電車長椅的算法靠著椅背坐（髖關節離靠背 0.13 m，座墊中心往後 0.15）；
+        /// 但沙發的座墊深 0.56 公尺，比長椅（約 0.43–0.46）深很多：2026-12-09 她第一次坐這裡時量到，
+        /// 她的大腿（髖到膝）只有 0.36 公尺，靠著椅背坐的話膝蓋還在座墊前緣後面 6.7 公分，小腿整個穿進沙發。
+        /// 坐在座墊中間：膝蓋在沙發前緣前面約 6 公分、腳踝約 5 公分，背後留約 18 公分（那裡正好是抱枕）。
+        /// 個子小的人坐深的沙發本來就不會靠到椅背。玩家坐下的位置不受影響（玩家看的是座墊中心）。
+        /// </summary>
+        public const float SofaHipsBackOffset = 0f;
 
         /// <summary>
         /// 書桌椅（旋轉辦公椅）：從書桌拉出來、轉向房間。座位面向的方向（forward）一定要朝著空地：

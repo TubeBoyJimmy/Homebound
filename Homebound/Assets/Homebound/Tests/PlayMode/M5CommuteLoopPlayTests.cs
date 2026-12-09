@@ -405,6 +405,9 @@ namespace Homebound.Tests.PlayMode
         public IEnumerator FiveDays_InARow_ThenLoadTheSave_AndContinue()
         {
             int day = Root.State.Clock.Day;
+            // 隔天是「下一個通勤日」：週末跳過（M5 第四批），所以星期一開始的五天之後是下星期一
+            RouteSettings calendar = Root.State.Route.Settings;
+            int expected = day;
             Loop.Begin();
             for (int d = 0; d < 5; d++)
             {
@@ -424,18 +427,22 @@ namespace Homebound.Tests.PlayMode
                     }
                 }
                 Assert.AreEqual(CommutePhase.DaySummary, Loop.Phase, $"第 {d + 1} 天走得完");
-                Assert.AreEqual(day + d + 1, Root.State.Clock.Day);
+                expected = calendar.NextCommuteDay(expected);
+                Assert.AreEqual(expected, Root.State.Clock.Day);
+                Assert.IsTrue(calendar.IsCommuteDay(Root.State.Clock.Day), "隔天一定是通勤日");
                 Loop.ContinueToNextDay();
             }
+            Assert.AreEqual(Weekday.Monday, GameClock.WeekdayOf(day), "這個測試從星期一開始");
+            Assert.AreEqual(day + 7, expected, "星期一到星期五五天，之後是下星期一");
 
             SaveData before = SaveSlot.Read(out string error);
             Assert.IsNotNull(before, error);
-            Assert.AreEqual(day + 5, before.day, "最後一天結束時存的是第 6 天開始");
+            Assert.AreEqual(expected, before.day, "最後一天結束時存的是下一個通勤日開始");
 
             GameRoot.PendingLoad = before;
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
             yield return null;
-            Assert.AreEqual(day + 5, Root.State.Clock.Day, "讀檔後從存檔的那一天繼續");
+            Assert.AreEqual(expected, Root.State.Clock.Day, "讀檔後從存檔的那一天繼續");
             Assert.IsNull(GameRoot.PendingLoad, "讀過一次就清掉，下一次開機不會再讀");
         }
     }

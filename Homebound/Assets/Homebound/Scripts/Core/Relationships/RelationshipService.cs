@@ -54,6 +54,9 @@ namespace Homebound.Core
             s.familiarity = Clamp(s.familiarity + delta.Familiarity);
             s.affection = Clamp(s.affection + delta.Affection);
             s.trust = Clamp(s.trust + delta.Trust);
+            // 戒心：未經邀請的接觸，信任要扣多少、戒心就加多少（信任已經是 0、扣不下去時也照加）
+            int wariness = source == ChangeSource.BoundaryViolation && delta.Trust < 0 ? -delta.Trust : 0;
+            s.wariness = Clamp(s.wariness + wariness);
 
             var applied = new RelationshipDelta(s.familiarity - familiarity, s.affection - affection, s.trust - trust);
             _changes.Add(new RelationshipChange
@@ -63,8 +66,27 @@ namespace Homebound.Core
                 Reason = reason ?? string.Empty,
                 Requested = delta,
                 Applied = applied,
+                Wariness = wariness,
             });
             return applied;
+        }
+
+        /// <summary>
+        /// 增加戒心（Core 內部用：同一天又問一次她拒絕過的事）。戒心沒有任何對外的「增加」入口以外的用途：
+        /// 它只會讓她躲你，不會帶來任何進度，所以外部內容不需要、也不能直接改它。
+        /// </summary>
+        internal void AddWariness(string characterId, int amount, string reason)
+        {
+            if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "戒心只能增加");
+            var s = Live(characterId);
+            s.wariness = Clamp(s.wariness + amount);
+            _changes.Add(new RelationshipChange
+            {
+                CharacterId = characterId,
+                Source = ChangeSource.BoundaryViolation,
+                Reason = reason ?? string.Empty,
+                Wariness = amount,
+            });
         }
 
         /// <summary>設定她當天的心情（每天開始時由遊戲決定）。</summary>
@@ -134,6 +156,9 @@ namespace Homebound.Core
                 copy.familiarity = Clamp(copy.familiarity);
                 copy.affection = Clamp(copy.affection);
                 copy.trust = Clamp(copy.trust);
+                copy.wariness = Clamp(copy.wariness);
+                if (copy.strikes < 0) copy.strikes = 0;
+                if (copy.avoidDaysLeft < 0) copy.avoidDaysLeft = 0;
                 _states[copy.characterId] = copy;
             }
         }

@@ -1,0 +1,128 @@
+// E11 下班後的邀約（M5 第四批）：在車上約她下車後一起去站前的咖啡廳。台詞是草稿，你可以全部改寫。
+// 朋友 → 第一次約會（first_date，「曖昧」的里程碑）；曖昧以上 → 再約一次（go_out，不是里程碑，可以一直約）。
+// 她心情好時由她提出（offer）：你可以答應或婉拒，婉拒不扣分（R5、R6）。
+// 其他時候由你問（ask）：她累或壓力大時會說下次（R6），好好接受信任會增加（R10）；你也可以不問。
+// 她答應之後，下車時她會和你一起去咖啡廳（同行）。同行只代表她在場，到了那裡要做的事另外問（R4、R11）。
+// 咖啡廳開到深夜，所以末班車之後也可以去；台詞用 period() 看時段，不說不合時間的話。她答不答應不看時間（R9）。
+// 兩個檢查：沒有接觸、沒有旁觀者玩法。
+
+title: E11_Start
+---
+<<if stage() == 3>>
+    <<jump E11_FirstDate>>
+<<else>>
+    <<jump E11_GoOut>>
+<<endif>>
+===
+
+title: E11_FirstDate
+---
+（電車過了一站。她看著窗外，手機螢幕暗了又亮。）
+<<if mood() == "Happy">>
+    <<if period() == "OnTime">>
+        她: 那個……今天難得這麼早做完。
+    <<elseif period() == "Overtime">>
+        她: 那個……今天總算做完了。
+    <<else>>
+        她: 那個……都這個時間了，還有點捨不得直接回家。
+    <<endif>>
+    她: 車站前那家咖啡廳開到很晚，我一直想找機會去。要不要……一起去坐一下？
+    <<offer "first_date" "好啊，我也想去看看。" "抱歉，今天有點事。">>
+    <<if consent() == "accepted">>
+        <<jump E11_Going>>
+    <<elseif consent() == "declined">>
+        <<face Neutral>>
+        她: 啊，沒關係。那下次吧。
+        <<face Happy>>
+        她: 我們還是一樣，車上見。
+    <<else>>
+        <<jump E11_YouAskFirst>>
+    <<endif>>
+<<else>>
+    <<jump E11_YouAskFirst>>
+<<endif>>
+===
+
+title: E11_YouAskFirst
+---
+-> 車站前那家咖啡廳好像開到很晚。下車之後，要不要一起去坐一下？ <<if can_ask("first_date")>>
+    <<ask "first_date">>
+    <<if consent() == "accepted">>
+        <<face Happy>>
+        她: ……好啊。其實我也一直想去那家店。
+        <<jump E11_Going>>
+    <<else>>
+        <<jump E11_Refused>>
+    <<endif>>
+-> （聊聊今天的事就好）
+    <<jump E11_SmallTalk>>
+===
+
+title: E11_GoOut
+---
+（她收起手機，轉頭看你，像是在等你先開口。）
+<<if mood() == "Happy">>
+    她: 今天要不要再去那家店？上次的蛋糕，我還想再吃一次。
+    <<offer "go_out" "好啊，走吧。" "今天先不要，改天好嗎？">>
+    <<if consent() == "accepted">>
+        <<jump E11_Going>>
+    <<elseif consent() == "declined">>
+        <<face Neutral>>
+        她: 嗯，沒關係。那改天。
+    <<else>>
+        <<jump E11_YouAskAgain>>
+    <<endif>>
+<<else>>
+    <<jump E11_YouAskAgain>>
+<<endif>>
+===
+
+title: E11_YouAskAgain
+---
+-> 今天下車之後，要不要再去那家咖啡廳？ <<if can_ask("go_out")>>
+    <<ask "go_out">>
+    <<if consent() == "accepted">>
+        <<face Happy>>
+        她: 好啊。我正想問你呢。
+        <<jump E11_Going>>
+    <<else>>
+        <<jump E11_Refused>>
+    <<endif>>
+-> （聊聊今天的事就好）
+    <<jump E11_SmallTalk>>
+===
+
+title: E11_Refused
+---
+<<face Neutral>>
+<<if asked_again()>>
+    她: ……今天真的不行，剛才說過了。
+<<elseif consent() == "not_yet">>
+    她: 嗯……現在還有點太快了。我們再多聊聊好嗎？
+<<elseif mood() == "Stressed">>
+    她: 抱歉，今天腦袋裡全是工作的事，去了也只會發呆。下次好嗎？
+<<else>>
+    她: 抱歉，今天真的累了，想早點回家。下次再約我好嗎？
+<<endif>>
+-> 好，那下次再說。今天早點休息。
+    <<respect_refusal>>
+    她: 嗯，謝謝你。
+-> （點點頭，換個話題）
+    <<respect_refusal>>
+===
+
+title: E11_Going
+---
+她: 那……到站之後，一起走過去吧。
+<<relate 1 1 0 "約好下車後一起去咖啡廳">>
+===
+
+title: E11_SmallTalk
+---
+她: 對了，今天午休的時候……
+-> 發生什麼事了？
+    她: 同事帶了自己烤的餅乾來，整個辦公室都是奶油的味道，下午完全沒辦法專心。
+-> （聽她說）
+    她: 沒什麼大事啦。只是覺得今天過得特別快。
+<<relate 1 1 0 "在車上聊了幾句">>
+===

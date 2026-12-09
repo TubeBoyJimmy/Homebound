@@ -162,7 +162,7 @@ namespace Homebound.Core
             }
 
             var resolution = new ConsentResolution(++_sequence, eventInstanceId, request.id, initiatorId, responderId,
-                outcome, request.isMilestone, request.milestoneStage);
+                outcome, request.isMilestone, request.milestoneStage, request.companionDestination);
             _log.Add(resolution);
             _signals.Publish(resolution);
             return resolution;

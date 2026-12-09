@@ -97,6 +97,9 @@ title: E4_TalkRefused
 
 title: E4_Chat
 ---
+<<if stage() >= 4>>
+    <<jump E4_Close>>
+<<endif>>
 <<face Happy>>
 她: 又在這班車遇到你了。
 <<if mood() == "Happy">>
@@ -112,5 +115,26 @@ title: E4_Chat
     她: 嗯，你也是。
 -> 加班的晚上，車廂空空的也不錯。
     她: 是啊，至少有位子坐。
+<<relate 2 1 0 "加班的電車上聊了幾句">>
+===
+
+// 曖昧以後（M5 第四批）：加班的晚上遇到你。
+title: E4_Close
+---
+<<face Happy>>
+她: 你也加班到現在？……太好了，今天不用一個人回家。
+<<if mood() == "Tired">>
+    她: 眼睛好酸。等一下如果我發呆，不是不想理你喔。
+<<elseif mood() == "Stressed">>
+    她: 今天的事明天再煩惱。現在只想好好坐車。
+<<else>>
+    她: 加班的日子能遇到你，感覺就沒那麼虧。
+<<endif>>
+-> 辛苦了。到站我叫你。
+    她: 嗯，拜託了。
+-> 我也是，看到你就不累了。
+    <<face Surprised>>
+    她: ……這種話不要突然說啦。
+    <<face Happy>>
 <<relate 2 1 0 "加班的電車上聊了幾句">>
 ===

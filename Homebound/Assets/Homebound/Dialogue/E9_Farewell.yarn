@@ -1,0 +1,132 @@
+// E9 送她到路口（M5 第四批；DESIGN.md §2.7 的 E9 告白在這裡問）：從咖啡廳出來，走到要分開的路口。台詞是草稿，你可以全部改寫。
+// 曖昧：可以告白（confess，「戀人」的里程碑）。她可以答應，也可以說「還不到時候」：不扣分，好好接受信任增加（R10），下次約會還可以再問。
+// 曖昧以上：可以問要不要來你家（come_over）；戀人而且她心情好時，她也可能自己提出（你可以婉拒，R5、R6）。
+// 她答應來你家之後，同行的目的地換成你的住處。同行只代表她在場，到了那裡要做的事另外問（R4、R11）。
+// 兩個檢查：告白是一句話，這個事件裡沒有接觸；路上沒有任何「有沒有人」的判斷。
+
+title: E9_Start
+---
+（走到路口，她停下腳步。）
+她: 我家往這邊。……今天謝謝你。
+<<relate 0 1 0 "送她到路口">>
+<<if stage() == 4>>
+    <<jump E9_Dating>>
+<<else>>
+    <<jump E9_Lovers>>
+<<endif>>
+===
+
+title: E9_Dating
+---
+-> 有件事，想趁今天告訴你。 <<if can_ask("confess")>>
+    <<jump E9_Confess>>
+-> 我家就在前面。要不要上來喝杯茶再回去？ <<if can_ask("come_over")>>
+    <<jump E9_ComeOver>>
+-> 路上小心。明天車上見。
+    <<jump E9_Goodbye>>
+===
+
+title: E9_Confess
+---
+你: 每天搭同一班車的時候，我都在想，今天能不能遇到你。
+你: 我喜歡你。可以的話，希望以後不只是在車上見面。
+<<ask "confess">>
+<<if consent() == "accepted">>
+    <<face Surprised>>
+    她: ……
+    <<face Happy>>
+    她: 我也是。每天上車之前，都會先找你在哪裡。
+    她: 所以……嗯。請多指教。
+    <<relate 2 5 3 "告白，她答應了">>
+    <<flag "confessed">>
+    她: 那……明天見。這次是約好的喔。
+<<elseif consent() == "not_yet">>
+    <<face Neutral>>
+    她: ……謝謝你告訴我。
+    她: 我很高興，真的。只是我想再多認識你一點，再回答你。可以嗎？
+    <<jump E9_ConfessRefused>>
+<<else>>
+    <<face Neutral>>
+    她: ……抱歉，今天腦袋很亂。這麼重要的事，我不想在這種狀態回答你。
+    她: 可以等我一下嗎？
+    <<jump E9_ConfessRefused>>
+<<endif>>
+===
+
+title: E9_ConfessRefused
+---
+-> 當然。我不急，你慢慢想。
+    <<respect_refusal>>
+    <<face Happy>>
+    她: ……謝謝。那，明天車上見？
+-> （點點頭）嗯。路上小心。
+    <<respect_refusal>>
+    她: 你也是。
+===
+
+title: E9_Lovers
+---
+（她沒有馬上走，手指輕輕勾著包包的背帶。）
+<<if mood() == "Happy">>
+    她: ……還不太想回家。可以去你那邊坐一下嗎？
+    <<offer "come_over" "好啊，我泡茶給你喝。" "今天房間很亂，下次好嗎？">>
+    <<if consent() == "accepted">>
+        <<jump E9_GoingUp>>
+    <<elseif consent() == "declined">>
+        她: 好吧，那下次。你要先整理喔。
+        <<jump E9_Goodbye>>
+    <<else>>
+        <<jump E9_LoversChoice>>
+    <<endif>>
+<<else>>
+    <<jump E9_LoversChoice>>
+<<endif>>
+===
+
+title: E9_LoversChoice
+---
+-> 我家就在前面。要不要上來喝杯茶再回去？ <<if can_ask("come_over")>>
+    <<jump E9_ComeOver>>
+-> 路上小心。明天見。
+    <<jump E9_Goodbye>>
+===
+
+title: E9_ComeOver
+---
+<<ask "come_over">>
+<<if consent() == "accepted">>
+    <<face Happy>>
+    她: 嗯……那就打擾一下。
+    <<jump E9_GoingUp>>
+<<elseif consent() == "not_yet">>
+    <<face Neutral>>
+    她: 今天……還是先回去好了。等再熟一點，好嗎？
+    <<jump E9_ComeOverRefused>>
+<<else>>
+    <<face Neutral>>
+    她: 今天有點累了，想早點睡。下次再去打擾你，好嗎？
+    <<jump E9_ComeOverRefused>>
+<<endif>>
+===
+
+title: E9_ComeOverRefused
+---
+-> 好。那我送你到這裡。
+    <<respect_refusal>>
+    她: 謝謝。明天見。
+-> （點點頭）晚安。
+    <<respect_refusal>>
+    她: 晚安。
+===
+
+title: E9_GoingUp
+---
+她: 你家是那棟亮著燈的大樓對吧？……走吧。
+===
+
+title: E9_Goodbye
+---
+<<face Happy>>
+她: 嗯。明天見。
+（她揮了揮手，轉進巷子裡。）
+===

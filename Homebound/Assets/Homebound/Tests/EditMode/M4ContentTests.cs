@@ -63,6 +63,7 @@ namespace Homebound.Tests.EditMode
                 {
                     E1DroppedBadge.StartNode, E2GiveUpSeat.StartNode,
                     E10PlatformMeet.Node, E4OvertimeMeet.Node, E8ExchangeContacts.Node,
+                    E11AfterWorkInvite.Node, E12CafeDate.Node, E9Farewell.Node, E13Visit.Node,
                 }, library.dialogue.NodeNames,
                 "對話專案沒有編譯成功，或少了事件的開始節點");
         }

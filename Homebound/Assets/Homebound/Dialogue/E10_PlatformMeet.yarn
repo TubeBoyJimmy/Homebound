@@ -96,6 +96,9 @@ title: E10_TalkRefused
 
 title: E10_Chat
 ---
+<<if stage() >= 4>>
+    <<jump E10_Close>>
+<<endif>>
 <<face Happy>>
 她: 啊，你也這班。
 <<if mood() == "Happy">>
@@ -114,5 +117,26 @@ title: E10_Chat
     你: 我也差不多。
     她: 果然。
 -> （一起安靜地等車）
+<<relate 2 1 0 "在月台聊了幾句">>
+===
+
+// 曖昧以後（M5 第四批）：等車時她會先找你。
+title: E10_Close
+---
+<<face Happy>>
+她: 啊，找到你了。
+<<if mood() == "Tired">>
+    她: 今天好累……不過看到你，好像好一點了。
+<<elseif mood() == "Stressed">>
+    她: 今天被主管念了一下午。等一下在車上讓我抱怨一下。
+<<else>>
+    她: 今天也一起回去吧。
+<<endif>>
+-> 辛苦了。車上慢慢說。
+    她: 嗯。
+-> 我也在找你。
+    <<face Surprised>>
+    她: ……真的假的。
+    <<face Happy>>
 <<relate 2 1 0 "在月台聊了幾句">>
 ===

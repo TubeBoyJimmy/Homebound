@@ -27,7 +27,7 @@ MonoBehaviour:
     minimumTrust: 0
     requiredFlags: []
     forbiddenFlags: []
-    chance: 0.12
+    chance: 0.2
     cooldownDays: 2
     oncePerSave: 0
     priority: 8

@@ -27,6 +27,7 @@ namespace Homebound.Runtime.Content
                 declineMoods = d.declineMoods == null ? new List<Mood>() : new List<Mood>(d.declineMoods),
                 isMilestone = d.isMilestone,
                 milestoneStage = d.milestoneStage,
+                companionDestination = d.companionDestination ?? string.Empty,
             };
         }
     }

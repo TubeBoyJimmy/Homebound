@@ -33,6 +33,15 @@ namespace Homebound.Runtime.Content
         [Tooltip("女主角的通勤習慣（星期幾、各時段的權重）")]
         public CommuteScheduleAsset heroineSchedule;
 
+        [Tooltip("路線的數字（M5 第四批）：期限、週末、好結局要等幾天、戒心的門檻和躲你的天數、手機訊息的機率")]
+        public RouteSettings route = new RouteSettings();
+
+        /// <summary>路線的設定（複本）。</summary>
+        public RouteSettings RouteSettings()
+        {
+            return JsonUtility.FromJson<RouteSettings>(JsonUtility.ToJson(route ?? new RouteSettings()));
+        }
+
         /// <summary>依 id 找地點定義檔；找不到回傳 null。</summary>
         public Locations.LocationDefinition FindLocation(string id)
         {

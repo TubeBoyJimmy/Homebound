@@ -18,12 +18,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 43cd2255630c42545806523b90f34d4f, type: 2}
   - {fileID: 11400000, guid: b1c006693896fdf4cba306242476c4ad, type: 2}
   - {fileID: 11400000, guid: 06f4fa3275deb584c86f0d4595b71149, type: 2}
+  - {fileID: 11400000, guid: b1fd24f2b02953149b7e52a653f1cd5e, type: 2}
+  - {fileID: 11400000, guid: 676f53a599c018e469ca604289eaabd9, type: 2}
+  - {fileID: 11400000, guid: 7b7ed46c7a8ae4749b3435efc01336f9, type: 2}
+  - {fileID: 11400000, guid: bc933dca1e52abf4fbd130fe83055d3d, type: 2}
   events:
   - {fileID: 11400000, guid: 04d2a986c9adc1145aec073fc9489933, type: 2}
   - {fileID: 11400000, guid: c4743e53b4d1ef841ba42fbf895831e0, type: 2}
   - {fileID: 11400000, guid: 57b139f03bd60614a9ade3641823b159, type: 2}
   - {fileID: 11400000, guid: 90ec9f9fe6d1eda4090a0e4293fd44a3, type: 2}
   - {fileID: 11400000, guid: ea6868f4a17147b4594b90576b0ee02c, type: 2}
+  - {fileID: 11400000, guid: 3cadec7fe1587a542ae348640c7e3270, type: 2}
+  - {fileID: 11400000, guid: 15274a19c94ba1e4eb7e8e11eec9282c, type: 2}
+  - {fileID: 11400000, guid: fe30c818cf5dca8429d706d148072a29, type: 2}
+  - {fileID: 11400000, guid: 5fe81385b4bf83d4eab4279897c41c4a, type: 2}
   locations:
   - {fileID: 11400000, guid: fb0552e079276ab46b293756104f1d76, type: 2}
   - {fileID: 11400000, guid: 2a7aebbc1ffe44c4a9eda7d8ff433bbd, type: 2}
@@ -32,7 +40,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a82230d5df60135499a35a453a5291b9, type: 2}
   - {fileID: 11400000, guid: 67cdfd051876d1b42a3c788ca58d3e27, type: 2}
   - {fileID: 11400000, guid: 332032061139be940b10def63107e9e7, type: 2}
+  - {fileID: 11400000, guid: 883ea178eecfd164980c02afb233233f, type: 2}
   passengerModel: {fileID: 919132149155446097, guid: 09d353651a78c7a47bc0cfa31997dc75, type: 3}
   passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}
   heroineSchedule: {fileID: 11400000, guid: 4d08b8fa9a3355344b83ead8ddc1e40d, type: 2}
+  route:
+    deadlineWeek: 12
+    skipWeekends: 1
+    goodEndingCommuteDaysAfterLovers: 10
+    warinessThreshold: 10
+    warinessDecayPerDay: 1
+    firstAvoidDays: 2
+    secondAvoidDays: 5
+    strikesForBadEnding: 3
+    hintChanceFriends: 0.6
+    hintChanceDating: 0.8
+    hintChanceLovers: 0.95

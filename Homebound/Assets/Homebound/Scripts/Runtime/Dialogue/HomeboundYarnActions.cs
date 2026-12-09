@@ -68,6 +68,13 @@ namespace Homebound.Runtime.Dialogue
         [YarnFunction("mood")]
         public static string Mood() => DialogueBridge.Current?.Mood ?? "Neutral";
 
+        /// <summary>
+        /// <c>period()</c>：現在的下班時段（OnTime 準時、Overtime 加班、LastTrain 末班車；通勤中照出發的班次）。
+        /// 只給台詞用，例如末班車上不說「今天好早」；她答不答應不看這個（R9）。
+        /// </summary>
+        [YarnFunction("period")]
+        public static string Period() => DialogueBridge.Current?.Period ?? "OnTime";
+
         /// <summary><c>stage()</c>：關係階段（0 認得臉 … 5 戀人）。</summary>
         [YarnFunction("stage")]
         public static int Stage() => DialogueBridge.Current?.Stage ?? 0;

@@ -22,6 +22,8 @@ namespace Homebound.Runtime.DebugTools
     /// F6 你坐著時讓座給她（正式的讓座按法還沒定，見 STATUS.md 待辦）。
     /// M5：F7 換乘客的人數（沒有乘客 → 人很少 → 有空位 → 擁擠），F8 換到下一個地點（內容清單的地點依序輪流），
     /// F9 開始通勤的一天，或跳到通勤的下一步；F11 開始這裡現在能發生的關係事件（月台巧遇、E4、E8，跳過機率）。
+    /// M5 第四批：Shift+F5 熟悉度、好感、信任各 +10（只加數值，階段照樣要靠事件裡的同意）；
+    /// Shift+F9 選班次時跳到期限那一天（看結局用）。Tab 開關手機（PhoneView 處理）。
     /// F12（GameRoot 處理，不是除錯面板）切換桌面／VR。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
@@ -48,7 +50,7 @@ namespace Homebound.Runtime.DebugTools
         /// <summary>F11（和 VR 選單）會試的關係事件：在這裡、現在能發生的裡面，挑優先度最高的一個（E8 → 月台巧遇 → E4）。</summary>
         public static readonly string[] RelationshipEvents =
         {
-            E10PlatformMeet.EventId, E4OvertimeMeet.EventId, E8ExchangeContacts.EventId,
+            E10PlatformMeet.EventId, E4OvertimeMeet.EventId, E8ExchangeContacts.EventId, E11AfterWorkInvite.EventId,
         };
 
         public void Init(GameState state, InteractionRouter router, EventRunner events = null)
@@ -66,11 +68,20 @@ namespace Homebound.Runtime.DebugTools
             if (kb.f2Key.wasPressedThisFrame) CycleHeroineExpression();
             if (kb.f3Key.wasPressedThisFrame) ToggleHeroineSeated();
             if (kb.f4Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E1DroppedBadge.EventId, out _);
-            if (kb.f5Key.wasPressedThisFrame && _state != null) CycleHeroineMood(_state);
+            bool shift = kb.shiftKey.isPressed;
+            if (kb.f5Key.wasPressedThisFrame && _state != null)
+            {
+                if (shift) BoostHeroineValues(_state);
+                else CycleHeroineMood(_state);
+            }
             if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
             if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
             if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
-            if (kb.f9Key.wasPressedThisFrame && Commute != null) Commute.SkipPhase();
+            if (kb.f9Key.wasPressedThisFrame && Commute != null)
+            {
+                if (shift) Commute.DebugJumpToDeadline();
+                else Commute.SkipPhase();
+            }
             // F10 不用：Windows 會把 F10 當成「打開選單列」，焦點會跳離遊戲畫面
             if (kb.f11Key.wasPressedThisFrame && _events != null) _events.TryStartAnyIgnoringChance(RelationshipEvents);
         }
@@ -86,6 +97,21 @@ namespace Homebound.Runtime.DebugTools
             var next = (PassengerDensity)(((int)crowd.TargetDensity + 1) % 4);
             crowd.Populate(crowd.Location, next, state.Seed, state.Clock.Day);
             return next;
+        }
+
+        /// <summary>Shift+F5 每按一次，熟悉度、好感、信任各加多少。</summary>
+        public const int DebugBoost = 10;
+
+        /// <summary>
+        /// Shift+F5：熟悉度、好感、信任各加 <see cref="DebugBoost"/>（除錯用，來源記成「除錯」）。只加數值——
+        /// 關係階段照樣只能靠事件裡被接受的里程碑同意前進（R4），所以這個鍵沒辦法跳過任何一次同意；
+        /// 它只是讓你不用玩很多天，就能看到後面階段的事件（例如好感到了，車上才會出現下班後的邀約）。
+        /// </summary>
+        public static RelationshipState BoostHeroineValues(GameState state)
+        {
+            state.Relationships.Apply(CharacterIds.Heroine, new RelationshipDelta(DebugBoost, DebugBoost, DebugBoost),
+                ChangeSource.Debug, "除錯面板：Shift+F5");
+            return state.Relationships.Get(CharacterIds.Heroine);
         }
 
         static readonly Mood[] MoodOrder = { Mood.Neutral, Mood.Happy, Mood.Tired, Mood.Stressed };
@@ -139,6 +165,7 @@ namespace Homebound.Runtime.DebugTools
 
             RelationshipState r = _state.Relationships.Get(CharacterIds.Heroine);
             _text.AppendLine($"女主角：{StageName(r.stage)}　熟悉度 {r.familiarity}　好感 {r.affection}　信任 {r.trust}　心情 {MoodName(r.mood)}");
+            AppendRoute(r);
 
             IReadOnlyList<ConsentResolution> log = _state.Consent.Log;
             if (log.Count == 0) _text.AppendLine("同意紀錄：（無）");
@@ -171,8 +198,33 @@ namespace Homebound.Runtime.DebugTools
                 _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F9 跳到期限那天（選班次時）");
             return _text.ToString();
+        }
+
+        /// <summary>路線（M5 第四批）：戒心和躲你、今天的同行、結局、期限。</summary>
+        void AppendRoute(RelationshipState r)
+        {
+            RouteDirector route = _state.Route;
+            string avoid;
+            switch (route.AvoidanceOf(CharacterIds.Heroine))
+            {
+                case Avoidance.OtherCar: avoid = $"　她在躲你：換車廂（還有 {r.avoidDaysLeft} 天）"; break;
+                case Avoidance.OtherTrain: avoid = $"　她在躲你：換班次（還有 {r.avoidDaysLeft} 天）"; break;
+                case Avoidance.Gone: avoid = "　她不再出現"; break;
+                default: avoid = string.Empty; break;
+            }
+            CompanionPlan plan = _state.Company.Current;
+            string company = plan != null ? $"　同行：{plan.DestinationId}（{plan.RequestId}）" : string.Empty;
+            string ending;
+            switch (route.Ending)
+            {
+                case Ending.Good: ending = $"　結局：好（第 {route.EndingDay + 1} 天）"; break;
+                case Ending.Normal: ending = $"　結局：普通（第 {route.EndingDay + 1} 天）"; break;
+                case Ending.Bad: ending = $"　結局：壞（第 {route.EndingDay + 1} 天）"; break;
+                default: ending = $"　期限：第 {route.Settings.deadlineWeek} 週星期五（第 {route.Settings.DeadlineDay + 1} 天）"; break;
+            }
+            _text.AppendLine($"路線：戒心 {r.wariness}／{route.Settings.warinessThreshold}　躲過 {r.strikes} 次{avoid}{company}{ending}");
         }
 
         void AppendHeroineModel()

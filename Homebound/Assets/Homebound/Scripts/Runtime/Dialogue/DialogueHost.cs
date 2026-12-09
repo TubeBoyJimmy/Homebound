@@ -24,6 +24,12 @@ namespace Homebound.Runtime.Dialogue
 
         public DialogueView View { get; private set; }
         public YarnProject Project { get; private set; }
+
+        /// <summary>
+        /// 現在是哪個下班時段（對話腳本的 <c>period()</c>；通勤中照出發的班次）。由事件執行器設定；沒有設定時當成準時下班。
+        /// 只給台詞用（例如末班車上不說「今天好早」）。她答不答應不看這個（R9：判斷函式不接收時間和情境）。
+        /// </summary>
+        public Func<DeparturePeriod> PeriodProvider { get; set; }
         public bool HasProject => _runner != null;
         public bool IsRunning => _runner != null && _runner.IsDialogueRunning;
 
@@ -59,7 +65,7 @@ namespace Homebound.Runtime.Dialogue
             if (!Project.NodeNames.Contains(startNode)) throw new ArgumentException($"對話專案裡沒有節點 {startNode}", nameof(startNode));
 
             _stop = new CancellationTokenSource();
-            var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token);
+            var bridge = new DialogueBridge(session, View, character, eventActions, _stop.Token, PeriodProvider);
             DialogueBridge.Current = bridge;
             try
             {

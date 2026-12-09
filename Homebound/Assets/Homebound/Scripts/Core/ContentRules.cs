@@ -34,6 +34,12 @@ namespace Homebound.Core
         /// </summary>
         public const int TrustPenaltyForAskingAgainSameDay = 3;
 
+        /// <summary>
+        /// 同一天又問一次（白目）時，戒心增加的量（M5 第四批，壞結局的路；和信任扣的一樣多）。
+        /// 未經邀請的接觸則是「信任扣多少、戒心就加多少」（見 RelationshipService.Apply）。她拒絕你，戒心不會增加。
+        /// </summary>
+        public const int WarinessForAskingAgainSameDay = TrustPenaltyForAskingAgainSameDay;
+
         /// <summary>R13：未經邀請進入女主角個人空間時，信任下降的量（M1b 的個人空間系統使用，跟 VR 的手一起做）。</summary>
         public const int TrustPenaltyForUninvitedContact = 10;
 

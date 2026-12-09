@@ -530,6 +530,14 @@ namespace Homebound.Runtime.Locations
         public static Vector3 HeroineWaitPosition => new Vector3(-(PlatformHalfWidth - 1.75f), 0f, DoorZ(1, 1) - QueueLineOffset);
         public const float HeroineWaitYaw = -90f;
 
+        /// <summary>
+        /// heroine_alight（M5 第四批）：她答應一起走的那一天，在住家站和你一起下車之後站的位置：你（from_train）的左前方約 1.35 公尺，面向你。
+        /// 她還不會走路，所以「一起下車」是換地點時直接站在這裡。
+        /// </summary>
+        public const string HeroineAlightSpawnId = "heroine_alight";
+        public static Vector3 HeroineAlightPosition => new Vector3(PlatformHalfWidth - 2.0f, 0f, DoorZ(0, 3) + 0.9f);
+        public const float HeroineAlightYaw = 132f;
+
         // ---- 乘客會站的位置 ----
 
         /// <summary>有乘客排隊的門位：(側，車廂，第幾道門)。避開樓梯旁的窄通道、她的門位（1 號線 -12.41）和 from_train 的門位（2 號線 -22.77）。</summary>

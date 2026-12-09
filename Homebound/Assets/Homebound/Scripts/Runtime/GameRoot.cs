@@ -111,6 +111,9 @@ namespace Homebound.Runtime
         /// <summary>通勤的一天（M5 第二批）。沙盒模式時也在，但沒有開始（除錯面板 F9 可以開始）。</summary>
         public CommuteLoop Commute { get; private set; }
 
+        /// <summary>手機（M5 第四批：桌面按 Tab；訊息和通勤筆記）。</summary>
+        public Homebound.Runtime.Phone.PhoneView Phone { get; private set; }
+
         void Awake()
         {
             // 同意請求不合格（例如她永遠會答應，R6）時這裡就會丟出例外，不會帶著錯的資料開始遊戲
@@ -120,12 +123,12 @@ namespace Homebound.Runtime
             if (load != null)
             {
                 State = GameState.Restore(load, content != null ? content.EventDefinitions() : new List<EventDefinition>(),
-                    content != null ? content.ConsentDefinitions() : null);
+                    content != null ? content.ConsentDefinitions() : null, content != null ? content.RouteSettings() : null);
             }
             else
             {
                 State = content != null
-                    ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions())
+                    ? new GameState(seed, content.EventDefinitions(), content.ConsentDefinitions(), content.RouteSettings())
                     : new GameState(seed, Array.Empty<EventDefinition>());
                 State.Clock.Set(0, StartMinute);
             }
@@ -182,6 +185,8 @@ namespace Homebound.Runtime
             Locations.Init(State, Router, Rig, cam, Passengers, Events, content != null ? content.locations : null);
             Commute = gameObject.AddComponent<CommuteLoop>();
             Commute.Init(this);
+            Phone = gameObject.AddComponent<Homebound.Runtime.Phone.PhoneView>();
+            Phone.Init(this);
             Locations.Adopt(_firstLocation);
 
             Overlay.Init(State, Router, Events);

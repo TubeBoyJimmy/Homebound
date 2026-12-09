@@ -50,6 +50,8 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(LocationRoot.DefaultSpawnId, S.StartPosition, S.StartYaw);
             root.AddSpawn(S.FromTrainSpawnId, S.FromTrainPosition, S.FromTrainYaw);
             root.AddSpawn(S.HeroineWaitSpawnId, S.HeroineWaitPosition, S.HeroineWaitYaw);
+            // heroine_wait 要排在前面：沒有指定位置時用第一個 heroine_* 出生點（等車）
+            root.AddSpawn(S.HeroineAlightSpawnId, S.HeroineAlightPosition, S.HeroineAlightYaw);
             foreach ((Vector3 position, float yaw) in S.PassengerStandSpots())
                 root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
             LastBuildMilliseconds = watch.Elapsed.TotalMilliseconds;

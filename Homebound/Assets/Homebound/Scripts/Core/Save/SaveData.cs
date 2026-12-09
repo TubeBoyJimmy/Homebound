@@ -10,7 +10,8 @@ namespace Homebound.Core
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        /// <summary>第 2 版（M5 第四批）：多了路線（結局）、手機的訊息、通勤筆記；關係多了戒心、躲你的次數和天數。</summary>
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public int seed;
@@ -18,6 +19,9 @@ namespace Homebound.Core
         public int minuteOfDay;
         public List<RelationshipState> relationships = new List<RelationshipState>();
         public List<EventFireRecord> firedEvents = new List<EventFireRecord>();
+        public RouteSaveData route = new RouteSaveData();
+        public List<PhoneMessage> phoneMessages = new List<PhoneMessage>();
+        public List<RideRecord> rides = new List<RideRecord>();
     }
 
     /// <summary>存檔的序列化介面。Core 只定義介面，實作在 Runtime（JsonUtility）。</summary>
@@ -37,13 +41,23 @@ namespace Homebound.Core
             if (data.version > SaveData.CurrentVersion)
                 throw new NotSupportedException($"存檔版本 {data.version} 比遊戲支援的 {SaveData.CurrentVersion} 新");
 
-            // 之後改格式時，在這裡一版一版往上升級，例如：
-            // if (data.version == 1) { ...搬移欄位...; data.version = 2; }
+            // 改格式時，在這裡一版一版往上升級
+            if (data.version == 1)
+            {
+                // 第 1 版沒有路線、手機、戒心：都從「還沒發生」開始（戒心、躲你的次數和天數在關係裡，舊檔沒有就是 0）
+                data.route = new RouteSaveData();
+                data.phoneMessages = new List<PhoneMessage>();
+                data.rides = new List<RideRecord>();
+                data.version = 2;
+            }
 
             if (data.relationships == null) data.relationships = new List<RelationshipState>();
             foreach (var r in data.relationships)
                 if (r != null && r.flags == null) r.flags = new List<string>();
             if (data.firedEvents == null) data.firedEvents = new List<EventFireRecord>();
+            if (data.route == null) data.route = new RouteSaveData();
+            if (data.phoneMessages == null) data.phoneMessages = new List<PhoneMessage>();
+            if (data.rides == null) data.rides = new List<RideRecord>();
             return data;
         }
     }

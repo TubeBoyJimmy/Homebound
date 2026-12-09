@@ -131,12 +131,19 @@ namespace Homebound.Runtime.Dialogue
 
         public async Task<int> ChooseAsync(IReadOnlyList<string> labels, CancellationToken token)
         {
+            // 還在等的時候又被叫了一次（例如選班次的選單重新擺出來）：舊的那一次直接結束、不收尾，
+            // 不然它收尾時會把新選單的選項清掉，畫面上就沒有選項可選（2026-12-09）
+            int request = ++_programChoiceRequest;
             BeginChoosing(labels.Take(MaxOptions));
-            while (_chosenIndex < 0 && !token.IsCancellationRequested && this != null) await YarnTask.Yield();
+            while (_chosenIndex < 0 && !token.IsCancellationRequested && this != null && request == _programChoiceRequest)
+                await YarnTask.Yield();
+            if (request != _programChoiceRequest) return -1;
             int chosen = _chosenIndex;
             EndChoosing();
             return chosen;
         }
+
+        int _programChoiceRequest;
 
         /// <summary>對話結束（包括中途出錯）後呼叫：清掉畫面上的台詞和選項，讓玩家可以繼續走動。</summary>
         public void ResetAfterDialogue()

@@ -234,6 +234,8 @@ namespace Homebound.Tests.PlayMode
                 {
                     onSofa++;
                     Assert.Greater(Vector3.Dot(seat.FacingDirection, Vector3.right), 0.99f, "沙發面向電視（+X）");
+                    // 她來你家時坐這裡（E13）：她的坐姿是照電車長椅的高度調的，座面比較低她會懸空（0.40 m 時 7.6 公分）
+                    Assert.AreEqual(TrainCarSpec.SeatSurfaceHeight, seat.SurfaceHeight, 1e-3f, "沙發的座面和電車長椅一樣高");
                 }
             }
             Assert.AreEqual(2, onSofa, "沙發上兩個座位");

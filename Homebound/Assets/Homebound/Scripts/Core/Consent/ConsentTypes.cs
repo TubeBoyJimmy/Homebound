@@ -52,6 +52,12 @@ namespace Homebound.Core
         public bool isMilestone;
         public RelationshipStage milestoneStage;
 
+        /// <summary>
+        /// 同行的目的地（地點 id）：她答應之後，那一天會和你一起去這個地點（<see cref="Company"/>，DESIGN.md §5 M5 第四批）。
+        /// 空白＝這個請求不帶同行。同行只代表「她在場」；到了那裡要做的任何事，照樣要另外問（R4、R11）。
+        /// </summary>
+        public string companionDestination = string.Empty;
+
         public List<string> Validate()
         {
             var problems = new List<string>();
@@ -84,10 +90,14 @@ namespace Homebound.Core
         public ConsentOutcome Outcome { get; }
         public bool IsMilestone { get; }
         public RelationshipStage MilestoneStage { get; }
+        /// <summary>這個請求帶的同行目的地（地點 id）；沒有就是空字串。只有被接受時才有意義（<see cref="Company"/>）。</summary>
+        public string CompanionDestination { get; }
 
         internal ConsentResolution(int sequence, string eventInstanceId, string requestId, string initiatorId,
-            string responderId, ConsentOutcome outcome, bool isMilestone, RelationshipStage milestoneStage)
+            string responderId, ConsentOutcome outcome, bool isMilestone, RelationshipStage milestoneStage,
+            string companionDestination = null)
         {
+            CompanionDestination = companionDestination ?? string.Empty;
             Sequence = sequence;
             EventInstanceId = eventInstanceId;
             RequestId = requestId;

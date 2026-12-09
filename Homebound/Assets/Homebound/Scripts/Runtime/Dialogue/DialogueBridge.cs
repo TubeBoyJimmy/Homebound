@@ -34,12 +34,15 @@ namespace Homebound.Runtime.Dialogue
         readonly IDialogueChoices _choices;
         readonly CharacterActor _character;
         readonly Func<string, bool> _eventActions;
+        readonly Func<DeparturePeriod> _period;
 
         /// <param name="eventActions">目前事件自己的動作（<c>&lt;&lt;event 名稱&gt;&gt;</c>）；認得這個名稱時回傳 true。</param>
         /// <param name="dialogueToken">這段對話被停掉時會取消；等玩家回答她的邀請時用它，對話停掉就不算回答（R5）。</param>
+        /// <param name="period">現在的下班時段（腳本的 period()）；沒有給就當成準時下班。</param>
         public DialogueBridge(EventSession session, IDialogueChoices choices, CharacterActor character,
-            Func<string, bool> eventActions = null, CancellationToken dialogueToken = default)
+            Func<string, bool> eventActions = null, CancellationToken dialogueToken = default, Func<DeparturePeriod> period = null)
         {
+            _period = period;
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _choices = choices ?? throw new ArgumentNullException(nameof(choices));
             _character = character;
@@ -108,6 +111,9 @@ namespace Homebound.Runtime.Dialogue
         public bool AskedAgain => _session.LastRefusalWasRepeat;
 
         public string Mood => _session.Mood.ToString();
+
+        /// <summary>下班時段：OnTime、Overtime、LastTrain。只給台詞用，不影響她的判斷（R9）。</summary>
+        public string Period => (_period != null ? _period() : DeparturePeriod.OnTime).ToString();
 
         public int Stage => (int)_session.Stage;
 

@@ -432,17 +432,19 @@ namespace Homebound.Runtime.Locations
         static void BuildSofa(ApartmentParts parts, Materials m, Transform parent, Transform solids)
         {
             HisRoomSpec.Footprint f = S.Sofa;
+            // 所有高度都從座面高度（S.SofaSeatHeight，和電車長椅一樣 0.46）往上、往下算：改座面高度時整張沙發跟著動
             const float baseTop = S.SofaSeatHeight - S.SofaSeatThickness;
-            const float legH = 0.08f;
+            const float legH = S.SofaLegHeight;
+            const float backTop = S.SofaBackFrameTop;
             float zMid = (f.ZMin + f.ZMax) / 2f;
             foreach (float x in new[] { f.XMin + 0.06f, f.XMax - 0.06f })
                 foreach (float z in new[] { f.ZMin + 0.06f, f.ZMax - 0.06f })
                     parts.Rod(m.Walnut, new Vector3(x, 0f, z), new Vector3(x, legH, z), 0.02f, 10);
             parts.Box(m.SofaFabric, new Vector3((f.XMin + f.XMax) / 2f, (legH + baseTop) / 2f, zMid), new Vector3(f.Width, baseTop - legH, f.Depth));
             const float backFrame = 0.10f;
-            parts.Box(m.SofaFabric, new Vector3(f.XMin + backFrame / 2f, (baseTop + 0.70f) / 2f, zMid), new Vector3(backFrame, 0.70f - baseTop, f.Depth));
-            parts.Rod(m.SofaFabric, new Vector3(f.XMin + backFrame / 2f, 0.70f, f.ZMin), new Vector3(f.XMin + backFrame / 2f, 0.70f, f.ZMax), backFrame / 2f, 12);
-            const float armTop = 0.58f;
+            parts.Box(m.SofaFabric, new Vector3(f.XMin + backFrame / 2f, (baseTop + backTop) / 2f, zMid), new Vector3(backFrame, backTop - baseTop, f.Depth));
+            parts.Rod(m.SofaFabric, new Vector3(f.XMin + backFrame / 2f, backTop, f.ZMin), new Vector3(f.XMin + backFrame / 2f, backTop, f.ZMax), backFrame / 2f, 12);
+            const float armTop = S.SofaArmTop;
             float armWidth = S.SofaArmWidth;
             foreach (float z in new[] { f.ZMin + armWidth / 2f, f.ZMax - armWidth / 2f })
             {
@@ -452,9 +454,9 @@ namespace Homebound.Runtime.Locations
             }
             // 背墊：稍微往後仰
             foreach (float z in S.SofaSeatZ)
-                parts.Box(m.SofaFabric, new Vector3(f.XMin + backFrame + 0.07f, 0.585f, z), new Vector3(0.14f, 0.38f, S.SofaSeatWidth - 0.01f), Quaternion.Euler(0f, 0f, 9f));
+                parts.Box(m.SofaFabric, new Vector3(f.XMin + backFrame + 0.07f, S.SofaSeatHeight + 0.185f, z), new Vector3(0.14f, 0.38f, S.SofaSeatWidth - 0.01f), Quaternion.Euler(0f, 0f, 9f));
             // 抱枕（芥末黃）
-            parts.PaletteBox(m.Palette, new Vector3(-1.27f, 0.57f, f.ZMin + armWidth + 0.20f), new Vector3(0.12f, 0.36f, 0.36f),
+            parts.PaletteBox(m.Palette, new Vector3(-1.27f, S.SofaSeatHeight + 0.17f, f.ZMin + armWidth + 0.20f), new Vector3(0.12f, 0.36f, 0.36f),
                 ApartmentMaterials.PaletteUv(4), Quaternion.Euler(0f, 12f, 14f));
 
             // 座墊（SeatSpot）：物件的 forward 是面向的方向（+X，電視），縮放的 y 是座墊厚度

@@ -153,6 +153,22 @@ namespace Homebound.Tests.EditMode
             Assert.AreEqual(2.40f, HisRoomSpec.CeilingHeight, 1e-4f);
         }
 
+        /// <summary>
+        /// 沙發的座面要和電車長椅一樣高（2026-12-09）：她來你家時坐這裡（E13），她的坐姿是照 0.46 公尺調的、根節點留在地板上，
+        /// 座面 0.40 時臀部比座面高 7.6 公分（懸空）。R16 的低角度檢查也是在這個高度做的；
+        /// 之後有人改低，這個測試會擋下來，提醒重量、重跑（AgentScripts/LowAngleModestyProbe.RunAllFadeForVisit）。
+        /// </summary>
+        [Test]
+        public void RoomSpec_SofaSeat_IsAsHighAsTheTrainBench_AndTheRestOfTheSofaFollows()
+        {
+            Assert.AreEqual(TrainCarSpec.SeatSurfaceHeight, HisRoomSpec.SofaSeatHeight, 1e-4f, "沙發的座面要和電車長椅一樣高");
+            Assert.That(HisRoomSpec.SofaSeatHeight - HisRoomSpec.SofaSeatThickness - HisRoomSpec.SofaLegHeight, Is.InRange(0.15f, 0.25f), "底座的厚度（座墊底下到椅腳上緣）");
+            Assert.That(HisRoomSpec.SofaArmTop - HisRoomSpec.SofaSeatHeight, Is.InRange(0.15f, 0.25f), "扶手比座面高 15–25 公分");
+            Assert.That(HisRoomSpec.SofaBackHeight - HisRoomSpec.SofaSeatHeight, Is.InRange(0.30f, 0.45f), "靠背比座面高 30–45 公分");
+            Assert.AreEqual(HisRoomSpec.SofaBackHeight, HisRoomSpec.Sofa.Height, 1e-4f, "家具表裡沙發的高度就是靠背的高度");
+            Assert.That(HisRoomSpec.SofaSeatHeight, Is.GreaterThan(HisRoomSpec.LowTable.Height), "矮桌比座面低");
+        }
+
         [Test]
         public void RoomSpec_FurnitureIsInsideTheUnit_AndDoesNotOverlap()
         {

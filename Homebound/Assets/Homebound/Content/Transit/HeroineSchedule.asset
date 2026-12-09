@@ -14,43 +14,56 @@ MonoBehaviour:
   m_EditorClassIdentifier: Homebound.Runtime::Homebound.Runtime.Content.CommuteScheduleAsset
   data:
     characterId: heroine
+    usualPercent: 85
     plans:
     - weekday: 0
       absentWeight: 1
       periods:
       - period: 0
         weight: 6
+        usualDepartureId: ontime_1840
       - period: 1
         weight: 2
+        usualDepartureId: overtime_2115
     - weekday: 1
       absentWeight: 1
       periods:
       - period: 0
         weight: 4
+        usualDepartureId: ontime_1840
       - period: 1
         weight: 4
+        usualDepartureId: overtime_2115
       - period: 2
         weight: 1
+        usualDepartureId: last_2348
     - weekday: 2
       absentWeight: 1
       periods:
       - period: 0
         weight: 8
+        usualDepartureId: ontime_1840
     - weekday: 3
       absentWeight: 1
       periods:
       - period: 0
         weight: 4
+        usualDepartureId: ontime_1840
       - period: 1
         weight: 4
+        usualDepartureId: overtime_2115
       - period: 2
         weight: 1
+        usualDepartureId: last_2348
     - weekday: 4
       absentWeight: 1
       periods:
       - period: 0
         weight: 3
+        usualDepartureId: ontime_1840
       - period: 1
         weight: 3
+        usualDepartureId: overtime_2115
       - period: 2
         weight: 3
+        usualDepartureId: last_2348

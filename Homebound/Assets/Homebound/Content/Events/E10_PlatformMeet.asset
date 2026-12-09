@@ -21,13 +21,13 @@ MonoBehaviour:
     requiredPrivacy: 1
     requiresCharacterPresent: 1
     minimumStage: 0
-    maximumStage: 3
+    maximumStage: 5
     minimumFamiliarity: 0
     minimumAffection: 0
     minimumTrust: 0
     requiredFlags: []
     forbiddenFlags: []
-    chance: 0.5
+    chance: 0.7
     cooldownDays: 1
     oncePerSave: 0
     priority: 5

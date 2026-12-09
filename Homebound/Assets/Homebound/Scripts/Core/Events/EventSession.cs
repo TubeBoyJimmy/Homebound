@@ -11,7 +11,8 @@ namespace Homebound.Core
     /// <item>玩家回答她的邀請，只能經過 <see cref="Answer"/>；誰來呼叫它（對話選項、VR 的點頭）由 Runtime 決定，
     /// 腳本不能替玩家回答（R5）。</item>
     /// <item>事件結束時清掉這個事件的同意與拒絕紀錄（R11）。</item>
-    /// <item>同一天又問一次她已經拒絕過的事、又被拒絕：信任下降，好好接受也不加分（R10 的改寫，<see cref="SameDayRefusals"/>）。</item>
+    /// <item>同一天又問一次她已經拒絕過的事、又被拒絕：信任下降，好好接受也不加分（R10 的改寫，<see cref="SameDayRefusals"/>）；戒心增加。</item>
+    /// <item>被接受、而且請求有設同行目的地：建立同行（<see cref="Company"/>），事件結束之後她當天還會和你一起去那個地點。</item>
     /// </list>
     /// </summary>
     public sealed class EventSession
@@ -70,6 +71,9 @@ namespace Homebound.Core
                     _state.Relationships.Apply(CharacterId,
                         new RelationshipDelta(trust: -ContentRules.TrustPenaltyForAskingAgainSameDay),
                         ChangeSource.ConsentFollowUp, $"{EventId}：同一天又問了一次她已經拒絕過的事（{requestId}）");
+                    // 戒心：白目是不尊重界線的一種（壞結局的路）；只是被拒絕不會到這裡
+                    _state.Relationships.AddWariness(CharacterId, ContentRules.WarinessForAskingAgainSameDay,
+                        $"{EventId}：同一天又問了一次（{requestId}）");
                 }
                 else
                 {
@@ -150,6 +154,9 @@ namespace Homebound.Core
             {
                 _state.Relationships.AdvanceStage(resolution);
             }
+            // 同行：她答應了「一起去某個地方」的請求 → 今天她會和你一起去（只代表她在場；到了那裡要做的事另外問）
+            if (resolution.IsAccepted && !string.IsNullOrEmpty(resolution.CompanionDestination))
+                _state.Company.Grant(resolution, Day);
             return resolution;
         }
 
