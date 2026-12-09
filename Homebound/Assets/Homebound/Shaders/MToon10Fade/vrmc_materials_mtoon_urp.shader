@@ -7,6 +7,8 @@
 // - 換色（2026-12-07，背景乘客用）：多兩個屬性 _HbRecolor（色相位移、飽和度倍率、明度倍率、程度；程度 0 = 原樣）、
 //   _HbColorize（指定的色相、飽和度、程度）；新增 hb_recolor.hlsl；vrmc_materials_mtoon_input.hlsl 多這兩個常數；
 //   vrmc_materials_mtoon_forward_fragment.hlsl 的亮部色、vrmc_materials_mtoon_lighting_mtoon.hlsl 的陰影色經過 HbRecolor。
+// - 移動向量（2026-12-10，render-lab）：最後面多一個 "LightMode" = "MotionVectors" 的 pass（新增 hb_motion_vectors.hlsl），
+//   時間累積的抗鋸齒、放大才知道角色怎麼動（蒙皮網格、描邊那一圈、虛化、剪下都照顧到）。只有打開那些方法時 URP 才畫它，平常的畫面不變。
 // 其他和原本一樣（屬性名稱相同，UniVRM 的表情綁定、描邊的 Renderer Feature 都照樣可以用）。
 // 套件升級時：重新複製一份，再做上面的修改（見 CharacterFade.cs 的說明）。
 Shader "Homebound/MToon10 Fade"
@@ -322,6 +324,42 @@ Shader "Homebound/MToon10 Fade"
 
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ObjectMotionVectors.hlsl"
+            ENDHLSL
+        }
+
+        // 《Homebound》移動向量（URP 一般的 MotionVectors；時間累積的抗鋸齒、放大用）：見 hb_motion_vectors.hlsl。放在最後面，前面的 pass 序號不變。
+        Pass
+        {
+            PackageRequirements
+            {
+                "unity": "6000.0"
+                "com.unity.render-pipelines.universal": "17.0.0"
+            }
+
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+
+            Cull [_M_CullMode]
+            ZWrite On
+            ZTest LEqual
+            ColorMask RG
+
+            HLSLPROGRAM
+            #pragma target 3.5
+
+            // Unity defined keywords
+            #pragma multi_compile_instancing
+
+            #pragma multi_compile __ _ALPHATEST_ON _ALPHABLEND_ON
+            #pragma multi_compile __ _MTOON_PARAMETERMAP
+            #pragma multi_compile __ _MTOON_OUTLINE_WORLD _MTOON_OUTLINE_SCREEN
+
+            #pragma vertex MToonMotionVectorsVertex
+            #pragma fragment MToonMotionVectorsFragment
+
+            #define MTOON_URP
+
+            #include "./hb_motion_vectors.hlsl"
             ENDHLSL
         }
     }

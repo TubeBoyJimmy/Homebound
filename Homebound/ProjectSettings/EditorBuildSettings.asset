@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Homebound/Scenes/Title.unity
+    guid: 2bafcb69dbd42fa478b25d4c0926e1fe
+  - enabled: 1
     path: Assets/Homebound/Scenes/Boot.unity
     guid: 6bdd38815fc3fc141b3ba797f6c86497
   - enabled: 1

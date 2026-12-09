@@ -25,8 +25,8 @@ namespace Homebound.Runtime.DebugTools
     /// F9 開始通勤的一天，或跳到通勤的下一步；F11 開始這裡現在能發生的關係事件（月台巧遇、E4、E8，跳過機率）。
     /// M5 第四批：Shift+F5 熟悉度、好感、信任各 +10（只加數值，階段照樣要靠事件裡的同意）；
     /// Shift+F9 選班次時跳到期限那一天（看結局用）。Tab 開關手機（PhoneView 處理）。
-    /// M5 第六批：Shift+F7 超解析度換下一檔（關 → 品質 → 平衡 → 效能；只作用在桌面的畫質，進 VR 會自動還原）；
-    /// Ctrl+F7 換放大的方法（這台機器可用的輪流：沒有加 DLSS、FSR2 的模組時是 STP、FSR 1.0）。
+    /// M5 第六批：Shift+F7 抗鋸齒／超解析度換下一檔（關 → 原生抗鋸齒 → 品質 → 平衡 → 效能；只作用在桌面的畫質，進 VR 會自動還原）；
+    /// Ctrl+F7 換方法（這一檔、這台機器可用的輪流：沒有加 DLSS、FSR2 的模組時放大是 STP、FSR 1.0，原生抗鋸齒是 STP、URP 的 TAA）。
     /// F12（GameRoot 處理，不是除錯面板）切換桌面／VR。
     /// </summary>
     public class DebugOverlay : MonoBehaviour
@@ -94,19 +94,32 @@ namespace Homebound.Runtime.DebugTools
             if (kb.f11Key.wasPressedThisFrame && _events != null) _events.TryStartAnyIgnoringChance(RelationshipEvents);
         }
 
+        /// <summary>Shift+F7 輪流的順序：關 → 原生抗鋸齒 → 品質 → 平衡 → 效能 →（回到）關。</summary>
+        public static readonly UpscalingMode[] UpscalingCycle =
+        {
+            UpscalingMode.Off, UpscalingMode.NativeAA, UpscalingMode.Quality, UpscalingMode.Balanced, UpscalingMode.Performance,
+        };
+
         /// <summary>
-        /// Shift+F7：超解析度換下一檔（關 → 品質 → 平衡 → 效能 → 關）：用比較低的解析度算圖、再放大成畫面的大小。
-        /// 方法由 <see cref="UpscalingSettings"/> 照這台機器可用的挑（沒有加 DLSS、FSR2 的模組時是 STP）。只作用在桌面那一組畫質；
-        /// VR 時、或這一檔套不上去時回到「關」。除錯用：正式的畫質選單還沒做。回傳現在的模式。
+        /// Shift+F7：抗鋸齒／超解析度換下一檔（關 → 原生抗鋸齒 → 品質 → 平衡 → 效能 → 關）。原生抗鋸齒用原本的解析度算圖、時間累積的方法代替 MSAA 4×；
+        /// 品質以下用比較低的解析度算圖、再放大成畫面的大小。方法由 <see cref="UpscalingSettings"/> 照這台機器可用的挑（Ctrl+F7 選過的優先）。
+        /// 只作用在桌面那一組畫質；套不上去的檔位跳過（例如只有 FSR 1.0 時沒有原生抗鋸齒），VR 時全部套不上去，回到「關」。
+        /// 除錯用：正式的畫質選單還沒做。回傳現在的模式。
         /// </summary>
         public static UpscalingMode CycleUpscaling()
         {
-            var next = (UpscalingMode)(((int)UpscalingSettings.Current + 1) % 4);
-            if (!UpscalingSettings.Apply(next, PreferredUpscalingMethod())) UpscalingSettings.Restore();
+            int start = System.Array.IndexOf(UpscalingCycle, UpscalingSettings.Current);
+            for (int step = 1; step < UpscalingCycle.Length; step++)
+            {
+                UpscalingMode next = UpscalingCycle[(start + step) % UpscalingCycle.Length];
+                if (next == UpscalingMode.Off) break;
+                if (UpscalingSettings.Apply(next, PreferredUpscalingMethod(next))) return UpscalingSettings.Current;
+            }
+            UpscalingSettings.Restore();
             return UpscalingSettings.Current;
         }
 
-        /// <summary>Ctrl+F7 選的放大方法（空字串＝還沒選，用優先順序的第一個）。每次進 Play Mode 清掉。</summary>
+        /// <summary>Ctrl+F7 選的方法（空字串＝還沒選，用優先順序的第一個）。每次進 Play Mode 清掉。</summary>
         static string s_upscalingMethod = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -115,38 +128,82 @@ namespace Homebound.Runtime.DebugTools
             s_upscalingMethod = "";
         }
 
-        /// <summary>Ctrl+F7 選的方法還在可用的清單裡就用它，不然交給 <see cref="UpscalingSettings"/> 照優先順序挑。</summary>
-        static string PreferredUpscalingMethod()
+        /// <summary>忘記 Ctrl+F7 選過的方法（回到照優先順序挑；測試用，每個測試從同一個狀態開始）。</summary>
+        public static void ForgetUpscalingMethod() => s_upscalingMethod = "";
+
+        /// <summary>Ctrl+F7 選的方法在這一檔可以用就用它，不然交給 <see cref="UpscalingSettings"/> 照優先順序挑（例如選了 TAA 之後換到放大的檔位）。</summary>
+        static string PreferredUpscalingMethod(UpscalingMode mode)
         {
-            return UpscalingSettings.AvailableMethods().Contains(s_upscalingMethod) ? s_upscalingMethod : "";
+            return UpscalingSettings.MethodsFor(mode).Contains(s_upscalingMethod) ? s_upscalingMethod : "";
         }
 
         /// <summary>
-        /// Ctrl+F7：放大的方法換成下一個可用的（照 <see cref="UpscalingSettings.Priority"/> 的順序輪流）。超解析度開著時馬上換；關著時先記著，
-        /// 下次按 Shift+F7 打開時用它。回傳現在選的方法（沒有可用的方法時是空字串）。
+        /// Ctrl+F7：方法換成這一檔下一個可用的（<see cref="UpscalingSettings.MethodsFor"/> 的順序輪流：原生抗鋸齒是 DLSS → FSR2 → STP → TAA，
+        /// 不會輪到 FSR 1.0；放大的檔位是 DLSS → FSR2 → STP → FSR 1.0）。開著時馬上換；關著時在所有可用的方法裡輪流、先記著，
+        /// 之後按 Shift+F7 到了能用它的檔位就用它（例如記著 FSR 1.0 時，原生抗鋸齒照樣用 STP，品質以下用 FSR 1.0）。
+        /// 回傳現在選的方法（沒有可用的方法時是空字串）。
         /// </summary>
         public static string CycleUpscalingMethod()
         {
-            List<string> methods = UpscalingSettings.AvailableMethods();
+            UpscalingMode mode = UpscalingSettings.Current;
+            List<string> methods = mode != UpscalingMode.Off ? UpscalingSettings.MethodsFor(mode) : AllUpscalingMethods();
             if (methods.Count == 0) return s_upscalingMethod = "";
-            string current = UpscalingSettings.Current != UpscalingMode.Off ? UpscalingSettings.ActiveMethod : PreferredUpscalingMethod();
+            string current = mode != UpscalingMode.Off ? UpscalingSettings.ActiveMethod : s_upscalingMethod;
+            // 還沒選過時，現在等於優先順序的第一個（按一下就換到第二個）；選過的已經不能用時從第一個開始
             int index = methods.IndexOf(string.IsNullOrEmpty(current) ? methods[0] : current);
             s_upscalingMethod = methods[(index + 1) % methods.Count];
-            if (UpscalingSettings.Current != UpscalingMode.Off && !UpscalingSettings.Apply(UpscalingSettings.Current, s_upscalingMethod))
+            if (mode != UpscalingMode.Off && !UpscalingSettings.Apply(mode, s_upscalingMethod))
                 UpscalingSettings.Restore();
             return s_upscalingMethod;
         }
 
-        /// <summary>超解析度每一檔在面板上的名稱。</summary>
+        /// <summary>所有檔位可以用的方法（放大的清單，再加上只在原生抗鋸齒能用的），關著時 Ctrl+F7 在這裡面輪流。</summary>
+        static List<string> AllUpscalingMethods()
+        {
+            List<string> all = UpscalingSettings.MethodsFor(UpscalingMode.Quality);
+            foreach (string method in UpscalingSettings.MethodsFor(UpscalingMode.NativeAA))
+                if (!all.Contains(method)) all.Add(method);
+            return all;
+        }
+
+        /// <summary>抗鋸齒／超解析度每一檔在面板上的名稱。</summary>
         public static string UpscalingName(UpscalingMode mode)
         {
             switch (mode)
             {
+                case UpscalingMode.NativeAA: return "原生抗鋸齒";
                 case UpscalingMode.Quality: return "品質";
                 case UpscalingMode.Balanced: return "平衡";
                 case UpscalingMode.Performance: return "效能";
                 default: return "關";
             }
+        }
+
+        /// <summary>方法在面板上的名稱（短名稱；不認得的照原樣）。</summary>
+        public static string UpscalingMethodName(string method)
+        {
+            switch (method)
+            {
+                case UpscalingSettings.Dlss: return "DLSS";
+                case UpscalingSettings.Fsr2: return "FSR2";
+                case UpscalingSettings.Stp: return "STP";
+                case UpscalingSettings.Fsr1: return "FSR 1.0";
+                case UpscalingSettings.Taa: return "URP 的 TAA";
+                default: return method;
+            }
+        }
+
+        /// <summary>面板上「抗鋸齒／超解析度」那一行（關著、也沒有用 Ctrl+F7 選過方法時是空字串）。</summary>
+        public static string UpscalingStatusLine()
+        {
+            UpscalingMode mode = UpscalingSettings.Current;
+            if (mode != UpscalingMode.Off)
+            {
+                string method = UpscalingMethodName(UpscalingSettings.ActiveMethod);
+                if (mode == UpscalingMode.NativeAA && UpscalingSettings.ActiveMethod == UpscalingSettings.Dlss) method += "（DLAA）";
+                return $"抗鋸齒／超解析度：{UpscalingName(mode)}（{method}，算圖比例 {UpscalingSettings.RenderScaleFor(mode):F2}，MSAA 關）";
+            }
+            return string.IsNullOrEmpty(s_upscalingMethod) ? "" : $"抗鋸齒／超解析度：關（MSAA 4×；按 Shift+F7 打開時用 {UpscalingMethodName(s_upscalingMethod)}）";
         }
 
         /// <summary>
@@ -272,12 +329,10 @@ namespace Homebound.Runtime.DebugTools
             if (Passengers != null)
                 _text.AppendLine($"乘客：{PassengerCrowd.DisplayName(Passengers.Density)}，{Passengers.Count} 人" +
                     (Passengers.TargetDensity != Passengers.Density ? $"（設定：{PassengerCrowd.DisplayName(Passengers.TargetDensity)}）" : ""));
-            if (UpscalingSettings.Current != UpscalingMode.Off)
-                _text.AppendLine($"超解析度：{UpscalingName(UpscalingSettings.Current)}（{UpscalingSettings.ActiveMethod}，算圖比例 {UpscalingSettings.RenderScaleFor(UpscalingSettings.Current):F2}）");
-            else if (!string.IsNullOrEmpty(s_upscalingMethod))
-                _text.AppendLine($"超解析度：關（按 Shift+F7 打開時用 {s_upscalingMethod}）");
+            string upscaling = UpscalingStatusLine();
+            if (upscaling.Length > 0) _text.AppendLine(upscaling);
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 解除　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 超解析度　Ctrl+F7 換放大的方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
             return _text.ToString();
         }
 

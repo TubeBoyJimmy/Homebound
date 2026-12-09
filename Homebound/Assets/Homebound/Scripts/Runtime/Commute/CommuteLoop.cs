@@ -216,6 +216,19 @@ namespace Homebound.Runtime.Commute
             }
         }
 
+        /// <summary>
+        /// 搭乘中、兩站之間：還有幾秒到下一站（現實時間，只是把已經有的時間算出來給聲音用：快到站的提示音、到站前行駛聲慢慢變小，見 CommuteAudio）。
+        /// 停在站上、不在搭乘中是無限大。事件或對話進行中時間停住，這個值也停住。（M5 第七批：唯讀，不改行為）
+        /// </summary>
+        public float SecondsUntilNextStation
+        {
+            get
+            {
+                if (Phase != CommutePhase.Riding || AtStation || Plan == null || Station + 1 >= Plan.StationCount) return float.PositiveInfinity;
+                return Mathf.Max(0f, (Plan.ArrivalMinute(Station + 1) - CommuteMinute) * RealSecondsPerGameMinute - _realSeconds);
+            }
+        }
+
         public void Init(GameRoot root)
         {
             _root = root;

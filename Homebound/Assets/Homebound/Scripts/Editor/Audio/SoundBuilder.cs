@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+using Homebound.Runtime.Audio;
+using Homebound.Runtime.Content;
+
+namespace Homebound.Editor.Audio
+{
+    /// <summary>
+    /// 聲音的產生器（M5 第七批）：把 <see cref="SoundRecipes"/> 的每個聲音算出來、寫成 16 位元 PCM 的 WAV（44.1 kHz），
+    /// 存到 <see cref="GeneratedFolder"/>，設定匯入方式，更新聲音表（<see cref="BankPath"/>）並接到內容清單。
+    /// 選單：Homebound → 聲音 → 重新產生全部；命令列：<c>-executeMethod Homebound.Editor.Audio.SoundBuilder.BuildAll</c>。
+    /// <list type="bullet">
+    /// <item>固定的亂數種子：重跑出來的檔案逐位元組相同；內容沒變的檔不重寫（git 不會有差異、Unity 不會重新匯入）。</item>
+    /// <item>匯入：短的 Decompress On Load（PCM，原樣）；長的循環（超過 <see cref="CompressAbove"/> 秒）Compressed In Memory（Vorbis）；
+    /// 3D 的強制單聲道。</item>
+    /// <item>聲音表：每個 id 一筆。已經有的那一筆，音量、音高範圍、距離、群組保留（在 Inspector 調過的不會被蓋掉）；
+    /// 檔案、循環、2D／3D、屬不屬於地點、備註照產生器。要回到程式的預設：刪掉 SoundBank.asset 再重新產生。</item>
+    /// </list>
+    /// </summary>
+    public static class SoundBuilder
+    {
+        public const string GeneratedFolder = "Assets/Homebound/Audio/Generated";
+        public const string BankFolder = "Assets/Homebound/Content/Audio";
+        public const string BankPath = BankFolder + "/SoundBank.asset";
+        public const string LibraryPath = "Assets/Homebound/Content/ContentLibrary.asset";
+        /// <summary>循環的檔長於這麼多秒就用 Compressed In Memory（Vorbis）。</summary>
+        public const float CompressAbove = 3f;
+        /// <summary>Vorbis 的品質（0–1）。環境聲是雜訊為主，0.6 已經聽不出差別。</summary>
+        public const float VorbisQuality = 0.6f;
+
+        /// <summary>
+        /// 每個 id 的預設（群組、音量、音高範圍、3D 的距離……）。保守：環境聲在那裡但不吵、介面最小。
+        /// 檔案的最大值都是 −6 dBFS，但聽起來的大小（A 加權）差很多：行駛聲的能量大多在 200 Hz 以下（A 加權約 −32 dB），
+        /// 停站的低鳴、月台的底噪在中頻（約 −25 dB）。所以音量照「聽起來」定：行駛中的車廂最大，月台小約 5 dB、停站小約 8 dB；
+        /// 月台上列車經過比月台的底噪大約 10 dB；車內的提示音比行駛聲大約 3 dB；介面的短音最小（量法：tools-audio1/aweight.py）。
+        /// </summary>
+        public sealed class Mix
+        {
+            public SoundGroup Group = SoundGroup.Effects;
+            public float Volume = 0.5f;
+            public float PitchMin = 1f;
+            public float PitchMax = 1f;
+            public bool Spatial;
+            public float MinDistance = 1f;
+            public float MaxDistance = 15f;
+            public bool FollowsLocation = true;
+            public ClipOrder Order = ClipOrder.RandomNoRepeat;
+        }
+
+        public static readonly IReadOnlyDictionary<string, Mix> Defaults = new Dictionary<string, Mix>
+        {
+            { Sounds.AmbTrainRun, new Mix { Group = SoundGroup.Ambience, Volume = 0.8f } },
+            { Sounds.AmbTrainIdle, new Mix { Group = SoundGroup.Ambience, Volume = 0.15f } },
+            { Sounds.AmbPlatform, new Mix { Group = SoundGroup.Ambience, Volume = 0.25f } },
+            // 列車：3–60 公尺
+            { Sounds.TrainRoll, new Mix { Volume = 0.75f, Spatial = true, MinDistance = 3f, MaxDistance = 60f } },
+            { Sounds.TrainBrake, new Mix { Volume = 0.25f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 3f, MaxDistance = 60f } },
+            { Sounds.TrainDepart, new Mix { Volume = 0.35f, Spatial = true, MinDistance = 3f, MaxDistance = 60f } },
+            // 門：1–15 公尺（提示音在車內用 Play，2D）
+            { Sounds.DoorChime, new Mix { Volume = 0.22f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f } },
+            { Sounds.DoorOpen, new Mix { Volume = 0.4f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
+            { Sounds.DoorClose, new Mix { Volume = 0.45f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
+            { Sounds.CarArrival, new Mix { Volume = 0.22f } },
+            // 玩家自己的腳步：2D，不屬於地點
+            { Sounds.StepHard, new Mix { Volume = 0.3f, PitchMin = 0.94f, PitchMax = 1.06f, FollowsLocation = false } },
+            { Sounds.UiAdvance, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
+            { Sounds.UiChoice, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
+            { Sounds.PhoneMessage, new Mix { Group = SoundGroup.Interface, Volume = 0.22f, FollowsLocation = false } },
+        };
+
+        [MenuItem("Homebound/聲音/重新產生全部")]
+        static void BuildFromMenu()
+        {
+            Debug.Log("[聲音] " + BuildAll());
+        }
+
+        /// <summary>檔案的路徑（Assets/…/id[_n].wav）。</summary>
+        public static string ClipPath(SoundRecipe recipe, int variant) => $"{GeneratedFolder}/{recipe.FileName(variant)}.wav";
+
+        /// <summary>算出一個檔的位元組（測試也用：同一個函式跑兩次要逐位元組相同、和存著的檔相同）。</summary>
+        public static byte[] Encode(SoundRecipe recipe, int variant)
+        {
+            SynthClip clip = recipe.Render(variant);
+            return WavFile.Encode(Synth.ToPcm16(clip.Samples), clip.Channels, Synth.SampleRate);
+        }
+
+        /// <summary>重新產生全部：寫檔、匯入設定、聲音表、內容清單。回傳一段摘要。</summary>
+        public static string BuildAll()
+        {
+            var report = new StringBuilder();
+            EnsureFolder(GeneratedFolder);
+            EnsureFolder(BankFolder);
+            string projectRoot = Path.GetDirectoryName(Application.dataPath);
+            int written = 0, same = 0;
+            var paths = new List<string>();
+            foreach (SoundRecipe recipe in SoundRecipes.All)
+            {
+                for (int v = 0; v < recipe.Variants; v++)
+                {
+                    string path = ClipPath(recipe, v);
+                    string full = Path.Combine(projectRoot, path);
+                    byte[] bytes = Encode(recipe, v);
+                    if (File.Exists(full) && File.ReadAllBytes(full).SequenceEqual(bytes)) same++;
+                    else
+                    {
+                        File.WriteAllBytes(full, bytes);
+                        written++;
+                    }
+                    paths.Add(path);
+                }
+            }
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            int reimported = 0;
+            foreach (SoundRecipe recipe in SoundRecipes.All)
+                for (int v = 0; v < recipe.Variants; v++)
+                    if (ApplyImportSettings(recipe, ClipPath(recipe, v))) reimported++;
+            report.Append($"寫了 {written} 個檔、{same} 個沒變；重新設定匯入 {reimported} 個。");
+
+            SoundBank bank = UpdateBank(report);
+            var library = AssetDatabase.LoadAssetAtPath<ContentLibrary>(LibraryPath);
+            if (library != null && library.sounds != bank)
+            {
+                library.sounds = bank;
+                EditorUtility.SetDirty(library);
+                report.Append(" 內容清單接上了聲音表。");
+            }
+            AssetDatabase.SaveAssets();
+            List<string> problems = bank.Validate();
+            report.Append(problems.Count == 0 ? " 聲音表檢查沒有問題。" : " 聲音表的問題：" + string.Join("；", problems));
+            return report.ToString();
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        /// <summary>這個聲音該用的匯入方式：長的循環 Compressed In Memory（Vorbis），其他 Decompress On Load（PCM）。</summary>
+        public static AudioClipLoadType LoadTypeFor(SoundRecipe recipe, double seconds) =>
+            recipe.Loop && seconds > CompressAbove ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+
+        /// <summary>設定一個檔的匯入方式；有改才重新匯入（回傳 true）。</summary>
+        static bool ApplyImportSettings(SoundRecipe recipe, string path)
+        {
+            var importer = AssetImporter.GetAtPath(path) as AudioImporter;
+            if (importer == null) throw new InvalidOperationException($"{path} 沒有匯入成聲音");
+            Mix mix = Defaults.TryGetValue(recipe.Id, out Mix m) ? m : new Mix();
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            double seconds = clip != null ? clip.length : 0.0;
+            AudioClipLoadType loadType = LoadTypeFor(recipe, seconds);
+            AudioImporterSampleSettings wanted = importer.defaultSampleSettings;
+            wanted.loadType = loadType;
+            wanted.compressionFormat = loadType == AudioClipLoadType.CompressedInMemory ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.PCM;
+            wanted.quality = VorbisQuality;
+            wanted.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+            wanted.preloadAudioData = true;
+            AudioImporterSampleSettings now = importer.defaultSampleSettings;
+            // 「強制單聲道」時 Unity 預設會順便正規化（把最大值拉到 0 dBFS）：關掉，檔案本身已經調好 −6 dBFS
+            var serialized = new SerializedObject(importer);
+            SerializedProperty normalize = serialized.FindProperty("m_Normalize");
+            bool normalizeOn = normalize != null && normalize.boolValue;
+            bool changed = now.loadType != wanted.loadType || now.compressionFormat != wanted.compressionFormat
+                || Math.Abs(now.quality - wanted.quality) > 1e-4f || now.sampleRateSetting != wanted.sampleRateSetting
+                || now.preloadAudioData != wanted.preloadAudioData
+                || importer.forceToMono != mix.Spatial || importer.loadInBackground || normalizeOn;
+            if (!changed) return false;
+            if (normalizeOn)
+            {
+                normalize.boolValue = false;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            importer.defaultSampleSettings = wanted;
+            importer.forceToMono = mix.Spatial;
+            importer.loadInBackground = false;
+            importer.SaveAndReimport();
+            return true;
+        }
+
+        /// <summary>建立或更新聲音表：每個 id 一筆（照 <see cref="Sounds.All"/> 的順序），不認得的舊條目拿掉。</summary>
+        static SoundBank UpdateBank(StringBuilder report)
+        {
+            var bank = AssetDatabase.LoadAssetAtPath<SoundBank>(BankPath);
+            if (bank == null)
+            {
+                bank = ScriptableObject.CreateInstance<SoundBank>();
+                AssetDatabase.CreateAsset(bank, BankPath);
+                report.Append(" 建了新的聲音表。");
+            }
+            var old = bank.entries.Where(e => e != null && !string.IsNullOrEmpty(e.id)).GroupBy(e => e.id).ToDictionary(g => g.Key, g => g.First());
+            var entries = new List<SoundEntry>();
+            foreach (string id in Sounds.All)
+            {
+                SoundRecipe recipe = SoundRecipes.Find(id);
+                if (recipe == null)
+                {
+                    report.Append($" 沒有「{id}」的合成函式！");
+                    continue;
+                }
+                Mix mix = Defaults.TryGetValue(id, out Mix m) ? m : new Mix();
+                bool existed = old.TryGetValue(id, out SoundEntry entry);
+                if (!existed)
+                {
+                    entry = new SoundEntry
+                    {
+                        id = id,
+                        volume = mix.Volume,
+                        pitchMin = mix.PitchMin,
+                        pitchMax = mix.PitchMax,
+                        minDistance = mix.MinDistance,
+                        maxDistance = mix.MaxDistance,
+                        group = mix.Group,
+                        order = mix.Order,
+                    };
+                }
+                entry.clips = new List<AudioClip>();
+                for (int v = 0; v < recipe.Variants; v++) entry.clips.Add(AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath(recipe, v)));
+                entry.loop = recipe.Loop;
+                entry.spatial = mix.Spatial;
+                entry.followsLocation = mix.FollowsLocation;
+                entry.note = recipe.Method;
+                entries.Add(entry);
+            }
+            bank.entries = entries;
+            bank.RebuildIndex();
+            EditorUtility.SetDirty(bank);
+            return bank;
+        }
+    }
+}

@@ -1,6 +1,10 @@
 // 大水槽裡面的沙地、岩石、後壁、側壁（Homebound/Aquarium Underwater）：不透明，顏色用頂點色。
 // 光照是自己算的（水裡從上面來的光、越深越暗、朝上的面有會動的水波光影），再依視線在水裡走的距離混進水的顏色：
 // 遠處的後壁幾乎就是水的顏色，看起來就是「有深度的藍色漸層」。不用即時燈、不投影子；支援 VR 的單通道實例化。
+// MotionVectors pass（render-lab，2026-12-10）：水槽裡的東西不會動，但這個著色器沒有 DepthNormals pass——PC 的 SSAO 讓深度貼圖由 DepthNormals
+// 預先算的那一次畫，水槽裡面不在深度貼圖裡，URP 用深度算「鏡頭移動造成的移動向量」時把這裡當成無限遠：鏡頭平移（走路）時，時間累積的方法會把整個水槽裡面糊掉。
+// 補 DepthNormals 會讓 SSAO 也算到水槽裡（平常的畫面會變），所以改成補 MotionVectors pass：用這一幀、上一幀的矩陣算自己的位置，寫正確的移動向量。
+// 只有打開時間累積的方法時 URP 才畫它（材質的這個 pass 是打開的，每幀都畫），平常（MSAA）完全不受影響。
 Shader "Homebound/Aquarium Underwater"
 {
     Properties
@@ -152,6 +156,55 @@ Shader "Homebound/Aquarium Underwater"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 return i.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        // 移動向量（見檔頭；照 URP 17.6 的 ObjectMotionVectors.hlsl）。放在最後面：前面幾個 pass 的序號不變。
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+            Cull Back
+            ZWrite On
+            ColorMask RG
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex MotionVert
+            #pragma fragment MotionFrag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+
+            struct MotionVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float4 positionCSNoJitter : TEXCOORD0;
+                float4 previousPositionCSNoJitter : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            MotionVaryings MotionVert(Attributes v)
+            {
+                MotionVaryings o = (MotionVaryings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                float3 positionWS = TransformObjectToWorld(v.positionOS);
+                float3 previousWS = mul(UNITY_PREV_MATRIX_M, float4(v.positionOS, 1.0)).xyz;
+                o.positionCS = TransformWorldToHClip(positionWS);
+                o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(positionWS, 1.0));
+                o.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(previousWS, 1.0));
+                return o;
+            }
+
+            float4 MotionFrag(MotionVaryings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                return float4(CalcNdcMotionVectorFromCsPositions(i.positionCSNoJitter, i.previousPositionCSNoJitter), 0.0, 0.0);
             }
             ENDHLSL
         }

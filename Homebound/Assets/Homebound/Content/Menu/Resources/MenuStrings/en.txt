@@ -1,0 +1,292 @@
+# Menu string table: English. Same keys as zh-TW.txt (an EditMode test checks that every key exists in both and none is empty).
+# Only the menus are translated for now; dialogue, the phone and in-game hints are still in Traditional Chinese.
+@code = en
+@name = English
+
+# ---- Common ----
+common.on = On
+common.off = Off
+common.cancel = Cancel
+common.ok = OK
+common.back = Back
+common.close = Close
+
+# ---- Title ----
+title.tagline = On the way home, after work
+title.continue = Continue
+title.continue.summary = Day {0} · {1}
+title.continue.none = No saved game yet
+title.continue.unreadable = The save file can't be read
+title.start = New Game
+title.start.detail = Start from day 1
+title.tour = Scene Select
+title.tour.detail = Visit mode: walk around freely, nothing is saved
+title.settings = Settings
+title.settings.detail = Audio, display, resolution, effects, language, controls
+title.credits = Credits
+title.credits.detail = Assets and tools used in this game
+title.quit = Quit
+
+# ---- Dialogs ----
+dialog.continue_failed.title = Can't read the save
+dialog.continue_failed.message = Your last progress can't be loaded: {0}
+dialog.new_game.title = Start a new game?
+dialog.new_game.message = Your current progress ({0}) will be replaced by the new game.\nA backup copy of the old save is kept.
+dialog.new_game.message_unreadable = The current save can't be read; a new game will replace it.\nA backup copy of the old save is kept.
+dialog.new_game.confirm = Start new game
+dialog.quit.title = Quit the game?
+dialog.quit.message = Close the game now?
+dialog.quit.message_commute = Progress is kept only up to the last save (made each night when you go to sleep).
+dialog.quit.confirm = Quit
+dialog.to_title.title = Return to the title screen?
+dialog.to_title.message = Progress is kept only up to the last save (made each night when you go to sleep).
+dialog.to_title.confirm = Return to title
+dialog.switch_failed.title = Can't change location now
+dialog.switch_failed.message = {0}
+dialog.switch_failed.no_game = The game isn't ready yet
+dialog.resolution.title = Keep this resolution?
+dialog.resolution.message = Switched to {0}.\nIf you don't choose Keep within {1} seconds, the previous resolution comes back.
+dialog.resolution.message_editor = Saved {0} (the editor doesn't actually change its resolution).\nIf you don't choose Keep within {1} seconds, the previous setting comes back.
+dialog.resolution.revert = Revert
+dialog.resolution.keep = Keep
+
+# ---- Pause ----
+pause.title = Paused
+pause.subtitle.tour = Visit mode · {0}
+pause.resume = Resume
+pause.settings = Settings
+pause.change_location = Change Location
+pause.change_location.detail = Visit somewhere else
+pause.to_title = Title Screen
+pause.to_title.detail_commute = Progress is kept up to the last save
+pause.quit = Quit
+
+# ---- Scene select (visit mode) ----
+tour.title = Scene Select
+tour.subtitle = Visit mode: walk around freely. Nothing is saved, no events happen, and your relationship doesn't change.
+tour.footer = The rules are the same as in the game: in private places she isn't there, and neither is anyone else.
+tour.tag.public = Public place
+tour.tag.public_passengers = Public place · with passengers
+tour.tag.private = Private place · just you
+tour.preview.public = A public place. If she would be here, she's at her usual spot.
+tour.preview.public_passengers = A public place. If she would be here, she's at her usual spot; other passengers and guests are around too.
+tour.preview.private = A private place. While visiting, she isn't here, and neither is anyone else.\nShe only comes to places like this with you after she says yes herself.
+tour.preview.bar = The bar's half-door is open, so you can walk straight in and practice making coffee.
+tour.preview.rules = Visit mode never saves and no events happen. Press Esc to change location or return to the title screen.
+tour.cafe_bar = {0} (bar open)
+tour.cafe_bar.detail = Practice making coffee
+tour.badge = Visit mode
+tour.badge.hint = Esc: menu
+
+# ---- Location names (locations without one show their definition's name) ----
+location.station_platform = Station platform
+location.train_car = Train car in service
+location.home_street = Street near home
+location.apartment_elevator = Apartment elevator
+location.his_room = His apartment
+location.depot_car = Train car at the depot
+location.apartment_elevator_stuck = Apartment elevator (stuck)
+location.cafe = Café
+location.aquarium = Aquarium
+location.park = Park
+location.restaurant = Restaurant
+location.cinema = Cinema
+
+# ---- Relationship stages (save summary) ----
+stage.Recognized = Familiar face
+stage.Acquaintance = Nodding acquaintance
+stage.Chatting = Getting along
+stage.Friends = Friends
+stage.Dating = More than friends
+stage.Lovers = Lovers
+
+# ---- Settings ----
+settings.title = Settings
+settings.tab.audio = Audio
+settings.tab.display = Display
+settings.tab.resolution = Resolution
+settings.tab.effects = Effects
+settings.tab.language = Language
+settings.tab.controls = Controls
+settings.footer.saved = Settings are saved when you leave this screen.
+settings.footer.editor = In the editor you can change and save this page, but the editor window isn't affected; it applies in the built game.
+settings.footer.language = Only the menus are in English for now; dialogue, the phone and hints are still in Traditional Chinese.
+settings.footer.controls = Keys can't be remapped yet (coming later).
+settings.editor_not_applied = Not applied in the editor
+settings.reset = Restore Defaults
+settings.reset.help = Set everything on this page back to its default.
+
+settings.audio.master = Master Volume
+settings.audio.master.help = Volume of the whole game.
+settings.audio.ambience = Ambience
+settings.audio.effects = Sound Effects
+settings.audio.interface = Interface Sounds
+settings.audio.pending.help = Sound is still being made: this value is saved now and used once sound is in.
+settings.audio.mute = Mute
+settings.audio.mute.help = Turn all sound off for now; your volume settings stay as they are.
+
+settings.display.window = Window Mode
+settings.display.window.fullscreen = Fullscreen
+settings.display.window.borderless = Borderless Window
+settings.display.window.windowed = Windowed
+settings.display.window.help = Fullscreen takes over the screen. Borderless fills the screen and switches to other apps faster. Windowed sits next to other apps.
+settings.display.vsync = V-Sync
+settings.display.vsync.help = Match the monitor's refresh rate so the picture doesn't tear. While on, the monitor sets the frame rate limit.
+settings.display.fps = Frame Rate Limit
+settings.display.fps.unlimited = Unlimited
+settings.display.fps.value = {0} fps
+settings.display.fps.help = The most frames drawn per second. A limit keeps the graphics card quieter and saves power.
+settings.display.ui_scale = Interface Size
+settings.display.ui_scale.help = Size of the menu text and buttons.
+
+settings.resolution.choice = Resolution
+settings.resolution.choice.help = Resolutions and refresh rates this monitor supports. Pick one, then choose Apply.
+settings.resolution.current = Current
+settings.resolution.native = The monitor's own resolution
+settings.resolution.apply = Apply
+settings.resolution.apply.help = Switch to the chosen resolution; confirm within 15 seconds or it switches back.
+
+settings.effects.upscaling = Anti-aliasing & upscaling
+settings.effects.upscaling.help = Native AA: full resolution with smoother edges and thin lines (default). Quality, Balanced, Performance: render at a lower resolution and scale up to the screen. Off: the original MSAA 4x. Not applied in VR.
+settings.effects.method = Upscaling Method
+settings.effects.method.auto = Automatic (by priority)
+settings.effects.method.help = Methods available on this computer. Has no effect while upscaling is off.
+settings.effects.post = Post-Processing
+settings.effects.post.help = Color grading and light bloom. Turning it off is cheaper but looks flatter.
+settings.effects.shadow = Shadow Distance
+settings.effects.shadow.near = Near ({0} m)
+settings.effects.shadow.medium = Medium ({0} m)
+settings.effects.shadow.far = Far ({0} m)
+settings.effects.shadow.help = How far away things still cast shadows. Farther looks better, nearer is cheaper.
+settings.effects.experimental = Experimental
+settings.effects.experimental.help = Features still being tried out; they may be unstable.
+
+settings.upscaling.mode.Off = Off (MSAA 4x)
+settings.upscaling.mode.NativeAA = Native AA
+settings.upscaling.mode.Quality = Quality
+settings.upscaling.mode.Balanced = Balanced
+settings.upscaling.mode.Performance = Performance
+settings.upscaling.method.dlss = DLSS
+settings.upscaling.method.fsr2 = FSR 2
+settings.upscaling.method.stp = STP (temporal)
+settings.upscaling.method.fsr1 = FSR 1.0
+settings.upscaling.method.bilinear = Bilinear
+settings.upscaling.method.taa = TAA (URP built-in)
+
+settings.language.menus_only = Menus only for now; dialogue, the phone and hints are still in Traditional Chinese
+settings.language.help = Language of the menus.
+
+settings.controls.sensitivity = Mouse Sensitivity
+settings.controls.sensitivity.help = How fast the view turns with the mouse.
+settings.controls.invert_y = Invert Y Axis
+settings.controls.invert_y.help = Moving the mouse up looks down.
+settings.controls.vr = VR
+settings.controls.vr_turn = Turning
+settings.controls.vr_turn.snap = Snap turn
+settings.controls.vr_turn.smooth = Smooth turn
+settings.controls.vr_turn.help = Turning with the right stick. Snap turning is less likely to make you dizzy.
+settings.controls.vr_snap = Snap Angle
+settings.controls.vr_snap.value = {0}°
+settings.controls.vr_snap.help = How far each snap turn goes.
+settings.controls.vr_walk = Walking Speed
+settings.controls.vr_walk.normal = Normal
+settings.controls.vr_walk.fast = Fast
+settings.controls.vr_walk.help = Walking speed when you enter VR. Clicking the left stick in the game also switches it.
+settings.controls.keys_desktop = Keys (keyboard and mouse)
+settings.controls.keys_vr = Buttons (VR controllers)
+
+keys.desktop.move.action = Walk
+keys.desktop.move.key = W A S D
+keys.desktop.look.action = Look around
+keys.desktop.look.key = Mouse (click the game view first)
+keys.desktop.action.action = Act: take, press, sit, hand over, continue dialogue
+keys.desktop.action.key = E
+keys.desktop.release.action = Let go of what you hold
+keys.desktop.release.key = F
+keys.desktop.wave.action = Wave
+keys.desktop.wave.key = Q
+keys.desktop.choose.action = Choose a dialogue option
+keys.desktop.choose.key = Number keys 1–9
+keys.desktop.phone.action = Phone
+keys.desktop.phone.key = Tab
+keys.desktop.menu.action = Menu (pause)
+keys.desktop.menu.key = Esc
+keys.desktop.vr_toggle.action = Switch desktop / VR
+keys.desktop.vr_toggle.key = F12
+keys.vr.move.action = Move
+keys.vr.move.key = Left stick
+keys.vr.turn.action = Turn
+keys.vr.turn.key = Right stick
+keys.vr.trigger.action = Select, press, sit
+keys.vr.trigger.key = Trigger
+keys.vr.grip.action = Grab, let go
+keys.vr.grip.key = Grip
+keys.vr.stand.action = Stand up
+keys.vr.stand.key = A / X
+keys.vr.menu.action = Menu
+keys.vr.menu.key = Left B / Y
+keys.vr.walk_speed.action = Switch walking speed
+keys.vr.walk_speed.key = Click the left stick
+
+# ---- Control hints (bottom of the screen) ----
+hint.select = Select
+hint.adjust = Adjust
+hint.confirm = Confirm
+hint.back = Back
+hint.resume = Resume
+hint.cancel = Cancel
+hint.tabs = Switch tab
+hint.scroll = Scroll
+hint.vr = Point and pull the trigger: select, adjust (left half lowers, right half raises)   Left B / Y: close
+hint.vr.dialog = Point and pull the trigger to choose   Left B / Y: close
+key.updown = ↑ ↓
+key.leftright = ← →
+key.confirm = Enter
+key.back = Esc
+key.tabs = Q / E
+key.wheel = Wheel
+pad.updown = D-pad
+pad.leftright = D-pad ← →
+pad.confirm = A
+pad.back = B
+pad.tabs = LB / RB
+
+# ---- VR menu ----
+vr.menu.game_menu = Game menu (settings, title, quit)
+vr.menu.game_menu_unavailable = The game menu can't open right now
+
+# ---- Credits ----
+credits.title = Credits
+credits.subtitle = This game uses the assets, code and tools below. Thanks to their authors.
+credits.section.models = Character models
+credits.section.animation = Animation
+credits.section.software = Software and engine
+credits.section.tools = Development tools
+credits.section.made = Made for this project
+credits.section.references = Design references
+credits.section.assistance = Development help
+credits.role.heroine_model = The heroine's model
+credits.role.vr_hands = The player's hands in VR (the heroine model's hands, reproportioned as a man's)
+credits.role.passengers = Background passenger models
+credits.role.mannequin = Mannequin used when no passenger models are present; humanoid animation
+credits.role.engine = Game engine
+credits.role.urp = Rendering
+credits.role.input = Keyboard, mouse, gamepad and VR controller input
+credits.role.ugui = Menu screens
+credits.role.xr = VR: headset, controllers, locomotion
+credits.role.xr_samples = Edge darkening while moving (XR Interaction Toolkit sample)
+credits.role.vrm = Loading VRM character models; MToon shader (character fade and passenger recolor are this project's modified version)
+credits.role.yarn = Dialogue scripts
+credits.role.yarn_deps = Components bundled with Yarn Spinner
+credits.role.blender = 3D modeling
+credits.role.mpfb = Passenger prototypes: bodies and clothes
+credits.role.makehuman_assets = Assets for the passenger prototypes
+credits.role.vrm_addon = Reading and writing VRM in Blender
+credits.role.scenes = Train car, platform, street, café and other locations; coffee equipment (generated by code)
+credits.role.coffee_reference = Design references for the coffee equipment (the in-game models carry no brand marks)
+credits.role.ai = AI assistants helped during development: code, documents, and some of the models
+credits.license.vroid_hub = VRoid Hub terms (modification and redistribution allowed; credit not required)
+credits.license.unity_companion = Unity Companion License
+credits.license.unity_terms = Unity Terms of Service
+credits.license.project = This project
+credits.license.trademark = Trademarks belong to their respective owners

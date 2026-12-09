@@ -3,6 +3,9 @@
 // 2 從窗口往上看到的水面（底面亮亮的、會動的波紋）；3 水波光影的 cookie（畫到 RenderTexture，給水槽的光當 cookie，見 AquariumLightMotion）；
 // 4 漂浮的光點（每個光點是一片朝鏡頭的小方塊，在頂點著色器裡慢慢飄）；5 展示廳裡從窗口斜斜落下的光柱（錐體，邊緣淡掉）。
 // 水槽裡的東西依視線在水裡走的距離變淡。所有會動的都很慢（週期 10 秒以上），不閃。支援 VR 的單通道實例化。
+// 移動向量（render-lab，2026-12-10）：最後面的 "HbTransparentMotionVectors" pass 只替漂浮的光點（_Mode 4）寫移動向量（TransparentMotionVectors
+// 在打開時間累積的抗鋸齒、放大時才畫）；光束、光柱、地上的水波光、水面很大片，跟著背景的移動向量走比較好，不寫（那個 pass 裡把它們縮成一個點）。
+// 光點的動法在 Forward 和這個 pass 各寫了一次（ParticleCenterWS），兩邊要一起改。
 Shader "Homebound/Aquarium Glow"
 {
     Properties
@@ -96,7 +99,7 @@ Shader "Homebound/Aquarium Glow"
                 else if (_Mode > 3.5 && _Mode < 4.5)
                 {
                     // 漂浮的光點：慢慢繞（週期 2–3 分鐘）；水槽裡的另外慢慢往上飄，到頂之後從底下重新淡入
-                    float p = v.uv1.x;
+                    float p = v.uv1.x; // 移動向量的 pass 有同一套算式（ParticleCenterWS），要一起改
                     float tank = v.uv1.z;
                     float fade = 1.0;
                     positionWS += float3(sin(t * 0.050 + p * 6.2832), 0.6 * sin(t * 0.037 + p * 11.0), cos(t * 0.043 + p * 17.0)) * _Sway;
@@ -191,6 +194,127 @@ Shader "Homebound/Aquarium Glow"
                     color = _BaseColor.rgb * soft * fall * breath;
                 }
                 return half4(color, 1.0);
+            }
+            ENDHLSL
+        }
+
+        // 透明物的移動向量（見檔頭）：只有漂浮的光點。不寫深度；和場景的深度比，被擋住的不寫；光點看得到的地方才寫。
+        Pass
+        {
+            Name "HbTransparentMotionVectors"
+            Tags { "LightMode" = "HbTransparentMotionVectors" }
+            Blend Off
+            ZWrite Off
+            ZTest LEqual
+            Cull Off
+            ColorMask RG
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex MotionVert
+            #pragma fragment MotionFrag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            // 和 Forward pass 一樣的材質常數（SRP Batcher 要每個 pass 一樣）
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                float _Mode;
+                float _Phase;
+                float _Sway;
+                float _CausticScale;
+                float _WaterPlaneZ;
+                float _FogDensity;
+                half _CookieFloor;
+                half _CookieGain;
+                half _Twinkle;
+            CBUFFER_END
+
+            #include "AquariumCommon.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+
+            struct Attributes
+            {
+                float3 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                half4 color : COLOR;
+                float2 uv : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct MotionVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float4 positionCSNoJitter : TEXCOORD0;
+                float4 previousPositionCSNoJitter : TEXCOORD1;
+                float2 uv : TEXCOORD2;
+                float fade : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            // 漂浮的光點在游動時間 t 的中心（世界座標）、淡入淡出、往上飄到哪裡（0–1）；和 Forward pass 的 _Mode 4 一樣的算式
+            float3 ParticleCenterWS(float3 baseWS, float4 uv1, float t, out float fade, out float rise)
+            {
+                float p = uv1.x;
+                float tank = uv1.z;
+                fade = 1.0;
+                rise = 0.0;
+                float3 positionWS = baseWS + float3(sin(t * 0.050 + p * 6.2832), 0.6 * sin(t * 0.037 + p * 11.0), cos(t * 0.043 + p * 17.0)) * _Sway;
+                if (tank > 0.5)
+                {
+                    float band = max(uv1.w, 0.1);
+                    rise = frac(p * 7.31 + t * 0.03 / band);
+                    positionWS.y += rise * band;
+                    fade = smoothstep(0.0, 0.2, rise) * (1.0 - smoothstep(0.8, 1.0, rise));
+                }
+                else
+                {
+                    fade = smoothstep(0.6, 1.5, distance(GetCameraPositionWS(), positionWS));
+                }
+                return positionWS;
+            }
+
+            MotionVaryings MotionVert(Attributes v)
+            {
+                MotionVaryings o = (MotionVaryings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                if (_Mode < 3.5 || _Mode > 4.5)
+                {
+                    // 光點以外的用途不寫：所有頂點疊在同一點，畫不出任何像素
+                    o.positionCS = float4(0.0, 0.0, 0.0, 1.0);
+                    return o;
+                }
+                float fadeNow, fadePrev, riseNow, risePrev;
+                float3 centerNow = ParticleCenterWS(TransformObjectToWorld(v.positionOS), v.uv1, _HbAquaTime, fadeNow, riseNow);
+                float3 centerPrev = ParticleCenterWS(mul(UNITY_PREV_MATRIX_M, float4(v.positionOS, 1.0)).xyz, v.uv1, _HbAquaTimePrev, fadePrev, risePrev);
+                // 朝鏡頭的小方塊：上一幀也用這一幀的方向（光點的移動向量看中心就夠）
+                float2 corner = v.uv * 2.0 - 1.0;
+                float3 offset = (UNITY_MATRIX_V[0].xyz * corner.x + UNITY_MATRIX_V[1].xyz * corner.y) * v.uv1.y;
+                float3 positionWS = centerNow + offset;
+                float3 previousWS = centerPrev + offset;
+                o.positionCS = TransformWorldToHClip(positionWS);
+                o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(positionWS, 1.0));
+                o.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(previousWS, 1.0));
+                o.uv = v.uv;
+                // 從底下重新冒出來的那一幀（rise 從 1 跳回 0）不寫：那時候本來就幾乎看不到
+                o.fade = abs(riseNow - risePrev) > 0.5 ? 0.0 : fadeNow;
+                return o;
+            }
+
+            float4 MotionFrag(MotionVaryings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float2 corner = i.uv * 2.0 - 1.0;
+                half disc = saturate(1.0 - dot(corner, corner));
+                disc *= disc;
+                clip(disc * i.fade - 0.05); // 光點看得到的地方才寫
+                return float4(CalcNdcMotionVectorFromCsPositions(i.positionCSNoJitter, i.previousPositionCSNoJitter), 0.0, 0.0);
             }
             ENDHLSL
         }

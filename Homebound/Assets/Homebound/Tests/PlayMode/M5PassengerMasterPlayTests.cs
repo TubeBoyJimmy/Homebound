@@ -524,11 +524,15 @@ namespace Homebound.Tests.PlayMode
                 Assert.AreEqual(CharacterFade.FadeShaderName, m.shader.name, "換色用《Homebound》的 MToon10");
                 Assert.Greater(m.GetVector("_HbRecolor").w, 0f, $"{m.name} 要有換色的設定");
             }
-            // 母版自己的材質沒被改（還是原本的 MToon10、沒有換色）
+            // 母版自己的材質沒被換色改掉。著色器是《Homebound》的 MToon10（2026-12-09 起母版載入時就換成這個版本：畫面一樣、多了移動向量的 pass，
+            // 預設的抗鋸齒才不會在乘客身上拖影），但沒有換色的設定
             foreach (PassengerTemplate t in PassengerModelBank.LoadedTemplates)
                 foreach (SkinnedMeshRenderer r in t.Prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     foreach (Material m in r.sharedMaterials)
-                        Assert.AreEqual(CharacterFade.StockShaderName, m.shader.name, $"{t.Id} 的 {m.name}：母版的材質不能被換色改掉");
+                    {
+                        Assert.AreEqual(CharacterFade.FadeShaderName, m.shader.name, $"{t.Id} 的 {m.name}：母版的材質載入時換成《Homebound》的 MToon10");
+                        Assert.AreEqual(0f, m.GetVector("_HbRecolor").w, 1e-6f, $"{t.Id} 的 {m.name}：母版的材質不能被換色改掉");
+                    }
             yield return null;
         }
 

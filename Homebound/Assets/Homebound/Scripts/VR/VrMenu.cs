@@ -6,7 +6,9 @@ using Homebound.Runtime;
 using Homebound.Runtime.Commute;
 using Homebound.Runtime.DebugTools;
 using Homebound.Runtime.Locations;
+using Homebound.Runtime.Menu;
 using Homebound.Runtime.Passengers;
+using Homebound.Runtime.Settings;
 
 namespace Homebound.VR
 {
@@ -18,6 +20,9 @@ namespace Homebound.VR
     /// <item>內容對應桌面的除錯按鍵：回到桌面（F12）、通勤下一步（F9）、換地點（F8）、乘客人數（F7）；
     /// 加上 VR 的設定：轉向方式、走路速度、手腕狀態面板、回到出生點。</item>
     /// <item>事件要她在場，VR 裡現在沒有她（R13、R16 的 VR 處理還沒做），所以這一行先顯示原因、不能按。</item>
+    /// <item>2026-12-09：第一行「遊戲選單」打開和桌面同一套的暫停選單（遊戲設定、回主選單、遊戲退出；世界空間的面板，放在這個選單的位置）。
+    /// 面板開著時，手把的指向和扳機交給面板。參觀模式（場景選擇）時，通勤和開始事件那幾行不能按。
+    /// 轉向的角度、進場時的走路速度照遊戲設定；轉向方式、走路速度在這裡改也會寫進遊戲設定（兩邊顯示同一個值）。</item>
     /// </list>
     /// </summary>
     public sealed class VrMenu : MonoBehaviour
@@ -29,6 +34,7 @@ namespace Homebound.VR
         const float Padding = 18f;
         const float TitleHeight = 56f;
 
+        public const string GameMenu = "game_menu";
         public const string BackToDesktop = "desktop";
         public const string CommuteNext = "commute";
         public const string NextLocation = "location";
@@ -68,7 +74,12 @@ namespace Homebound.VR
         int _hoverFrame = -10;
         float _nextRefresh;
 
-        public bool IsOpen => _canvas != null && _canvas.enabled;
+        public bool IsOpen => _canvas != null && (_canvas.enabled || GameMenuOpen);
+        /// <summary>「遊戲選單」的面板（和桌面同一套的暫停選單）開著。</summary>
+        public bool GameMenuOpen => _gameMenu != null && _gameMenu.IsShown;
+        /// <summary>「遊戲選單」的面板（測試用：讓手把指著它的某一行）。</summary>
+        public IWorldMenuView GameMenuPanel => _gameMenu;
+        IWorldMenuView _gameMenu;
         /// <summary>手把指著的那一行（-1 = 沒有）。</summary>
         public int HoveredIndex => _hoverFrame >= Time.frameCount - 1 ? _hovered : -1;
         /// <summary>最近一次選單動作的結果（顯示在選單最上面，也給測試看）。</summary>
@@ -88,6 +99,7 @@ namespace Homebound.VR
             _rig = rig;
             GameRoot Root() => _rig.Root;
 
+            Add(GameMenu, () => MenuStrings.Get("vr.menu.game_menu"), () => PauseMenu.Current != null, OpenGameMenu);
             Add(BackToDesktop, () => $"回到桌面（鍵盤 {GameRoot.PlayerModeToggleKey}）", () => true, () =>
             {
                 if (Root().TryTogglePlayerMode(out string why)) LastMessage = "回到桌面";
@@ -97,7 +109,7 @@ namespace Homebound.VR
             {
                 CommuteLoop commute = Root().Commute;
                 return commute == null ? "通勤：下一步" : $"通勤：下一步（現在：{CommuteLoop.PhaseName(commute.Phase)}）";
-            }, () => Root().Commute != null, () =>
+            }, () => Root().Commute != null && !GameLaunch.IsTour, () =>
             {
                 Root().Commute.SkipPhase();
                 LastMessage = Root().Commute.LastMessage;
@@ -122,14 +134,16 @@ namespace Homebound.VR
                 PassengerDensity? next = DebugOverlay.CyclePassengerDensity(Root().Passengers, Root().State);
                 LastMessage = next.HasValue ? "乘客人數：" + DensityName(next.Value) : "事件進行中，乘客不能換";
             });
-            Add(TurnMode, () => "轉向：" + (VrComfort.SmoothTurn ? "平滑（無段）" : $"每次 {VrPlayerRig.SnapTurnDegrees:0} 度"), () => true, () =>
+            Add(TurnMode, () => "轉向：" + (VrComfort.SmoothTurn ? "平滑（無段）" : $"每次 {GameSettings.Current.vrSnapTurnDegrees} 度"), () => true, () =>
             {
                 _rig.SetSmoothTurn(!VrComfort.SmoothTurn);
-                LastMessage = VrComfort.SmoothTurn ? "改成平滑轉向" : "改成每次轉 30 度";
+                SaveComfort();
+                LastMessage = VrComfort.SmoothTurn ? "改成平滑轉向" : $"改成每次轉 {GameSettings.Current.vrSnapTurnDegrees} 度";
             });
             Add(WalkSpeed, () => "走路速度：" + (_rig.FastWalk ? "快" : "一般") + "（左搖桿按下也可以切換）", () => true, () =>
             {
                 _rig.ToggleFastWalk();
+                SaveComfort();
                 LastMessage = _rig.FastWalk ? "走快一點" : "一般速度";
             });
             // 視線高度（2026-12-06 試玩：「像抬頭看女主」）：以現在的姿勢校正成站著的眼睛高度，或改回頭盔的實際高度
@@ -185,12 +199,75 @@ namespace Homebound.VR
                 VrText.Block(item.Text.rectTransform, 16f, 0f, Width - Padding * 2f - 32f, RowHeight - 8f);
             }
             _canvas.enabled = false;
+
+            // 遊戲設定的 VR 那幾項（轉向的角度、進場時的走路速度）：現在套用一次，設定改了再套用；設定頁讀得到現在的走路速度
+            ApplyComfortSettings(true);
+            GameSettings.Changed += OnSettingsChanged;
+            VrComfortBridge.ReadLiveFastWalk = () => _rig.FastWalk;
+            VrComfortBridge.WriteLiveFastWalk = fast =>
+            {
+                if (_rig.FastWalk != fast) _rig.ToggleFastWalk();
+            };
         }
 
         Text _title;
 
-        /// <summary>沒有事件在進行時才能開始新的事件。</summary>
-        bool CanStartEvent() => _rig != null && _rig.Root != null && _rig.Root.Events != null && _rig.Root.Events.ActiveScript == null;
+        /// <summary>沒有事件在進行時才能開始新的事件。參觀模式（場景選擇）不能開始任何事件。</summary>
+        bool CanStartEvent() => _rig != null && _rig.Root != null && _rig.Root.Events != null && _rig.Root.Events.ActiveScript == null && !GameLaunch.IsTour;
+
+        /// <summary>VR 組件載入時：平滑轉向（VrComfort，PlayerPrefs）和遊戲設定接起來（Runtime 不引用 VR 組件）。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+        static void RegisterSettingsBridge()
+        {
+            VrComfortBridge.ReadSmoothTurn = () => VrComfort.SmoothTurn;
+            VrComfortBridge.WriteSmoothTurn = smooth => VrComfort.SmoothTurn = smooth;
+        }
+
+        void OnSettingsChanged(SettingsCategory category)
+        {
+            if (category == SettingsCategory.Controls) ApplyComfortSettings(false);
+        }
+
+        /// <summary>每次轉的角度照設定；VR 玩家剛建好時，走路速度照設定的「進場時的速度」。</summary>
+        void ApplyComfortSettings(bool entering)
+        {
+            GameSettings settings = GameSettings.Current;
+            if (_rig.TurnProvider != null) _rig.TurnProvider.turnAmount = settings.vrSnapTurnDegrees;
+            if (entering && settings.vrFastWalk && !_rig.FastWalk) _rig.ToggleFastWalk();
+        }
+
+        /// <summary>這個選單改了轉向、走路速度：寫進遊戲設定（設定頁顯示同一個值），存起來。</summary>
+        void SaveComfort()
+        {
+            GameSettings.Edit(SettingsCategory.Controls, s =>
+            {
+                s.vrSmoothTurn = VrComfort.SmoothTurn;
+                s.vrFastWalk = _rig.FastWalk;
+            });
+            GameSettings.SaveIfDirty();
+        }
+
+        /// <summary>「遊戲選單」：打開和桌面同一套的暫停選單（世界空間的面板，放在這個選單的位置）；這個選單自己的那幾行先藏起來。</summary>
+        void OpenGameMenu()
+        {
+            PauseMenu pause = PauseMenu.Current;
+            IWorldMenuView view = pause != null ? pause.OpenWorld(transform) : null;
+            if (view == null)
+            {
+                LastMessage = MenuStrings.Get("vr.menu.game_menu_unavailable");
+                return;
+            }
+            _gameMenu = view;
+            _canvas.enabled = false;
+        }
+
+        void OnDestroy()
+        {
+            GameSettings.Changed -= OnSettingsChanged;
+            VrComfortBridge.ReadLiveFastWalk = null;
+            VrComfortBridge.WriteLiveFastWalk = null;
+            if (GameMenuOpen && PauseMenu.Current != null) PauseMenu.Current.Close();
+        }
 
         /// <summary>跳過機率開始一個事件（和桌面的除錯鍵一樣）；開始了就關掉選單，開始不了就在選單下方說原因。</summary>
         void StartEvent(string eventId, string name)
@@ -221,6 +298,8 @@ namespace Homebound.VR
         public void SetOpen(bool open)
         {
             if (open == IsOpen) return;
+            // 關上時「遊戲選單」的面板一起關（回到遊戲）
+            if (!open && GameMenuOpen && PauseMenu.Current != null) PauseMenu.Current.Close();
             if (open)
             {
                 Transform head = _rig.Camera.transform;
@@ -240,6 +319,7 @@ namespace Homebound.VR
         /// <summary>每一幀由指著的手呼叫：高亮指到的那一行。</summary>
         public int Hover(Ray ray)
         {
+            if (GameMenuOpen) return _gameMenu.Hover(ray);
             int index = IndexAt(ray);
             if (index >= 0)
             {
@@ -252,6 +332,7 @@ namespace Homebound.VR
         /// <summary>按下扳機：執行指到的那一行（不能按的那一行不做事）。回傳有沒有用掉這次按鍵。</summary>
         public bool HandleTrigger(Ray ray)
         {
+            if (GameMenuOpen) return _gameMenu.Trigger(ray);
             int index = IndexAt(ray);
             if (index < 0) return false;
             Item item = _items[index];
@@ -280,6 +361,7 @@ namespace Homebound.VR
         /// <summary>射線打到選單平面的距離（畫指向射線用）；沒有打到時回傳 null。</summary>
         public float? DistanceAlong(Ray ray)
         {
+            if (GameMenuOpen) return _gameMenu.DistanceAlong(ray);
             if (!IsOpen) return null;
             var plane = new Plane(_rect.forward, _rect.position);
             return plane.Raycast(ray, out float distance) && distance <= 4f ? distance : (float?)null;
@@ -295,6 +377,9 @@ namespace Homebound.VR
 
         /// <summary>某一行現在的文字（測試用）。</summary>
         public string LabelOf(string id) => _items.Find(i => i.Id == id).Label();
+
+        /// <summary>某一行現在能不能按（測試用）。</summary>
+        public bool EnabledOf(string id) => _items.Find(i => i.Id == id).Enabled();
 
         void Refresh()
         {

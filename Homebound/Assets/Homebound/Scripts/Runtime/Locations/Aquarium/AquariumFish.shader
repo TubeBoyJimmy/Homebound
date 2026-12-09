@@ -2,6 +2,10 @@
 // _Mode：0 鯊魚（尾巴左右擺）、1 魚群（整群合成一個網格，每條魚繞著魚群的中心游）、2 魟魚（胸鰭上下波動）、3 海龜（前鰭划水）。
 // 光照是自己算的（水裡從上面來的光、越深越暗、背上的水波光、魚身的反光），再依視線在水裡走的距離混進水的顏色（水的霧）；
 // 不用即時燈、不投影子。支援 VR 的單通道實例化（立體的巨集）。
+// MotionVectors pass（render-lab，2026-12-10）：時間累積的抗鋸齒、放大（URP 的 TAA、STP、DLSS、FSR2）要知道每個像素上一幀在哪裡。
+// 游動全在頂點著色器裡，物件本身（魚群）不動，所以要自己用「上一幀的時間」（_HbAquaTimePrev）和魚群上一幀的中心、形狀再算一次上一幀的位置；
+// 大的動物另外乘上一幀的物件矩陣（UNITY_PREV_MATRIX_M）。只有打開時間累積的方法時 URP 才畫這個 pass，平常（MSAA）完全不受影響。
+// 材質的 MotionVectors pass 是打開的（預設）：URP 每幀都畫它（物件沒有動也畫，因為魚在頂點著色器裡動）。
 Shader "Homebound/Aquarium Fish"
 {
     Properties
@@ -32,6 +36,9 @@ Shader "Homebound/Aquarium Fish"
         _WaterSurfaceY ("水面的高度", Float) = 4.6
         _FogDensity ("水的濁度（每公尺）", Float) = 0.2
         _DeepLight ("最深處的亮度（水面是 1）", Float) = 0.35
+        // 移動向量用：魚群上一幀的中心、形狀（AquariumSwimmer 每幀設定）
+        [HideInInspector] _SchoolCenterPrev ("魚群上一幀的中心", Vector) = (0, 2.4, 13, 0)
+        [HideInInspector] _SchoolShapePrev ("魚群上一幀的形狀", Vector) = (1, 1, 1, 0)
     }
 
     SubShader
@@ -67,6 +74,8 @@ Shader "Homebound/Aquarium Fish"
             float _WaterSurfaceY;
             float _FogDensity;
             half _DeepLight;
+            float4 _SchoolCenterPrev;
+            float4 _SchoolShapePrev;
         CBUFFER_END
 
         #include "AquariumCommon.hlsl"
@@ -82,12 +91,12 @@ Shader "Homebound/Aquarium Fish"
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
 
-        // 算這個頂點在這一幀的位置和法線（世界座標）
-        void AnimateFish(Attributes v, out float3 positionWS, out float3 normalWS)
+        // 算這個頂點在時間 t 的位置和法線（世界座標）：schoolCenter、schoolShape 是那時候魚群的中心、形狀，objectToWorld 是那時候的物件矩陣。
+        // 法線一律用現在的物件矩陣（只有這一幀的上色用得到；上一幀的只要位置）。
+        void AnimateFishAt(Attributes v, float t, float4 schoolCenter, float4 schoolShape, float4x4 objectToWorld, out float3 positionWS, out float3 normalWS)
         {
             positionWS = float3(0.0, 0.0, 0.0);
             normalWS = float3(0.0, 1.0, 0.0);
-            float t = _HbAquaTime;
             float3 p = v.positionOS;
             float3 n = v.normalOS;
             float along = v.uv0.x;
@@ -106,10 +115,10 @@ Shader "Homebound/Aquarium Fish"
                 float s, c;
                 sincos(angle, s, c);
                 float waveArg = angle * 2.0 + a0 * 5.0 + t * 0.2;
-                float3 offset = float3(c * breathe * _SchoolShape.x, height * _SchoolShape.z + 0.12 * sin(waveArg), s * breathe * _SchoolShape.y);
-                float3 tangent = float3(-s * breathe * _SchoolShape.x, 0.24 * cos(waveArg), c * breathe * _SchoolShape.y) * dir;
+                float3 offset = float3(c * breathe * schoolShape.x, height * schoolShape.z + 0.12 * sin(waveArg), s * breathe * schoolShape.y);
+                float3 tangent = float3(-s * breathe * schoolShape.x, 0.24 * cos(waveArg), c * breathe * schoolShape.y) * dir;
                 float sw, cw;
-                sincos(_SchoolShape.w, sw, cw);
+                sincos(schoolShape.w, sw, cw);
                 offset.xz = float2(cw * offset.x - sw * offset.z, sw * offset.x + cw * offset.z);
                 tangent.xz = float2(cw * tangent.x - sw * tangent.z, sw * tangent.x + cw * tangent.z);
                 float3 forward = normalize(tangent);
@@ -118,7 +127,7 @@ Shader "Homebound/Aquarium Fish"
                 // 擺尾：越靠近尾巴擺得越大，每條魚的節奏不一樣
                 float rate = _SwimFrequency * (0.8 + 0.4 * frac(a0 * 7.13));
                 p.x += sin(t * rate + a0 * 11.0 - along * _SwimWave) * _SwimAmplitude * tail * tail;
-                positionWS = _SchoolCenter.xyz + offset + right * p.x + up * p.y + forward * p.z;
+                positionWS = schoolCenter.xyz + offset + right * p.x + up * p.y + forward * p.z;
                 normalWS = normalize(right * n.x + up * n.y + forward * n.z);
                 return;
             }
@@ -169,8 +178,14 @@ Shader "Homebound/Aquarium Fish"
                     n = RotateAround(n, float3(0.0, 0.0, 0.0), float3(1.0, 0.0, 0.0), nod);
                 }
             }
-            positionWS = TransformObjectToWorld(p);
+            positionWS = mul(objectToWorld, float4(p, 1.0)).xyz;
             normalWS = TransformObjectToWorldNormal(n);
+        }
+
+        // 算這個頂點在這一幀的位置和法線（世界座標）
+        void AnimateFish(Attributes v, out float3 positionWS, out float3 normalWS)
+        {
+            AnimateFishAt(v, _HbAquaTime, _SchoolCenter, _SchoolShape, GetObjectToWorldMatrix(), positionWS, normalWS);
         }
         ENDHLSL
 
@@ -279,6 +294,57 @@ Shader "Homebound/Aquarium Fish"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 return i.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        // 移動向量（照 URP 17.6 的 ObjectMotionVectors.hlsl）：這一幀、上一幀的位置都用沒有抖動的矩陣算，差就是移動向量；
+        // 畫的位置（SV_POSITION）用有抖動的矩陣，和這一幀的深度對齊。放在最後面：前面幾個 pass 的序號不變。
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+            Cull Off
+            ZWrite On
+            ColorMask RG
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex MotionVert
+            #pragma fragment MotionFrag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+
+            struct MotionVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float4 positionCSNoJitter : TEXCOORD0;
+                float4 previousPositionCSNoJitter : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            MotionVaryings MotionVert(Attributes v)
+            {
+                MotionVaryings o = (MotionVaryings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                float3 positionWS, normalWS, previousWS, previousNormalWS;
+                AnimateFish(v, positionWS, normalWS);
+                AnimateFishAt(v, _HbAquaTimePrev, _SchoolCenterPrev, _SchoolShapePrev, UNITY_PREV_MATRIX_M, previousWS, previousNormalWS);
+                o.positionCS = TransformWorldToHClip(positionWS);
+                o.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(positionWS, 1.0));
+                o.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(previousWS, 1.0));
+                return o;
+            }
+
+            float4 MotionFrag(MotionVaryings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                return float4(CalcNdcMotionVectorFromCsPositions(i.positionCSNoJitter, i.previousPositionCSNoJitter), 0.0, 0.0);
             }
             ENDHLSL
         }

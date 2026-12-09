@@ -54,6 +54,7 @@ MonoBehaviour:
   passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}
   heroineSchedule: {fileID: 11400000, guid: 4d08b8fa9a3355344b83ead8ddc1e40d, type: 2}
+  sounds: {fileID: 11400000, guid: a8b08ec568746a949900ce05d99be9c7, type: 2}
   route:
     deadlineWeek: 12
     skipWeekends: 1
