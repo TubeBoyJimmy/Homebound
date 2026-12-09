@@ -136,7 +136,7 @@ namespace Homebound.Tests.PlayMode
             yield return MenuTestUtil.Press(MenuCommand.NextTab);
             Assert.AreEqual("effects", Menu.Current.CurrentTab.Id);
             yield return MenuTestUtil.Press(MenuCommand.Right);
-            Assert.AreEqual(UpscalingMode.Quality, GameSettings.Current.UpscalingModeValue);
+            Assert.AreEqual(UpscalingMode.NativeAA, GameSettings.Current.UpscalingModeValue, "預設是「自動」，往右一格是原生抗鋸齒");
             Assert.AreEqual(UpscalingMode.Off, UpscalingSettings.Current, "測試模式：超解析度只記錄，不改 URP 資產");
             // 語言：English → 繁體中文
             yield return MenuTestUtil.Press(MenuCommand.NextTab);
@@ -165,7 +165,7 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(95, loaded.masterVolume);
             Assert.AreEqual(WindowModeSetting.Windowed, loaded.windowMode);
             Assert.IsTrue(loaded.HasResolution);
-            Assert.AreEqual(UpscalingMode.Quality, loaded.UpscalingModeValue);
+            Assert.AreEqual(UpscalingMode.NativeAA, loaded.UpscalingModeValue, "剛才往右選的那一檔存下來了");
             Assert.AreEqual("zh-TW", loaded.language);
             Assert.AreEqual(110, loaded.mouseSensitivity);
 

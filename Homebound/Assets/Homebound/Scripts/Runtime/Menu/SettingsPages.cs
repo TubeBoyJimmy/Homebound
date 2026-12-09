@@ -260,7 +260,7 @@ namespace Homebound.Runtime.Menu
                     Edit(SettingsCategory.Effects, s => s.upscalingMethod = i <= 0 || i > methods.Count ? "" : methods[i - 1]);
                 },
                 () => S("settings.effects.method.help"));
-            method.Enabled = () => Cur.UpscalingModeValue != UpscalingMode.Off;
+            method.Enabled = () => Cur.UpscalingModeValue != UpscalingMode.Off && Cur.UpscalingModeValue != UpscalingMode.Auto;
             items.Add(method);
 
             items.Add(MenuItem.Toggle("post_processing", () => S("settings.effects.post"), () => Cur.postProcessing,
@@ -310,13 +310,25 @@ namespace Homebound.Runtime.Menu
         }
 
         /// <summary>超解析度的檔位名稱：字串表有就用，沒有（之後新加的檔位）顯示原名。</summary>
-        static int ModeOrder(UpscalingMode mode) => mode == UpscalingMode.Off ? 0 : mode == UpscalingMode.NativeAA ? 1 : 2 + (int)mode;
+        // 顯示的順序（2026-12-10）：自動（預設）→ 原生抗鋸齒 → 品質 → 平衡 → 效能 → 關（MSAA 4×）；之後新加的檔位排在「關」前面
+        static int ModeOrder(UpscalingMode mode) =>
+            mode == UpscalingMode.Auto ? -2 : mode == UpscalingMode.NativeAA ? -1 : mode == UpscalingMode.Off ? 1000 : (int)mode;
 
         public static List<string> ModeNames(UpscalingMode[] modes)
         {
             var list = new List<string>(modes.Length);
-            foreach (UpscalingMode m in modes) list.Add(MenuStrings.GetOr("settings.upscaling.mode." + m, m.ToString()));
+            foreach (UpscalingMode m in modes) list.Add(m == UpscalingMode.Auto ? AutoModeName() : MenuStrings.GetOr("settings.upscaling.mode." + m, m.ToString()));
             return list;
+        }
+
+        /// <summary>「自動」這一檔的名稱：後面寫出這台電腦實際用的是哪一檔、哪個方法（還不知道時只寫「自動」）。</summary>
+        public static string AutoModeName()
+        {
+            string plain = MenuStrings.GetOr("settings.upscaling.mode.Auto", "Auto");
+            if (!UpscalingSettings.TryResolveAuto(out UpscalingMode actual)) return plain;
+            string method = UpscalingSettings.ChooseMethod(actual);
+            if (method.Length == 0) return plain;
+            return MenuStrings.Format("settings.upscaling.mode.Auto_is", MenuStrings.GetOr("settings.upscaling.mode." + actual, actual.ToString()), MethodName(method, actual));
         }
 
         /// <summary>
@@ -328,6 +340,12 @@ namespace Homebound.Runtime.Menu
         {
             UpscalingMode mode = Cur.UpscalingModeValue;
             if (mode == UpscalingMode.Off) return new List<string> { S("settings.effects.method.off") };
+            if (mode == UpscalingMode.Auto)
+            {
+                // 自動：方法跟著檔位一起決定，這一列只顯示、不能選
+                string chosen = UpscalingSettings.TryResolveAuto(out UpscalingMode actual) ? UpscalingSettings.ChooseMethod(actual) : "";
+                return new List<string> { chosen.Length > 0 ? MenuStrings.Format("settings.effects.method.auto_is", MethodName(chosen, actual)) : S("settings.effects.method.auto") };
+            }
             string auto = UpscalingSettings.ChooseMethod(mode);
             var list = new List<string>
             {

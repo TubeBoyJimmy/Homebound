@@ -128,7 +128,7 @@ namespace Homebound.Runtime.Settings
         /// <summary>超解析度的檔位，用 <see cref="UpscalingMode"/> 的名稱存：之後多了檔位，舊的檔照樣讀得懂。</summary>
         // 2026-12-09 使用者決定：桌面的預設從 MSAA 4× 改成「原生解析度的抗鋸齒」（方法照優先順序自動挑，主線是 STP）；其他檔位都保留。
         // VR 時不套用（UpscalingSettings 自己擋，VR 維持 MSAA）；自動測試在測試模式，不會套用。
-        public string upscalingMode = nameof(UpscalingMode.NativeAA);
+        public string upscalingMode = nameof(UpscalingMode.Auto);
         /// <summary>放大的方法（<see cref="UpscalingSettings.AvailableMethods"/> 的名稱）；空字串＝自動（照優先順序）。</summary>
         public string upscalingMethod = "";
         public bool postProcessing = true;

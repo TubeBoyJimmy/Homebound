@@ -16,5 +16,11 @@ namespace Homebound.Runtime.Rendering
         /// FSR 1.0 在 100% 只有銳化、沒有抗鋸齒，這一檔不用它。
         /// </summary>
         NativeAA = 4,
+        /// <summary>
+        /// 自動（設定的預設值，2026-12-10 使用者的決定）：這台電腦支援 DLSS 時＝<see cref="Quality"/>＋DLSS；不支援時＝<see cref="NativeAA"/>（STP）。
+        /// 理由（使用者原話）：「大部分人硬體不像我這麼好，自動預設若支援DLSS的話應該改成DLSS (品質)，電腦好的自己再去改原生解析度」。
+        /// 只是設定裡的一個選項：<see cref="UpscalingSettings.Current"/> 永遠是實際套用的那一檔，不會是 Auto。
+        /// </summary>
+        Auto = 5,
     }
 }

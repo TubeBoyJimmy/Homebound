@@ -447,7 +447,44 @@ namespace Homebound.Runtime.Commute
                     }
                     break;
             }
+            UpdateWalkThroughExits();
             UpdateScenery();
+        }
+
+        /// <summary>面向車門站到門前這麼久（秒，遊戲時間）就上（下）車。</summary>
+        public const float WalkThroughDwellSeconds = 0.35f;
+        /// <summary>車門開到這個程度（0–1）以上才能走進去；按 E 不受這個限制（到站的那一刻就可以按）。</summary>
+        public const float WalkThroughDoorOpenness = 0.8f;
+
+        /// <summary>
+        /// 走進車門就上（下）車（2026-12-10）：有 <see cref="LocationExit.WalkThrough"/> 的出入口，玩家面向它站到門前一下子就等於按了。
+        /// 事件、對話、換地點進行中不算；月台上要等看得到的車門開得差不多了才算。
+        /// </summary>
+        void UpdateWalkThroughExits()
+        {
+            if (_exits.Count == 0 || Busy()) return;
+            IPlayerRig rig = _root != null ? _root.Rig : null;
+            if (rig == null || rig.Body == null || rig.Camera == null) return;
+            if (Phase == CommutePhase.OriginPlatform)
+            {
+                PlatformTrain train = _root.Location != null ? _root.Location.GetComponentInChildren<PlatformTrain>() : null;
+                if (train != null && train.DoorOpenness < WalkThroughDoorOpenness) return;
+            }
+            else if (Phase == CommutePhase.Riding)
+            {
+                CarDoors doors = _root.Location != null ? _root.Location.GetComponentInChildren<CarDoors>() : null;
+                if (doors != null && doors.Openness < WalkThroughDoorOpenness) return;
+            }
+            // 站的位置用「頭的正下方」：VR 的人會在自己的房間裡走動，頭不一定在玩家根物件的正上方
+            Vector3 head = rig.Camera.transform.position, look = rig.Camera.transform.forward;
+            var feet = new Vector3(head.x, rig.Body.position.y, head.z);
+            for (int i = 0; i < _exits.Count; i++)
+            {
+                LocationExit exit = _exits[i];
+                if (exit == null || !exit.TickWalkThrough(feet, look, Time.deltaTime, WalkThroughDwellSeconds)) continue;
+                exit.OnPressed();
+                return; // 按下去之後出入口的清單可能已經換掉了
+            }
         }
 
         /// <summary>事件或對話進行中：時間停住（電車在兩站之間時不會到站，到站時不會開走）。</summary>
@@ -522,7 +559,7 @@ namespace Homebound.Runtime.Commute
         {
             TrainArrived = true;
             AddBoardExit();
-            Say("電車進站了：對準月台邊的車門位置，按 E 上車。");
+            Say("電車進站了：面向開著的車門走過去就上車（對準車門按 E 也可以）。");
         }
 
         void Board()
@@ -551,7 +588,7 @@ namespace Homebound.Runtime.Commute
             if (station == Plan.HomeStation)
             {
                 AddAlightExits();
-                Say($"{Plan.StationName(station)}到了：對準車門按 E 下車。");
+                Say($"{Plan.StationName(station)}到了：面向開著的車門走過去就下車（對準車門按 E 也可以）。");
             }
             else Say($"{Plan.StationName(station)}到了。");
         }
@@ -808,7 +845,25 @@ namespace Homebound.Runtime.Commute
             LocationRoot location = _root.Location;
             if (location == null || location.Definition == null || location.Definition.id != PlatformId) return;
             // 「下車後站的位置」面向月台內側，車門在它背後的月台邊緣
+            int first = _exits.Count;
             AddExit("上車", location, "from_train", back: 0.85f, height: 1.15f, size: new Vector3(1.4f, 2.3f, 0.3f), Board);
+            if (_exits.Count == first) return;
+            // 2026-12-10：原本只有上面這一道門能上車，使用者走到別的開著的門按 E 沒有反應。
+            // 停在可走區段的每一道門都放一個（位置＝上面那一個沿著月台平移到每一道門的中心）；每一個都可以直接走進去。
+            LocationExit original = _exits[first];
+            original.WalkThrough = true;
+            var box = original.GetComponent<BoxCollider>();
+            float originalZ = StationPlatformSpec.FromTrainPosition.z;
+            foreach (float doorZ in StationPlatformSpec.BoardingDoorZs())
+            {
+                if (Mathf.Abs(doorZ - originalZ) < 0.01f) continue;
+                Vector3 center = original.transform.position + location.transform.TransformVector(new Vector3(0f, 0f, doorZ - originalZ));
+                LocationExit exit = LocationExit.Create(location.transform, "上車", center, box != null ? box.size : new Vector3(1.4f, 2.3f, 0.3f));
+                exit.transform.rotation = original.transform.rotation;
+                exit.WalkThrough = true;
+                exit.Pressed += Board;
+                _exits.Add(exit);
+            }
         }
 
         void AddAlightExits()
@@ -821,6 +876,7 @@ namespace Homebound.Runtime.Commute
             {
                 Vector3 center = new Vector3(side * (TrainCarSpec.HalfWidth - 0.12f), 1.0f, door);
                 LocationExit exit = LocationExit.Create(location.transform, "下車", center, new Vector3(0.2f, 1.9f, TrainCarSpec.DoorWidth - 0.1f));
+                exit.WalkThrough = true;
                 exit.Pressed += Alight;
                 _exits.Add(exit);
             }

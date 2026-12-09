@@ -124,7 +124,8 @@ namespace Homebound.Runtime.Rendering
         /// </summary>
         public static List<string> MethodsFor(UpscalingMode mode)
         {
-            if (mode == UpscalingMode.Off) return new List<string>();
+            // 自動：方法不能另外指定（檔位和方法一起由 TryResolveAuto 決定）
+            if (mode == UpscalingMode.Off || mode == UpscalingMode.Auto) return new List<string>();
             if (mode != UpscalingMode.NativeAA) return AvailableMethods();
             IReadOnlyList<string> available = Available();
             var list = new List<string>();
@@ -145,6 +146,19 @@ namespace Homebound.Runtime.Rendering
         }
 
         /// <summary>
+        /// 「自動」這一檔實際是哪一檔（<see cref="UpscalingMode.Auto"/>）：這台電腦有 DLSS → 品質（方法照優先順序就是 DLSS）；沒有 → 原生抗鋸齒（STP）。
+        /// 可用的方法還沒列出來時（開機的頭幾幀）回傳 false，呼叫的人過一會兒再試。
+        /// </summary>
+        public static bool TryResolveAuto(out UpscalingMode mode)
+        {
+            mode = UpscalingMode.Off;
+            IReadOnlyList<string> available = Available();
+            if (available == null || available.Count == 0) return false;
+            mode = Contains(available, Dlss) ? UpscalingMode.Quality : UpscalingMode.NativeAA;
+            return true;
+        }
+
+        /// <summary>
         /// 設定裡存的方法在這一檔實際用哪一個：存的是空字串（自動）、這台機器沒有、或這一檔不適用（原生抗鋸齒的 FSR 1.0、放大檔位的 TAA）時，
         /// 用這一檔自動選的（<see cref="ChooseMethod"/>）。關的時候、沒有可用的方法時是空字串。
         /// </summary>
@@ -162,6 +176,12 @@ namespace Homebound.Runtime.Rendering
         /// </summary>
         public static bool ApplySaved(UpscalingMode mode, string saved)
         {
+            if (mode == UpscalingMode.Auto && !IsVrActive)
+            {
+                // 自動：檔位照這台電腦決定，方法照優先順序（存著的方法是給手動選的檔位用的）
+                if (!TryResolveAuto(out mode)) return false;
+                saved = "";
+            }
             if (mode == UpscalingMode.Off || IsVrActive)
             {
                 if (Current != UpscalingMode.Off) Restore();
@@ -179,6 +199,16 @@ namespace Homebound.Runtime.Rendering
         /// </summary>
         public static bool Apply(UpscalingMode mode, string method = "")
         {
+            if (mode == UpscalingMode.Auto)
+            {
+                if (IsVrActive)
+                {
+                    Restore();
+                    return false;
+                }
+                if (!TryResolveAuto(out mode)) return false;
+                method = "";
+            }
             if (mode == UpscalingMode.Off)
             {
                 Restore();

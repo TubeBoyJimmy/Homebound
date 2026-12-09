@@ -151,12 +151,12 @@ settings.resolution.apply = Apply
 settings.resolution.apply.help = Switch to the chosen resolution; confirm within 15 seconds or it switches back.
 
 settings.effects.upscaling = Anti-aliasing & upscaling
-settings.effects.upscaling.help = Native AA: full resolution with smoother edges and thin lines (default). Quality, Balanced, Performance: render at a lower resolution and scale up to the screen. Off: the original MSAA 4x. Not applied in VR.
+settings.effects.upscaling.help = Automatic (default): Quality on computers with DLSS, Native AA on others. Native AA: full resolution with the smoothest edges and thin lines; the most demanding. Quality, Balanced, Performance: render at a lower resolution and scale up to the screen. Off: MSAA 4x. Not applied in VR.
 settings.effects.method = Anti-Aliasing / Upscaling Method
 settings.effects.method.auto = Automatic (by priority)
 settings.effects.method.auto_is = Automatic: {0}
 settings.effects.method.off = —
-settings.effects.method.help = Methods this computer can use at this setting. Automatic: DLSS when available, otherwise STP. Native anti-aliasing with DLSS is DLAA. Unavailable while the setting above is Off.
+settings.effects.method.help = Methods this computer can use at this setting. Automatic: DLSS when available, otherwise STP. Native anti-aliasing with DLSS is DLAA. Unavailable while the setting above is Automatic or Off.
 settings.effects.post = Post-Processing
 settings.effects.post.help = Color grading and light bloom. Turning it off is cheaper but looks flatter.
 settings.effects.shadow = Shadow Distance
@@ -167,6 +167,8 @@ settings.effects.shadow.help = How far away things still cast shadows. Farther l
 settings.effects.experimental = Experimental
 settings.effects.experimental.help = Features still being tried out; they may be unstable.
 
+settings.upscaling.mode.Auto = Automatic
+settings.upscaling.mode.Auto_is = Automatic ({0}, {1})
 settings.upscaling.mode.Off = Off (MSAA 4x)
 settings.upscaling.mode.NativeAA = Native AA
 settings.upscaling.mode.Quality = Quality

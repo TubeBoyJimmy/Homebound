@@ -48,7 +48,7 @@ namespace Homebound.Tests.EditMode
             Assert.AreEqual(0, d.frameRateLimit, "幀率不限（targetFrameRate -1）");
             Assert.AreEqual(100, d.uiScalePercent);
             Assert.IsFalse(d.HasResolution, "照螢幕原本的解析度");
-            Assert.AreEqual(UpscalingMode.NativeAA, d.UpscalingModeValue, "預設是原生解析度的抗鋸齒（2026-12-09 使用者決定；UpscalingSettings 本身沒有人呼叫時仍然是關）");
+            Assert.AreEqual(UpscalingMode.Auto, d.UpscalingModeValue, "預設是「自動」（2026-12-10 使用者的決定：支援 DLSS 的電腦用品質＋DLSS，其他電腦用原生抗鋸齒）");
             Assert.AreEqual("", d.upscalingMethod);
             Assert.IsTrue(d.postProcessing, "鏡頭原本就開著後製");
             Assert.AreEqual(ShadowDistanceSetting.Medium, d.shadowDistance);

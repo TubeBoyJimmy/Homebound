@@ -151,12 +151,12 @@ settings.resolution.apply = 套用
 settings.resolution.apply.help = 換成選的解析度；15 秒內要確認，不然會換回來。
 
 settings.effects.upscaling = 抗鋸齒和超解析度
-settings.effects.upscaling.help = 原生抗鋸齒：不降解析度，讓邊緣和細線更平順（預設）。品質、平衡、效能：用比較低的解析度算圖、再放大成畫面的大小。關：原本的 MSAA 4×。VR 時不套用。
+settings.effects.upscaling.help = 自動（預設）：支援 DLSS 的電腦用「品質」，其他電腦用原生抗鋸齒。原生抗鋸齒：不降解析度，邊緣和細線最平順，最吃效能。品質、平衡、效能：用比較低的解析度算圖、再放大成畫面的大小。關：MSAA 4×。VR 時不套用。
 settings.effects.method = 抗鋸齒／放大的方法
 settings.effects.method.auto = 自動（照優先順序）
 settings.effects.method.auto_is = 自動：{0}
 settings.effects.method.off = —
-settings.effects.method.help = 這台電腦在這一檔可以用的方法。自動：有 DLSS 用 DLSS，沒有就用 STP。原生抗鋸齒選 DLSS 就是 DLAA。上面選「關」時不能選。
+settings.effects.method.help = 這台電腦在這一檔可以用的方法。自動：有 DLSS 用 DLSS，沒有就用 STP。原生抗鋸齒選 DLSS 就是 DLAA。上面選「自動」或「關」時不能選。
 settings.effects.post = 後製效果
 settings.effects.post.help = 色調、燈光的光暈。關掉會比較省，但畫面比較平。
 settings.effects.shadow = 陰影的距離
@@ -167,6 +167,8 @@ settings.effects.shadow.help = 多遠的東西有影子。遠一點比較好看�
 settings.effects.experimental = 實驗功能
 settings.effects.experimental.help = 還在試驗的功能，可能不穩定。
 
+settings.upscaling.mode.Auto = 自動
+settings.upscaling.mode.Auto_is = 自動（{0}・{1}）
 settings.upscaling.mode.Off = 關（MSAA 4×）
 settings.upscaling.mode.NativeAA = 原生抗鋸齒
 settings.upscaling.mode.Quality = 品質

@@ -206,12 +206,30 @@ namespace Homebound.Tests.EditMode
                 Assert.AreEqual(1, method.Options().Count);
                 Assert.AreEqual(0, method.GetIndex());
 
+                // 「自動」這一檔（預設）：有 DLSS 的電腦是品質＋DLSS；方法那一列只顯示、不能選
+                MenuItem tier = settings.Find("upscaling");
+                Assert.IsNotNull(tier);
+                GameSettings.Edit(SettingsCategory.Effects, s => s.upscalingMode = nameof(UpscalingMode.Auto));
+                Assert.AreEqual(0, tier.GetIndex(), "「自動」排第一個");
+                StringAssert.Contains(dlss, tier.Options()[0], "「自動」後面寫出這台電腦用的方法");
+                StringAssert.Contains(MenuStrings.Get("settings.upscaling.mode.Quality"), tier.Options()[0], "有 DLSS：自動＝品質");
+                Assert.IsFalse(method.IsEnabled, "自動的時候不能另外選方法");
+                Assert.AreEqual(1, method.Options().Count);
+                StringAssert.EndsWith(dlss, method.Options()[0]);
+                tier.SetIndex(1);
+                Assert.AreEqual(UpscalingMode.NativeAA, GameSettings.Current.UpscalingModeValue, "自動的下一個是原生抗鋸齒");
+                tier.SetIndex(tier.Options().Count - 1);
+                Assert.AreEqual(UpscalingMode.Off, GameSettings.Current.UpscalingModeValue, "最後一個是關（MSAA 4×）");
+
                 // 沒有 DLSS 的電腦：自動是 STP
                 UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp, UpscalingSettings.Taa };
                 GameSettings.Edit(SettingsCategory.Effects, s => s.upscalingMode = nameof(UpscalingMode.NativeAA));
                 names = method.Options();
                 StringAssert.EndsWith(stp, names[0], "沒有 DLSS 時自動是 STP");
                 CollectionAssert.AreEqual(new[] { stp, taa }, names.Skip(1).ToList());
+                GameSettings.Edit(SettingsCategory.Effects, s => s.upscalingMode = nameof(UpscalingMode.Auto));
+                StringAssert.Contains(MenuStrings.Get("settings.upscaling.mode.NativeAA"), tier.Options()[0], "沒有 DLSS：自動＝原生抗鋸齒");
+                StringAssert.Contains(stp, tier.Options()[0]);
             }
             finally
             {

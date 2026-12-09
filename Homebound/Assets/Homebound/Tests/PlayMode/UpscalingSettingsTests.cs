@@ -308,6 +308,39 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current);
         }
 
+        [Test]
+        public void Auto_IsQualityWithDlssWhereDlssExists_AndNativeAAElsewhere()
+        {
+            string before = Snapshot();
+            // 【自動測試】假的可用清單
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp, UpscalingSettings.Dlss, UpscalingSettings.Taa };
+            Assert.IsTrue(UpscalingSettings.TryResolveAuto(out UpscalingMode withDlss));
+            Assert.AreEqual(UpscalingMode.Quality, withDlss, "支援 DLSS 的電腦：自動＝品質（2026-12-10 使用者的決定）");
+            Assert.AreEqual(UpscalingSettings.Dlss, UpscalingSettings.ChooseMethod(withDlss), "方法照優先順序就是 DLSS");
+            CollectionAssert.IsEmpty(UpscalingSettings.MethodsFor(UpscalingMode.Auto), "自動這一檔不能另外指定方法");
+
+            UpscalingSettings.AvailableOverride = () => new[] { UpscalingSettings.Fsr1, UpscalingSettings.Stp, UpscalingSettings.Taa };
+            Assert.IsTrue(UpscalingSettings.TryResolveAuto(out UpscalingMode withoutDlss));
+            Assert.AreEqual(UpscalingMode.NativeAA, withoutDlss, "不支援 DLSS 的電腦：自動＝原生抗鋸齒");
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Auto, UpscalingSettings.Fsr1), "自動：存著的方法不管，照優先順序");
+            Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current, "Current 是實際套用的那一檔，不會是 Auto");
+            Assert.AreEqual(UpscalingSettings.Stp, UpscalingSettings.ActiveMethod);
+            Assert.IsTrue(UpscalingSettings.ApplySaved(UpscalingMode.Auto, ""), "已經是那一檔、那個方法：不重做");
+
+            // 【自動測試】假裝進 VR：還原、套不上去
+            UpscalingSettings.VrActiveOverride = () => true;
+            Assert.IsFalse(UpscalingSettings.ApplySaved(UpscalingMode.Auto, ""));
+            Assert.AreEqual(before, Snapshot(), "VR：回到 MSAA 4×");
+            UpscalingSettings.VrActiveOverride = null;
+
+            // 開機的頭幾幀：清單還是空的
+            UpscalingSettings.AvailableOverride = () => new string[0];
+            Assert.IsFalse(UpscalingSettings.TryResolveAuto(out _));
+            Assert.IsFalse(UpscalingSettings.ApplySaved(UpscalingMode.Auto, ""), "還不知道這台電腦有什麼：回傳 false，過一會兒再試");
+            Assert.IsFalse(UpscalingSettings.Apply(UpscalingMode.Auto));
+            Assert.AreEqual(before, Snapshot());
+        }
+
         /// <summary>【自動測試】設定的目標：抗鋸齒交給 ApplySaved（和真的引擎目標同一條路），其他的都不動。</summary>
         sealed class UpscalingOnlyTarget : ISettingsTarget
         {
@@ -342,6 +375,7 @@ namespace Homebound.Tests.PlayMode
                 yield return null;
                 yield return null;
                 Assert.AreEqual(UpscalingMode.NativeAA, UpscalingSettings.Current, "桌面：原生抗鋸齒套上了");
+                Assert.AreEqual(nameof(UpscalingMode.Auto), new GameSettings().upscalingMode, "新的設定預設是「自動」");
                 Assert.AreNotEqual(before, Snapshot());
 
                 // 【自動測試】假裝頭盔啟動了（鏡頭沒換）：SettingsRuntime 自己要發現、重新套用一次
