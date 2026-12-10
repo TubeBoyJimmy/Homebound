@@ -93,7 +93,8 @@ namespace Homebound.Tests.PlayMode
                 "CorridorLight Point (1.000,0.920,0.820) I 0.900 R 3.80 None on",
                 "RoomLight Point (1.000,0.930,0.840) I 1.700 R 6.50 Soft on",
             }),
-            ["park"] = (90, 55483, new[]
+            // 公園：2026-12-10 樹換成共用的樹（trees）之後重新量（原本 90 個、55,483 個三角形；植物從 4 個網格 38,945 個三角形變成 2 個 69,436 個）
+            ["park"] = (88, 85974, new[]
             {
                 "Moonlight Directional (0.620,0.700,0.950) I 0.070 R 10.00 None on",
                 "公園燈（主園路） Spot (1.000,0.860,0.700) I 26.000 R 15.00 None on",

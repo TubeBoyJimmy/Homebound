@@ -36,6 +36,8 @@ namespace Homebound.Runtime.Locations
             BuildArch(c);
             BuildCrepeBenchLamp(c);
             BuildTrees(c);
+            // 共用的樹（2026-12-10）：這裡種的全部變成網格（葉叢、樹皮各一個材質）
+            AmusementParkNature.Flush(c);
         }
 
         // ---- 地面 ----
@@ -84,7 +86,7 @@ namespace Homebound.Runtime.Locations
                 Rect bed = side < 0 ? Rect.MinMaxRect(-S.PlazaXMax, 21.2f, S.PlazaWalk.xMin - 0.25f, 24.95f) : Rect.MinMaxRect(S.PlazaWalk.xMax + 0.25f, 21.2f, S.PlazaXMax, 24.95f);
                 P.FlowerBed(c, bed, 0.35f, r, P.AutumnFlowers, 2f, 2);
                 c.Solid("角落的花台", new Vector3(bed.center.x, 0.175f, bed.center.y), new Vector3(bed.width, 0.35f, bed.height));
-                P.Tree(c, c.Static, new Vector3(bed.center.x, 0.31f, bed.center.y + 0.3f), 7.5f, 2.4f, 2.8f, side < 0 ? c.M.FoliageYellow : c.M.FoliageRed, r, collider: true);
+                P.Tree(c, c.Static, new Vector3(bed.center.x, 0.31f, bed.center.y + 0.3f), 7.5f, 2.4f, 2.8f, side < 0 ? c.M.FoliageYellow : c.M.FoliageRed, r, collider: true, near: true);
             }
         }
 

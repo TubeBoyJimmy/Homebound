@@ -132,16 +132,58 @@ namespace Homebound.Runtime.Locations
         // ---- 植物 ----
 
         /// <summary>
-        /// 一棵秋天的樹：往上變細的樹幹、幾根枝、頂端幾團凹凸不平的葉叢（銀杏、櫸木、楓這類闊葉樹；推估）。
-        /// foliage 是主要的葉色，第三團起有一點混深色（樹冠裡面的陰影）。collider = true 時樹幹有碰撞體（廣場附近的樹）。
+        /// 一棵秋天的樹（2026-12-10 第八批 W5-B：廣場、攤位後面、步道旁的換成共用的樹，<see cref="TreeBuilder"/>；使用者說樹「不要單純蘑菇頭」）。
+        /// foliage 決定樹種：銀杏的黃 → 銀杏、櫸木的橘褐 → 櫸、楓的紅 → 楓、常綠的深綠 → 樟。
+        /// 細節：角落的花台的兩棵（<paramref name="near"/>）是中等，其他都是遠景的長法（廣場的樹離玩家 10 公尺以上、晚上；遊樂園的三角形預算 25 萬，中等的長法會超過）。
+        /// 園區外圍的遠景（clumps 4、detail 0，110 棵）照舊是低面數的團（換成葉叢會超過三角形的上限；晚上只看得到剪影）。
+        /// 亂數照以前的算法消耗一樣多：後面的樹的位置和以前一樣（交辦：樹幹的位置照現在的）。collider = true 時樹幹有碰撞體（大小和以前一樣）。
         /// </summary>
         public static void Tree(AmusementParkContext c, Transform group, Vector3 at, float height, float spread, float crownBottom, Material foliage,
-            System.Random r, bool collider, int clumps = 0, int detail = 1)
+            System.Random r, bool collider, int clumps = 0, int detail = 1, bool near = false)
+        {
+            if (clumps == 4 && detail == 0)
+            {
+                BlobTree(c, group, at, height, spread, crownBottom, foliage, r, collider, clumps, detail);
+                return;
+            }
+            if (clumps <= 0) clumps = 5 + r.Next(3);
+            for (int i = 0; i < clumps; i++)
+            {
+                r.NextDouble();
+                if (i > 0)
+                {
+                    r.NextDouble();
+                    r.NextDouble();
+                    r.NextDouble();
+                }
+                r.Next();
+            }
+            AmusementParkNature.For(c, group).Tree(new TreeRequest(KindFor(c, foliage), at, StableSeed(at), height, spread * 1.15f,
+                near ? TreeDetail.Mid : TreeDetail.Far));
+            if (collider)
+            {
+                float trunkTop = Mathf.Max(crownBottom + 0.3f, height * 0.45f);
+                c.PoleSolid("樹幹", at, trunkTop, 0.10f + height * 0.012f);
+            }
+        }
+
+        static TreeKind KindFor(AmusementParkContext c, Material foliage)
+        {
+            if (foliage == c.M.FoliageYellow) return TreeKind.Ichou;
+            if (foliage == c.M.FoliageOrange) return TreeKind.Keyaki;
+            if (foliage == c.M.FoliageRed) return TreeKind.Momiji;
+            return TreeKind.Kusunoki;
+        }
+
+        static int StableSeed(Vector3 at) => Mathf.RoundToInt(at.x * 100f) * 73856093 ^ Mathf.RoundToInt(at.z * 100f) * 19349663;
+
+        /// <summary>以前的樹（樹幹、幾根枝、頂端幾團凹凸不平的葉叢）：只剩園區外圍的遠景用。</summary>
+        static void BlobTree(AmusementParkContext c, Transform group, Vector3 at, float height, float spread, float crownBottom, Material foliage,
+            System.Random r, bool collider, int clumps, int detail)
         {
             AmusementParkMaterials m = c.M;
             float trunkTop = Mathf.Max(crownBottom + 0.3f, height * 0.45f);
             float baseRadius = 0.10f + height * 0.012f;
-            // 廣場附近（Static 群組）照 64 公尺的區塊合併；遠處的群組整個合成一個（不然一種材質會被切成很多個 Renderer）
             Vector3 anchor = group == c.Static ? at : Vector3.zero;
             HomeStreetMeshBuilder bark = c.Mesh(m.Trunk, group, anchor);
             bark.AddCylinder(at + Vector3.down * 0.05f, at + Vector3.up * trunkTop, baseRadius, baseRadius * 0.7f, detail > 0 ? 8 : 5, false, false);

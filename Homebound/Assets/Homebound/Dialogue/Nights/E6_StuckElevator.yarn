@@ -26,8 +26,10 @@ title: E6_Stuck
 <<set $e6_warm to false>>
 <<set $e6_light to false>>
 <<set $e6_okay to false>>
+<<face Surprised>>
 （電梯晃了一下，悶悶地「咚」了一聲，停住了。）
 （頭上的燈熄了。過了一秒，門上方那盞小燈亮起來，是很暗的橘色。樓層的數字，只剩一條橫槓。）
+<<face Surprised>>
 她: ……咦。
 -> （先開口）沒事，只是停住了。我在這裡。 <<if knows("afraid_of_small_spaces")>>
     <<use "afraid_of_small_spaces">>
@@ -38,6 +40,7 @@ title: E6_Stuck
     她: ……
     她: 我還什麼都沒說耶。
 -> 停電了嗎？
+    <<face Sad>>
     她: ……好像是。燈全部都暗了。
 -> （按下對講機的按鈕）
 <<jump E6_Intercom>>
@@ -49,6 +52,7 @@ title: E6_Intercom
 （你按下對講機的按鈕。響了好幾聲，才有人接。）
 （「電梯故障是嗎……好。維修人員大約四十分鐘後到。請不要自己開門，在裡面稍等。」）
 （「喀」的一聲，對講機安靜了。）
+<<face Sad>>
 她: ……四十分鐘。
 <<if $e6_light>>
     <<jump E6_Light>>
@@ -59,15 +63,18 @@ title: E6_Intercom
 
 title: E6_Light
 ---
+<<face Neutral>>
 她: ……有光，就好多了。
 （她靠著後面的牆，眼睛一直看著天花板上那一圈光。嘴唇很小聲地動著。）
 她: ……十一、十二……
 她: 啊。……我又在數了。
 -> 那我陪你數。……十三。
     她: ……十四。
+    <<face Happy>>
     她: 噗。兩個大人，困在電梯裡數數字。
     她: ……十五。
 -> 數到幾了？
+    <<face Sad>>
     她: 不知道。……一緊張，就從頭數。
     她: 你不用理我。數著數著，就好了。
 -> （看著那圈光，陪她安靜地待著）
@@ -78,9 +85,11 @@ title: E6_Light
 title: E6_Counting
 ---
 <<set $e6_okay to true>>
+<<face Neutral>>
 她: ……還好啦。四十分鐘而已。
 （她把包包抱在胸前，靠著後面的牆。停電燈的光很暗，看不太清楚她的表情。）
 （過了一會兒，你發現她的嘴唇在動。很小聲，像在數什麼。）
+<<face Sad>>
 她: ……二十三、二十四……
 -> 你在數什麼？
     <<set $e6_warm to true>>
@@ -91,6 +100,7 @@ title: E6_Counting
     <<event phone_light>>
     （你把手機的手電筒打開，螢幕朝下，放在兩個人中間的地上。天花板亮起一圈白白的光。）
     她: ……啊。
+    <<face Neutral>>
     她: ……謝謝。這樣，看得到你的臉了。
     <<jump E6_Tell>>
 -> （低頭看手機）
@@ -100,6 +110,7 @@ title: E6_Counting
 
 title: E6_Tell
 ---
+<<face Neutral>>
 她: ……被你發現了。
 <<if knows("afraid_of_small_spaces")>>
     她: 你知道的。這種看不到外面的地方，我有一點怕。
@@ -109,13 +120,17 @@ title: E6_Tell
     她: 一緊張，就會開始數數字。電梯的樓層、電車的站……數完了，門開了，就好了。
     <<learn "afraid_of_small_spaces">>
 <<endif>>
+<<face Sad>>
 她: 可是現在，不知道要數到幾。
 -> 那我陪你數。數到他們來。
     她: ……
+    <<face Neutral>>
     她: 好。……二十五。
     （你接著數。二十六、二十七。她的聲音，慢慢跟上你的。）
 -> 那就不要數了。我們來聊天，聊到你忘記數到哪裡。
+    <<face Surprised>>
     她: ……聊天？
+    <<face Happy>>
     她: 好。……那你要負責找話題喔。
 <<jump E6_Sit>>
 ===
@@ -126,13 +141,16 @@ title: E6_Sit
 （電梯裡越來越涼。她把包包抱得更緊了一點。）
 -> （把外套脫下來，遞給她）披著吧。這裡很涼。
     <<set $e6_warm to true>>
+    <<face Surprised>>
     她: ……那你呢？
     -> 我不冷。
         她: ……那，我就不客氣了。
     -> 你的手，看起來很冰。
         <<if knows("sensitive_to_cold")>>
+            <<face Happy>>
             她: ……冰箱也是會怕冰的。……你連這個都記得。
         <<else>>
+            <<face Neutral>>
             她: ……嗯。我很怕冷，手一年四季都是冰的。……謝謝。
             <<learn "sensitive_to_cold">>
         <<endif>>
@@ -149,6 +167,7 @@ title: E6_Sit
 
 title: E6_Talk
 ---
+<<face Sad>>
 她: ……說點什麼好不好。什麼都可以。
 <<topics_open>>
 <<if topic_count() > 0>>
@@ -165,13 +184,18 @@ title: E6_Talk
 <<endif>>
 -> 怕高。觀景台那種，腳會軟。
     <<set $e6_warm to true>>
+    <<face Surprised>>
     她: 真的？……看不出來。
+    <<face Happy>>
     她: 那以後去高的地方，換我顧你。
 -> 小時候怕黑。現在……還是有一點。
     <<set $e6_warm to true>>
+    <<face Surprised>>
     她: ……那現在，你也在忍耐？
+    <<face Happy>>
     她: ……那我們還真像。
 -> 沒什麼特別怕的。
+    <<face Neutral>>
     她: ……好好喔。
 -> （聳聳肩）
     （她等了一下，沒等到你說什麼，又低下頭。）
@@ -186,6 +210,7 @@ title: E6_Talk
 title: E6_Secret
 ---
 （手機上的時間，又過了十分鐘。停電燈還是那麼暗。）
+<<face Neutral>>
 她: ……跟你說一件事。分散一下注意力。
 <<if knows("waits_for_your_train")>>
     她: 我每天在公司多等的那十分鐘……你知道的吧。
@@ -197,9 +222,11 @@ title: E6_Secret
     她: 所以今天這四十分鐘……就當作，一次把四天份的都等完了。
 <<endif>>
 -> 那我欠你四天份。
+    <<face Happy>>
     她: ……噗。我會記帳喔。
 -> 原來，一直是你在等。
     她: ……嗯。
+    <<face Happy>>
     她: 不過今天，是我們一起等。……這樣比較好。
 -> （嗯了一聲）
     她: ……嗯。
@@ -212,6 +239,7 @@ title: E6_Bother
 <<if $e6_okay and $e6_warm>>
     她: 剛剛我說「還好啦」。……好吧，其實不太好。
 <<endif>>
+<<face Sad>>
 她: ……對不起。
 <<if $e6_warm>>
     她: 本來是要去你家喝茶的。結果害你跟我一起困在這裡，還一直陪我說話。
@@ -222,10 +250,13 @@ title: E6_Bother
     <<use "never_a_bother">>
     <<set $e6_warm to true>>
     她: ……
+    <<face Surprised>>
     她: 你連那個都記得。
+    <<face Neutral>>
     她: ……好。那我現在，有一點怕。……說出來了。
 -> 是電梯的錯，又不是你的。
     <<set $e6_warm to true>>
+    <<face Happy>>
     她: ……噗。電梯聽到會很難過。
 -> 跟你一起困住，又不算什麼壞事。
     <<set $e6_warm to true>>
@@ -238,9 +269,11 @@ title: E6_Bother
 title: E6_Rescue
 ---
 （不知道又過了多久。電梯上面，傳來金屬碰撞的聲音，還有人說話的聲音。）
+<<face Surprised>>
 她: ……來了。
 <<if $e6_warm>>
     她: 我剛剛……數到哪裡了？
+    <<face Happy>>
     她: ……忘了。
     （她笑了出來。肩膀，終於鬆了下來。）
     <<memory "stuck_elevator">>
@@ -251,6 +284,7 @@ title: E6_Rescue
         她: ……是你一直在說話，我才忘記數。
 <<else>>
     她: ……三百一十九、三百二十、三百二十一。
+    <<face Neutral>>
     她: ……好了。沒事了。
     （她把包包抱得更緊了一點，一直看著門。）
 <<endif>>

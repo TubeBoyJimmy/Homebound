@@ -253,6 +253,35 @@ namespace Homebound.Runtime.Events
         internal void OnScriptFinished(EventScript script)
         {
             if (ActiveScript == script) ActiveScript = null;
+            if (isActiveAndEnabled) StartCoroutine(RestFaceAfterEvent());
+        }
+
+        /// <summary>事件結束之後過多久，她的表情回到平常（秒）。</summary>
+        public const float RestFaceDelaySeconds = 1.2f;
+
+        int _restFaceSerial;
+
+        /// <summary>
+        /// 事件結束之後，她的表情慢慢回到平常：對話裡最後一個 &lt;&lt;face&gt;&gt; 不會一直留在臉上
+        /// （例如笑著說完再見，之後一路閉著眼睛笑；或帶著上一個事件的笑臉困在電梯裡）。
+        /// 等一小段時間才換：緊接著開始的下一個事件會自己設表情，那時這裡就不動。
+        /// 不動的情況：她睡著（眼睛閉著的那一段由日常那邊管）、她正因為你靠太近而不舒服
+        /// （R13 的表情由 PersonalSpaceMonitor 管：皺眉，或強度不到 1 的難過）。
+        /// </summary>
+        System.Collections.IEnumerator RestFaceAfterEvent()
+        {
+            int serial = ++_restFaceSerial;
+            yield return new WaitForSeconds(RestFaceDelaySeconds);
+            if (serial != _restFaceSerial || ActiveScript != null) yield break;
+            if (Dialogue != null && Dialogue.IsRunning) yield break;
+            CharacterActor her = CharacterActor.Find(CharacterIds.Heroine);
+            if (her == null || her.Face == null) yield break;
+            if (her.Blink != null && her.Blink.HoldClosed) yield break;
+            CharacterFace face = her.Face;
+            if (face.Current == FaceExpression.Neutral) yield break;
+            bool uncomfortable = face.Current == FaceExpression.Angry || (face.Current == FaceExpression.Sad && face.CurrentWeight < 0.99f);
+            if (uncomfortable) yield break;
+            face.SetExpression(FaceExpression.Neutral);
         }
 
         /// <summary>下班時段（DESIGN.md §2.3）。M5 改由班表決定。</summary>

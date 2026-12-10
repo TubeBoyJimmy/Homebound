@@ -64,6 +64,8 @@ namespace Homebound.Runtime.Locations
                 }
             }
             DistantBlocks(c);
+            // 庭木、灌木（共用的樹）：全部的地塊都蓋完之後一次變成網格
+            HomeStreetNature.Flush(c);
         }
 
         static int StableHash(string s)
@@ -458,26 +460,29 @@ namespace Homebound.Runtime.Locations
         }
 
         /// <summary>
-        /// 庭木：細的樹幹往上分成兩三枝，頂端是幾團凹凸不平、大小不一的葉叢（日本庭院常見的修剪成一團團的樹）。
+        /// 庭木（2026-12-10 換成共用的樹，<see cref="TreeBuilder"/>）：玄關旁的小喬木，高 2.6–3.4 公尺——
+        /// 六成是楓（イロハモミジ，庭院最常見的落葉樹），四成是常綠的（用樟的長法縮小：金木犀、山茶、モッコク這類修剪過的常綠樹；推估）。
+        /// 亂數照以前的算法消耗一樣多（後面的盆栽、小物的配置和以前一樣），樹自己的種子由位置決定。
         /// </summary>
         static void GardenTree(LotDraw d, Vector3 at, System.Random r)
         {
-            HomeStreetMaterials m = d.M;
             float height = Range(r, 2.4f, 3.3f);
-            Vector3 trunkTop = at + Vector3.up * (height * 0.55f);
-            d.Mesh(m.Trunk, at).AddCylinder(d.World(at), d.World(trunkTop), 0.075f, 0.055f, 6);
             int clumps = 4 + r.Next(3);
             for (int i = 0; i < clumps; i++)
             {
-                float t = (float)i / clumps;
-                float angle = t * Mathf.PI * 2f + Range(r, -0.4f, 0.4f);
-                float spread = i == 0 ? 0f : Range(r, 0.3f, 0.6f);
-                var offset = new Vector3(Mathf.Cos(angle) * spread, height * Range(0.65f, 1.0f, r), Mathf.Sin(angle) * spread * 0.7f - 0.15f);
-                float radius = i == 0 ? Range(r, 0.55f, 0.7f) : Range(r, 0.32f, 0.5f);
-                Vector3 clump = at + offset;
-                d.Mesh(m.Trunk, at).AddCylinder(d.World(trunkTop), d.World(clump - Vector3.up * radius * 0.5f), 0.035f, 0.022f, 4, false, false);
-                d.Mesh(m.Foliage, at).AddBlob(d.World(clump), new Vector3(radius * 1.15f, radius * 0.8f, radius * 1.1f), 0.28f, r.Next());
+                r.NextDouble();
+                if (i != 0) r.NextDouble();
+                r.NextDouble();
+                r.NextDouble();
+                r.Next();
             }
+            Vector3 world = d.World(at);
+            int seed = StableHash(d.C.Seed + ":" + world.x.ToString("F2") + "," + world.z.ToString("F2"));
+            bool maple = (seed & 0xFF) < 154;
+            float h = height + 0.15f;
+            // 樹冠的半徑：枝和葉叢會長到這個半徑外面一點（實際的寬度大約是 1.7 倍），院子裡的樹寬 3 公尺左右
+            var request = new TreeRequest(maple ? TreeKind.Momiji : TreeKind.Kusunoki, world, seed, h, h * (maple ? 0.31f : 0.23f), TreeDetail.Mid);
+            HomeStreetNature.For(d.C).Tree(request);
         }
 
         static float Range(float min, float max, System.Random r) => Range(r, min, max);
@@ -492,17 +497,21 @@ namespace Homebound.Runtime.Locations
             d.Mesh(m.Foliage, at).AddBlob(d.World(at + Vector3.up * (height + leaf * 0.6f)), new Vector3(leaf, leaf * 0.9f, leaf), 0.3f, r.Next(), 10, 6);
         }
 
-        /// <summary>灌木：一兩團貼著地面、凹凸不平的葉叢。</summary>
+        /// <summary>
+        /// 灌木（2026-12-10 換成共用的葉叢：<see cref="NatureShrubs.Shrub"/>）：一顆暗的芯，外面一片一片的葉叢卡片，輪廓碎碎的。
+        /// 亂數照以前的算法消耗一樣多（後面的配置和以前一樣）。
+        /// </summary>
         internal static void Shrub(LotDraw d, Vector3 at, float radius, System.Random r)
         {
-            HomeStreetMaterials m = d.M;
             int clumps = 1 + r.Next(2);
             for (int i = 0; i < clumps; i++)
             {
-                var offset = new Vector3(i * radius * 0.9f - radius * 0.3f * i, radius * 0.62f, Range(r, -0.15f, 0.15f) * i);
-                float rr = radius * (i == 0 ? 1f : 0.75f);
-                d.Mesh(m.Foliage, at).AddBlob(d.World(at + offset), new Vector3(rr * 1.1f, rr * 0.75f, rr), 0.25f, r.Next());
+                r.NextDouble();
+                r.Next();
             }
+            Vector3 world = d.World(at);
+            int seed = StableHash(d.C.Seed + ":shrub:" + world.x.ToString("F2") + "," + world.z.ToString("F2"));
+            HomeStreetNature.For(d.C).Shrub(world, radius * (clumps > 1 ? 1.25f : 1f), radius * 1.3f, seed);
         }
 
         // ---- 圍牆、大門、伸縮門 ----

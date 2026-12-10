@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Homebound.Runtime.Locations
 {
     /// <summary>
-    /// 公園的幾何小工具：指定朝向的四邊形（自動決定頂點順序）、環狀的面（池的四周那一圈草地）、樹、灌木。
-    /// 都加進 <see cref="HomeStreetMeshBuilder"/> 的合併網格，UV 以公尺計算。
+    /// 公園的幾何小工具：指定朝向的四邊形（自動決定頂點順序）、環狀的面（池的四周那一圈草地）、灌木。
+    /// 四邊形、環狀的面加進 <see cref="HomeStreetMeshBuilder"/> 的合併網格，UV 以公尺計算；灌木交給共用的種樹工具（<see cref="ParkPlanting.Nature"/>）。
     /// </summary>
     public static class ParkParts
     {
@@ -116,51 +116,24 @@ namespace Homebound.Runtime.Locations
         }
 
         /// <summary>
-        /// 一棵樹：往上稍微變細的樹幹、往上分出的幾根枝、頂端幾團凹凸不平的葉叢（日本公園常見的櫸木、櫻花這類闊葉樹的樹形；推估）。
-        /// 葉叢的下緣至少 crownBottom 公尺高（園路的上方要留 2.2 公尺以上）。樹幹有碰撞體。
-        /// </summary>
-        public static void Tree(ParkContext c, Vector3 at, float height, float spread, float crownBottom, System.Random r)
-        {
-            ParkMaterials m = c.M;
-            float trunkTop = Mathf.Max(crownBottom + 0.3f, height * 0.45f);
-            float baseRadius = 0.12f + height * 0.012f;
-            HomeStreetMeshBuilder bark = c.Mesh(m.Trunk, at);
-            bark.AddCylinder(at + Vector3.down * 0.05f, at + Vector3.up * trunkTop, baseRadius, baseRadius * 0.7f, 8, false, false);
-            Vector3 top = at + Vector3.up * trunkTop;
-            int clumps = 6 + r.Next(3);
-            for (int i = 0; i < clumps; i++)
-            {
-                float t = (float)i / clumps;
-                float angle = t * Mathf.PI * 2f + Range(r, -0.35f, 0.35f);
-                float reach = i == 0 ? 0f : spread * Range(r, 0.45f, 0.8f);
-                float radius = i == 0 ? spread * 0.62f : spread * Range(r, 0.38f, 0.52f);
-                float yHalf = radius * 0.72f;
-                float y = i == 0 ? height - yHalf : Mathf.Lerp(crownBottom + yHalf, height - yHalf * 1.2f, Range(r, 0.15f, 0.75f));
-                y = Mathf.Max(y, crownBottom + yHalf);
-                var clump = new Vector3(at.x + Mathf.Cos(angle) * reach, y, at.z + Mathf.Sin(angle) * reach);
-                if (i > 0) bark.AddCylinder(top, Vector3.Lerp(top, clump, 0.8f), baseRadius * 0.45f, baseRadius * 0.2f, 5, false, false);
-                c.Mesh(i % 3 == 2 ? m.FoliageDark : m.Foliage, at).AddBlob(clump, new Vector3(radius * 1.1f, yHalf, radius), 0.26f, r.Next(), 12, 7);
-            }
-            c.PoleSolid("樹幹", at, trunkTop, baseRadius);
-        }
-
-        /// <summary>
-        /// 灌木（杜鵑之類的低木）：半徑 radius 裡面擠著四、五團大小不一、凹凸不平的小葉叢（深淺兩種綠），高 height 公尺以內，
-        /// 輪廓是一叢一叢的，不是一顆圓石頭。沒有碰撞體。
+        /// 灌木（杜鵑之類的低木，2026-12-10 換成共用的葉叢：<see cref="NatureShrubs.Shrub"/>）：一顆暗的芯，外面一片一片的葉叢卡片，
+        /// 輪廓碎碎的，不是一顆圓石頭。高 height 公尺以內；可走範圍的上方不放卡片（<see cref="ParkPlanting.Floor"/>）。沒有碰撞體。
+        /// 樹（共用的 <see cref="TreeBuilder"/>）在 <see cref="ParkPlanting"/> 種。
         /// </summary>
         public static void Shrub(ParkContext c, Vector3 at, float radius, float height, System.Random r)
         {
+            // 亂數照以前的算法消耗一樣多（四、五團球）：後面的景石、灌木的位置和大小和以前一樣
             int clumps = 4 + r.Next(2);
             for (int i = 0; i < clumps; i++)
             {
-                float rr = radius * Range(r, 0.42f, 0.62f);
-                float yHalf = Mathf.Min(rr * 0.9f, height / 2f) * Range(r, 0.75f, 1f);
-                float angle = (float)i / clumps * Mathf.PI * 2f + Range(r, -0.4f, 0.4f);
-                float reach = i == 0 ? 0f : (radius - rr) * Range(r, 0.6f, 1f);
-                var offset = new Vector3(Mathf.Cos(angle) * reach, ParkSpec.LawnTop + yHalf * 0.85f, Mathf.Sin(angle) * reach);
-                Material leaves = i % 2 == 0 ? c.M.FoliageDark : c.M.Foliage;
-                c.Mesh(leaves, at).AddBlob(at + offset, new Vector3(rr * 1.05f, yHalf, rr), 0.34f, r.Next(), 9, 6);
+                r.NextDouble();
+                r.NextDouble();
+                r.NextDouble();
+                if (i > 0) r.NextDouble();
+                r.Next();
             }
+            int seed = Mathf.RoundToInt(at.x * 100f) * 73856093 ^ Mathf.RoundToInt(at.z * 100f) * 19349663;
+            ParkPlanting.Nature(c).Shrub(new Vector3(at.x, ParkSpec.LawnTop, at.z), radius, height, seed);
         }
 
         public static float Range(System.Random r, float min, float max) => min + (float)r.NextDouble() * (max - min);

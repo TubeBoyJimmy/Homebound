@@ -237,8 +237,8 @@ namespace Homebound.Runtime.Locations
                 float y = center ? t.Height - yHalf : Mathf.Lerp(t.CrownBottom + yHalf, t.Height - yHalf * 1.1f, Range(r, 0.1f, 0.8f));
                 y = Mathf.Max(y, t.CrownBottom + yHalf);
                 var clump = new Vector3(t.At.x + Mathf.Cos(angle) * reach, baseY + y, t.At.z + Mathf.Sin(angle) * reach) + lean;
-                if (!center && (detailed || i % 2 == 1))
-                    bark.AddCylinder(top, Vector3.Lerp(top, clump, 0.75f), trunkRadius * 0.42f, trunkRadius * 0.16f, detailed ? 5 : 4, false, false);
+                // 每一團都有一根枝接到樹幹（2026-12-10 trees：以前斜坡上的樹只有一半的團有枝、中間那團沒有，看起來像浮在空中）
+                bark.AddCylinder(top, Vector3.Lerp(top, clump, center ? 0.6f : 0.75f), trunkRadius * (center ? 0.55f : 0.42f), trunkRadius * 0.16f, detailed ? 5 : 4, false, false);
                 Color color = CrownColor(t.Kind, r);
                 Vector3 clumpCenter = clump;
                 float half = yHalf;
@@ -251,7 +251,9 @@ namespace Homebound.Runtime.Locations
                 var radii = new Vector3(radius * 1.08f, yHalf, radius);
                 // 樹冠的一團 = 一大叢一片一片的葉叢（輪廓碎碎的、看得到一片片的葉子）＋裡面一顆小而暗的球（樹冠裡面的陰影，從縫隙看不到天空）
                 // （芯比 0.58 再小一點：從樹下往上看，芯的底面像吊著的一顆深色的球：2026-12-10 截圖）
-                mesh.AddBlob(clump, radii * 0.5f, 0.3f, r.Next(), color * 0.55f, phase + f * 0.6f, 1f, wind, 7, 5);
+                // 芯往上移、再小一點、不那麼暗（2026-12-10 trees：從樹下往上看，芯的底面像吊著的一顆深色的球）：
+                // 樹冠下緣是一片片的葉叢，芯只在上半部擋住天空
+                mesh.AddBlob(clump + Vector3.up * (yHalf * 0.35f), radii * 0.4f, 0.3f, r.Next(), color * 0.72f, phase + f * 0.6f, 1f, wind, 7, 5);
                 float area = 4f * Mathf.PI * Mathf.Pow(radii.x * radii.y * radii.z, 2f / 3f);
                 int count = Mathf.Clamp(Mathf.RoundToInt(area / (cardSize * cardSize) * (detailed ? 2.6f : 1.5f)), detailed ? 18 : 10, detailed ? 70 : 30);
                 cards.AddLeafCards(clump, radii, count, cardSize, color, phase + f * 0.6f, 1f, wind, r.Next(), minCardY);
@@ -368,7 +370,9 @@ namespace Homebound.Runtime.Locations
                 System.Func<Vector3, float> wind = local => 0.2f + 0.4f * Mathf.Clamp01(local.y * 0.5f + 0.5f);
                 bool near = distance < 75f;
                 // 近的：一大叢葉叢＋裡面暗的小球（從上面看是一片一片的葉子）；遠的：一顆凹凸不平的球
-                c.Nature(m.Foliage, at).AddBlob(crown, near ? radii * 0.62f : radii, 0.34f, r.Next(), near ? color * 0.58f : color, phase, 0.4f, wind, 7, 5);
+                // 遠的：顏色往灰綠、暗一點（空氣透視；2026-12-10 trees：遠處的樹冠像一顆顆彩色的球），起伏大一點
+                Color far = Color.Lerp(color, new Color(0.30f, 0.33f, 0.26f), 0.35f) * 0.82f;
+                c.Nature(m.Foliage, at).AddBlob(crown, near ? radii * 0.62f : radii, near ? 0.34f : 0.46f, r.Next(), near ? color * 0.58f : far, phase, 0.4f, wind, 7, 5);
                 if (near) c.Nature(m.FoliageCards, at).AddLeafCards(crown, radii, distance < 45f ? 40 : 28, Mathf.Clamp(spread * 0.42f, 1.2f, 1.6f), color, phase, 0.4f, wind, r.Next());
                 taken.Add(at2);
                 placed++;
