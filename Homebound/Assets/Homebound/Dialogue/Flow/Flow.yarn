@@ -1,0 +1,363 @@
+// 第八批第三波（flow）：把星期六、新去處、買和送接進流程的台詞（草稿，照 tools-story 的小傳寫她的說話方式；可以改寫，節點的名字和指令不要改）。
+// 稱呼對方一律是「你」。她說的話不洩漏還沒被知道的「她的事」（那些要聊出來、做了才知道）。
+//
+// 兩個檢查（DESIGN.md §1.6）——這個檔的每一段都要過：
+//   1. 有沒有任何數值，因為她沒有主動、也沒有答應的接觸而上升？——沒有。這裡只有對話；約她（first_date、go_out、saturday_date）都是同意的請求，
+//      她可以說下次（R6），被拒絕有「好好接受」（R10）；同一個事件裡不重問（can_ask，R7），今天問過的不再出現（asked_today）。
+//      禮物只動好感（Core 記在「禮物」底下），她答不答應任何請求都不看它（R4、R9）；台詞裡也沒有「收了禮物所以答應」這種話。
+//   2. 有沒有玩法要靠旁觀者「沒發現」才成立？——沒有。車上、去處的其他人只是背景（R15）；公共地點只有聊天（R17），這裡沒有任何接觸的台詞（R13）。
+//
+// 節點：
+//   Flow_TrainChatAsk        車上聊天聊完話題之後（StoryMenus.yarn 的 TrainChat_Start 用一行 detour 接過來）：朋友以上多出「下車之後」「這個星期六」。
+//   Flow_Going               E11_Going 用一行 detour 接過來：照去處表列出可以選的地方（<<pick_venue>>），她回一句。
+//   Flow_SaturdayAccepted    她答應這個星期六之後：選去處（<<plan_saturday>>），她回一句。
+//   Flow_SaturdayRefused     她說下次（累、壓力大、太早）：好好接受。
+//   Flow_SaturdayArrive      星期六到了去處：一句旁白帶過路程，她說一兩句。
+//   Flow_ActivityTopic       活動點做完一件事之後聊一輪話題（整次約會合計最多兩個）。
+//   Flow_GiftOffer           手上有準備的東西、今天還沒送：要不要拿給她（活動之後；E9_Farewell 的道別選單之前用一行 detour 接過來）。
+//   Flow_Gift_*              她的反應：Wish（她說過想要、你也知道）／Great／Accepted／Meh／Cooldown（三天之內第二份）／Declined（關係還不到）。每一種三種寫法。
+//   Flow_PhoneSaturday       手機傳訊息問她這個星期六有沒有空（交換聯絡方式之後、一天一次）。
+//   Flow_CranePrize          電玩場所的夾娃娃機「再夾一次」：你夾到的獎品放進包包（Activities.yarn 的 Act_arcade_crane_game 用一行 detour 接過來）。
+
+title: Flow_TrainChatAsk
+---
+<<if stage() >= 3>>
+    <<detour Flow_TrainChatAskMenu>>
+<<endif>>
+===
+
+title: Flow_TrainChatAskMenu
+---
+-> 下車之後，要不要一起去哪裡坐坐？ <<if going_to() == "" and not asked_today("first_date") and not asked_today("go_out") and (can_ask("first_date") or can_ask("go_out"))>>
+    <<if can_ask("first_date")>>
+        <<ask "first_date">>
+    <<else>>
+        <<ask "go_out">>
+    <<endif>>
+    <<if consent() == "accepted">>
+        <<face Happy>>
+        <<if stage() == 4 and not has_flag("date_1")>>
+            她: ……好啊。其實我也一直想找個機會。
+        <<else>>
+            她: ……好啊。我也正想說，今天不太想直接回家。
+        <<endif>>
+        <<detour E11_Going>>
+    <<else>>
+        <<detour E11_Refused>>
+    <<endif>>
+    <<detour Flow_TrainChatAskMenu>>
+-> 這個星期六有空嗎？想約你出去走走。 <<if not saturday_planned() and not asked_today("saturday_date") and can_ask("saturday_date")>>
+    <<ask "saturday_date">>
+    <<if consent() == "accepted">>
+        <<detour Flow_SaturdayAccepted>>
+    <<else>>
+        <<detour Flow_SaturdayRefused>>
+    <<endif>>
+    <<detour Flow_TrainChatAskMenu>>
+-> 今天就聊到這裡。
+    她: 嗯。
+===
+
+title: Flow_Going
+---
+<<pick_venue>>
+<<detour Flow_GoingReply>>
+===
+
+title: Flow_GoingReply
+---
+<<if going_to() == "park">>
+    <<if period() == "OnTime">>
+        她: 公園？好啊。這個時間，池子那邊應該很舒服。
+    <<else>>
+        她: 公園？好啊。這麼晚了，應該很安靜吧。
+    <<endif>>
+<<elseif going_to() == "aquarium">>
+    <<face Happy>>
+    她: 水族館！……好久沒去了。晚上的水族館，一定很漂亮。
+<<elseif going_to() == "restaurant">>
+    <<if period() == "OnTime">>
+        她: 洋食屋？好啊。……說到吃的，肚子突然就餓了。
+    <<else>>
+        她: 好啊。加班到這個時間，肚子早就餓扁了。
+    <<endif>>
+<<elseif going_to() == "cinema">>
+    <<face Happy>>
+    <<if period() == "LastTrain">>
+        她: 這麼晚還有一場？……好啊。偶爾當一次夜貓子。
+    <<else>>
+        她: 電影？好啊。好久沒進電影院了。
+    <<endif>>
+<<elseif going_to() == "department_store">>
+    她: 百貨？好啊。……下班之後去逛，好像在偷偷放假。
+<<elseif going_to() == "arcade">>
+    她: 電玩場所？……好啊。好久沒去了。
+<<elseif going_to() == "cafe">>
+    她: 好啊。上次在櫃檯看到的蛋糕，我還沒吃到。
+<<else>>
+    她: {venue_name(going_to())}？好啊。
+<<endif>>
+===
+
+title: Flow_SaturdayAccepted
+---
+<<face Happy>>
+<<if line_variant(2) == 0>>
+    她: 星期六？……嗯，有空。
+<<else>>
+    她: 這個星期六……嗯，空著。
+<<endif>>
+她: 要去哪裡呢？
+<<plan_saturday>>
+<<if saturday_planned()>>
+    <<detour Flow_SaturdayVenueReply>>
+    她: 那就星期六見。……說好了喔。
+<<else>>
+    她: 那地點再一起想想。決定了再跟我說。
+<<endif>>
+===
+
+title: Flow_SaturdayVenueReply
+---
+<<if saturday_venue() == "beach">>
+    她: 海邊……！好啊。秋天的海，一定很安靜。
+<<elseif saturday_venue() == "hill_trail">>
+    她: 山上的步道？……好啊。好久沒有走那麼遠的路了。
+<<elseif saturday_venue() == "amusement_park">>
+    她: 遊樂園？……好久沒去了。好啊。
+<<elseif saturday_venue() == "aquarium">>
+    她: 水族館。……放假的時候去，可以慢慢看。
+<<elseif saturday_venue() == "park">>
+    她: 公園？好啊。……放假的時候慢慢走一走，也很好。
+<<elseif saturday_venue() == "cafe">>
+    她: 那家咖啡廳？……放假的時候去，感覺會坐很久。
+<<elseif saturday_venue() == "restaurant">>
+    她: 那家洋食屋？好啊。放假的晚餐，可以慢慢吃。
+<<elseif saturday_venue() == "cinema">>
+    她: 看電影？好啊。好久沒在放假的時候看電影了。
+<<elseif saturday_venue() == "department_store">>
+    她: 百貨？好啊。……兩個人逛，感覺會逛很久。
+<<elseif saturday_venue() == "arcade">>
+    她: 電玩場所？……好啊。好久沒去了。
+<<else>>
+    她: {venue_name(saturday_venue())}？好啊。
+<<endif>>
+===
+
+title: Flow_SaturdayRefused
+---
+<<face Neutral>>
+<<if asked_again()>>
+    她: ……星期六的事，剛才不是說過了嗎。
+<<elseif consent() == "not_yet">>
+    她: 星期六……兩個人出去一整天，好像還有點早。
+    她: 先從下班後一起坐一下開始，好嗎？
+<<elseif mood() == "Stressed">>
+    她: 這個週末，大概要把工作帶回家做……抱歉。下次再約我，好嗎？
+<<else>>
+    她: 這個星期好累……週末只想窩在家裡。抱歉，下次好嗎？
+<<endif>>
+-> 好，那下次再約。
+    <<respect_refusal>>
+    她: 嗯。……謝謝你。
+-> （點點頭）
+    <<respect_refusal>>
+===
+
+title: Flow_SaturdayArrive
+---
+<<if going_to() == "beach">>
+    （星期六。你們約在住家站的月台碰面，搭電車再轉公車，一個多小時之後，窗外出現了海。）
+    她: ……到了。風好大。
+    她: 今天的我，大概會一直往海那邊看。先說好。
+<<elseif going_to() == "hill_trail">>
+    （星期六的下午。你們約在住家站碰面，搭電車到山腳下的小站，再走到步道的入口。）
+    她: 空氣不一樣耶。……吸一口，好像整個人都變大了。
+<<elseif going_to() == "amusement_park">>
+    （星期六的傍晚。你們約在住家站碰面，搭了快一個小時的電車。遊樂園的燈，已經一盞一盞亮了。）
+    她: 好熱鬧……！好久沒來這種地方了。
+<<elseif going_to() == "aquarium">>
+    （星期六。你們約在住家站碰面，一起搭電車過來。）
+    她: 放假來，感覺比較不趕。……可以慢慢看。
+<<elseif going_to() == "park">>
+    （星期六的晚上。你們約在住家站前碰面，一起走過來。）
+    她: 平常都是下班才經過這裡。今天是特地來的。
+<<elseif going_to() == "cafe">>
+    （星期六。你們約在站前碰面，一起走進那家咖啡廳。）
+    她: 放假的時候來，好像可以坐很久。
+<<elseif going_to() == "restaurant">>
+    （星期六的傍晚。你們約在站前碰面，一起走到街角的洋食屋。）
+    她: 放假的晚餐，不用趕著吃完。
+<<elseif going_to() == "cinema">>
+    （星期六。你們約在站前碰面，一起走到那家小電影院。）
+    她: 放假看電影，看完還有一整個晚上。……好奢侈。
+<<elseif going_to() == "department_store">>
+    （星期六。你們約在住家站碰面，一起搭電車到百貨。）
+    她: 放假的百貨，人好多……我們慢慢逛。
+<<elseif going_to() == "arcade">>
+    （星期六的晚上。你們約在站前碰面，一起走到那家電玩場所。）
+    她: 好亮……音樂好大聲。
+<<else>>
+    （星期六。你們約好碰面，一起到了{venue_name(going_to())}。）
+    她: 到了。
+<<endif>>
+===
+
+title: Flow_ActivityTopic
+---
+<<topics_open>>
+<<if callback_node() != "">>
+    <<detour {callback_node()}>>
+<<endif>>
+<<detour TopicRound>>
+===
+
+title: Flow_GiftOffer
+---
+<<if gift_count() > 0 and not gift_given_today()>>
+    （包包裡，還放著準備好的東西。）
+    -> （把準備的東西拿給她）
+        <<give_gift>>
+        <<if gift_reaction() != "">>
+            <<detour {gift_reaction()}>>
+        <<endif>>
+    -> （先不拿出來）
+<<endif>>
+===
+
+title: Flow_Gift_Wish
+---
+<<face Surprised>>
+她: ……這是。
+<<if line_variant(3) == 0>>
+    她: 我只說過一次耶。……你記得。
+    <<face Happy>>
+    她: {gift_name()}。……我會好好用的。一直。
+<<elseif line_variant(3) == 1>>
+    她: 是我說過想要的那個……{gift_name()}。
+    她: 說真的，我自己一直捨不得買。
+    <<face Happy>>
+    她: 謝謝你。……今天回家，會想快點打開。
+<<else>>
+    她: ……被你記住了啊。
+    她: 我以為那種話，說完就沒有人會記得。
+    <<face Happy>>
+    她: 謝謝。……真的。
+<<endif>>
+===
+
+title: Flow_Gift_Great
+---
+<<face Happy>>
+<<if line_variant(3) == 0>>
+    她: ……{gift_name()}？
+    她: 你怎麼知道我會喜歡這個。……好開心。
+<<elseif line_variant(3) == 1>>
+    她: 給我的？……{gift_name()}。
+    她: 說真的，剛好是我想要的那種。謝謝你。
+<<else>>
+    她: ……{gift_name()}。被你猜中了。
+    她: 我會用很久喔。謝謝。
+<<endif>>
+===
+
+title: Flow_Gift_Accepted
+---
+<<if line_variant(3) == 0>>
+    她: 給我的？……謝謝。{gift_name()}，我會好好用的。
+<<elseif line_variant(3) == 1>>
+    她: 欸……{gift_name()}？要給我的？謝謝你，特地準備。
+<<else>>
+    <<face Happy>>
+    她: 謝謝。……{gift_name()}。收到東西，果然還是會開心。
+<<endif>>
+===
+
+title: Flow_Gift_Meh
+---
+<<if line_variant(3) == 0>>
+    她: 給我的？……謝謝。
+    （她笑了一下，看起來有一點不知道該怎麼接。）
+    她: 我會好好收著的。
+<<elseif line_variant(3) == 1>>
+    她: 啊……{gift_name()}。謝謝你想到我。
+    她: 說真的，這個我好像不太會用……不過是你送的，不一樣。
+<<else>>
+    她: 謝謝。……你特地準備的，我很高興。
+<<endif>>
+===
+
+title: Flow_Gift_Cooldown
+---
+<<if line_variant(3) == 0>>
+    她: 又有？……謝謝。不過你不用每次都準備東西喔。
+    她: 跟你出來，本來就很開心了。
+<<elseif line_variant(3) == 1>>
+    她: 欸，前幾天才收過……謝謝你。下次不用破費了啦。
+<<else>>
+    她: 謝謝。……說好了喔，下次換我請你。
+<<endif>>
+===
+
+title: Flow_Gift_Declined
+---
+<<face Neutral>>
+<<if line_variant(3) == 0>>
+    她: 這個……太貴重了。我不能收。
+    她: 你的心意我收到了。東西，先放在你那裡好嗎？
+<<elseif line_variant(3) == 1>>
+    她: 謝謝你……可是這種禮物，現在收好像還太早了。
+    她: 先放在你那邊。我真的很高興，真的。
+<<else>>
+    她: 欸，等一下……這個我不能收。
+    她: 不是不喜歡。是……還太早了。你先收著，好嗎？
+<<endif>>
+===
+
+title: Flow_PhoneSaturday
+---
+（你傳了訊息：「這個星期六有空嗎？想約你出去走走。」）
+<<ask "saturday_date">>
+<<if consent() == "accepted">>
+    她（訊息）: 星期六？有空喔。
+    她（訊息）: 要去哪裡？
+    <<plan_saturday>>
+    <<if saturday_planned()>>
+        她（訊息）: 好。{venue_name(saturday_venue())}，說好了喔。
+    <<else>>
+        她（訊息）: 那地點再一起想想。決定了再跟我說。
+    <<endif>>
+<<else>>
+    <<if asked_again()>>
+        她（訊息）: ……星期六的事，剛才說過了喔。
+    <<elseif consent() == "not_yet">>
+        她（訊息）: 星期六……兩個人出去一整天，好像還有點早。先從下班後一起坐一下開始，好嗎？
+    <<elseif mood() == "Stressed">>
+        她（訊息）: 這個週末可能要把工作帶回家……抱歉，下次好嗎？
+    <<else>>
+        她（訊息）: 這個星期好累，週末只想窩在家裡。抱歉，下次再約我？
+    <<endif>>
+    -> 好，那下次再約。
+        <<respect_refusal>>
+        她（訊息）: 嗯，謝謝你。
+    -> （回一個點頭的貼圖）
+        <<respect_refusal>>
+<<endif>>
+===
+
+title: Flow_CranePrize
+---
+（你照她說的，等爪子晃到最旁邊才按下去。）
+<<if knows("neighborhood_cat")>>
+    （爪子勾住了一隻一臉不高興的橘貓。）
+    <<obtain "grumpy_cat_plush">>
+<<elseif knows("shark_keychain")>>
+    （爪子勾住了一隻有點醜的鯊魚。）
+    <<obtain "shark_plush">>
+<<else>>
+    （爪子勾住了一個小小的水母吊飾。）
+    <<obtain "jelly_charm">>
+<<endif>>
+<<face Happy>>
+她: ……夾到了！你看，我就說這台可以。
+===

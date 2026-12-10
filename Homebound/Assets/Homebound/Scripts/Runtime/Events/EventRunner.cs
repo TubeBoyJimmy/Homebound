@@ -102,6 +102,28 @@ namespace Homebound.Runtime.Events
             return true;
         }
 
+        /// <summary>
+        /// 程式裡定義的事件（第八批第三波：約會時做的一件事、星期六到了去處、手機傳訊息約她、日曆上的日子）：不經過機率，也不在內容清單。
+        /// 事件導演的條件（地點的隱私、她在不在、階段、冷卻）照樣要符合，再加上 whyNot 自己的場景條件；不行時回傳 false 和原因。
+        /// </summary>
+        public bool TryStartScripted(EventDefinition definition, Type scriptType, Func<EventRunner, string> whyNot, out string why)
+        {
+            why = null;
+            if (definition == null || scriptType == null || !typeof(EventScript).IsAssignableFrom(scriptType)) why = "沒有事件的定義或腳本";
+            else if (_state == null) why = "遊戲狀態還沒建立";
+            else if (_state.ActiveEvent != null) why = $"事件 {_state.ActiveEvent.InstanceId} 還沒結束";
+            else if (Dialogue == null || !Dialogue.HasProject) why = "沒有對話專案";
+            else why = whyNot?.Invoke(this) ?? _state.Events.WhyNotEligible(definition, CurrentContext(definition.characterId));
+            if (why != null)
+            {
+                LastMessage = $"不能開始 {definition?.id}：{why}";
+                return false;
+            }
+            StartEvent(definition, scriptType, Today);
+            LastMessage = $"開始事件 {definition.id}";
+            return true;
+        }
+
         public static bool HasScript(string eventId) => Scripts.ContainsKey(eventId);
 
         /// <summary>現在的情境：時間、地點、她在不在。沒有任何手部或接觸的資料（R12）。</summary>

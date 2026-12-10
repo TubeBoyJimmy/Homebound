@@ -43,6 +43,12 @@ namespace Homebound.Runtime.Commute
         Elevator,
         Room,
         DaySummary,
+        /// <summary>星期六（第八批第三波）：在你的住處選「今天要做什麼」。</summary>
+        Saturday,
+        /// <summary>星期六在站前的咖啡廳打工（吧台、點單；她不在）。</summary>
+        Shift,
+        /// <summary>一個人逛百貨的禮品樓層（平日下班後，或星期六）。</summary>
+        Shopping,
     }
 
     /// <summary>
@@ -71,8 +77,14 @@ namespace Homebound.Runtime.Commute
     /// </list>
     /// 測試可以直接推進：<see cref="StartDay"/>、<see cref="AdvanceMinutes"/>、<see cref="SkipPhase"/>。
     /// </summary>
-    public sealed class CommuteLoop : MonoBehaviour
+    public sealed partial class CommuteLoop : MonoBehaviour
     {
+        /// <summary>
+        /// 目前在跑的通勤流程（第八批第三波：對話指令 pick_venue、plan_saturday、give_gift 這些要找到流程；開機時設定，刪掉時清掉）。
+        /// 同一時間只有一個（Boot 場景裡只有一個 GameRoot）。
+        /// </summary>
+        public static CommuteLoop Current { get; private set; }
+
         public const string PlatformId = "station_platform";
         public const string CarId = "train_car";
         public const string StreetId = "home_street";
@@ -132,7 +144,7 @@ namespace Homebound.Runtime.Commute
         public static IReadOnlyList<string> EventsAfterCompanion(string destinationId)
         {
             DateSpot spot = DateSpots.Find(destinationId);
-            if (spot != null) return new[] { spot.EventId, E9Farewell.EventId };
+            if (spot != null) return spot.HasSitDownEvent ? new[] { spot.EventId, E9Farewell.EventId } : new[] { E9Farewell.EventId };
             if (destinationId == RoomId) return new[] { E13Visit.EventId };
             return Array.Empty<string>();
         }
@@ -186,8 +198,16 @@ namespace Homebound.Runtime.Commute
         /// 沒有因為結局離開這條線（<see cref="RouteDirector.CanShareTrain"/>，出發時決定，當天不變）。
         /// </summary>
         public bool HeroineOnTrain => Plan != null && Plan.HeroineRides && _sheSharesTrain;
-        /// <summary>今天她有沒有答應和你一起走（同行，Core 的 <see cref="Company"/>）。</summary>
-        public bool Accompanied => Plan != null && _root != null && _root.State.Company.IsWith(CharacterIds.Heroine, Plan.Day);
+        /// <summary>今天她有沒有答應和你一起走（同行，Core 的 <see cref="Company"/>；星期六是那一天的約）。</summary>
+        public bool Accompanied => Today >= 0 && _root != null && _root.State.Company.IsWith(CharacterIds.Heroine, Today);
+
+        /// <summary>
+        /// 今天是哪一天：通勤時是出發那天（末班車過了午夜也不變），星期六是那一天（第八批第三波）；沒有在跑時是 -1。
+        /// </summary>
+        public int Today => Plan != null ? Plan.Day : _saturday != null ? _saturday.Day : -1;
+
+        /// <summary>現在的時段（只給地點的開放時間、背景人物多寡用）：通勤時照班次；星期六當成準時下班（白天、傍晚）。</summary>
+        public DeparturePeriod PeriodNow => Plan != null ? Plan.Period : DeparturePeriod.OnTime;
         public bool LastSaveSucceeded { get; private set; }
         public IReadOnlyList<LocationExit> Exits => _exits;
         public bool HasTimetable => _timetable != null;
@@ -238,6 +258,7 @@ namespace Homebound.Runtime.Commute
         public void Init(GameRoot root)
         {
             _root = root;
+            Current = this;
             var content = root.Content;
             if (content != null && content.timetable != null)
             {
@@ -245,11 +266,15 @@ namespace Homebound.Runtime.Commute
                 if (content.heroineSchedule != null) _heroineSchedule = new CommuteSchedule(content.heroineSchedule.ToData(), _timetable);
             }
             root.Locations.Entered += OnEntered;
+            // 第八批第三波：去處表照資料來（venues.json ∩ 內容清單裡登記的 Public 地點）；車上找她聊也接意圖層（對她揮手）
+            RefreshDateTable();
+            if (root.Router != null) root.Router.IntentHandled += OnIntentHandled;
             // 整趟通勤（月台、車上、下車後一直到睡覺）的事件（包括除錯觸發）都用出發那天和班次的時段：
-            // 末班車過了午夜才下車，路口的道別、來你家還是算出發那天（原本只有月台和車上，下車後會算成隔天）
-            root.Events.CommuteDay = () => Plan != null && Phase != CommutePhase.Off && Phase != CommutePhase.ChooseDeparture
+            // 末班車過了午夜才下車，路口的道別、來你家還是算出發那天（原本只有月台和車上，下車後會算成隔天）。
+            // 星期六（第八批第三波）：那一天，時段當成準時下班
+            root.Events.CommuteDay = () => Today >= 0 && Phase != CommutePhase.Off && Phase != CommutePhase.ChooseDeparture
                     && Phase != CommutePhase.DaySummary
-                ? (Plan.Day, Plan.Period)
+                ? (Today, PeriodNow)
                 : ((int, DeparturePeriod)?)null;
             // 約會的去處（M5 第五批）：台詞的 go_to／can_go／open_spots 在執行時的檢查（登記過的 Public 地點、在約會地點表裡、現在開著，R17），
             // 和台詞讀場景的兩個函式（held_drink：你手上的飲料；watching：你看著哪一種魚）。照 period() 的做法由這裡接進對話，
@@ -292,6 +317,15 @@ namespace Homebound.Runtime.Commute
 
         void EnterChooseDeparture()
         {
+            // 第八批第三波：有「她的事」的資料時，星期六是可以玩的一天（沒有資料時照舊跳過，時鐘根本不會停在星期六）
+            RefreshDateTable();
+            if (SaturdayIsPlayable(_root.State.Clock.Day))
+            {
+                EnterSaturday();
+                return;
+            }
+            _saturday = null;
+            _departureMenuSuspended = false;
             Phase = CommutePhase.ChooseDeparture;
             Plan = null;
             EndingOnScreen = Ending.None;
@@ -321,7 +355,7 @@ namespace Homebound.Runtime.Commute
                 ids.Add(d.id);
                 labels.Add($"{PeriodName(d.period)}　{GameClock.Format(d.departureMinute)} 發車　收入 {Yen(_root.State.Story.Rules.IncomeFor(d.period))}{NotebookNote(clock.Weekday, d.id)}");
             }
-            Say($"第 {clock.Day + 1} 天（第 {clock.Day / 7 + 1} 週星期{WeekdayName(clock.Weekday)}）：今天搭哪一班回家？（數字鍵選擇；錢包 {Yen(_root.State.Story.Money)}）");
+            Say($"第 {clock.Day + 1} 天（第 {clock.Day / 7 + 1} 週星期{WeekdayName(clock.Weekday)}）：今天搭哪一班回家？（數字鍵選擇；錢包 {Yen(_root.State.Story.Money)}）" + PlanNote());
             _choosing?.Cancel();
             _choosing = new CancellationTokenSource();
             int choice;
@@ -372,12 +406,15 @@ namespace Homebound.Runtime.Commute
         public void StartDay(string departureId)
         {
             _choosing?.Cancel();
+            _departureMenuSuspended = false;
             int day = _root.State.Clock.Day;
             Plan = new CommuteDayPlan(_timetable, _heroineSchedule, _root.State.Seed, day, departureId);
             RollMood(day);
             // 她今天會不會出現在你這節車廂：出發時決定，當天不變（躲你的那幾天、結局之後離開這條線，都不會）
             _sheSharesTrain = _root.State.Route.CanShareTrain(CharacterIds.Heroine);
             _root.State.Company.End();
+            _saturday = null;
+            ResetFlowDay();
             _dateTried = false;
             _dateLeaveHinted = false;
             E14BarShift.ResetFlow(); // E14：新的一天，一日店長的流程歸零
@@ -415,17 +452,38 @@ namespace Homebound.Runtime.Commute
         {
             switch (Phase)
             {
+                case CommutePhase.ChooseDeparture:
+                    // 第八批第三波：手機傳訊息（事件）的時候選班次的選單先收起來，說完之後再出現
+                    if (_departureMenuSuspended && !Busy())
+                    {
+                        _departureMenuSuspended = false;
+                        ChooseAsync();
+                    }
+                    break;
                 case CommutePhase.OriginPlatform:
                     if (TryPlatformEvent()) break;
+                    // 第八批第三波：日曆上的日子（她的生日：你知道而且遇到她）
+                    if (TryStartCalendarEvent()) break;
                     if (!TrainArrived && !Busy()) Tick(Plan.Departure.departureMinute);
                     if (!TrainArrived && CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
                     break;
                 case CommutePhase.Riding:
+                    if (TryStartCalendarEvent()) break;
                     UpdateRide();
                     UpdateTrainChat();
                     break;
                 case CommutePhase.Cafe:
+                    UpdateActivity();
                     UpdateCafe();
+                    break;
+                case CommutePhase.Shift:
+                    UpdateShift();
+                    break;
+                case CommutePhase.Saturday:
+                    UpdateSaturdayMenu();
+                    break;
+                case CommutePhase.Shopping:
+                    UpdateActivity();
                     break;
                 case CommutePhase.Farewell:
                     UpdateFarewell();
@@ -667,6 +725,21 @@ namespace Homebound.Runtime.Commute
                     AddExit("離開", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnLeaveCafe);
                     Say(SpotOrCafe(location).ArrivalHint, StreetHintSeconds);
                     BeginDateHere(location);
+                    // 第八批第三波：活動點的標記（第二件事、新去處的每一件事、百貨的櫃位）
+                    CreateMarkers(location);
+                    break;
+                case CommutePhase.Shift:
+                    AddExit("離開", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnLeaveShift);
+                    BeginShiftHere();
+                    break;
+                case CommutePhase.Shopping:
+                    AddExit("離開", location, LocationRoot.DefaultSpawnId, back: 1.0f, height: 1.2f, size: new Vector3(1.4f, 2.4f, 0.4f), OnLeaveShopping);
+                    CreateMarkers(location);
+                    Say(_shopThenOuting ? FlowTexts.StoreIntroThenHer : FlowTexts.StoreIntroAlone, StreetHintSeconds);
+                    break;
+                case CommutePhase.Saturday:
+                    // 選單等淡入結束才擺（RequestSaturdayMenu）
+                    RequestSaturdayMenu();
                     break;
                 case CommutePhase.Farewell:
                     // 道別的事件在 UpdateFarewell 開始（等換地點結束、她站好）；事件結束之後才有「回家」
@@ -710,7 +783,7 @@ namespace Homebound.Runtime.Commute
         CompanionPlan CompanionToday()
         {
             CompanionPlan plan = _root.State.Company.Current;
-            return plan != null && Plan != null && plan.CharacterId == CharacterIds.Heroine && plan.Day == Plan.Day ? plan : null;
+            return plan != null && Today >= 0 && plan.CharacterId == CharacterIds.Heroine && plan.Day == Today ? plan : null;
         }
 
         /// <summary>
@@ -731,6 +804,10 @@ namespace Homebound.Runtime.Commute
         /// </summary>
         void UpdateCafe()
         {
+            // 星期六和她出門（第八批第三波）：到了之後先跑一小段（旁白帶過路程、她說一兩句），再開始約會
+            if (TryStartSaturdayArrival()) return;
+            // 日曆上的日子（特展、上映、她的生日）：進場之後跑那一天的節點（一次）
+            if (TryStartCalendarEvent()) return;
             if (_dateTried)
             {
                 // 一日店長（E14）：約會裡你答應了她的提議時，約會結束之後接著進行（開店、事件、收店）；進行中這裡不做別的事
@@ -740,7 +817,8 @@ namespace Homebound.Runtime.Commute
                 if (!_dateLeaveHinted && !Busy())
                 {
                     _dateLeaveHinted = true;
-                    if (_root.Router.IsSeated) Say(CurrentDateSpot().LeaveHint, StreetHintSeconds);
+                    // 第八批第三波：還可以再一起做一件事（舊去處的第二件）時，提示後面加一句（沒有資料、沒有標記時是空字串）
+                    if (_root.Router.IsSeated) Say(CurrentDateSpot().LeaveHint + NextActivityNote(), StreetHintSeconds);
                 }
                 return;
             }
@@ -750,12 +828,20 @@ namespace Homebound.Runtime.Commute
                 _dateTried = true; // 她不在（例如沒有同行就被帶到這裡）：沒有約會，可以直接離開
                 return;
             }
+            // 新的去處（第八批第三波）：沒有坐下的事件，約會由活動點組成；做完第一件事之後才算（UpdateActivity）
+            if (!CurrentDateSpot().HasSitDownEvent) return;
             if (!(_root.Router.CurrentSeat is SeatSpot seat) || seat.name != CurrentDateSpot().PlayerSeatName) return;
             StartDate();
         }
 
         void StartDate()
         {
+            // 新的去處（第八批第三波）：沒有坐下的事件，直接開始第一個還沒做的活動點（除錯的 F9、機器人玩家）
+            if (!CurrentDateSpot().HasSitDownEvent)
+            {
+                StartFirstActivity();
+                return;
+            }
             _dateTried = true;
             // 第八批：你坐下就是做了這個去處的那件事（咖啡廳是幫她點；StoryHooks 的對照表），約會離開時一起評分
             StoryState story = _root.State.Story;
@@ -772,7 +858,7 @@ namespace Homebound.Runtime.Commute
         {
             StoryState story = _root.State.Story;
             if (!Accompanied || location == null || story.CurrentDate != null || _dateScoreToday != null) return;
-            DateSession date = story.BeginDate(location.Id, Plan.Day);
+            DateSession date = story.BeginDate(location.Id, Today);
             if (date.SheTreated) Say($"（錢不夠付這裡的錢：她說今天她請客。錢包 {Yen(story.Money)}）", StreetHintSeconds);
         }
 
@@ -818,9 +904,19 @@ namespace Homebound.Runtime.Commute
                 Say(CurrentDateSpot().WaitHint);
                 return;
             }
+            // 先確定現在換得了地點，才結束約會（評分是收不回來的）：對話還在進行、正在換地點的時候按了離開，
+            // 不能先把約會結算掉、活動的狀態清掉，然後才被擋下來。2026-12-10 實機試玩抓到的：活動的對話說到一半按了離開，
+            // 約會提早結束（後面「記得」的選項不算分）、活動做完的提示沒有出現、之後的圓圈都說「這裡要和她一起來才能做」。
+            string blocked = _root.Locations.WhyNotNow();
+            if (blocked != null)
+            {
+                Say("現在不能離開：" + blocked);
+                return;
+            }
             // 離開約會的地點：約會結束、評分（第八批）；路人的人數回到這個時段平常的樣子
             FinishDateIfAny();
-            _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
+            LeaveActivities();
+            _root.Passengers.SetTargetDensity(DensityFor(PeriodNow));
             // 有同行才有「送她到路口」；沒有的話（例如除錯跳過）直接回到街上
             if (Accompanied) Go(CommutePhase.Farewell, StreetId, HomeStreetSpec.JunctionSpawnId);
             else Go(CommutePhase.Street, StreetId, LocationRoot.DefaultSpawnId);
@@ -986,6 +1082,9 @@ namespace Homebound.Runtime.Commute
             }
             else if (plan != null && plan.DestinationId == RoomId)
                 Go(CommutePhase.Street, StreetId, HomeStreetSpec.ApartmentEntranceSpawnId);
+            // 第八批第三波：她沒有和你同行、百貨（下班後開著）有登記時，多一個選擇「回家／去百貨逛逛」（第一個照舊是回家）
+            else if (plan == null && StoreAvailable(saturday: false))
+                AskHomeOrStoreAsync();
             else
                 Go(CommutePhase.Street, StreetId, LocationRoot.DefaultSpawnId);
         }
@@ -1017,20 +1116,32 @@ namespace Homebound.Runtime.Commute
         void EndDay()
         {
             ClearExits();
-            int day = Plan.Day;
+            // 第八批第三波：星期六沒有班次（Plan 是 null）——沒有上班的收入、不記通勤筆記、不更新戒心和結局（那些照通勤日算）
+            bool saturday = Plan == null && _saturday != null;
+            int day = Today;
             GameState state = _root.State;
             // 第八批：約會還沒結束就一起結束（評分）；今天的收入照下班的時段入帳
             FinishDateIfAny();
-            state.Story.EarnWorkday(day, Plan.Period);
+            if (!saturday) state.Story.EarnWorkday(day, Plan.Period);
             // 同行只在當天有效（R11）；通勤筆記記下今天搭哪班、有沒有遇到她；更新戒心、檢查結局；她晚上的訊息
             state.Company.End();
-            state.Phone.RecordRide(day, Plan.Departure.id, HeroineOnTrain);
-            Ending ending = state.Route.EndDay(CharacterIds.Heroine, day);
+            Ending ending = Ending.None;
+            if (!saturday)
+            {
+                state.Phone.RecordRide(day, Plan.Departure.id, HeroineOnTrain);
+                ending = state.Route.EndDay(CharacterIds.Heroine, day);
+            }
+            // 星期六的約：今天約好了卻沒去（在家休息、打工…）→ 約取消、她晚上傳一則訊息；已經過了的約清掉
+            SettleSaturdayPlan(day);
+            // 今天是她的生日、你卻不知道：隔天她會淡淡地提一句
+            SettleBirthday(day);
             ReceiveNightMessage(day, ending);
             Summary = BuildSummary();
             EndingOnScreen = ending;
-            // 隔天：出發那天的下一個通勤日（末班車過了午夜也一樣，不會跳過一天；週末照設定跳過）
-            state.Clock.Set(state.Route.Settings.NextCommuteDay(day), NextDayStartMinute);
+            // 隔天：出發那天的下一個通勤日（末班車過了午夜也一樣，不會跳過一天；週末照設定跳過）。
+            // 第八批第三波：有「她的事」的資料時，星期五之後是星期六（可以玩的一天）；星期六之後是星期一
+            (int nextDay, int nextMinute) = NextDayAfter(day, saturday);
+            state.Clock.Set(nextDay, nextMinute);
             LastSaveSucceeded = false;
             if (_root.State.ActiveEvent == null)
             {
@@ -1086,8 +1197,15 @@ namespace Homebound.Runtime.Commute
                     case "exchange_contacts":
                         if (r.IsAccepted) text = text ?? PhoneTexts.AfterContacts;
                         break;
+                    case StoryState.SaturdayRequestId:
+                        // 第八批第三波：她答應了這個星期六（約好的去處寫在訊息裡）
+                        if (r.IsAccepted && state.Story.SaturdayPlanAgreedDay == day && state.Story.SaturdayPlanDay > day)
+                            text = text ?? FlowTexts.SaturdayAgreedMessage(VenueName(state.Story.SaturdayPlanVenue));
+                        else if (r.IsRefusalByCharacter) text = text ?? PhoneTexts.AfterInviteRefused;
+                        break;
                 }
             }
+            text = SaturdayNightMessage(day, text);
             if (text != null) state.Phone.AddMessage(day, CharacterIds.Heroine, text);
         }
 
@@ -1100,6 +1218,7 @@ namespace Homebound.Runtime.Commute
 
         string BuildSummary()
         {
+            if (Plan == null && _saturday != null) return BuildSaturdaySummary();
             var sb = new StringBuilder();
             GameClock clock = _root.State.Clock;
             sb.AppendLine($"第 {Plan.Day + 1} 天（{WeekdayName(GameClock.WeekdayOf(Plan.Day))}）結束");
@@ -1124,7 +1243,7 @@ namespace Homebound.Runtime.Commute
         /// <summary>當天總結的第八批那幾行：今天的收支和錢包、約會的結果、多知道的她的事、相簿多的回憶。</summary>
         void AppendStorySummary(StringBuilder sb)
         {
-            DayReport report = _root.State.Story.ReportFor(Plan.Day);
+            DayReport report = _root.State.Story.ReportFor(Today);
             sb.AppendLine($"錢：今天收入 +{Yen(report.Income)}　支出 −{Yen(report.Spent)}　錢包 {Yen(report.Balance)}");
             if (_dateScoreToday != null)
             {
@@ -1134,6 +1253,8 @@ namespace Homebound.Runtime.Commute
             }
             if (report.NewFacts.Count > 0) sb.AppendLine($"筆記本：今天多知道了 {report.NewFacts.Count} 件她的事（{string.Join("、", report.NewFacts)}）");
             if (report.NewMemories.Count > 0) sb.AppendLine($"相簿：{string.Join("、", report.NewMemories)}");
+            // 第八批第三波：今天送的禮物、包包、星期六的約
+            AppendFlowSummary(sb, Today);
         }
 
         /// <summary>錢的寫法（例如 2,000 圓）。</summary>
@@ -1256,6 +1377,13 @@ namespace Homebound.Runtime.Commute
                 case CommutePhase.Elevator: OnFloorPressed(); break;
                 case CommutePhase.Room: Sleep(); break; // 她還在時不能睡：來你家的事件自己會開始，結束後她回家
                 case CommutePhase.DaySummary: ContinueToNextDay(); break;
+                // 第八批第三波：星期六的選單在畫面上（用選項選）；打工中按 F9 是收工，收工之後是離開；逛百貨按 F9 是離開
+                case CommutePhase.Saturday: break;
+                case CommutePhase.Shift:
+                    if (ShiftRunning) EndShift();
+                    else OnLeaveShift();
+                    break;
+                case CommutePhase.Shopping: OnLeaveShopping(); break;
             }
         }
 
@@ -1266,7 +1394,7 @@ namespace Homebound.Runtime.Commute
         /// </summary>
         SeatSpot HeroineSeatFor(LocationRoot location)
         {
-            if (Plan == null || location == null || location.Definition == null) return null;
+            if (Today < 0 || location == null || location.Definition == null) return null;
             // 她已經坐在這個地點的某個位子上（例如切換桌面／VR 之後重新放她、來你家時她坐在沙發上）：維持原來的位子，不換位子
             CharacterActor heroine = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
             SeatSpot current = heroine != null && heroine.Body != null ? heroine.Body.Seat : null;
@@ -1275,11 +1403,13 @@ namespace Homebound.Runtime.Commute
             DateSpot spot = DateSpots.Find(location.Definition.id);
             if (spot != null)
             {
+                // 新的去處（第八批第三波）沒有約會的座位：她站在 heroine_start（和你一起到的）
+                if (string.IsNullOrEmpty(spot.HeroineSeatName)) return null;
                 foreach (SeatSpot dateSeat in location.GetComponentsInChildren<SeatSpot>())
                     if (dateSeat.name == spot.HeroineSeatName) return dateSeat;
                 return null;
             }
-            if (location.Definition.id != CarId) return null;
+            if (Plan == null || location.Definition.id != CarId) return null;
             if (DensityFor(Plan.Period) == PassengerDensity.Crowded) return null;
             SeatSpot[] seats = location.GetComponentsInChildren<SeatSpot>();
             var candidates = new List<SeatSpot>();
@@ -1312,7 +1442,13 @@ namespace Homebound.Runtime.Commute
         /// </summary>
         bool HeroineAllowedIn(LocationRoot location)
         {
-            if (Plan == null || !HeroineOnTrain || location == null || location.Definition == null) return false;
+            if (location == null || location.Definition == null) return false;
+            // 星期六（第八批第三波）：沒有班次；她只在那一天的約（同行）帶她去的地方，而且沒有在躲你、沒有離開這條線
+            if (Plan == null)
+            {
+                if (_saturday == null || !_root.State.Route.CanShareTrain(CharacterIds.Heroine)) return false;
+            }
+            else if (!HeroineOnTrain) return false;
             string id = location.Definition.id;
             if (Phase == CommutePhase.OriginPlatform) return id == PlatformId;
             if (Phase == CommutePhase.Riding) return id == CarId;
@@ -1529,6 +1665,9 @@ namespace Homebound.Runtime.Commute
                 case CommutePhase.Elevator: return "公寓電梯";
                 case CommutePhase.Room: return "他的住處";
                 case CommutePhase.DaySummary: return "當天總結";
+                case CommutePhase.Saturday: return "星期六（在家）";
+                case CommutePhase.Shift: return "咖啡廳打工";
+                case CommutePhase.Shopping: return "百貨的禮品樓層";
                 default: return "沒有開始";
             }
         }
@@ -1590,7 +1729,10 @@ namespace Homebound.Runtime.Commute
         {
             _choosing?.Cancel();
             if (_root != null && _root.Locations != null) _root.Locations.Entered -= OnEntered;
+            if (_root != null && _root.Router != null) _root.Router.IntentHandled -= OnIntentHandled;
+            UnhookShift();
             ClearExits();
+            if (Current == this) Current = null;
         }
     }
 }

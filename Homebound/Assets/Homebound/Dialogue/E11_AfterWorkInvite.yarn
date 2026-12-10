@@ -130,34 +130,7 @@ title: E11_Going
     <<if short_places() != "">>
         （錢不夠：{short_places()}）
     <<endif>>
-    -> 站前那家咖啡廳。
-        她: 好啊。上次在櫃檯看到的蛋糕，我還沒吃到。
-    -> 去公園走走吧。池子旁邊有長椅。 <<if can_go("park")>>
-        <<go_to "park">>
-        <<if period() == "OnTime">>
-            她: 公園？好啊。這個時間，池子那邊應該很舒服。
-        <<else>>
-            她: 公園？好啊。這麼晚了，應該很安靜吧。
-        <<endif>>
-    -> 去水族館吧。聽說晚上也有開。 <<if can_go("aquarium")>>
-        <<go_to "aquarium">>
-        <<face Happy>>
-        她: 水族館！……好久沒去了。晚上的水族館，一定很漂亮。
-    -> 一起去吃晚餐吧。街角那家小洋食屋。 <<if can_go("restaurant")>>
-        <<go_to "restaurant">>
-        <<if period() == "OnTime">>
-            她: 洋食屋？好啊。……說到吃的，肚子突然就餓了。
-        <<else>>
-            她: 好啊。加班到這個時間，肚子早就餓扁了。
-        <<endif>>
-    -> 去看電影吧。車站附近那家小電影院，很晚也有一場。 <<if can_go("cinema")>>
-        <<go_to "cinema">>
-        <<face Happy>>
-        <<if period() == "LastTrain">>
-            她: 這麼晚還有一場？……好啊。偶爾當一次夜貓子。
-        <<else>>
-            她: 電影？好啊。好久沒進電影院了。
-        <<endif>>
+    <<detour Flow_Going>>
 <<endif>>
 她: 那……到站之後，一起走過去吧。
 <<relate 1 1 0 "約好下車後一起去">>

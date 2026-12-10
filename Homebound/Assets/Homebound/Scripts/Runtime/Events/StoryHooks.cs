@@ -35,6 +35,10 @@ namespace Homebound.Runtime.Events
                 case E10PlatformMeet.EventId: return (StoryCatalog.Platform, string.Empty);
                 case E4OvertimeMeet.EventId: return (StoryCatalog.Overtime, string.Empty);
                 case TrainChat.EventId: return (StoryCatalog.Train, string.Empty);
+                // 第八批第三波：約會時在活動點做的一件事、星期六到了去處——都算約會（整次約會合計最多兩個話題）
+                case FlowActivityEvent.EventId:
+                case FlowSaturdayArriveEvent.EventId:
+                    return session.Story.CurrentDate != null ? (StoryCatalog.Date, session.Story.CurrentDate.VenueId) : (string.Empty, string.Empty);
             }
             if (DateEvents.TryGetValue(session.EventId, out var date))
             {

@@ -115,6 +115,8 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(LocationRoot.DefaultSpawnId, S.StartSpot, S.StartYaw);
             root.AddSpawn(S.HeroineBenchSpawnId, S.HeroineBenchSpot, S.HeroineBenchYaw);
             foreach ((Vector3 position, float yaw) in S.StandingSpotPoses) root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
+            // 第八批第三波：約會的第二件事（去水母廳）的活動點
+            AquariumActivitySpots.Build(root.transform);
             probe.RenderProbe();
         }
     }

@@ -87,6 +87,18 @@ namespace Homebound.Tests.PlayMode
             int played = 0;
             while (ending == Ending.None && played < MaxDays)
             {
+                // 第八批第三波：有她的事的資料時，星期六是可以玩的一天。有禮貌的機器人照樣每個選單選第一個
+                // （沒有約：去咖啡廳打工，不會煮，馬上按鈴收工），這一天不算通勤日
+                if (Loop.Phase == CommutePhase.Saturday)
+                {
+                    int saturday = State.Clock.Day;
+                    var weekend = new List<string>();
+                    yield return PlayTheDay(weekend);
+                    report.AppendLine($"第 {saturday + 1} 天 星期六｜{(weekend.Count == 0 ? "-" : string.Join(" ", weekend))}｜錢 {State.Story.Money}");
+                    Loop.ContinueToNextDay();
+                    yield return WaitForSwitch();
+                    continue;
+                }
                 Assert.AreEqual(CommutePhase.ChooseDeparture, Loop.Phase);
                 int day = State.Clock.Day;
                 string pick = ChooseTrain(day);

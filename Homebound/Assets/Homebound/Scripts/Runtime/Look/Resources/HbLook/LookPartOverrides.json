@@ -1,0 +1,24 @@
+{
+    "format": "homebound-look-parts",
+    "version": 1,
+    "rules": [
+        {
+            "model": "HB_F_03_Sumi.vrm",
+            "material": "襯衣",
+            "part": "Accessory",
+            "note": "這個乘客模型的「襯衣」材質其實只用在胸針（網格叫「胸針偏心琺瑯」）"
+        },
+        {
+            "model": "HB_F_03_Sumi.vrm",
+            "material": "滾邊",
+            "part": "Outer",
+            "note": "針織外衣的下襬羅紋和小立領：跟著外套換"
+        },
+        {
+            "model": "Heroine.vrm",
+            "material": "N00_007_02_Tops_01_CLOTH",
+            "part": "Outer",
+            "note": "女主角的西裝外套：VRoid 把它放在 Tops 這一格，裡面的襯衫是 Onepiece。外套和襯衫要分開換（2026-12-10 用她本人驗：不分開的話選「上衣：米白色」會把黑色的西裝也變成米白色，和襯衫混在一起）"
+        }
+    ]
+}

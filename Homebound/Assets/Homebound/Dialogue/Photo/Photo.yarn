@@ -1,0 +1,65 @@
+// 拍照（第八批 W3-C）：約會時你問她「可以拍一張嗎？」，或她心情好時自己提。台詞是草稿，你可以全部改寫。
+// 同意的流程（R4–R11）：能不能拍是她的決定，一律經過同意閘門（請求 take_photo）。
+//   她累、壓力大的時候說今天不想拍（R6）；關係還淺、信任還不夠時說還不太習慣被拍。
+//   被拒絕的兩個選項都是好好接受（R10，信任 +3）；同一次約會不能再問（R7，程式那邊擋）。
+//   答應的範圍是這一次約會、這個地點（R11）：離開拍照模式之後想再拍不用重問，換了地點、換了一天要重問。
+// 她提議（offer）：心情好、曖昧以上、這個去處還沒拍過的時候，約會的事件結束之後。你可以婉拒，婉拒不扣分。
+// 兩個檢查：沒有接觸（只有說話）；身邊的人只是背景，沒有任何「被看到」的判斷（R15）。
+// 換姿勢時她說的話在 Scripts/Runtime/Photo/PhotoTexts.cs（拍照的時候不跳對話框，只出字幕）。
+
+title: Photo_Ask
+---
+-> 可以幫你拍一張嗎？
+    <<ask "take_photo">>
+    <<if consent() == "accepted">>
+        <<jump Photo_Yes>>
+    <<else>>
+        <<jump Photo_Refused>>
+    <<endif>>
+-> （還是算了）
+===
+
+title: Photo_Yes
+---
+<<face Happy>>
+<<if stage() >= 5>>
+    她: 好啊。……要拍得好看一點喔，說好了喔。
+<<elseif mood() == "Happy">>
+    她: 好啊。……要站哪裡？
+<<else>>
+    她: ……嗯，好啊。我不太會擺姿勢就是了。
+<<endif>>
+===
+
+title: Photo_Refused
+---
+<<face Neutral>>
+<<if asked_again()>>
+    她: ……剛才不是說過了嗎。今天先不要。
+<<elseif consent() == "not_yet">>
+    她: 啊……我還不太習慣被拍。再等一陣子，好嗎？
+<<elseif mood() == "Stressed">>
+    她: 抱歉，今天的臉一定很糟……先不要拍，好嗎？下次。
+<<else>>
+    她: 抱歉，今天有點累……不太想拍。下次好嗎？
+<<endif>>
+-> 好，沒關係。下次再拍。
+    <<respect_refusal>>
+    她: 嗯。……謝謝你。
+-> （收起手機，點點頭）
+    <<respect_refusal>>
+===
+
+title: Photo_Offer
+---
+（她拿出手機看了一下，又抬頭看了看四周。）
+她: ……那個，要不要拍一張？難得來這裡。
+<<offer "take_photo" "好啊，我幫你拍。" "今天先不用了。">>
+<<if consent() == "accepted">>
+    <<face Happy>>
+    她: 嗯。……要拍得好看喔。
+<<elseif consent() == "declined">>
+    <<face Neutral>>
+    她: 嗯，也是。……那下次。
+<<endif>>
+===

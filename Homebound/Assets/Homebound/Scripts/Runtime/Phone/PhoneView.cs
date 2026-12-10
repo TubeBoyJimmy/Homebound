@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Homebound.Core;
 using Homebound.Runtime.Commute;
+using Homebound.Runtime.Events;
 
 namespace Homebound.Runtime.Phone
 {
@@ -27,9 +28,9 @@ namespace Homebound.Runtime.Phone
         public const Key NextPageKey = Key.RightArrow;
         const int MessagesShown = 8;
 
-        /// <summary>手機的頁：訊息和通勤筆記、筆記本（她的事）、相簿。</summary>
-        public enum Page { Messages, Notebook, Album }
-        static readonly string[] PageNames = { "訊息", "筆記本", "相簿" };
+        /// <summary>手機的頁：訊息和通勤筆記、筆記本（她的事）、相簿；第八批第三波多了包包（買了還沒送的東西）、日曆（這一週和下一週、星期六的約）。</summary>
+        public enum Page { Messages, Notebook, Album, Bag, Calendar }
+        static readonly string[] PageNames = { "訊息", "筆記本", "相簿", "包包", "日曆" };
 
         /// <summary>筆記本的六類（順序就是顯示的順序）和名稱。</summary>
         public static readonly (FactCategory category, string name)[] NotebookSections =
@@ -64,7 +65,12 @@ namespace Homebound.Runtime.Phone
             if (!IsOpen) return;
             if (kb[NextPageKey].wasPressedThisFrame) ShowPage((Page)(((int)CurrentPage + 1) % PageNames.Length));
             if (kb[PreviousPageKey].wasPressedThisFrame) ShowPage((Page)(((int)CurrentPage + PageNames.Length - 1) % PageNames.Length));
+            // 第八批第三波：訊息那一頁按 M 傳訊息問她這個星期六有沒有空（手機和這一批一樣只有桌面的版本；VR 的手機之後再做）
+            if (CurrentPage == Page.Messages && !kb.ctrlKey.isPressed && kb[AskSaturdayKey].wasPressedThisFrame) AskSaturdayByMessage(out _);
         }
+
+        /// <summary>訊息那一頁：傳訊息問她這個星期六有沒有空。</summary>
+        public const Key AskSaturdayKey = Key.M;
 
         /// <summary>換到這一頁（測試也用這個）。</summary>
         public void ShowPage(Page page)
@@ -120,6 +126,113 @@ namespace Homebound.Runtime.Phone
         /// <summary>每一頁標題旁邊的那一行：錢包。</summary>
         public string WalletLine() => _root != null && _root.State != null ? "錢包 " + CommuteLoop.Yen(_root.State.Story.Money) : string.Empty;
 
+        // ---- 第八批第三波（flow）：包包、日曆、星期六的約、傳訊息約她 ----
+
+        /// <summary>包包那一頁的文字：買了（或夾到）還沒送的東西。測試也用這個檢查。</summary>
+        public string BuildBagText()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            StoryState story = _root.State.Story;
+            if (story.Inventory.Count == 0) return FlowTexts.BagEmpty;
+            var sb = new StringBuilder();
+            sb.AppendLine($"準備好的東西 {story.Inventory.Count} 樣：");
+            foreach (string id in story.Inventory)
+            {
+                ItemInfo item = story.Catalog.Item(id);
+                sb.AppendLine("・" + (item != null ? item.Name : id));
+            }
+            sb.AppendLine("（約會時做完一件事之後、送她到路口的時候，可以拿給她）");
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>星期六的約那一行（「星期六（第 N 天）：和她去海邊」）；沒有約是空字串。</summary>
+        public string SaturdayPlanLine()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            StoryState story = _root.State.Story;
+            if (story.SaturdayPlanDay < _root.State.Clock.Day) return string.Empty;
+            string venue = _root.Commute != null ? _root.Commute.VenueName(story.SaturdayPlanVenue) : story.SaturdayPlanVenue;
+            return FlowTexts.PlanLine(story.SaturdayPlanDay, venue);
+        }
+
+        /// <summary>
+        /// 日曆那一頁的文字：這一週和下一週（星期一到星期六）有日子的那幾天——特展、電影上映大家都知道；她的生日要先知道（KnowsAbout）——
+        /// 和星期六的約。測試也用這個檢查。
+        /// </summary>
+        public string BuildCalendarText()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            StoryState story = _root.State.Story;
+            int today = _root.State.Clock.Day;
+            int monday = today - (int)GameClock.WeekdayOf(today);
+            var sb = new StringBuilder();
+            for (int week = 0; week < 2; week++)
+            {
+                int start = monday + week * 7;
+                sb.AppendLine(week == 0 ? $"這一週（第 {StoryState.WeekOf(start)} 週）" : $"下一週（第 {StoryState.WeekOf(start)} 週）");
+                int lines = 0;
+                for (int day = start; day < start + 6; day++)
+                {
+                    var items = new List<string>();
+                    foreach (CalendarDayInfo d in story.CalendarOn(day))
+                        if (story.KnowsAbout(d)) items.Add(CalendarName(d));
+                    if (story.HasSaturdayPlan(day)) items.Add("和她去" + (_root.Commute != null ? _root.Commute.VenueName(story.SaturdayPlanVenue) : story.SaturdayPlanVenue));
+                    if (items.Count == 0) continue;
+                    lines++;
+                    sb.AppendLine($"・星期{"一二三四五六日"[(int)GameClock.WeekdayOf(day)]}（第 {day + 1} 天）{(day == today ? "【今天】" : string.Empty)}：{string.Join("、", items)}");
+                }
+                if (lines == 0) sb.AppendLine("・（沒有特別的日子）");
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>日曆上的日子給人看的名稱。</summary>
+        string CalendarName(CalendarDayInfo d)
+        {
+            string venue = _root.Commute != null && d.Venue.Length > 0 ? _root.Commute.VenueName(d.Venue) : d.Venue;
+            switch (d.Kind)
+            {
+                case CalendarKind.Birthday: return "她的生日";
+                case CalendarKind.Exhibit: return $"{venue}的特展";
+                default: return $"{venue}：她想看的電影上映";
+            }
+        }
+
+        /// <summary>
+        /// 現在能不能用手機問她這個星期六有沒有空（交換聯絡方式之後、平日、一天一次、這個星期六還沒約、沒有事件和對話在進行）；不行時回傳原因。
+        /// 沒有「她的事」的資料時一律不行（星期六照舊跳過）。
+        /// </summary>
+        public string WhyCannotAskSaturday()
+        {
+            if (_root == null || _root.State == null || _root.Events == null) return "遊戲還沒準備好";
+            GameState state = _root.State;
+            if (!state.Story.RequirementsActive) return "沒有她的事的資料";
+            if (state.Relationships.StageOf(CharacterIds.Heroine) < RelationshipStage.Friends) return "還沒交換聯絡方式";
+            if (!state.Route.CanShareTrain(CharacterIds.Heroine)) return "她現在不回你的訊息";
+            int day = _root.Events.Today;
+            Weekday weekday = GameClock.WeekdayOf(day);
+            if (weekday == Weekday.Saturday || weekday == Weekday.Sunday) return "今天是週末；下一個星期六，星期一之後再約";
+            if (state.Story.HasSaturdayPlan(StoryState.ComingSaturday(day))) return "這個星期六已經約好了";
+            if (state.ActiveEvent != null || (_root.Dialogue != null && _root.Dialogue.IsRunning)) return "現在正在說話";
+            // 畫面上有別的選單（櫃位、出站時要不要去百貨…）：同一個對話框不能同時是兩個選單。選班次的選單例外：傳訊息時先收起來，說完再出現
+            bool choosing = _root.Dialogue != null && _root.Dialogue.View != null && _root.Dialogue.View.IsChoosing;
+            if (choosing && (_root.Commute == null || _root.Commute.Phase != CommutePhase.ChooseDeparture)) return "畫面上的選單還開著，先選好再傳";
+            foreach (EventFireRecord r in state.Events.History)
+                if (r.eventId == FlowPhoneSaturdayEvent.EventId && r.day == day) return "今天已經傳過了";
+            return null;
+        }
+
+        /// <summary>用手機問她這個星期六有沒有空（走和車上聊天時一樣的同意請求）。不行時回傳 false 和原因。</summary>
+        public bool AskSaturdayByMessage(out string why)
+        {
+            why = WhyCannotAskSaturday();
+            if (why != null) return false;
+            IsOpen = false;
+            // 選班次的畫面上傳：選單先收起來（事件說完之後通勤流程會再擺出來；沒開始成功也一樣，下一幀就回來）
+            if (_root.Commute != null) _root.Commute.SuspendDepartureMenu();
+            return _root.Events.TryStartScripted(FlowPhoneSaturdayEvent.Definition, typeof(FlowPhoneSaturdayEvent), null, out why);
+        }
+
         public void Toggle()
         {
             IsOpen = !IsOpen;
@@ -141,7 +254,11 @@ namespace Homebound.Runtime.Phone
         {
             if (_root == null || _root.Commute == null || _root.Commute.Phase != CommutePhase.ChooseDeparture) return string.Empty;
             string text = TodaysMessage();
-            return text.Length == 0 ? string.Empty : $"她的訊息：「{text}」";
+            string banner = text.Length == 0 ? string.Empty : $"她的訊息：「{text}」";
+            // 第八批第三波：這個星期六約好了的話，選班次的畫面上也看得到
+            string plan = SaturdayPlanLine();
+            if (plan.Length > 0) banner = banner.Length == 0 ? plan : banner + "\n" + plan;
+            return banner;
         }
 
         /// <summary>最近的訊息（舊的在上面）。測試也用這個檢查內容。</summary>
@@ -197,7 +314,8 @@ namespace Homebound.Runtime.Phone
             cursor += 38f;
             if (CurrentPage != Page.Messages)
             {
-                string text = CurrentPage == Page.Notebook ? BuildNotebookText() : BuildAlbumText();
+                string text = CurrentPage == Page.Notebook ? BuildNotebookText() : CurrentPage == Page.Album ? BuildAlbumText()
+                    : CurrentPage == Page.Bag ? BuildBagText() : BuildCalendarText();
                 float th = _textStyle.CalcHeight(new GUIContent(text), inner - 16f);
                 Rect view = new Rect(x + 16f, cursor, inner, y + height - cursor - 14f);
                 _scroll = GUI.BeginScrollView(view, _scroll, new Rect(0f, 0f, inner - 16f, th));
@@ -211,7 +329,21 @@ namespace Homebound.Runtime.Phone
             string messages = BuildMessagesText();
             float mh = _textStyle.CalcHeight(new GUIContent(messages), inner);
             GUI.Label(new Rect(x + 16f, cursor, inner, mh), messages, _textStyle);
-            cursor += mh + 18f;
+            cursor += mh + 10f;
+            // 第八批第三波：星期六的約、傳訊息問她這個星期六有沒有空（交換聯絡方式之後、平日、一天一次）
+            string plan = SaturdayPlanLine();
+            if (plan.Length > 0)
+            {
+                GUI.Label(new Rect(x + 16f, cursor, inner, 26f), plan, _textStyle);
+                cursor += 28f;
+            }
+            if (_root.State.Story.RequirementsActive && _root.State.Relationships.StageOf(CharacterIds.Heroine) >= RelationshipStage.Friends)
+            {
+                string why = WhyCannotAskSaturday();
+                GUI.Label(new Rect(x + 16f, cursor, inner, 26f), why == null ? "[M] 傳訊息問她這個星期六有沒有空" : $"（傳訊息約星期六：{why}）", _textStyle);
+                cursor += 30f;
+            }
+            cursor += 8f;
 
             Timetable timetable = _root.Commute != null ? _root.Commute.Timetable : null;
             if (timetable == null) return;

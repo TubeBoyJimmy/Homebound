@@ -96,6 +96,19 @@ namespace Homebound.Core
             return Current;
         }
 
+        /// <summary>
+        /// 星期六的約（第八批第三波）：平日她答應了「這個星期六一起出門」（被接受的同意結果，<see cref="StoryState.PlanSaturday"/> 只收這個），
+        /// 到了那一天才變成同行。只有 <see cref="StoryState.BeginSaturdayOuting"/> 會呼叫：綁那個去處、那一天（R11），沒有替代的目的地；
+        /// 流水號是 0，所以任何事件都不能把它換到別的地方（<see cref="EventSession.ChooseDestination"/> 只換它自己建立的計畫）。
+        /// </summary>
+        internal CompanionPlan GrantPlanned(string characterId, string requestId, string destinationId, int day)
+        {
+            if (string.IsNullOrEmpty(characterId) || characterId == CharacterIds.Player) throw new ArgumentException("必須指定玩家以外的角色", nameof(characterId));
+            if (string.IsNullOrEmpty(destinationId)) throw new ArgumentException("星期六的約要有去處", nameof(destinationId));
+            Current = new CompanionPlan(0, characterId, requestId ?? string.Empty, destinationId, day);
+            return Current;
+        }
+
         /// <summary>這一天，這個角色有沒有答應和你一起走（不管目的地）。</summary>
         public bool IsWith(string characterId, int day)
         {

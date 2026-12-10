@@ -21,9 +21,12 @@ namespace Homebound.Runtime.Dialogue
     /// </summary>
     public sealed class DialogueView : DialoguePresenterBase, IChoiceTarget, IDialogueChoices
     {
-        const int MaxOptions = 9;
+        /// <summary>一頁最多幾個選項（桌面的數字鍵 1–9、VR 的面板九格）。</summary>
+        public const int MaxOptions = 9;
 
         readonly List<string> _options = new List<string>();
+        /// <summary>每個選項現在能不能選（第八批第三波：買不起的東西變灰、寫差多少，選了也沒有反應）。</summary>
+        readonly List<bool> _enabled = new List<bool>();
         string _speaker = string.Empty;
         string _text = string.Empty;
         bool _lineWaiting;
@@ -37,6 +40,7 @@ namespace Homebound.Runtime.Dialogue
         GUIStyle? _boxStyle;
         GUIStyle? _speakerStyle;
         GUIStyle? _textStyle;
+        GUIStyle? _disabledStyle;
         GUIStyle? _footerStyle;
         GUIStyle? _hintStyle;
 
@@ -49,6 +53,8 @@ namespace Homebound.Runtime.Dialogue
         public string Speaker => _speaker;
         public string Text => _text;
         public IReadOnlyList<string> Options => _options;
+        /// <summary>這個選項現在能不能選（沒有特別設定的都可以）。</summary>
+        public bool IsOptionEnabled(int index) => index >= 0 && index < _enabled.Count && _enabled[index];
         public string Hint => Time.time < _hintUntil ? _hint : string.Empty;
 
         /// <summary>畫面中間偏上顯示一段提示（不會擋住操作），幾秒後消失。</summary>
@@ -81,6 +87,11 @@ namespace Homebound.Runtime.Dialogue
             if (choiceIndex < 0 || choiceIndex >= _options.Count)
             {
                 reason = "沒有這個選項";
+                return false;
+            }
+            if (!IsOptionEnabled(choiceIndex))
+            {
+                reason = "這個選項現在不能選";
                 return false;
             }
             _chosenIndex = choiceIndex;
@@ -129,19 +140,59 @@ namespace Homebound.Runtime.Dialogue
 
         // ---- 程式要求的選擇（例如回答她的邀請）----
 
-        public async Task<int> ChooseAsync(IReadOnlyList<string> labels, CancellationToken token)
+        public Task<int> ChooseAsync(IReadOnlyList<string> labels, CancellationToken token) => ChooseAsync(labels, token, null);
+
+        /// <summary>
+        /// 和上面一樣，但有些選項可以不能選（第八批第三波：買不起的東西、錢不夠的去處）：畫成灰色，選了沒有反應。
+        /// enabled 是 null 或比選項少時，沒寫到的都可以選。
+        /// </summary>
+        public async Task<int> ChooseAsync(IReadOnlyList<string> labels, CancellationToken token, IReadOnlyList<bool> enabled)
         {
             // 還在等的時候又被叫了一次（例如選班次的選單重新擺出來）：舊的那一次直接結束、不收尾，
             // 不然它收尾時會把新選單的選項清掉，畫面上就沒有選項可選（2026-12-09）
             int request = ++_programChoiceRequest;
-            BeginChoosing(labels.Take(MaxOptions));
-            while (_chosenIndex < 0 && !token.IsCancellationRequested && this != null && request == _programChoiceRequest)
-                await YarnTask.Yield();
-            if (request != _programChoiceRequest) return -1;
-            int chosen = _chosenIndex;
-            EndChoosing();
-            return chosen;
+            // 選項比一頁放得下的多：分頁，每頁最後一格是「看其他的」（選了換下一頁，最後一頁之後回到第一頁）。
+            // 以前多出來的直接不顯示，第十個選項永遠選不到（2026-12-10 實機試玩：百貨的禮品區有九樣東西，「不買了」被擠掉；
+            // 去處超過九個時最後一個也約不到）。回傳的是原本那一串裡的第幾個。
+            bool paged = labels.Count > MaxOptions;
+            int pages = paged ? (labels.Count + OptionsPerPage - 1) / OptionsPerPage : 1;
+            int page = 0;
+            while (true)
+            {
+                int first = paged ? page * OptionsPerPage : 0;
+                int count = paged ? Mathf.Min(OptionsPerPage, labels.Count - first) : labels.Count;
+                var pageLabels = new List<string>(count + 1);
+                var pageEnabled = new List<bool>(count + 1);
+                for (int i = 0; i < count; i++)
+                {
+                    pageLabels.Add(labels[first + i]);
+                    pageEnabled.Add(enabled == null || first + i >= enabled.Count || enabled[first + i]);
+                }
+                if (paged)
+                {
+                    pageLabels.Add(MorePageLabel(page + 1, pages));
+                    pageEnabled.Add(true);
+                }
+                BeginChoosing(pageLabels, pageEnabled);
+                while (_chosenIndex < 0 && !token.IsCancellationRequested && this != null && request == _programChoiceRequest)
+                    await YarnTask.Yield();
+                if (request != _programChoiceRequest) return -1;
+                int chosen = _chosenIndex;
+                EndChoosing();
+                if (paged && chosen == count)
+                {
+                    page = (page + 1) % pages;
+                    continue;
+                }
+                return chosen < 0 ? chosen : first + chosen;
+            }
         }
+
+        /// <summary>分頁時一頁放幾個選項（最後一格留給翻頁）。</summary>
+        public const int OptionsPerPage = MaxOptions - 1;
+
+        /// <summary>分頁時最後一格的文字（page 從 1 算）。</summary>
+        public static string MorePageLabel(int page, int pages) => $"看其他的（第 {page}／{pages} 頁）";
 
         int _programChoiceRequest;
 
@@ -153,10 +204,12 @@ namespace Homebound.Runtime.Dialogue
             EndChoosing();
         }
 
-        void BeginChoosing(IEnumerable<string> labels)
+        void BeginChoosing(IEnumerable<string> labels, IReadOnlyList<bool> enabled = null)
         {
             _options.Clear();
             _options.AddRange(labels);
+            _enabled.Clear();
+            for (int i = 0; i < _options.Count; i++) _enabled.Add(enabled == null || i >= enabled.Count || enabled[i]);
             _chosenIndex = -1;
             _choosing = true;
             _presentedFrame = Time.frameCount;
@@ -166,6 +219,7 @@ namespace Homebound.Runtime.Dialogue
         {
             _choosing = false;
             _options.Clear();
+            _enabled.Clear();
             _chosenIndex = -1;
         }
 
@@ -221,7 +275,7 @@ namespace Homebound.Runtime.Dialogue
                 {
                     string label = $"{i + 1}.  {_options[i]}";
                     float h = _textStyle!.CalcHeight(new GUIContent(label), inner - 30f);
-                    GUI.Label(new Rect(x + 40f, cursor, inner - 30f, h), label, _textStyle);
+                    GUI.Label(new Rect(x + 40f, cursor, inner - 30f, h), label, IsOptionEnabled(i) ? _textStyle : _disabledStyle);
                     cursor += h + 6f;
                 }
             }
@@ -241,6 +295,8 @@ namespace Homebound.Runtime.Dialogue
             _speakerStyle.normal.textColor = new Color(1f, 0.85f, 0.55f);
             _textStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, wordWrap = true };
             _textStyle.normal.textColor = Color.white;
+            _disabledStyle = new GUIStyle(_textStyle);
+            _disabledStyle.normal.textColor = new Color(0.55f, 0.56f, 0.6f);
             _footerStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleRight };
             _footerStyle.normal.textColor = new Color(0.75f, 0.78f, 0.85f);
             _hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };

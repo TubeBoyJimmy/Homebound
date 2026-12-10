@@ -332,23 +332,32 @@ namespace Homebound.Runtime.Dialogue
         /// <summary>測試用的假節點的開頭（Dialogue/Fixture_Story.yarn）：Fixture_Topic_… 也算話題的節點。</summary>
         public const string FixturePrefix = "Fixture_";
 
-        /// <summary>腳本的 &lt;&lt;learn "fact_id"&gt;&gt;：玩家知道了這件事（重複呼叫沒關係）。</summary>
+        /// <summary>
+        /// 「她的事」這一層有沒有資料（facts.json 有內容）。沒有的時候（例如現有的 PlayMode 測試都用空的資料跑 E1–E18），
+        /// 對話裡的 learn、use、memory 安靜地什麼都不做；有資料、但 id 打錯時照舊警告（2026-12-10 交辦的補充）。
+        /// </summary>
+        bool HasStoryLayer => Story.Catalog.HasStoryLayer;
+
+        /// <summary>腳本的 &lt;&lt;learn "fact_id"&gt;&gt;：玩家知道了這件事（重複呼叫沒關係）。沒有「她的事」的資料時什麼都不做。</summary>
         public void Learn(string factId)
         {
+            if (!HasStoryLayer) return;
             LearnResult result = Story.Learn(factId, Day, ChannelOfCurrentNode());
             if (result.Outcome == LearnOutcome.Unknown) Debug.LogWarning($"事件 {_session.EventId} 的 learn：資料裡沒有「{factId}」這件事");
         }
 
-        /// <summary>腳本的 &lt;&lt;use "fact_id"&gt;&gt;：玩家在這裡用上了這件事（加分照規則算；同一天同一件事只算一次）。</summary>
+        /// <summary>腳本的 &lt;&lt;use "fact_id"&gt;&gt;：玩家在這裡用上了這件事（加分照規則算；同一天同一件事只算一次）。沒有資料時什麼都不做。</summary>
         public void Use(string factId)
         {
+            if (!HasStoryLayer) return;
             UseResult result = Story.Use(factId, Day);
             if (result.Outcome == UseOutcome.Unknown) Debug.LogWarning($"事件 {_session.EventId} 的 use：資料裡沒有「{factId}」這件事");
         }
 
-        /// <summary>腳本的 &lt;&lt;memory "memory_id"&gt;&gt;：留下這一筆回憶（重複呼叫沒關係）。</summary>
+        /// <summary>腳本的 &lt;&lt;memory "memory_id"&gt;&gt;：留下這一筆回憶（重複呼叫沒關係）。沒有資料時什麼都不做。</summary>
         public void Memory(string memoryId)
         {
+            if (!HasStoryLayer) return;
             if (!Story.AddMemory(memoryId, Day) && Story.Catalog.Memory(memoryId) == null)
                 Debug.LogWarning($"事件 {_session.EventId} 的 memory：資料裡沒有「{memoryId}」這筆回憶");
         }
@@ -385,14 +394,50 @@ namespace Homebound.Runtime.Dialogue
 
         // ---- 話題的選單（StoryMenus.yarn 的 TopicMenu、TopicRound）----
 
-        /// <summary>腳本的 &lt;&lt;topics_open&gt;&gt;：開始這次相遇的「選話題」（地方照事件算；同一段對話只開一次）。</summary>
+        /// <summary>
+        /// 腳本的 &lt;&lt;topics_open&gt;&gt;：開始這次相遇的「選話題」（地方照事件算；同一段對話只開一次）。
+        /// 約會（第八批第三波）：整次約會共用同一個「相遇」——坐下時的約會事件、每一個活動點之後的話題加起來，最多兩個話題
+        /// （<see cref="StoryRules.topicsPerDate"/>）、她提起以前的事最多一則。
+        /// </summary>
         public void OpenTopics()
         {
             if (_encounter != null) return;
             (string place, string venue) where = _topicPlace?.Invoke() ?? (string.Empty, string.Empty);
             if (string.IsNullOrEmpty(where.place)) return;
-            _encounter = Story.OpenEncounter(where.place, where.venue, Day);
+            _encounter = where.place == StoryCatalog.Date && Story.CurrentDate != null
+                ? DateEncounter(Story, where.venue, Day)
+                : Story.OpenEncounter(where.place, where.venue, Day);
         }
+
+        /// <summary>每一次約會（<see cref="DateSession"/>）共用的話題「相遇」：約會結束、物件不用了就跟著回收。</summary>
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DateSession, TopicEncounter> DateEncounters =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<DateSession, TopicEncounter>();
+
+        static TopicEncounter DateEncounter(StoryState story, string venue, int day)
+        {
+            DateSession date = story.CurrentDate;
+            if (!DateEncounters.TryGetValue(date, out TopicEncounter encounter))
+            {
+                encounter = story.OpenEncounter(StoryCatalog.Date, string.IsNullOrEmpty(venue) ? date.VenueId : venue, day);
+                DateEncounters.Add(date, encounter);
+            }
+            return encounter;
+        }
+
+        /// <summary>
+        /// 這次約會還能再聊幾輪話題（整次約會合計；活動點之後要不要叫出話題的選單看這個）。沒有進行中的約會是 0。
+        /// 一天的上限（<see cref="StoryRules.dailyTopics"/>）到了的時候，選單那一輪會變成「隨便聊聊」，這裡不管。
+        /// </summary>
+        public static int DateTopicRoundsLeft(StoryState story)
+        {
+            DateSession date = story?.CurrentDate;
+            if (date == null) return 0;
+            if (!DateEncounters.TryGetValue(date, out TopicEncounter encounter)) return Math.Max(0, story.Rules.TopicsPer(StoryCatalog.Date));
+            return Math.Max(0, encounter.Limit - encounter.RoundsDone);
+        }
+
+        /// <summary>給 Yarn 指令用：玩家從幾個選項中選一個（和她的邀請同一個對話框；VR 的對話面板也是同一個）。</summary>
+        public IDialogueChoices Choices => _choices;
 
         /// <summary>腳本的 topic_count()：這一輪擺出來幾個話題（0–3）。</summary>
         public int TopicCount => _encounter == null ? 0 : Story.RoundOffer(_encounter).Count;
@@ -421,7 +466,11 @@ namespace Homebound.Runtime.Dialogue
         /// <summary>腳本的 callback_node()：她這次提起的以前的事（回憶的節點；一次相遇最多一則）；沒有是空字串。</summary>
         public string CallbackNode => _encounter != null ? Story.Callback(_encounter) : string.Empty;
 
-        /// <summary>腳本的 date_activity_node()：這次約會坐下時做的那件事的節點（Act_去處_活動）；資料或節點沒有時是空字串。</summary>
+        /// <summary>
+        /// 腳本的 date_activity_node()：這次約會坐下時做的那件事的節點（Act_去處_活動）；資料或節點沒有時是空字串。
+        /// 第八批第三波：先在活動點做了別的事（例如公園先散步、再坐到長椅），坐下時要跑的是坐下的那一件，
+        /// 所以先找這個去處「坐下時做的那一件」（StoryHooks.MainActivity），沒有再照做過的順序。
+        /// </summary>
         public string DateActivityNode
         {
             get
@@ -430,6 +479,12 @@ namespace Homebound.Runtime.Dialogue
                 if (date == null) return string.Empty;
                 VenueInfo venue = Story.Catalog.Venue(date.VenueId);
                 if (venue == null) return string.Empty;
+                string main = Homebound.Runtime.Events.StoryHooks.MainActivity(date.VenueId);
+                if (main.Length > 0 && date.Did(main))
+                {
+                    ActivityInfo activity = venue.Activity(main);
+                    if (activity != null && !string.IsNullOrEmpty(activity.Node) && _nodeExists != null && _nodeExists(activity.Node)) return activity.Node;
+                }
                 foreach (string id in date.Activities)
                 {
                     ActivityInfo activity = venue.Activity(id);

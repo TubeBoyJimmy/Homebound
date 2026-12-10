@@ -440,6 +440,7 @@ title: Act_arcade_crane_game
 -> 再夾一次？ <<if can_afford(100)>>
     <<spend 100>>
     她: 好。這次換你。我在旁邊指揮。
+    <<detour Flow_CranePrize>>
 -> 夠了，走吧。
     她: 嗯。這隻今天就跟我回家。
 ===

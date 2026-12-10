@@ -665,6 +665,28 @@ namespace Homebound.Tests.PlayMode
         const float MinFaceBacklit = 70f;
 
         /// <summary>
+        /// 坐在長椅上的人看海上的夕陽（2026-12-10：背景人物坐著時是通勤的坐姿，頭微微低著；海邊的長椅上整排低頭很怪）。
+        /// 地點指定一個「坐著的人會看的東西」：夕陽的方向；每一個座位面對的方向和它差不到 65 度，所以坐著的人都會看過去。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SeatedPeople_LookAtTheSunset_NotDownAtTheirLaps()
+        {
+            yield return null;
+            Assert.AreEqual(1, _root.GazeTargets.Count, "海邊有一個「坐著的人會看的東西」：夕陽");
+            Vector3 target = _root.transform.TransformPoint(_root.GazeTargets[0].LocalPosition);
+            Assert.Less(Vector3.Distance(target, _root.transform.TransformPoint(S.SunsetLookTarget(Beach.TimeOfDay))), 0.01f, "就是看夕陽那個活動點看的方向");
+            SeatSpot[] seats = Seats();
+            Assert.Greater(seats.Length, 0);
+            foreach (SeatSpot seat in seats)
+            {
+                Vector3 to = target - seat.SeatCenter;
+                Assert.Less(to.magnitude, _root.GazeTargets[0].MaxDistance, $"{seat.name}：在看得到的距離裡");
+                float angle = Vector3.Angle(new Vector3(seat.FacingDirection.x, 0f, seat.FacingDirection.z), new Vector3(to.x, 0f, to.z));
+                Assert.Less(angle, PassengerSeatedGaze.MaxYawDegrees, $"{seat.name}：夕陽在座位的前方（差 {angle:F0} 度）");
+            }
+        }
+
+        /// <summary>
         /// 海浪慢慢動、不閃（之後要在 VR 頭盔裡看）：從看夕陽的地方看海，相鄰兩幀（1/90 秒）整張的平均亮度差 &lt; 1；
         /// 但海真的在動：3 秒之後畫面有改變。
         /// </summary>

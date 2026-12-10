@@ -72,9 +72,11 @@ namespace Homebound.Runtime.DebugTools
             if (kb.f3Key.wasPressedThisFrame) ToggleHeroineSeated();
             if (kb.f4Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E1DroppedBadge.EventId, out _);
             bool shift = kb.shiftKey.isPressed;
+            bool ctrl = kb.ctrlKey.isPressed;
             if (kb.f5Key.wasPressedThisFrame && _state != null)
             {
-                if (shift) BoostHeroineValues(_state);
+                if (ctrl) GiveDebugMoney(_state);
+                else if (shift) BoostHeroineValues(_state);
                 else CycleHeroineMood(_state);
             }
             if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
@@ -87,11 +89,28 @@ namespace Homebound.Runtime.DebugTools
             else if (kb.f8Key.wasPressedThisFrame && Locations != null) Locations.TryEnter(Locations.Next(), LocationRoot.DefaultSpawnId, out _);
             if (kb.f9Key.wasPressedThisFrame && Commute != null)
             {
-                if (shift) Commute.DebugJumpToDeadline();
+                if (ctrl) Commute.DebugJumpToSaturday();
+                else if (shift) Commute.DebugJumpToDeadline();
                 else Commute.SkipPhase();
             }
             // F10 不用：Windows 會把 F10 當成「打開選單列」，焦點會跳離遊戲畫面
-            if (kb.f11Key.wasPressedThisFrame && _events != null) _events.TryStartAnyIgnoringChance(RelationshipEvents);
+            if (kb.f11Key.wasPressedThisFrame && ctrl && Commute != null) LastFlowMessage = Commute.DebugPlanSaturday();
+            else if (kb.f11Key.wasPressedThisFrame && _events != null) _events.TryStartAnyIgnoringChance(RelationshipEvents);
+        }
+
+        // ---- 第八批第三波（flow）：驗收用的幾個鍵 ----
+
+        /// <summary>Ctrl+F5 每按一次，錢包加多少（圓）。</summary>
+        public const int DebugMoney = 10000;
+
+        /// <summary>最近一次 Ctrl+F11（約好星期六）的結果，面板上顯示。</summary>
+        public string LastFlowMessage { get; private set; } = string.Empty;
+
+        /// <summary>Ctrl+F5：錢包 +<see cref="DebugMoney"/> 圓（除錯用，記在收支裡）。錢只動錢包：她的數值、回答都不變。回傳現在有多少錢。</summary>
+        public static int GiveDebugMoney(GameState state)
+        {
+            state.Story.Earn(state.Clock.Day, DebugMoney, "除錯面板：Ctrl+F5");
+            return state.Story.Money;
         }
 
         /// <summary>Shift+F7 輪流的順序：關 → 原生抗鋸齒 → 品質 → 平衡 → 效能 →（回到）關。</summary>
@@ -334,7 +353,7 @@ namespace Homebound.Runtime.DebugTools
             if (upscaling.Length > 0) _text.AppendLine(upscaling);
             if (Homebound.Runtime.Audio.AudioService.Current != null) _text.AppendLine(Homebound.Runtime.Audio.AudioService.Current.DebugLine());
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）　Ctrl+F5 錢 +10,000　Ctrl+F9 跳到星期六（選班次時）　Ctrl+F11 約好這個星期六（照樣要她答應；再按換去處）");
             return _text.ToString();
         }
 
@@ -375,8 +394,18 @@ namespace Homebound.Runtime.DebugTools
             _text.AppendLine($"她的事：錢 {story.Money} 圓　知道 {story.KnownCount} 件（深 {story.KnownDeepCount}）　回憶 {story.MemoryCount} 筆" +
                 $"（難忘 {story.CountMemories(MemoryKind.Unforgettable)}）　好感裡的禮物 {r.giftAffection}{gate}");
             DateScore last = story.LastDate;
-            if (story.CurrentDate != null) _text.AppendLine($"約會中：{story.CurrentDate.VenueId}　做了 {string.Join("、", story.CurrentDate.Activities)}　用上 {story.CurrentDate.UsedFacts.Count} 件");
+            if (story.CurrentDate != null) _text.AppendLine($"約會中：{story.CurrentDate.VenueId}　做了 {string.Join("、", story.CurrentDate.Activities)}　用上 {story.CurrentDate.UsedFacts.Count} 件"
+                + (Commute != null && Commute.CurrentActivitySpot != null ? $"　活動點：{Commute.CurrentActivityId}" : string.Empty));
             else if (last != null && last.Day == _state.Clock.Day) _text.AppendLine("今天的約會：" + last.Describe());
+            // 第八批第三波：包包、星期六的約
+            if (story.Inventory.Count > 0)
+            {
+                var names = new List<string>();
+                foreach (string id in story.Inventory) names.Add(story.Catalog.Item(id)?.Name ?? id);
+                _text.AppendLine($"包包：{string.Join("、", names)}");
+            }
+            if (story.SaturdayPlanDay >= 0) _text.AppendLine($"星期六的約：第 {story.SaturdayPlanDay + 1} 天，{story.SaturdayPlanVenue}");
+            if (LastFlowMessage.Length > 0) _text.AppendLine("Ctrl+F11：" + LastFlowMessage);
         }
 
         static string MissingName(string missing)

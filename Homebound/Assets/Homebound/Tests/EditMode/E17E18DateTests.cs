@@ -264,6 +264,12 @@ namespace Homebound.Tests.EditMode
 
         // ---- 邀約（E11）的去處選項 ----
 
+        /// <summary>
+        /// 第八批第三波（flow）：選去處改成照去處表列出（說明書第 1 點：「E11_Going 現在寫死五個選項：改成照表列出」）。
+        /// 原本這個測試檢查 E11_Going 裡寫死的五個選項；現在 E11_Going 用一行 detour 接到 Flow_Going（<c>&lt;&lt;pick_venue&gt;&gt;</c>，
+        /// 照 <see cref="DateSpots.Table"/> 列出、can_go 的檢查在 C#），所以改成檢查：接過去的那一行、表的順序（咖啡廳在第一個）、
+        /// 每個去處的那一句和原本的選項一字不差、她對每個去處都有回應。PlayMode 的選單順序照舊由 M5DatePlayTests、E17E18DatePlayTests 檢查。
+        /// </summary>
         [Test]
         public void Invite_WhereOptions_CafeFirst_ThenPark_Aquarium_Restaurant_Cinema_EachWithCanGo_AndGoTo()
         {
@@ -271,15 +277,20 @@ namespace Homebound.Tests.EditMode
             int going = yarn.IndexOf("title: E11_Going", StringComparison.Ordinal);
             Assert.GreaterOrEqual(going, 0);
             string node = yarn.Substring(going, yarn.IndexOf("===", going, StringComparison.Ordinal) - going);
-            List<string> options = ScriptLines(node).Where(l => l.StartsWith("->")).ToList();
-            Assert.AreEqual(5, options.Count, "五個去處：" + string.Join("／", options));
-            Assert.AreEqual("-> 站前那家咖啡廳。", options[0], "第一個一定是咖啡廳（機器人玩家永遠選第一個），沒有條件");
-            string[] spots = { ParkSpec.LocationId, AquariumSpec.LocationId, RestaurantSpec.LocationId, CinemaSpec.LocationId };
-            for (int i = 0; i < spots.Length; i++)
-            {
-                StringAssert.EndsWith($"<<if can_go(\"{spots[i]}\")>>", options[i + 1], $"第 {i + 2} 個選項是 {spots[i]}，用 can_go 當條件");
-                StringAssert.Contains($"<<go_to \"{spots[i]}\">>", node, $"選了 {spots[i]} 就換過去");
-            }
+            StringAssert.Contains("<<detour Flow_Going>>", node, "選去處接到照表列出的那一段");
+            StringAssert.Contains("open_spots() > 1", node, "只有一個地方可以選時不問");
+            string flow = File.ReadAllText(Path.Combine(DialogueFolder, "Flow/Flow.yarn"));
+            StringAssert.Contains("<<pick_venue>>", flow);
+            CollectionAssert.AreEqual(new[] { CommuteLoop.CafeId, ParkSpec.LocationId, AquariumSpec.LocationId, RestaurantSpec.LocationId, CinemaSpec.LocationId },
+                DateSpots.All.Select(s => s.LocationId), "表的順序：咖啡廳在第一個（機器人玩家永遠選第一個）");
+            CollectionAssert.AreEqual(new[]
+                {
+                    "站前那家咖啡廳。", "去公園走走吧。池子旁邊有長椅。", "去水族館吧。聽說晚上也有開。",
+                    "一起去吃晚餐吧。街角那家小洋食屋。", "去看電影吧。車站附近那家小電影院，很晚也有一場。",
+                },
+                DateSpots.All.Select(s => s.InviteLine), "每個去處的那一句和原本的選項一樣");
+            foreach (DateSpot spot in DateSpots.All)
+                StringAssert.Contains($"going_to() == \"{spot.LocationId}\"", flow, $"她對 {spot.LocationId} 有回應");
         }
 
         // ---- 換段：挑下一個是這種氣氛的段落 ----

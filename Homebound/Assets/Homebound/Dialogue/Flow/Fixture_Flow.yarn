@@ -1,0 +1,29 @@
+// 【自動測試】PlayMode 測試用的假節點（第八批第三波 flow）：測試自己給一套假的「她的事」資料和一個假的去處（只有地板、出生點、出口、活動點），
+// 活動的節點都在這裡，名字一律用 Fixture_ 開頭，和真的內容（Dialogue/Story/ 的 Act_…）不會撞名。遊戲本身不會跳到這些節點。
+// 兩個檢查：只有對話；沒有任何「被看到」的判斷。
+
+title: Fixture_Act_flowtest_view
+---
+她: 【自動測試】從這裡看出去，好遠。
+-> 【自動測試】你喜歡看遠的地方，對吧？ <<if knows("fixture_flow_likes_far")>>
+    <<use "fixture_flow_likes_far">>
+    她: 【自動測試】……你記得。
+-> 【自動測試】風好舒服。
+    她: 【自動測試】嗯。
+<<learn "fixture_flow_likes_far">>
+===
+
+title: Fixture_Act_flowtest_stall
+---
+她: 【自動測試】這個要花錢耶。……好吧，玩一次。
+===
+
+title: Fixture_Act_flowtest_bench
+---
+她: 【自動測試】坐一下就好。
+===
+
+title: Fixture_Act_department_store_gift_corner
+---
+她: 【自動測試】禮品區的杯子好多。
+===

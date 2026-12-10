@@ -45,6 +45,7 @@ title: E9_Start
     -> 巷子裡很暗，走路小心。
         她: 很短的巷子，三分鐘就到了。……謝謝。
 <<endif>>
+<<detour Flow_GiftOffer>>
 <<if stage() == 4>>
     <<jump E9_Dating>>
 <<else>>

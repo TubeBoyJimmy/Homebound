@@ -126,6 +126,7 @@ title: TrainChat_Start
     <<endif>>
 <<endif>>
 <<detour TopicMenu>>
+<<detour Flow_TrainChatAsk>>
 （電車慢了下來，廣播說快到站了。）
 <<if stage() == 5>>
     <<if visited_count("TrainChat_Start") % 2 == 0>>

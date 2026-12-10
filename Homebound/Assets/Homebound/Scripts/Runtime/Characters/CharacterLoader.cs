@@ -169,7 +169,7 @@ namespace Homebound.Runtime.Characters
             List<string> warnings = ModelLicenseReader.Report(license, modelFileName);
             var actor = go.AddComponent<CharacterActor>();
             actor.InitModel(definition, instance, license, warnings, body, face, gaze, blink);
-            return actor;
+            return NotifyModelLoaded(actor);
         }
 
         CharacterActor SpawnPlaceholder(CharacterDefinition definition, Vector3 localPosition, float yawDegrees)
@@ -192,6 +192,39 @@ namespace Homebound.Runtime.Characters
             presence.SetDisplayName(definition.displayName);
             var actor = root.AddComponent<CharacterActor>();
             actor.InitPlaceholder(definition);
+            return actor;
+        }
+
+        // ---- 第八批（她的造型 Scripts/Runtime/Look）：「模型載入完成」的掛勾。只加了這一段和 SetUp 最後的 NotifyModelLoaded ----
+
+        /// <summary>
+        /// 真的模型載入、全部掛好（虛化、裙襬封口、表情、眨眼、視線、CharacterActor）的那一刻通知一次，在她第一次被畫出來之前（膠囊佔位不通知）。
+        /// 造型（LookService）用它把選好的顏色換上去。訂閱的程式丟例外時只記在 Console，不影響載入；沒有人訂閱時什麼都不做。
+        /// </summary>
+        public static event Action<CharacterActor> ModelLoaded;
+
+        /// <summary>每次進 Play Mode 清掉訂閱（專案關掉了「進 Play Mode 時重新載入程式」，靜態的事件會留著上一次的訂閱）。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetModelLoaded()
+        {
+            ModelLoaded = null;
+        }
+
+        static CharacterActor NotifyModelLoaded(CharacterActor actor)
+        {
+            Action<CharacterActor> handlers = ModelLoaded;
+            if (actor == null || handlers == null) return actor;
+            foreach (Action<CharacterActor> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(actor);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
             return actor;
         }
     }

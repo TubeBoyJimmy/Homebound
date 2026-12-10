@@ -92,6 +92,8 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(S.HeroineStartSpawnId, S.HeroineStartSpot, S.HeroineStartYaw);
             foreach ((Vector3 position, float yaw, string _) in S.PassengerSpots)
                 root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
+            // 坐在長椅上的人看海上的夕陽（不加的話他們是通勤的坐姿：低著頭）。太陽在很遠的地方，整條步道的人看的是同一個方向
+            root.AddGazeTarget(S.SunsetLookTarget(TimeOfDay), 400f);
             Activities = BuildActivities(root.transform, TimeOfDay);
 
             // 反射探針最後才拍（要等所有東西都建好）

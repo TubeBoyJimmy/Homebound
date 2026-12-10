@@ -809,6 +809,58 @@ namespace Homebound.Core
             _saturdayAgreedDay = -1;
         }
 
+        /// <summary>約星期六的同意請求的 id（第八批第三波，Content/ConsentRequests/SaturdayDate.asset）。</summary>
+        public const string SaturdayRequestId = "saturday_date";
+
+        /// <summary>星期六的約是哪一天約好的（沒有約是 -1）。</summary>
+        public int SaturdayPlanAgreedDay => _saturdayAgreedDay;
+
+        /// <summary>這一天（平日）的「這個星期六」是第幾天；星期六、星期日回傳下一個星期六。</summary>
+        public static int ComingSaturday(int day)
+        {
+            int weekday = (int)GameClock.WeekdayOf(day);
+            int ahead = (int)Weekday.Saturday - weekday;
+            return day + (ahead > 0 ? ahead : ahead + 7);
+        }
+
+        /// <summary>
+        /// 星期六和她出門（第八批第三波）：這一天有約、去處在資料裡，才把約好的那件事變成今天的同行（<see cref="Company"/>：
+        /// 綁那個去處、這一天；R11）。同行只代表她在場，到了那裡要做的事另外問。沒有約、日子不對、去處不在資料裡時回傳 null，什麼都不改。
+        /// 約只能由被接受的同意建立（<see cref="PlanSaturday"/>），所以這裡沒有任何繞過同意的路。用掉之後約就清掉（一個約只出門一次）。
+        /// </summary>
+        public CompanionPlan BeginSaturdayOuting(Company company, int day)
+        {
+            if (company == null) throw new ArgumentNullException(nameof(company));
+            if (!HasSaturdayPlan(day) || !IsSaturday(day) || Catalog.Venue(_saturdayVenue) == null) return null;
+            CompanionPlan plan = company.GrantPlanned(CharacterId, SaturdayRequestId, _saturdayVenue, day);
+            ClearSaturdayPlan();
+            return plan;
+        }
+
+        /// <summary>
+        /// 星期六約好了卻沒有去（放她鴿子；或那個星期六已經過了還留著的約）：約取消，信任減 <see cref="StoryRules.saturdayNoShowTrust"/>
+        /// （不做懲罰的玩法：她晚上傳一則訊息就算了）。這一天沒有約時什麼都不做、回傳 false。
+        /// </summary>
+        public bool MissSaturday(int day)
+        {
+            if (!HasSaturdayPlan(day)) return false;
+            ClearSaturdayPlan();
+            if (Rules.saturdayNoShowTrust > 0)
+                _relationships.Apply(CharacterId, new RelationshipDelta(trust: -Rules.saturdayNoShowTrust), ChangeSource.Event, "星期六約好了，你卻沒有去");
+            return true;
+        }
+
+        /// <summary>
+        /// 不用付錢就拿到的東西（第八批第三波：電玩場所夾娃娃機夾到的獎品，items.json 的 shop 是 arcade）。放進包包；
+        /// 資料裡沒有這樣東西時回傳 false。要花的錢（投幣）在對話裡另外 <c>&lt;&lt;spend&gt;&gt;</c>。
+        /// </summary>
+        public bool ReceiveItem(string itemId)
+        {
+            if (Catalog.Item(itemId) == null) return false;
+            _inventory.Add(itemId);
+            return true;
+        }
+
         // =====================================================================
         // 里程碑的條件（只決定能不能開口，R4）
         // =====================================================================

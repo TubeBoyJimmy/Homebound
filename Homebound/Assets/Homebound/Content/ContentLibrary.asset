@@ -22,6 +22,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 676f53a599c018e469ca604289eaabd9, type: 2}
   - {fileID: 11400000, guid: 7b7ed46c7a8ae4749b3435efc01336f9, type: 2}
   - {fileID: 11400000, guid: bc933dca1e52abf4fbd130fe83055d3d, type: 2}
+  - {fileID: 11400000, guid: d70c45c5b89a41ff82fe0fd5f7c81830, type: 2}
+  - {fileID: 11400000, guid: fca3ced85c0482a4d8abdf04929f4766, type: 2}
   events:
   - {fileID: 11400000, guid: 04d2a986c9adc1145aec073fc9489933, type: 2}
   - {fileID: 11400000, guid: c4743e53b4d1ef841ba42fbf895831e0, type: 2}
@@ -54,6 +56,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5a6d83e07d89c5d4d8dc0763d2b6c8e9, type: 2}
   - {fileID: 11400000, guid: 08331a9ab3f4e4d49972342df8c664b7, type: 2}
   - {fileID: 11400000, guid: 15de9d5e1881a22429194851b63959e2, type: 2}
+  - {fileID: 11400000, guid: 7f1db890627768642b87956c483b2f94, type: 2}
   passengerModel: {fileID: 919132149155446097, guid: 09d353651a78c7a47bc0cfa31997dc75, type: 3}
   passengerCatalog: {fileID: 11400000, guid: b3bbcbb1cd93dd640925313d541b01b2, type: 2}
   timetable: {fileID: 11400000, guid: c235c57fdf554694ea32dc0ac1e36e25, type: 2}

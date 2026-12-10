@@ -70,6 +70,8 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(S.HeroineBenchSpawnId, S.HeroineBenchSpot, S.HeroineBenchYaw);
             foreach ((Vector3 position, float yaw, string _) in S.PassengerSpots)
                 root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
+            // 第八批第三波：約會的第二件事（沿著池子散步）的活動點
+            ParkActivitySpots.Build(root.transform);
 
             // 反射探針最後才拍（要等所有東西都建好）
             ParkLighting.RenderProbe(c);

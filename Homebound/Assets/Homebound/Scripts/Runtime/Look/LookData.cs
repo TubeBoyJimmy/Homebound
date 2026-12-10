@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Homebound.Runtime.Look
+{
+    /// <summary>一個部位選了什麼：顏色的代號（空字串＝原本的顏色）、深淺（-2..+2）、鮮豔（-2..+2）。</summary>
+    [Serializable]
+    public sealed class LookChoice
+    {
+        /// <summary>部位的名稱（<see cref="LookPart"/> 的名稱，例如 Hair）。</summary>
+        public string part = "";
+        /// <summary>顏色的代號（<see cref="LookSpec"/> 的顏色表）；空字串是原本的顏色。</summary>
+        public string color = "";
+        /// <summary>深一點（負）／淺一點（正），-2..+2。</summary>
+        public int tone;
+        /// <summary>柔和一點（負）／鮮豔一點（正），-2..+2。</summary>
+        public int vivid;
+
+        public LookChoice() { }
+
+        public LookChoice(LookPart p, string colorId = "", int tone = 0, int vivid = 0)
+        {
+            part = p.ToString();
+            color = colorId ?? "";
+            this.tone = tone;
+            this.vivid = vivid;
+        }
+
+        public LookPart Part => Enum.TryParse(part, out LookPart p) ? p : LookPart.Other;
+
+        /// <summary>完全是原本的樣子（沒有選顏色、也沒有微調）。</summary>
+        public bool IsOriginal => string.IsNullOrEmpty(color) && tone == 0 && vivid == 0;
+
+        public LookChoice Clone() => new LookChoice { part = part, color = color ?? "", tone = tone, vivid = vivid };
+
+        public bool SameAs(LookChoice other)
+        {
+            if (other == null) return IsOriginal;
+            return (color ?? "") == (other.color ?? "") && tone == other.tone && vivid == other.vivid;
+        }
+
+        /// <summary>整理：沒有這個顏色的代號當作原本的顏色；微調限制在 ±<see cref="LookSpec.FineSteps"/>。</summary>
+        public void Sanitize()
+        {
+            LookPart p = Part;
+            if (!string.IsNullOrEmpty(color) && LookSpec.FindSwatch(p, color) == null) color = "";
+            tone = Mathf.Clamp(tone, -LookSpec.FineSteps, LookSpec.FineSteps);
+            vivid = Mathf.Clamp(vivid, -LookSpec.FineSteps, LookSpec.FineSteps);
+        }
+
+        public override string ToString()
+        {
+            LookSwatch s = LookSpec.FindSwatch(Part, color);
+            string name = s != null ? s.Name : LookText.Original;
+            string fine = LookText.FineText(tone, vivid);
+            return fine.Length > 0 ? $"{name}（{fine}）" : name;
+        }
+    }
+
+    /// <summary>一個模型檔（照檔案的指紋認）的衣服配色。</summary>
+    [Serializable]
+    public sealed class LookModelEntry
+    {
+        /// <summary>模型檔的 SHA-256（小寫十六進位）：鍵。</summary>
+        public string sha256 = "";
+        /// <summary>檔名（只給人看；不記資料夾）。</summary>
+        public string fileName = "";
+        public List<LookChoice> parts = new List<LookChoice>();
+
+        public LookChoice Get(LookPart part)
+        {
+            foreach (LookChoice c in parts)
+                if (c != null && c.Part == part) return c;
+            return null;
+        }
+
+        public void Set(LookChoice choice)
+        {
+            parts.RemoveAll(c => c == null || c.Part == choice.Part);
+            if (!choice.IsOriginal) parts.Add(choice.Clone());
+            parts.Sort((x, y) => x.Part.CompareTo(y.Part));
+        }
+    }
+
+    /// <summary>
+    /// 她的造型的全部資料（存成存檔旁邊的小檔，見 <see cref="LookStore"/>；之後交辦的人會併進存檔）。第 1 版：
+    /// <code>
+    /// { "format": "homebound-look", "version": 1,
+    ///   "hair": { "part": "Hair", "color": "chestnut", "tone": 0, "vivid": 0 },
+    ///   "eyes": { "part": "Eyes", "color": "", "tone": 0, "vivid": 0 },
+    ///   "models": [ { "sha256": "…", "fileName": "Heroine.vrm", "parts": [ { "part": "Outer", "color": "camel", … } ] } ],
+    ///   "outfitId": "" }
+    /// </code>
+    /// 髮色、瞳色跟著「她」走（換了別套服裝模型也延續）；衣服的配色照模型檔的指紋記（每套服裝自己一份；沒記過就是原本的顏色）。
+    /// </summary>
+    [Serializable]
+    public sealed class LookBook
+    {
+        public const string FormatName = "homebound-look";
+        public const int CurrentVersion = 1;
+
+        public string format = FormatName;
+        public int version = CurrentVersion;
+        public LookChoice hair = new LookChoice(LookPart.Hair);
+        public LookChoice eyes = new LookChoice(LookPart.Eyes);
+        public List<LookModelEntry> models = new List<LookModelEntry>();
+        /// <summary>最後一次在造型畫面選的採用服裝（approved.json 的 id，例如 outfit_003；空字串＝原本的服裝）。這一輪換場景、重開遊戲時還不會自動換上，見 <see cref="LookService"/>。</summary>
+        public string outfitId = "";
+
+        public LookBook Clone() => FromJson(ToJson());
+
+        public string ToJson() => JsonUtility.ToJson(this, true);
+
+        /// <summary>讀 JSON（壞掉、不是這個格式時丟 ArgumentException）。缺的欄位補預設值、看不懂的顏色當作原本的顏色。</summary>
+        public static LookBook FromJson(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) throw new ArgumentException("空的");
+            LookBook book = JsonUtility.FromJson<LookBook>(json);
+            if (book == null) throw new ArgumentException("讀不出內容");
+            if (!string.IsNullOrEmpty(book.format) && book.format != FormatName) throw new ArgumentException("不是造型的格式：" + book.format);
+            book.format = FormatName;
+            if (book.version <= 0) book.version = CurrentVersion;
+            if (book.hair == null) book.hair = new LookChoice(LookPart.Hair);
+            if (book.eyes == null) book.eyes = new LookChoice(LookPart.Eyes);
+            book.hair.part = LookPart.Hair.ToString();
+            book.eyes.part = LookPart.Eyes.ToString();
+            book.hair.Sanitize();
+            book.eyes.Sanitize();
+            if (book.models == null) book.models = new List<LookModelEntry>();
+            book.models.RemoveAll(m => m == null || string.IsNullOrEmpty(m.sha256));
+            foreach (LookModelEntry m in book.models)
+            {
+                if (m.parts == null) m.parts = new List<LookChoice>();
+                m.parts.RemoveAll(c => c == null || !LookParts.IsClothing(c.Part));
+                foreach (LookChoice c in m.parts) c.Sanitize();
+                m.parts.RemoveAll(c => c.IsOriginal);
+            }
+            if (book.outfitId == null) book.outfitId = "";
+            return book;
+        }
+
+        public LookModelEntry ModelFor(string sha256, bool create, string fileName = null)
+        {
+            if (string.IsNullOrEmpty(sha256)) return null;
+            foreach (LookModelEntry m in models)
+                if (string.Equals(m.sha256, sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.IsNullOrEmpty(fileName)) m.fileName = fileName;
+                    return m;
+                }
+            if (!create) return null;
+            var entry = new LookModelEntry { sha256 = sha256.ToLowerInvariant(), fileName = fileName ?? "" };
+            models.Add(entry);
+            return entry;
+        }
+
+        /// <summary>這個模型檔的完整選擇（髮色、瞳色＋這個模型的衣服）。</summary>
+        public LookSelection SelectionFor(string sha256)
+        {
+            var sel = new LookSelection();
+            sel.Set(hair);
+            sel.Set(eyes);
+            LookModelEntry entry = ModelFor(sha256, false);
+            if (entry != null)
+                foreach (LookChoice c in entry.parts)
+                    sel.Set(c);
+            return sel;
+        }
+
+        /// <summary>把一組選擇記下來（髮色、瞳色記在她身上；衣服記在這個模型檔底下）。</summary>
+        public void Store(string sha256, string fileName, LookSelection selection)
+        {
+            hair = selection.Get(LookPart.Hair).Clone();
+            eyes = selection.Get(LookPart.Eyes).Clone();
+            if (string.IsNullOrEmpty(sha256)) return;
+            LookModelEntry entry = ModelFor(sha256, true, fileName);
+            foreach (LookPart p in LookParts.Clothing) entry.Set(selection.Get(p));
+            if (entry.parts.Count == 0) models.Remove(entry);
+        }
+
+        /// <summary>什麼都沒選（每個部位都是原本的樣子）。</summary>
+        public bool IsEmpty => hair.IsOriginal && eyes.IsOriginal && models.TrueForAll(m => m.parts.Count == 0);
+    }
+
+    /// <summary>套用到一個模型上的選擇（每個可以選的部位一個；沒有的部位是原本的樣子）。</summary>
+    public sealed class LookSelection
+    {
+        readonly Dictionary<LookPart, LookChoice> _choices = new Dictionary<LookPart, LookChoice>();
+
+        public LookChoice Get(LookPart part) => _choices.TryGetValue(part, out LookChoice c) ? c : new LookChoice(part);
+
+        public void Set(LookChoice choice)
+        {
+            if (choice == null) return;
+            LookChoice c = choice.Clone();
+            c.Sanitize();
+            _choices[c.Part] = c;
+        }
+
+        public void Set(LookPart part, string colorId, int tone = 0, int vivid = 0) => Set(new LookChoice(part, colorId, tone, vivid));
+
+        public LookSelection Clone()
+        {
+            var s = new LookSelection();
+            foreach (LookChoice c in _choices.Values) s.Set(c);
+            return s;
+        }
+
+        public bool IsAllOriginal
+        {
+            get
+            {
+                foreach (LookChoice c in _choices.Values)
+                    if (!c.IsOriginal) return false;
+                return true;
+            }
+        }
+
+        /// <summary>一鍵換一套配色：衣服各件照預設的組合，髮色、瞳色不動。</summary>
+        public void ApplyPreset(LookPreset preset)
+        {
+            foreach (KeyValuePair<LookPart, string> kv in preset.Colors) Set(kv.Key, kv.Value);
+        }
+
+        /// <summary>全部還原成原本的顏色。</summary>
+        public void ResetAll() => _choices.Clear();
+
+        public override string ToString()
+        {
+            var parts = new List<string>();
+            foreach (LookPart p in LookParts.Choosable)
+            {
+                LookChoice c = Get(p);
+                if (!c.IsOriginal) parts.Add(LookText.PartName(p) + "：" + c);
+            }
+            return parts.Count == 0 ? "全部是原本的顏色" : string.Join("；", parts);
+        }
+
+        /// <summary>
+        /// 這個選擇的目標顏色（OKLab）。source：那個部位原本主要的顏色（「原本的顏色＋微調」用它當起點）；skin：模型的膚色（頭髮的對比用）。
+        /// 原本的樣子回傳 null（不換）。
+        /// </summary>
+        public static Lab? TargetOf(LookChoice choice, Lab source, Lab skin)
+        {
+            if (choice == null || choice.IsOriginal) return null;
+            LookPart part = choice.Part;
+            LookSwatch swatch = LookSpec.FindSwatch(part, choice.color);
+            Lab t = swatch != null ? swatch.Lab : source;
+            t.L += choice.tone * LookSpec.ToneStep;
+            float c = t.C * (1f + choice.vivid * LookSpec.VividStep);
+            c = Mathf.Min(c, swatch != null ? LookSpec.MaxChromaFor(part) : Mathf.Max(source.C, LookSpec.MaxChromaFor(part)));
+            float h = t.H;
+            if (t.C > 1e-5f) t = new Lab(t.L, Mathf.Cos(h) * c, Mathf.Sin(h) * c);
+            if (part == LookPart.Hair) t = KeepAwayFromSkin(t, skin);
+            t.L = Mathf.Clamp(t.L, LookSpec.MinLightness, Mathf.Pow(LookSpec.MaxAlbedoLinear, 1f / 3f));
+            return LookColor.GamutMap(t, LookSpec.MaxAlbedoLinear);
+        }
+
+        /// <summary>頭髮至少比皮膚暗 <see cref="LookSpec.HairBelowSkinLightness"/>、而且距離至少 <see cref="LookSpec.HairSkinMinDistance"/>：不夠就把頭髮壓暗。</summary>
+        public static Lab KeepAwayFromSkin(Lab hair, Lab skin)
+        {
+            hair.L = Mathf.Min(hair.L, skin.L - LookSpec.HairBelowSkinLightness);
+            for (int i = 0; i < 40 && LookColor.Distance(hair, skin) < LookSpec.HairSkinMinDistance; i++) hair.L -= 0.01f;
+            return hair;
+        }
+    }
+}

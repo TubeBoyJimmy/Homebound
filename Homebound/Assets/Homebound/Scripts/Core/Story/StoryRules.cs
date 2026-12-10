@@ -88,6 +88,16 @@ namespace Homebound.Core
         public int shiftPayPerCup = 900;
         public int shiftPayGreatBonus = 300;
 
+        // ---- 星期六、約會的流程（第八批第三波，flow）----
+
+        /// <summary>一次約會最多做幾件事（活動點；舊去處坐下時做的那一件也算）。第三件的標記提示「今天差不多了」。</summary>
+        public int maxActivitiesPerDate = 2;
+        /// <summary>
+        /// 星期六約好了卻沒有去（放她鴿子）：信任減多少。不做懲罰的玩法——她晚上傳一則訊息、這個約取消，只有這一點信任
+        /// （她答不答應任何請求照舊只看同意閘門；信任本來就是同意請求的門檻之一，所以數字很小）。
+        /// </summary>
+        public int saturdayNoShowTrust = 2;
+
         // ---- 約會的評分 ----
 
         /// <summary>新鮮感：第一次去 +多少；隔了 <see cref="noveltyLongAgoDays"/> 天以上再去 +多少。</summary>
@@ -200,6 +210,9 @@ namespace Homebound.Core
             if (dailyTopics < 0 || topicChoices < 1) problems.Add("話題的上限不能是負的，選單至少擺一個");
             if (topicsPerPlatform < 0 || topicsPerOvertime < 0 || topicsPerTrain < 0 || topicsPerDate < 0) problems.Add("每次相遇能聊的話題數不能是負的");
             if (startingMoney < 0 || incomeOnTime < 0 || incomeOvertime < 0 || incomeLastTrain < 0) problems.Add("錢的數字不能是負的");
+            if (shiftPayPerCup < 0 || shiftPayGreatBonus < 0) problems.Add("打工的錢不能是負的");
+            if (maxActivitiesPerDate < 1) problems.Add("一次約會至少可以做一件事");
+            if (saturdayNoShowTrust < 0) problems.Add("放鴿子的信任是「減多少」，不能是負的");
             if (happyAt > unforgettableAt) problems.Add("「開心」的門檻不能比「難忘」高");
             if (affectionOrdinary < 0 || affectionHappy < affectionOrdinary || affectionUnforgettable < affectionHappy)
                 problems.Add("約會三個等級的好感要由小到大");

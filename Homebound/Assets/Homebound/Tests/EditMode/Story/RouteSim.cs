@@ -14,6 +14,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
     /// 每一個事件的方法裡——對話改了，這裡也要跟著改（DateRelate 等常數，有 EditMode 測試和 .yarn 對照）。
     /// </para>
     /// <para>星期六的流程、新的去處、禮品樓層、拍照是第三波：這裡只走平日（下班後的約會是現有的五個去處）。</para>
+    /// <para>
+    /// 第八批第三波（flow）：<see cref="World.Flow"/> 打開時，照第三波接好的流程走——車上聊天聊完會主動約（今天下車後、這個星期六）、
+    /// 星期六是可以玩的一天（約好了就和她出門，沒有就去咖啡廳打工）、新的去處（約會由活動點組成）、舊去處的第二件事、整次約會合計最多兩個話題。
+    /// 沒有打開時和以前一模一樣（現有的測試照舊）。
+    /// </para>
     /// </summary>
     public sealed class RouteSim
     {
@@ -62,6 +67,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
             public RouteSettings Route;
             public StoryCatalog Story;
             public StoryRules Rules;
+            /// <summary>第八批第三波的流程（車上主動約、星期六、新的去處、第二件事）。沒有打開時和以前一樣。</summary>
+            public bool Flow;
         }
 
         /// <summary>機器人玩家的做法。</summary>
@@ -80,6 +87,19 @@ namespace Homebound.Tests.EditMode.StoryLayer
             public virtual bool AsksComeOverBeforeConfessing => true;
             /// <summary>約會前要不要買一樣禮物帶去（回傳 item 的 id，或 null）。</summary>
             public virtual string GiftFor(RouteSim sim, string venue) => null;
+
+            // ---- 第八批第三波（World.Flow）----
+
+            /// <summary>車上聊完話題之後，要不要約她今天下車後一起去（朋友 first_date、曖昧以上 go_out）。</summary>
+            public virtual bool AsksTodayOnTrain(RouteSim sim) => false;
+            /// <summary>車上聊完話題之後，要不要約這個星期六。</summary>
+            public virtual bool AsksSaturdayOnTrain(RouteSim sim) => false;
+            /// <summary>她答應這個星期六之後去哪裡（options 是星期六開的、錢夠的，照表的順序：咖啡廳在第一個）。</summary>
+            public virtual string ChooseSaturdayVenue(RouteSim sim, IReadOnlyList<string> options) => options[0];
+            /// <summary>約會時（活動點）還要做哪幾件（slots 是還能做幾件；回傳活動 id，照想做的順序）。有禮貌的機器人不做（坐下、聊完就走）。</summary>
+            public virtual List<string> ChooseActivities(RouteSim sim, VenueInfo venue, IReadOnlyList<ActivityInfo> available, int slots) => new List<string>();
+            /// <summary>星期六沒有約時去咖啡廳打工：出了幾杯、很好的幾杯（0 杯 = 不會煮的機器人，當作在家休息、不算打工）。</summary>
+            public virtual (int cups, int great) Shift(RouteSim sim) => MakesCoffee ? (5, 2) : (0, 0);
         }
 
         public readonly World W;
@@ -104,6 +124,14 @@ namespace Homebound.Tests.EditMode.StoryLayer
         public int GiftsGiven;
         public int MoneySpent;
         public int MoneyEarned;
+        /// <summary>第八批第三波：車上主動約她今天（答應的次數）、約星期六（答應的次數）、玩過的星期六、星期六出門、打工、第二件事做了幾次。</summary>
+        public int TrainInvitesAccepted;
+        public int SaturdaysPlanned;
+        public int SaturdaysPlayed;
+        public int SaturdayOutings;
+        public int SaturdayShifts;
+        public int ShiftEarned;
+        public int ExtraActivities;
         public int TopicsChosen;
         public int SmallTalks;
         /// <summary>告白的每一個條件第一次到的那一天（事、深的事、回憶、難忘、好感、信任；沒到是 -1）。</summary>
@@ -118,6 +146,18 @@ namespace Homebound.Tests.EditMode.StoryLayer
             _timetable = new Timetable(world.Timetable);
             _schedule = new CommuteSchedule(world.HeroineSchedule, _timetable);
             _trainChat = new EventDefinition { id = TrainChat, locationIds = { CarId }, minimumStage = RelationshipStage.Chatting };
+            // 第八批第三波：新登記、下班後開的去處，「再約一次」也選得到（遊戲裡是 DateSpots.ExtendInvites）
+            if (world.Flow && State.ConsentRequests.TryGet("go_out", out ConsentRequestDefinition goOut))
+                foreach (VenueInfo v in world.Story.Venues)
+                    if (v.AfterWork && Legacy(v.Id) == null && v.Activities.Count > 0 && !goOut.alternativeDestinations.Contains(v.Id))
+                        goOut.alternativeDestinations.Add(v.Id);
+        }
+
+        static (string venue, DeparturePeriod[] open, string activity)? Legacy(string venue)
+        {
+            foreach (var spot in DateSpots)
+                if (spot.venue == venue) return spot;
+            return null;
         }
 
         RelationshipState Her => State.Relationships.Get(CharacterIds.Heroine);
@@ -130,13 +170,21 @@ namespace Homebound.Tests.EditMode.StoryLayer
             int day = 0;
             while (Ending == Ending.None && day <= maxDays)
             {
+                // 第八批第三波：有「她的事」的資料時，星期六是可以玩的一天（星期日照舊跳過）
+                if (W.Flow && StoryState.IsSaturday(day) && W.Story.HasStoryLayer)
+                {
+                    PlaySaturday(day);
+                    day++;
+                    continue;
+                }
                 if (!W.Route.IsCommuteDay(day))
                 {
                     day++;
                     continue;
                 }
                 PlayDay(day);
-                day = W.Route.NextCommuteDay(day);
+                // 流程打開時一天一天往前走（星期六在上面接住、星期日照舊跳過）；沒有打開時和以前一樣直接跳到下一個通勤日
+                day = W.Flow ? day + 1 : W.Route.NextCommuteDay(day);
             }
             return this;
         }
@@ -178,6 +226,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
 
             // 一天結束：收入、同行結束、戒心和結局
             State.Company.End();
+            if (W.Flow && Story.SaturdayPlanDay >= 0 && Story.SaturdayPlanDay < day) Story.ClearSaturdayPlan();
             MoneyEarned += Story.EarnWorkday(day, plan.Period);
             Ending ending = State.Route.EndDay(CharacterIds.Heroine, day);
             if (ending != Ending.None) Ending = ending;
@@ -359,7 +408,75 @@ namespace Homebound.Tests.EditMode.StoryLayer
             events.Add("車上聊天");
             EventSession s = State.BeginEvent(_trainChat, plan.Day);
             TopicMenu(s, StoryCatalog.Train, string.Empty);
+            if (W.Flow) AskAfterTrainChat(s, plan, events);
             s.End();
+        }
+
+        /// <summary>
+        /// 第八批第三波：車上聊完話題之後（Flow_TrainChatAsk），朋友以上多出「下車之後一起去坐坐」和「這個星期六有空嗎」。
+        /// 今天已經問過的不再出現；被拒絕就好好接受（R10）。
+        /// </summary>
+        void AskAfterTrainChat(EventSession s, CommuteDayPlan plan, List<string> events)
+        {
+            if (s.Stage < RelationshipStage.Friends) return;
+            string request = s.CanAsk("first_date") ? "first_date" : "go_out";
+            if (State.Company.Current == null && !AskedToday(request, plan.Day) && s.CanAsk(request) && Player.AsksTodayOnTrain(this))
+            {
+                events.Add("約今天");
+                if (s.Ask(request).IsAccepted)
+                {
+                    TrainInvitesAccepted++;
+                    ChooseTodayVenue(s, plan);
+                    s.Relate(InviteRelate.f, InviteRelate.a, InviteRelate.t, "約好下車後一起去");
+                }
+                else s.RespectLastRefusal();
+            }
+            int saturday = StoryState.ComingSaturday(plan.Day);
+            if (!Story.HasSaturdayPlan(saturday) && !AskedToday(StoryState.SaturdayRequestId, plan.Day) && s.CanAsk(StoryState.SaturdayRequestId)
+                && Player.AsksSaturdayOnTrain(this))
+            {
+                events.Add("約星期六");
+                ConsentResolution r = s.Ask(StoryState.SaturdayRequestId);
+                if (!r.IsAccepted)
+                {
+                    s.RespectLastRefusal();
+                    return;
+                }
+                var options = new List<string>();
+                foreach (VenueInfo v in W.Story.Venues)
+                    if (v.Saturday && (Legacy(v.Id) != null || v.Activities.Count > 0) && Story.CanAfford(Story.VenueCost(v.Id))) options.Add(v.Id);
+                if (options.Count == 0) return;
+                if (Story.PlanSaturday(r, saturday, Player.ChooseSaturdayVenue(this, options), plan.Day)) SaturdaysPlanned++;
+            }
+        }
+
+        bool AskedToday(string requestId, int day)
+        {
+            string marker = $"@d{day}#";
+            foreach (ConsentResolution r in State.Consent.Log)
+                if (r.RequestId == requestId && r.InitiatorId == CharacterIds.Player && r.EventInstanceId.Contains(marker)) return true;
+            return false;
+        }
+
+        /// <summary>她答應今天下車後一起去：照去處表（舊的五個在這個時段開著的、新的下班後開的；錢夠的）選。</summary>
+        void ChooseTodayVenue(EventSession s, CommuteDayPlan plan)
+        {
+            var options = new List<string>();
+            foreach (VenueInfo v in W.Story.Venues)
+            {
+                var legacy = Legacy(v.Id);
+                bool open = legacy != null ? Array.IndexOf(legacy.Value.open, plan.Period) >= 0 : v.AfterWork && v.Activities.Count > 0;
+                if (!open || !s.CanChooseDestination(v.Id)) continue;
+                if (v.Id != "cafe" && !Story.CanAfford(Story.VenueCost(v.Id))) continue;
+                options.Add(v.Id);
+            }
+            options.Remove("cafe");
+            options.Insert(0, "cafe");
+            if (options.Count > 1)
+            {
+                string venue = Player.ChooseVenue(this, options);
+                if (venue != "cafe") s.ChooseDestination(venue);
+            }
         }
 
         /// <summary>話題的選單（TopicMenu.yarn）：她提起以前的事（有的話）→ 選一個話題（或只是隨便聊聊）→ 約會時可以再一輪。</summary>
@@ -371,7 +488,9 @@ namespace Homebound.Tests.EditMode.StoryLayer
             if (Story.HasAnotherRound(e)) Round(s, e);
         }
 
-        void Round(EventSession s, TopicEncounter e)
+        void Round(EventSession s, TopicEncounter e) => Round(s.Day, e);
+
+        void Round(int day, TopicEncounter e)
         {
             IReadOnlyList<TopicInfo> offer = Story.RoundOffer(e);
             int choice = offer.Count == 0 ? 0 : Player.ChooseTopic(this, offer);
@@ -379,7 +498,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
             if (e.PickedTopic.Length > 0)
             {
                 TopicsChosen++;
-                Story.Learn(Story.Catalog.Topic(e.PickedTopic).FactId, s.Day, LearnWays.Topic); // 話題的節點最後的 <<learn>>
+                Story.Learn(Story.Catalog.Topic(e.PickedTopic).FactId, day, LearnWays.Topic); // 話題的節點最後的 <<learn>>
             }
             else SmallTalks++;
         }
@@ -390,6 +509,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
         /// </summary>
         string Date(string venue, CommuteDayPlan plan, List<string> events)
         {
+            if (W.Flow) return FlowDate(venue, plan.Day, events);
             string gift = Player.GiftFor(this, venue);
             if (gift != null && Story.Buy(gift, plan.Day)) { }
             else gift = null;
@@ -434,12 +554,157 @@ namespace Homebound.Tests.EditMode.StoryLayer
             return "約會 " + score.Describe() + (score.NewMemories.Count > 0 ? $" +回憶 {score.NewMemories.Count}" : "") + (score.Revealed.Count > 0 ? $" 揭曉 {string.Join("、", score.Revealed)}" : "");
         }
 
+        /// <summary>
+        /// 第八批第三波的約會（World.Flow）：舊的去處照舊坐下開始那個去處的約會事件（話題的選單、relate、一日店長），新的去處沒有坐下的事件；
+        /// 之後照機器人的選擇在活動點做事（一次約會最多兩件，StoryRules.maxActivitiesPerDate），整次約會合計最多兩個話題（同一個「相遇」）。
+        /// 禮物在第一件事之後拿給她（遊戲裡是活動之後、或道別時）。離開時評分。
+        /// </summary>
+        string FlowDate(string venue, int day, List<string> events)
+        {
+            string gift = Player.GiftFor(this, venue);
+            if (gift != null && Story.Buy(gift, day)) { }
+            else gift = null;
+            Story.BeginDate(venue, day);
+            TopicEncounter encounter = Story.OpenEncounter(StoryCatalog.Date, venue, day);
+            Story.Callback(encounter);
+            VenueInfo info = W.Story.Venue(venue);
+            var legacy = Legacy(venue);
+            bool barOffer = false;
+            if (legacy != null)
+            {
+                var definition = State.Events.Events.First(e => e.locationIds.Contains(venue));
+                events.Add(definition.id.Split('_')[0]);
+                EventSession s = State.BeginEvent(definition, day);
+                Story.DoActivity(legacy.Value.activity);
+                GiveDuringDate(ref gift, day);
+                Round(s.Day, encounter);
+                if (Story.HasAnotherRound(encounter)) Round(s.Day, encounter);
+                if (venue == "cafe")
+                {
+                    if (!s.HasFlag("date_1")) s.SetFlag("date_1");
+                    else if (!s.HasFlag("date_2")) s.SetFlag("date_2");
+                    else if (!s.HasFlag("date_3")) s.SetFlag("date_3");
+                    else barOffer = true;
+                }
+                s.Relate(DateRelate.f, DateRelate.a, DateRelate.t, "約會");
+                s.End();
+                if (barOffer)
+                {
+                    events.Add("E14");
+                    EventSession bar = State.BeginEvent(State.Events.Events.First(e => e.id == "E14_bar_shift"), day);
+                    if (Player.MakesCoffee)
+                    {
+                        Story.DoActivity("barista_for_her");
+                        bar.Relate(BarShiftRelate.f, BarShiftRelate.a, BarShiftRelate.t, "當了一日店長");
+                        bar.SetFlag("bar_unlocked");
+                    }
+                    bar.End();
+                }
+            }
+            if (info != null)
+            {
+                int slots = Story.Rules.maxActivitiesPerDate - Story.CurrentDate.Activities.Count;
+                var available = new List<ActivityInfo>();
+                foreach (ActivityInfo a in info.Activities)
+                    if (!Story.CurrentDate.Did(a.Id) && a.Id != "barista_for_her" && (legacy == null || a.Id != legacy.Value.activity)) available.Add(a);
+                if (slots > 0 && available.Count > 0)
+                    foreach (string id in Player.ChooseActivities(this, info, available, slots))
+                    {
+                        if (Story.CurrentDate.Activities.Count >= Story.Rules.maxActivitiesPerDate) break;
+                        if (!Story.DoActivity(id)) continue;
+                        ExtraActivities++;
+                        events.Add("活動 " + id);
+                        GiveDuringDate(ref gift, day);
+                        if (encounter.RoundsDone < encounter.Limit) Round(day, encounter);
+                    }
+            }
+            GiveDuringDate(ref gift, day);
+            DateScore score = Story.FinishDate();
+            DatesHad++;
+            DatesAt[venue] = DatesAt.TryGetValue(venue, out int n) ? n + 1 : 1;
+            Tiers[score.Tier]++;
+            return "約會 " + score.Describe() + (score.NewMemories.Count > 0 ? $" +回憶 {score.NewMemories.Count}" : "") + (score.Revealed.Count > 0 ? $" 揭曉 {string.Join("、", score.Revealed)}" : "");
+        }
+
+        void GiveDuringDate(ref string gift, int day)
+        {
+            if (gift == null) return;
+            GiftResult given = Story.GiveGift(gift, day);
+            if (given.Outcome == GiftOutcome.Accepted) GiftsGiven++;
+            gift = null;
+        }
+
+        /// <summary>
+        /// 第八批第三波：星期六（World.Flow、有「她的事」的資料）。約好了、她也能來 → 和她出門（Core 的 BeginSaturdayOuting）→ 約會 → 送她到路口；
+        /// 沒有約 → 去咖啡廳打工（選單的第一個；不會煮的機器人按鈴收工）。星期六沒有上班的收入、不更新戒心和結局（和遊戲一樣）。
+        /// </summary>
+        void PlaySaturday(int day)
+        {
+            Day = day;
+            SaturdaysPlayed++;
+            var events = new List<string>();
+            State.Relationships.SetMood(CharacterIds.Heroine, DailyMood.Roll(State.Seed, day, CharacterIds.Heroine));
+            State.Company.End();
+            string note;
+            if (Story.HasSaturdayPlan(day) && State.Route.CanShareTrain(CharacterIds.Heroine) && Story.BeginSaturdayOuting(State.Company, day) is CompanionPlan plan)
+            {
+                SaturdayOutings++;
+                events.Add("出門 " + plan.DestinationId);
+                note = FlowDate(plan.DestinationId, day, events);
+                FarewellOn(day, events);
+                CompanionPlan after = State.Company.Current;
+                if (after != null && after.DestinationId == "his_room") VisitOn(day, events);
+            }
+            else
+            {
+                if (Story.HasSaturdayPlan(day)) Story.ClearSaturdayPlan(); // 她在躲你、結局之後：約取消（不扣分）
+                (int cups, int great) = Player.Shift(this);
+                if (cups <= 0)
+                {
+                    note = "在家休息"; // 不會煮的機器人：去了也只能按鈴收工，等於在家休息（不算打工）
+                }
+                else
+                {
+                    int pay = Story.EarnShift(day, cups, great);
+                    MoneyEarned += pay;
+                    ShiftEarned += pay;
+                    SaturdayShifts++;
+                    note = $"打工 {cups} 杯（很好 {great}）+{pay}";
+                }
+            }
+            State.Company.End();
+            MoneySpent += Story.SpentOn(day);
+            RelationshipState r = Her;
+            for (int st = 1; st <= (int)r.stage; st++)
+                if (StageDay[st] < 0) StageDay[st] = day;
+            string line = $"第 {day + 1} 天（第 {day / 7 + 1} 週星期六）｜{(events.Count == 0 ? "-" : string.Join(" ", events))}" +
+                $"｜{StageName(r.stage)} 熟 {r.familiarity} 好 {r.affection}（禮物 {r.giftAffection}） 信 {r.trust}" +
+                $"｜事 {Story.KnownCount}（深 {Story.KnownDeepCount}） 回憶 {Story.MemoryCount}（難忘 {Story.CountMemories(MemoryKind.Unforgettable)}） 錢 {Story.Money}｜{note}";
+            DayLines.Add(line);
+            _log.AppendLine(line);
+        }
+
+        void FarewellOn(int day, List<string> events) => FarewellCore(day, events);
+
+        void VisitOn(int day, List<string> events)
+        {
+            EventDefinition definition = State.Events.Events.First(e => e.id == E13);
+            events.Add("E13");
+            EventSession s = State.BeginEvent(definition, day);
+            s.Relate(VisitRelate.f, VisitRelate.a, VisitRelate.t, "她來家裡坐了一下");
+            s.SetFlag("visited");
+            s.End();
+            State.Company.End();
+        }
+
         /// <summary>E9 送她到路口：曖昧 → 能開口就告白（不能的話照機器人的做法問要不要來你家或道別）；戀人 → 她心情好時邀你，否則你問來你家。</summary>
-        void Farewell(CommuteDayPlan plan, List<string> events)
+        void Farewell(CommuteDayPlan plan, List<string> events) => FarewellCore(plan.Day, events);
+
+        void FarewellCore(int day, List<string> events)
         {
             EventDefinition definition = State.Events.Events.First(e => e.id == E9);
             events.Add("E9");
-            EventSession s = State.BeginEvent(definition, plan.Day);
+            EventSession s = State.BeginEvent(definition, day);
             s.Relate(FarewellRelate.f, FarewellRelate.a, FarewellRelate.t, "送她到路口");
             if (s.Stage == RelationshipStage.Dating)
             {
@@ -513,6 +778,9 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 $"普通 {Tiers[DateTier.Ordinary]}／開心 {Tiers[DateTier.Happy]}／難忘 {Tiers[DateTier.Unforgettable]}");
             sb.AppendLine($"回憶 {Story.MemoryCount} 筆（難忘 {Story.CountMemories(MemoryKind.Unforgettable)}）：{string.Join("、", Story.Memories.Select(m => m.id))}");
             sb.AppendLine($"禮物 {GiftsGiven} 份；收入 {MoneyEarned}、錢包 {Story.Money}");
+            if (W.Flow)
+                sb.AppendLine($"第八批第三波：車上主動約今天（答應）{TrainInvitesAccepted} 次、約好星期六 {SaturdaysPlanned} 次；星期六 {SaturdaysPlayed} 個：出門 {SaturdayOutings}、" +
+                    $"打工 {SaturdayShifts}（賺 {ShiftEarned}）、在家 {SaturdaysPlayed - SaturdayOutings - SaturdayShifts}；第二件以後的事 {ExtraActivities} 件");
             string missing = Story.MissingFor("confess");
             if (r.stage < RelationshipStage.Lovers)
                 sb.AppendLine($"還缺：交換聯絡方式 {Describe(Story.MissingFor("exchange_contacts"))}；告白 {Describe(missing)}");
@@ -608,6 +876,44 @@ namespace Homebound.Tests.EditMode.StoryLayer
             return score;
         }
 
+        // ---- 第八批第三波（World.Flow）----
+
+        /// <summary>車上聊完會約她今天：距離上一次約會至少隔一天（用心，但不是每天拉著她走）。</summary>
+        public override bool AsksTodayOnTrain(RouteSim sim)
+        {
+            foreach (DateRecord d in sim.Story.Dates)
+                if (sim.Day - d.day < 2) return false;
+            return true;
+        }
+
+        /// <summary>曖昧以上才約星期六（朋友的時候她會說還太早：用心的人不會一直問）。</summary>
+        public override bool AsksSaturdayOnTrain(RouteSim sim) => sim.State.Relationships.StageOf(CharacterIds.Heroine) >= RelationshipStage.Dating;
+
+        /// <summary>星期六：沒去過的、遠的（只有星期六去得了的）優先，再看她喜歡的（只用知道的事）。</summary>
+        public override string ChooseSaturdayVenue(RouteSim sim, IReadOnlyList<string> options)
+        {
+            string best = options[0];
+            int bestScore = int.MinValue;
+            foreach (string venue in options)
+            {
+                VenueInfo info = sim.Story.Catalog.Venue(venue);
+                int score = Expected(sim, venue) + (info != null && !info.AfterWork ? 2 : 0);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = venue;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>活動點：只用知道的事估她喜不喜歡，喜歡的先做；不知道的也做（做了才知道）。</summary>
+        public override List<string> ChooseActivities(RouteSim sim, VenueInfo venue, IReadOnlyList<ActivityInfo> available, int slots)
+        {
+            return available.OrderByDescending(a => a.Fit.Where(f => sim.Story.Knows(f.FactId)).Sum(f => f.Score))
+                .ThenBy(a => a.Cost).Take(slots).Select(a => a.Id).ToList();
+        }
+
         public override string GiftFor(RouteSim sim, string venue)
         {
             StoryState story = sim.Story;
@@ -662,6 +968,12 @@ namespace Homebound.Tests.EditMode.StoryLayer
         {
             return options.OrderBy(v => sim.DatesAt.TryGetValue(v, out int n) ? n : 0).ThenBy(v => sim.Story.VenueCost(v) * -1).First();
         }
+
+        public override bool AsksTodayOnTrain(RouteSim sim) => true;
+        public override bool AsksSaturdayOnTrain(RouteSim sim) => sim.State.Relationships.StageOf(CharacterIds.Heroine) >= RelationshipStage.Dating;
+        public override string ChooseSaturdayVenue(RouteSim sim, IReadOnlyList<string> options) => ChooseVenue(sim, options);
+        public override List<string> ChooseActivities(RouteSim sim, VenueInfo venue, IReadOnlyList<ActivityInfo> available, int slots) =>
+            available.OrderByDescending(a => a.Cost).Take(slots).Select(a => a.Id).ToList();
 
         public override string GiftFor(RouteSim sim, string venue)
         {
