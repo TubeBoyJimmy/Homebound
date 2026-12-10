@@ -13,11 +13,27 @@
 //   再選話題，再點、上菜、吃、聊。她最喜歡拿坡里，卻到第三次才點：前兩次一個是「這種店一定要點一次的蛋包飯」，
 //   一個是「自己做會散掉的漢堡排」（bad_at_cooking）；第三次終於點了，說起公司樓下那家收掉的老洋食店（napolitan_old_shop）。
 //   這個檔裡沒有「抱歉」這一類的字（測試會擋接觸的字，「抱」也算在裡面）。
+// 第八批 W4-E（lines2）：話題聊完、接這一次的那一段之前，照剛才聊的那一類話題（last_topic_category()）接一句過場（沒聊話題、隨便聊聊時不說）；
+//   星期六（白天、放假的約會）不說「今天也辛苦了」「下班之後」「明天也要上班」這一類的話。
 
 title: E17_Start
 ---
 <<detour DateActivity>>
 <<detour TopicMenu>>
+<<if last_topic_category() == "Past">>
+    （她說完以前的事，拿起菜單，又放下。）
+    她: ……先吃飯。吃飽了，以前的事就會變輕一點。
+<<elseif last_topic_category() == "Like">>
+    她: 說到喜歡吃的，肚子更餓了。
+<<elseif last_topic_category() == "Dislike">>
+    她: 不擅長的事說完了。……要吃一點好吃的，平衡一下。
+<<elseif last_topic_category() == "Daily">>
+    她: 工作的事，等吃飽再想。……不對，今天不想了。
+<<elseif last_topic_category() == "Wish">>
+    她: 願望說完了。……接下來，是點餐的時間。
+<<elseif last_topic_category() == "AboutYou">>
+    （她把餐墊的角對齊了兩次，才抬起頭。）
+<<endif>>
 <<if not has_flag("rest_1")>>
     <<jump E17_First>>
 <<elseif not has_flag("rest_2")>>
@@ -51,7 +67,11 @@ title: E17_First
 她: 哇……蛋是半熟的。
 <<face Happy>>
 （兩個人安靜地吃了一會兒。）
-她: 好吃。……下班之後吃到熱騰騰的東西，整個人都活過來了。
+<<if is_saturday()>>
+    她: 好吃。……放假的晚餐，吃到熱騰騰的東西，整個人都醒過來了。
+<<else>>
+    她: 好吃。……下班之後吃到熱騰騰的東西，整個人都活過來了。
+<<endif>>
 -> 你平常吃超商便當，吃到都會背了吧。 <<if knows("bad_at_cooking")>>
     <<use "bad_at_cooking">>
     她: ……很過分耶。可是說得對，我可以背出它們的順序。
@@ -187,7 +207,11 @@ title: E17_Usual
 <<if mood() == "Happy">>
     她: 今天心情很好。……所以想吃點好吃的，跟你一起。
 <<elseif mood() == "Neutral">>
-    她: 今天也辛苦了。先吃飽再說吧。
+    <<if is_saturday()>>
+        她: 放假的晚餐。……先吃飽再說吧。
+    <<else>>
+        她: 今天也辛苦了。先吃飽再說吧。
+    <<endif>>
 <<elseif mood() == "Tired">>
     她: 今天有點累。……不過聞到這家店的味道，就好一點了。
 <<else>>

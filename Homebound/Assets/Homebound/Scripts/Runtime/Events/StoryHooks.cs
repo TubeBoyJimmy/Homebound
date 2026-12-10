@@ -33,6 +33,8 @@ namespace Homebound.Runtime.Events
             switch (session.EventId)
             {
                 case E10PlatformMeet.EventId: return (StoryCatalog.Platform, string.Empty);
+                // 第八批 W4-A（日常）：她今天很糟的那一段在月台（「聊點別的」是月台的隨便聊聊）
+                case DailyEvents.BadDayId: return (StoryCatalog.Platform, string.Empty);
                 case E4OvertimeMeet.EventId: return (StoryCatalog.Overtime, string.Empty);
                 case TrainChat.EventId: return (StoryCatalog.Train, string.Empty);
                 // 第八批第三波：約會時在活動點做的一件事、星期六到了去處——都算約會（整次約會合計最多兩個話題）

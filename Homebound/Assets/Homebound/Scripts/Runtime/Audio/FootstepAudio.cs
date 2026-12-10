@@ -12,7 +12,7 @@ namespace Homebound.Runtime.Audio
     /// <list type="bullet">
     /// <item><b>聲音從腳的位置來</b>（3D）：腳在頭（鏡頭）的正下方、地板的高度（聽者下方約 1.5 公尺），左腳偏左、右腳偏右 <see cref="FootSide"/> 公尺，
     /// 踏出去的那隻腳往前 <see cref="FootForward"/> 公尺。經過地點的殘響（<see cref="RoomAcoustics"/>）：同一步在月台、車廂、電影院聽起來不一樣。</item>
-    /// <item><b>地面</b>：照地點（<see cref="GroundSurfaces"/>）用不同的一組聲音（七種地面，每一種左右腳跟各 4 個、前腳掌 4 個、收腳 4 個）。</item>
+    /// <item><b>地面</b>：照地點（<see cref="GroundSurfaces"/>）用不同的一組聲音（十種地面，每一種左右腳跟各 4 個、前腳掌 4 個、收腳 4 個）。</item>
     /// <item><b>一步＝腳跟＋前腳掌</b>：兩個檔分開排（<see cref="AudioService.PlayAtScheduled"/>，準確到取樣），中間的間隔照走路的速度（<see cref="HeelToToe"/>：
     /// 站立期最前面的 8%，慢的時候長、快的時候短）。</item>
     /// <item><b>步幅、節奏、力度跟著速度</b>：步幅 ∝ 速度^0.42（Grieve 1968），<see cref="WalkSpeed"/> 時 <see cref="StepLength"/> 公尺
@@ -188,7 +188,8 @@ namespace Homebound.Runtime.Audio
         {
             LocationRoot location = LocationRoot.Current;
             if (location == null) return GroundSurface.Hard;
-            return GroundSurfaces.At(location.Id, location.transform.InverseTransformPoint(world));
+            // 第四輪：用地點本身查（山上的步道的觀景台、涼亭要看活動點的位置）
+            return GroundSurfaces.At(location, world);
         }
 
         void LateUpdate()

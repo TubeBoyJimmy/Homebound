@@ -42,7 +42,7 @@ namespace Homebound.Tests.PlayMode
         const string WhereAquarium = "去水族館吧。聽說晚上也有開。";
         const string WhereRestaurant = "一起去吃晚餐吧。街角那家小洋食屋。";
         const string WhereCinema = "去看電影吧。車站附近那家小電影院，很晚也有一場。";
-        const string GoodbyeDating = "路上小心。明天車上見。";
+        const string GoodbyeDating = "路上小心。車上見。";
 
         // E17（台詞檔裡的句子）
         const string Omurice = "蛋包飯。";

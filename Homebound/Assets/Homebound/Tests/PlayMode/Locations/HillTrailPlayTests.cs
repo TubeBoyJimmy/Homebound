@@ -457,6 +457,22 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(hill.Bentos.activeInHierarchy);
             hill.ShowBentos(false);
             Assert.IsFalse(hill.Bentos.activeInHierarchy);
+
+            // 她在兩人桌坐下（「在涼亭吃便當」）：便當自己出現；站起來就收掉（2026-12-10 實機試玩：台詞說打開便當，桌上是空的）
+            her.OnSeated();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(hill.Bentos.activeInHierarchy, "她坐下之後桌上有便當");
+            her.OnLeft();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(hill.Bentos.activeInHierarchy, "她站起來之後便當收掉了");
+            // 只有你坐下（她不在）：沒有便當
+            player.OnSeated();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(hill.Bentos.activeInHierarchy, "只有你坐著的時候桌上沒有便當");
+            player.OnLeft();
         }
 
         // ---- 9. 內容規則：名稱、文字、鏡頭 ----

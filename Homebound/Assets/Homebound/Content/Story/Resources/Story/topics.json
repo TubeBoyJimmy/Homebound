@@ -51,6 +51,9 @@
     { "id": "ask_where_home", "prompt": "對你來說，家是什麼？", "fact": "wish_place_to_return", "minStage": 5, "where": ["overtime", "train", "date"], "requires": ["transfer_offer"], "node": "Topic_ask_where_home" },
     { "id": "ask_looking_forward", "prompt": "你以前，會期待下班嗎？", "fact": "looks_forward_to_evenings", "minStage": 5, "where": ["overtime", "train", "date"], "requires": ["noticed_you_early"], "node": "Topic_ask_looking_forward" },
     { "id": "ask_never_ask", "prompt": "你好像從來不跟人說「幫我一下」？", "fact": "never_a_bother", "minStage": 5, "where": ["overtime", "train", "date"], "requires": ["came_to_prove"], "node": "Topic_ask_never_ask" },
-    { "id": "ask_her_notes", "prompt": "你剛剛在手機裡記什麼？", "fact": "keeps_notes_on_you", "minStage": 5, "where": ["platform", "overtime", "train", "date"], "requires": [], "node": "Topic_ask_her_notes" }
+    { "id": "ask_her_notes", "prompt": "你剛剛在手機裡記什麼？", "fact": "keeps_notes_on_you", "minStage": 5, "where": ["platform", "overtime", "train", "date"], "requires": [], "node": "Topic_ask_her_notes" },
+    { "id": "ask_paperback", "prompt": "你在車上看的那本，是什麼書？", "fact": "bought_for_the_obi", "minStage": 2, "where": ["platform", "overtime", "train"], "requires": ["reads_paperbacks"], "node": "Topic_ask_paperback" },
+    { "id": "ask_obi_line", "prompt": "如果是你，書腰會寫什麼？", "fact": "obi_she_would_write", "minStage": 3, "where": ["platform", "overtime", "train", "date"], "requires": ["bought_for_the_obi"], "node": "Topic_ask_obi_line" },
+    { "id": "ask_book_finished", "prompt": "那本被書腰騙的書，看完了嗎？", "fact": "book_she_finished", "minStage": 4, "where": ["platform", "overtime", "train", "date"], "requires": ["bought_for_the_obi"], "node": "Topic_ask_book_finished" }
   ]
 }

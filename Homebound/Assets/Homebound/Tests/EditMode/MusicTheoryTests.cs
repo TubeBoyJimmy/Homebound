@@ -353,6 +353,12 @@ namespace Homebound.Tests.EditMode
                 Assert.AreEqual(MusicPlaylist.None, Music.PlaylistFor(quiet), $"{quiet} 不放音樂");
             foreach (string other in new[] { "station_platform", "train_car", "home_street", "apartment_elevator", "his_room", "park", "某個新地點" })
                 Assert.AreEqual(MusicPlaylist.Stroll, Music.PlaylistFor(other), $"{other} 放散步");
+            // 第四輪：海邊（海浪本身就是音樂）、有「場景裡的音樂」的百貨、遊樂園、電玩場所不放；山上的步道放散步、壓低 6 dB
+            foreach (string quiet in new[] { "beach", "department_store", "amusement_park", "arcade" })
+                Assert.AreEqual(MusicPlaylist.None, Music.PlaylistFor(quiet), $"{quiet} 不放遊戲的背景音樂");
+            Assert.AreEqual(MusicPlaylist.Stroll, Music.PlaylistFor("hill_trail"));
+            Assert.AreEqual(-6f, Music.PlaceDuckDb("hill_trail"), 1e-4f);
+            Assert.AreEqual(0f, Music.PlaceDuckDb("cafe"), 1e-4f, "其他地方不壓");
         }
     }
 }

@@ -24,6 +24,12 @@ namespace Homebound.Runtime.Audio
         /// <summary>
         /// 地點（LocationDefinition 的 id）→ 播放清單：咖啡廳、水族館、餐廳各自的；電影院、機廠的車廂、受困的電梯不放；
         /// 其他（月台、車廂、街道、公寓電梯、他的住處、公園…，以及不認得的新地點）放「散步」。標題畫面也是「散步」（<see cref="MusicDirector"/> 指定）。
+        /// <para>
+        /// 第四輪（2026-12-10）的新去處：
+        /// 海邊不放（看夕陽的那一刻，海浪本身就是音樂：浪的寬頻「嘩——」和散步那兩首的電鋼琴、鋼琴落在同一段頻率（0.3–2 kHz），疊起來兩邊都糊掉；分析見 audio4.md）；
+        /// 百貨、遊樂園、電玩場所不放（那裡本來就有「場景裡的音樂」：天花板的賣場音樂、旋轉設施的音樂盒、機台的音樂——再加遊戲的背景音樂就是兩首曲子打架）；
+        /// 山上的步道照舊放「散步」，但壓低 <see cref="PlaceDuckDb"/>（樹林的聲音在前面，音樂只是很遠的陪伴）。
+        /// </para>
         /// </summary>
         public static MusicPlaylist PlaylistFor(string locationId)
         {
@@ -35,9 +41,16 @@ namespace Homebound.Runtime.Audio
                 case "cinema":
                 case "depot_car":
                 case "apartment_elevator_stuck":
+                case "beach":
+                case "department_store":
+                case "amusement_park":
+                case "arcade":
                     return MusicPlaylist.None;
                 default: return MusicPlaylist.Stroll;
             }
         }
+
+        /// <summary>這個地點的背景音樂整體壓低幾 dB（0 = 不壓）：山上的步道 -6 dB（樹林、風、鳥在前面）。</summary>
+        public static float PlaceDuckDb(string locationId) => locationId == "hill_trail" ? -6f : 0f;
     }
 }

@@ -41,6 +41,8 @@ namespace Homebound.Runtime.Events
             if (runner.Dialogue == null || !runner.Dialogue.HasProject || runner.Dialogue.IsRunning) return "對話進行中或沒有對話專案";
             if (LocationRoot.Current == null || LocationRoot.Current.Id != EventRunner.TrainCarLocationId) return "不在車上";
             if (CharacterActor.Find(CharacterIds.Heroine) == null) return "她不在這裡";
+            // 第八批 W4-A（日常）：她睡著了（R8：睡著的人不能被問任何事，這一趟不能找她聊天）
+            if (runner.IsAsleep != null && runner.IsAsleep(CharacterIds.Heroine)) return "她睡著了";
             if (state.Relationships.StageOf(CharacterIds.Heroine) < RelationshipStage.Chatting) return "還沒聊得來";
             if (!StoryHooks.HasTalkFor(state.Story.Catalog, StoryCatalog.Train)) return "沒有車上聊得起來的內容";
             int today = runner.Today;

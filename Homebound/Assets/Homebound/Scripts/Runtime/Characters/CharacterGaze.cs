@@ -54,6 +54,21 @@ namespace Homebound.Runtime.Characters
         /// <summary>看的人（玩家的頭或攝影機）。</summary>
         public Transform Viewer { get; set; }
 
+        /// <summary>
+        /// 「現在看向這個點」（第八批 W4-A daily 的掛勾：她盯著月台的海報、看窗外、看手上的書）：設了之後，沒有在看玩家的時候頭和眼睛看這一點
+        /// （看回玩家的那幾秒照原本的權重轉過去）。null（預設）＝和原本一樣看前方。只改外觀，不碰任何數值。
+        /// </summary>
+        public Vector3? FocusPoint { get; set; }
+
+        /// <summary>
+        /// 不理會玩家的視線（第八批 W4-A daily 的掛勾：她睡著的時候不會「注意到你在看」而轉頭）。true 的時候不會看回玩家，正在看的也轉回去。
+        /// false（預設）＝和原本一樣。
+        /// </summary>
+        public bool IgnoreViewer { get; set; }
+
+        /// <summary>看著 <see cref="FocusPoint"/> 時頭轉過去的程度。</summary>
+        public const float FocusHeadWeight = 0.8f;
+
         public void Init(Animator animator, Vrm10Instance vrm, Transform viewer, int seed)
         {
             _animator = animator;
@@ -70,7 +85,7 @@ namespace Homebound.Runtime.Characters
         /// <summary>馬上轉頭看玩家 seconds 秒，之後照常移開視線（R13：手或頭伸進她的個人空間時）。</summary>
         public void LookAtViewer(float seconds)
         {
-            if (Viewer == null) return;
+            if (Viewer == null || IgnoreViewer) return;
             Enter(Phase.LookingBack, seconds);
         }
 
@@ -94,7 +109,7 @@ namespace Homebound.Runtime.Characters
         {
             if (_animator == null) return;
             float dt = Time.deltaTime;
-            IsWatched = IsWatchedBy(Viewer);
+            IsWatched = !IgnoreViewer && IsWatchedBy(Viewer);
             _phaseSeconds += dt;
             switch (State)
             {
@@ -110,14 +125,23 @@ namespace Homebound.Runtime.Characters
                     break;
             }
 
-            float target = State == Phase.LookingBack && Viewer != null ? 1f : 0f;
+            float target = State == Phase.LookingBack && Viewer != null && !IgnoreViewer ? 1f : 0f;
             Weight = Mathf.MoveTowards(Weight, target, dt / BlendSeconds);
-            _eyeTarget.position = Viewer != null ? Vector3.Lerp(AheadPoint(), Viewer.position, Weight) : AheadPoint();
+            Vector3 rest = FocusPoint ?? AheadPoint();
+            _eyeTarget.position = Viewer != null ? Vector3.Lerp(rest, Viewer.position, Weight) : rest;
         }
 
         void OnAnimatorIK(int layerIndex)
         {
             if (_animator == null) return;
+            if (FocusPoint.HasValue)
+            {
+                // 「現在看向這個點」：沒有在看玩家時看那一點；看回玩家的那幾秒照原本的權重轉過去
+                Vector3 focus = FocusPoint.Value;
+                _animator.SetLookAtWeight(FocusHeadWeight, BodyWeight, HeadWeight, 0f, ClampWeight);
+                _animator.SetLookAtPosition(Viewer != null ? Vector3.Lerp(focus, Viewer.position, Weight) : focus);
+                return;
+            }
             if (Viewer == null || Weight <= 0f)
             {
                 _animator.SetLookAtWeight(0f);

@@ -10,6 +10,8 @@
 //   收尾的選單照輪流換（兩種），她回的話照心情。visited_count 是 Yarn 內建的函式（這一次遊戲裡走過這個節點幾次；讀檔之後從頭算）。
 //   話題的選單前面不放任何選項（測試和玩家都會在那裡看到話題）；收尾選單的第一個選項是有禮貌的那條路，
 //   聊得來、朋友時「辛苦了，回家好好休息。」一直在（測試會選它）。
+// 第八批 W4-E（lines2）：招呼和心情的那一句中間，多一行 <<detour Commute_DayLine>>（StoryMenus.yarn：星期五、第幾週的那一句）；
+//   星期五她不說「明天見」。心情普通時，「今天」那一句說了，照心情的那一句就不說（$day_line_said；月台的風、人多那幾句和季節的那一句重複）。
 
 title: E10_Meet
 ---
@@ -132,13 +134,14 @@ title: E10_Chat
         她: 你來了。我剛好在想晚餐要吃什麼。……結論又是便利商店。
     <<endif>>
 <<endif>>
+<<detour Commute_DayLine>>
 <<if mood() == "Happy">>
     <<if period() == "OnTime">>
         她: 今天難得準時做完，心情不錯。
     <<elseif period() == "Overtime">>
         她: 加班到這麼晚，可是今天的事都做完了。好痛快。
     <<else>>
-        她: 末班車……不過這一週該做的，全部做完了。
+        她: 末班車……不過今天該做的，全部做完了。
     <<endif>>
 <<elseif mood() == "Tired">>
     <<if period() == "OnTime">>
@@ -156,7 +159,7 @@ title: E10_Chat
     <<else>>
         她: ……今天先不說公司的事。等車的時候，讓我發呆一下。
     <<endif>>
-<<else>>
+<<elseif not $day_line_said>>
     <<if period() == "OnTime">>
         她: 這個時間的月台，人好多。……今天也要在門邊搶位子了。
     <<elseif period() == "Overtime">>
@@ -165,6 +168,7 @@ title: E10_Chat
         她: 這麼晚了，月台好安靜。……聽得到風的聲音。
     <<endif>>
 <<endif>>
+<<detour Daily_Followup>>
 <<detour TopicMenu>>
 <<if visited_count("E10_Chat") % 2 == 0>>
     -> 辛苦了，回家好好休息。
@@ -180,7 +184,11 @@ title: E10_Chat
     -> （一起安靜地等車）
 <<else>>
     -> 辛苦了，回家好好休息。
-        她: 嗯。……你也是。明天見。
+        <<if weekday() == 5>>
+            她: 嗯。……你也是。週末好好休息，下星期見。
+        <<else>>
+            她: 嗯。……你也是。明天見。
+        <<endif>>
     -> 回家之後，你都做什麼？
         她: 洗澡、睡覺。……說出來好空虛。一天就這樣沒了。
     -> （一起看著軌道那頭的燈）
@@ -210,6 +218,7 @@ title: E10_Close
         她: 辛苦了。……今天回家的路，也有你。
     <<endif>>
 <<endif>>
+<<detour Commute_DayLine>>
 <<if mood() == "Tired">>
     <<if period() == "OnTime">>
         她: 今天好累……不過看到你，好像好一點了。
@@ -234,7 +243,7 @@ title: E10_Close
     <<else>>
         她: 末班車也不錯。月台好安靜，只聽得到廣播。
     <<endif>>
-<<else>>
+<<elseif not $day_line_said>>
     <<if period() == "OnTime">>
         她: 今天的月台，人還是好多。我們站這邊吧，比較不會被擠。
     <<elseif period() == "Overtime">>
@@ -243,6 +252,7 @@ title: E10_Close
         她: 最後一班了。……今天也一起。
     <<endif>>
 <<endif>>
+<<detour Daily_Followup>>
 <<detour TopicMenu>>
 <<if visited_count("E10_Close") % 2 == 0>>
     -> 辛苦了。車上慢慢說。

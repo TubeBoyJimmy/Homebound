@@ -30,7 +30,7 @@ namespace Homebound.Tests.PlayMode
     {
         const string Heroine = CharacterIds.Heroine;
         const string AskFirstDate = "車站前那家咖啡廳好像開到很晚。下車之後，要不要一起去坐一下？";
-        const string GoodbyeDating = "路上小心。明天車上見。";
+        const string GoodbyeDating = "路上小心。車上見。";
         const string Cocoa = "fixture_likes_cocoa";
 
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
@@ -193,7 +193,9 @@ namespace Homebound.Tests.PlayMode
             yield return WaitForEvent(E9Farewell.EventId);
             Assert.AreEqual(RelationshipStage.Dating, Her.stage, "第一次約會的里程碑：曖昧");
             yield return PlayDialogue(seen, GoodbyeDating);
-            Assert.IsTrue(seen.Any(l => l.Contains("還想再多了解她一點")), "告白的選項不出現，改成你心裡的那一句話：" + string.Join("／", seen));
+            // 「還缺：對她的了解」的那一句有三種寫法，照日子輪流（day_variant；對話第二輪改的）：三種都算，別的原因（回憶、好感、信任）的句子不算
+            string[] needToKnowHer = { "還想再多了解她一點", "我知道的，還太少", "她心裡還有很多話，我還沒聽她說過" };
+            Assert.IsTrue(seen.Any(l => needToKnowHer.Any(l.Contains)), "告白的選項不出現，改成你心裡的那一句話（缺的是對她的了解）：" + string.Join("／", seen));
             Assert.IsFalse(State.Consent.Log.Any(r => r.RequestId == "confess"), "告白沒有被問（不是被拒絕）");
 
             // 手機的筆記本和相簿

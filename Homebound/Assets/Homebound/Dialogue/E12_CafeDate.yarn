@@ -8,11 +8,26 @@
 //   一開始先做「幫她點」（<<detour DateActivity>>：資料裡有 Act_cafe_order_for_her 的節點時才有），再選話題（<<detour TopicMenu>>，約會可以聊兩個）。
 // 第八批（lines）：和 Act_cafe_order_for_her 合成一場戲——第一次進來的樣子、點飲料、端杯子都在那一段；這裡接著話題之後往下聊，
 //   不再重複那些動作。第一次約會留下回憶 first_date；第二次她說出企劃一直被退（project_rejected）。每一段都有一個「記得」的選項。
+// 第八批 W4-E（lines2）：話題聊完、接這一次的那一段之前，照剛才聊的那一類話題（last_topic_category()）接一句過場（沒聊話題、隨便聊聊時不說）；
+//   星期六（白天、放假的約會）不說「今天也辛苦了」「下班之後」「明天也要上班」這一類的話。
 
 title: E12_Start
 ---
 <<detour DateActivity>>
 <<detour TopicMenu>>
+<<if last_topic_category() == "Past">>
+    （她說完以前的事，低頭看著杯子，過了一會兒才抬起頭。）
+<<elseif last_topic_category() == "Like">>
+    她: ……說到喜歡的東西，我的話就會變多。你要阻止我。
+<<elseif last_topic_category() == "Dislike">>
+    她: 好，我的弱點說完了。……換一個開心一點的。
+<<elseif last_topic_category() == "Daily">>
+    她: 說著說著，又講到工作了。……在這裡，先不想。
+<<elseif last_topic_category() == "Wish">>
+    她: 說出來了。……說出來的願望，好像比較容易實現。
+<<elseif last_topic_category() == "AboutYou">>
+    （她喝了一口，把杯子放下，好像想把剛才那句話也一起放下。）
+<<endif>>
 <<if not has_flag("date_1")>>
     <<jump E12_First>>
 <<elseif not has_flag("date_2")>>
@@ -29,7 +44,7 @@ title: E12_First
 （她轉頭看了一眼店裡。櫃檯那邊，店員正在擦杯子。）
 <<face Happy>>
 她: 說真的……一個人的時候，我一直不好意思進來。
-她: 每天經過，看裡面的人都坐得好自在。只有我站在門口，像在偷看。
+她: 從外面看，裡面的人都坐得好自在。只有我站在門口，像在偷看。
 <<memory "first_date">>
 -> 你早就認得我了，怎麼不早點找我來？ <<if knows("noticed_you_early")>>
     <<use "noticed_you_early">>
@@ -71,7 +86,7 @@ title: E12_Second
         她: 對，一字不差。……被你這樣一說，好像有一點好笑了。
     -> 願意說的話，我聽。
         她: ……謝謝。說出來好像就沒那麼嚴重了。
-        她: 明天，再去跟課長談一次好了。
+        她: 下次開會，再去跟課長談一次好了。
     -> 不想說也沒關係，吃蛋糕就好。
         <<face Surprised>>
         她: 你怎麼知道我其實不太想講。
@@ -86,7 +101,7 @@ title: E12_Second
         她: 我寫了四次。四次都被問同一句：「賣點在哪裡？」
     -> 願意說的話，我聽。
         她: ……謝謝。說出來好像就沒那麼嚴重了。
-        她: 明天，再去跟課長談一次好了。
+        她: 下次開會，再去跟課長談一次好了。
     -> 不想說也沒關係，吃蛋糕就好。
         <<face Surprised>>
         她: 你怎麼知道我其實不太想講。
@@ -118,7 +133,7 @@ title: E12_Third
     她: 嗯。說好了喔。
 <<relate 2 0 3 "一起去了咖啡廳">>
 <<flag "date_3">>
-她: ……啊，已經這麼晚了。走吧。
+她: ……啊，時間過得好快。走吧。
 ===
 
 title: E12_Usual
@@ -127,7 +142,11 @@ title: E12_Usual
 <<if mood() == "Happy">>
     她: 今天心情很好。本來想請你的……你又先付了。很過分耶。
 <<elseif mood() == "Neutral">>
-    她: 今天也辛苦了。來，敬今天。……用熱可可。
+    <<if is_saturday()>>
+        她: 放假的熱可可。……來，敬今天。
+    <<else>>
+        她: 今天也辛苦了。來，敬今天。……用熱可可。
+    <<endif>>
 <<elseif mood() == "Tired">>
     她: 今天有點累。……不過坐在這裡，好像就恢復了一點。
 <<else>>
@@ -157,7 +176,7 @@ title: E12_BarOffer
 <<if has_flag("bar_unlocked")>>
     她: 對了，店長。今天吧台也空著喔。……要不要再煮一杯給我喝？
 <<else>>
-    她: 對了。這家店的老闆說，晚上客人少的時候，吧台可以借熟客玩。
+    她: 對了。這家店的老闆說，客人少的時候，吧台可以借熟客玩。
     她: 你要不要試試看？當一天店長，煮一杯咖啡給我喝。
 <<endif>>
 -> 好啊，試試看。

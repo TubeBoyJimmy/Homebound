@@ -9,11 +9,29 @@
 // 第八批（lines）：坐下時先走大水槽的那件事（<<detour DateActivity>>：Act_aquarium_big_tank——她喜歡整個水槽一起看），
 //   再選話題，再接這一次的那一段，最後是看魚。約會的長凳是沒有靠背的：她只會兩手撐著長凳、仰頭。
 //   看魚那一段：她不再重複自己喜歡整個水槽一起看（那在一開始說過了），而是問你是哪一種看法。
+// 第八批 W4-E（lines2）：
+//   - 星期六（白天的約會）不說「晚上的水族館」、不說「今天也辛苦了」「今天下班之後」：選項的那一句放進變數，她的話照 is_saturday() 分路。
+//   - 看魚那一段原本的旁白「（轉頭看著一種你想看的魚，再繼……）」像操作說明：那一行其實是讓你轉頭的空檔（watching() 在你按下一句的時候才讀），
+//     改成戲裡的一句——她等你的視線停在某一隻上。
+//   - 話題聊完、接這一次的那一段之前，照剛才聊的那一類話題（last_topic_category()）接一句過場；沒聊話題、隨便聊聊時不說。
 
 title: E16_Start
 ---
 <<detour DateActivity>>
 <<detour TopicMenu>>
+<<if last_topic_category() == "Past">>
+    （魚群繞了一圈，又回到原來的地方。她看著，像是把剛才說的話，也一起放回去。）
+<<elseif last_topic_category() == "Like">>
+    她: ……說到喜歡的東西，我就停不下來。魚都在聽。
+<<elseif last_topic_category() == "Dislike">>
+    她: 弱點說完了。……水槽裡的魚，應該不會笑我。
+<<elseif last_topic_category() == "Daily">>
+    她: 公司的事，就說到這片藍色為止。
+<<elseif last_topic_category() == "Wish">>
+    她: 說出來了。……在這裡說的願望，會沉到水底存起來嗎。
+<<elseif last_topic_category() == "AboutYou">>
+    （藍色的光在她的臉上晃。她沒有看你，一直看著水槽。）
+<<endif>>
 <<if not has_flag("aqua_1")>>
     <<jump E16_First>>
 <<elseif not has_flag("aqua_2")>>
@@ -30,13 +48,19 @@ title: E16_First
 （魚群從上方慢慢游過去，藍色的光在地上一晃一晃。）
 她: 上次來水族館，是大學的時候。一個人。
 她: 那天什麼都不順，我在大水槽前面坐到閉館。……今天是兩個人。
+<<declare $say_aqua_quiet = "">>
+<<if is_saturday()>>
+    <<set $say_aqua_quiet to "放假的水族館，也好安靜。">>
+<<else>>
+    <<set $say_aqua_quiet to "晚上的水族館，好安靜。">>
+<<endif>>
 -> 你鑰匙上那隻鯊魚，就是那天買的？ <<if knows("shark_keychain")>>
     <<use "shark_keychain">>
     <<face Surprised>>
     她: ……你記得那隻鯊魚。
     <<face Happy>>
     她: 對，就是那天。牠陪我到現在，顏色都褪光了。
--> 晚上的水族館，好安靜。
+-> {$say_aqua_quiet}
     她: 嗯。可以慢慢看。
 -> 那天後來，有好一點嗎？
     她: 有。……閉館的音樂響的時候，我覺得可以回家了。
@@ -93,7 +117,11 @@ title: E16_Third
     她: 嗯。坐在這裡，整個水槽都看得到。
 （她看著水槽，聲音放得很輕。）
 她: 以前覺得下班之後的時間，只是用來恢復體力的。
-她: 現在會期待……今天下班之後要去哪裡。
+<<if is_saturday()>>
+    她: 現在會期待……放假的日子，要去哪裡。
+<<else>>
+    她: 現在會期待……今天下班之後要去哪裡。
+<<endif>>
 -> 我也是。
     她: ……嗯。我想也是。
 -> 下次換你選地方。
@@ -109,11 +137,15 @@ title: E16_Usual
     <<face Happy>>
     她: 今天心情很好，想來看魚。……你看，牠們好像也很開心。
 <<elseif mood() == "Neutral">>
-    她: 今天也辛苦了。在這裡坐一下，再回家吧。
+    <<if is_saturday()>>
+        她: 放假的水族館，人比較多。……可是這張長凳，還是很安靜。
+    <<else>>
+        她: 今天也辛苦了。在這裡坐一下，再回家吧。
+    <<endif>>
 <<elseif mood() == "Tired">>
     她: 今天有點累。……不過看著這片藍色，就慢慢放鬆了。
 <<else>>
-    她: 今天在公司，一直在憋氣。……讓我在這裡換一下氣。
+    她: 這個星期，一直在憋氣。……讓我在這裡換一下氣。
 <<endif>>
 -> 今天也來換氣？ <<if knows("likes_aquarium") and (mood() == "Tired" or mood() == "Stressed")>>
     <<use "likes_aquarium">>
@@ -134,7 +166,7 @@ title: E16_Usual
 title: E16_Watch
 ---
 她: ……你呢？你在看哪一隻？
-（轉頭看著一種你想看的魚，再繼續。）
+（她沒有催你，等你的視線停在某一隻上。）
 <<if watching() == "sardines">>
     她: 沙丁魚？……整群一起轉彎的時候，好像一片銀色的布。
     她: 那麼多條，怎麼都不會撞在一起呢。

@@ -52,6 +52,10 @@
     { "id": "easy_silence", "category": "AboutYou", "depth": 2, "minStage": 4, "note": "她說跟你在一起時，不說話也不會尷尬。", "tags": ["you", "quiet"], "learn": ["topic"] },
     { "id": "waits_for_your_train", "category": "AboutYou", "depth": 2, "minStage": 4, "note": "她會在公司多待十分鐘，好搭上你那一班。", "tags": ["you", "schedule"], "learn": ["topic", "event"] },
     { "id": "keeps_notes_on_you", "category": "AboutYou", "depth": 2, "minStage": 5, "note": "她的手機裡，也有一頁專門記你的事。", "tags": ["you"], "learn": ["topic"] },
-    { "id": "looks_forward_to_evenings", "category": "AboutYou", "depth": 3, "minStage": 5, "note": "她說，第一次期待下班，是因為車上有你。", "tags": ["you"], "learn": ["topic"] }
+    { "id": "looks_forward_to_evenings", "category": "AboutYou", "depth": 3, "minStage": 5, "note": "她說，第一次期待下班，是因為車上有你。", "tags": ["you"], "learn": ["topic"] },
+    { "id": "reads_paperbacks", "category": "Daily", "depth": 1, "minStage": 1, "note": "車上偶爾在看文庫本，看兩三頁就抬頭看窗外。", "tags": ["book", "train"], "learn": ["observe"] },
+    { "id": "bought_for_the_obi", "category": "Like", "depth": 1, "minStage": 2, "note": "車上看的書，是被書腰的一句話騙去買的。", "tags": ["book"], "learn": ["topic"] },
+    { "id": "obi_she_would_write", "category": "Wish", "depth": 2, "minStage": 3, "note": "想寫一次書腰：一句話就讓人把書拿起來。", "tags": ["book", "work"], "learn": ["topic"] },
+    { "id": "book_she_finished", "category": "Daily", "depth": 2, "minStage": 4, "note": "那本書看完了。她說書腰沒有騙人。", "tags": ["book", "home"], "learn": ["topic"] }
   ]
 }

@@ -139,7 +139,7 @@ namespace Homebound.Tests.PlayMode
             CollectionAssert.AreEqual(new[] { "big_tank", "jelly_hall" }, score.Activities);
             Assert.Greater(score.PointsOf("禮物"), 0, "合她的禮物算進約會的評分：" + score.Describe());
             yield return WaitForEvent(E9Farewell.EventId);
-            yield return PlayToEnd(seen, new[] { "路上小心。明天車上見。", "路上小心。明天見。" });
+            yield return PlayToEnd(seen, new[] { "路上小心。車上見。", "路上小心。到家傳訊息給我。" });
             yield return WaitUntil(() => Loop.Phase == CommutePhase.Street && !Root.Locations.IsTransitioning, "她回家了");
             yield return FinishDay();
             StringAssert.Contains("和她去了水族館", Loop.Summary);

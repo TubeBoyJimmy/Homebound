@@ -45,8 +45,10 @@ namespace Homebound.Tests.PlayMode
         const string Store = ShopCounters.DepartmentStore;
         const string AskToday = "下車之後，要不要一起去哪裡坐坐？";
         const string AskSaturday = "這個星期六有空嗎？想約你出去走走。";
+        /// <summary>朋友的時候，約星期六的那一句（第八批 W4-E：你開口的那一句照階段不一樣，朋友是順口一提）。</summary>
+        const string AskSaturdayFriends = "對了，這個星期六……要不要出去走走？";
         const string EndChat = "今天就聊到這裡。";
-        const string GoodbyeDating = "路上小心。明天車上見。";
+        const string GoodbyeDating = "路上小心。車上見。";
         const string GiveIt = "（把準備的東西拿給她）";
 
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
@@ -258,6 +260,45 @@ namespace Homebound.Tests.PlayMode
             Assert.IsNotNull(CharacterActor.Find(Heroine), "她和你一起到");
         }
 
+        /// <summary>
+        /// 車上聊天的開場不能每天一樣（2026-12-10：做日常的幫手實測，現有對話裡靠 visited_count 輪流的開場在遊戲裡每天都是第一種）。
+        /// 同樣的階段、心情，連續三個她搭車的日子找她聊：她開口的第一句要三種輪流。原因是 Yarn 內建的變數儲存用整數讀不到次數（見 HbVariableStorage）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TrainChat_HerFirstLine_ChangesFromDayToDay()
+        {
+            SetHer(RelationshipStage.Friends, 30, 20, 8);
+            var openings = new List<string>();
+            for (int i = 0; i < 3; i++)
+            {
+                var seen = new List<string>();
+                DepartureData hers = NextWeekdaySheRides(null);
+                yield return StartHerDay(hers, Mood.Neutral);
+                yield return Board();
+                Assert.IsTrue(Loop.TryStartTrainChat(out string why), $"第 {i + 1} 次：{why}");
+                yield return PlayToEnd(seen, new[] { EndChat });
+                string first = seen.FirstOrDefault(l => !l.StartsWith("（") && !l.StartsWith("【選】"));
+                Assert.IsNotNull(first, "她有開口：" + string.Join("／", seen));
+                openings.Add(first);
+                yield return FinishDay();
+                Loop.ContinueToNextDay();
+                yield return WaitForSwitch();
+            }
+            Assert.AreEqual(3, openings.Distinct().Count(), "連續三天找她聊，她的第一句要輪流三種：" + string.Join("／", openings));
+
+            // 次數跟著存檔走：存起來、讀回來還在（不然每次開遊戲又從第一種開始）
+            SaveData saved = State.Capture();
+            DialogueCounter counter = saved.dialogueCounters.FirstOrDefault(c => c.name == "TrainChat_Start");
+            Assert.IsNotNull(counter, "存檔裡有車上聊天的次數：" + string.Join("、", saved.dialogueCounters.Select(c => c.name + "=" + c.count)));
+            Assert.AreEqual(3, counter.count);
+            SaveData roundTrip = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(saved));
+            GameState restored = GameState.Restore(roundTrip, Root.Content.EventDefinitions(), Root.Content.ConsentDefinitions(), Root.Content.RouteSettings(), Fixture());
+            Assert.AreEqual(3, restored.DialogueCounters.First(c => c.name == "TrainChat_Start").count, "讀檔之後次數還在");
+            // 舊的存檔沒有這一欄：讀得進來，次數是空的
+            roundTrip.dialogueCounters = null;
+            Assert.AreEqual(0, GameState.Restore(roundTrip, Root.Content.EventDefinitions(), Root.Content.ConsentDefinitions(), Root.Content.RouteSettings(), Fixture()).DialogueCounters.Count);
+        }
+
         [UnityTest]
         public IEnumerator TrainChat_AskedTodayInE11_TheOptionIsGone()
         {
@@ -320,6 +361,7 @@ namespace Homebound.Tests.PlayMode
             yield return WaitForSwitch();
             Assert.AreEqual(CommutePhase.Shopping, Loop.Phase);
             Assert.IsNull(CharacterActor.Find(Heroine), "一個人逛：她不在");
+            Assert.AreEqual(FlowSpec.SaturdayShoppingMinute, State.Clock.MinuteOfDay, "星期六的時鐘跟著去的地方走：到百貨是上午十一點");
             int money = State.Story.Money;
             yield return PressMarker(ShopCounters.GiftCorner);
             yield return WaitUntil(() => View.IsChoosing, "禮品區的選單");
@@ -339,6 +381,8 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(CommutePhase.Cafe, Loop.Phase);
             Assert.AreEqual(FakeVenue, Root.Location.Id);
             Assert.IsTrue(State.Company.IsWith(Heroine, friday + 1), "星期六的約變成同行（那一天）");
+            Assert.AreEqual(FlowSpec.SaturdayVenueMinute(FakeVenue), State.Clock.MinuteOfDay, "到了去處：時鐘是那個去處的時刻（沒有列的去處是下午兩點）");
+            Assert.AreEqual(friday + 1, State.Clock.Day, "還是星期六");
             yield return WaitForEvent(FlowSaturdayArriveEvent.EventId);
             yield return PlayToEnd(seen);
             Assert.IsTrue(seen.Any(l => l.StartsWith("（星期六。")), "一句旁白帶過路程");
@@ -377,6 +421,8 @@ namespace Homebound.Tests.PlayMode
             Assert.IsNotNull(score);
             CollectionAssert.AreEqual(new[] { "view", "stall" }, score.Activities);
             Assert.AreEqual(State.Story.Rules.giftPointsGreat, score.PointsOf("禮物"), "合她的禮物算進約會的評分：" + score.Describe());
+            Assert.GreaterOrEqual(State.Clock.MinuteOfDay, FlowSpec.SaturdayEveningMinute, "離開去處、送她到路口時天已經黑了");
+            Assert.AreEqual(friday + 1, State.Clock.Day, "時鐘往後調不會跨到隔天");
             yield return WaitForEvent(E9Farewell.EventId);
             yield return PlayToEnd(seen, new[] { GoodbyeDating });
             yield return WaitUntil(() => Loop.Phase == CommutePhase.Street && !Root.Locations.IsTransitioning, "她回家了");
@@ -405,7 +451,7 @@ namespace Homebound.Tests.PlayMode
             yield return Board();
             int trust = Her.trust;
             Assert.IsTrue(Loop.TryStartTrainChat(out string why), why);
-            yield return PlayToEnd(seen, new[] { AskSaturday, "好，那下次再約。", EndChat });
+            yield return PlayToEnd(seen, new[] { AskSaturdayFriends, "好，那下次再約。", EndChat });
             Assert.IsTrue(seen.Any(l => l.Contains("好像還有點早")), "朋友：她說還太早（R6）：" + string.Join("／", seen));
             Assert.Greater(Her.trust, trust, "好好接受了拒絕：信任增加（R10）");
             Assert.IsFalse(State.Story.HasSaturdayPlan(friday + 1));
@@ -481,6 +527,7 @@ namespace Homebound.Tests.PlayMode
             yield return Choose(shift);
             yield return WaitForSwitch();
             Assert.AreEqual(CommutePhase.Shift, Loop.Phase);
+            Assert.AreEqual(FlowSpec.SaturdayShiftMinute, State.Clock.MinuteOfDay, "星期六打工：到店是上午十點半");
             yield return WaitUntil(() => Loop.ShiftRunning, "開店了");
             Assert.IsNull(CharacterActor.Find(Heroine), "打工的時候她不在");
             Assert.IsTrue(CafeBar.Current.IsOpen, "吧台開著");

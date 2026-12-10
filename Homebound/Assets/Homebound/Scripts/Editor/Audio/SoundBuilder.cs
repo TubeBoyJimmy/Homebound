@@ -76,10 +76,11 @@ namespace Homebound.Editor.Audio
             { Sounds.DoorClose, new Mix { Volume = 0.45f, PitchMin = 0.98f, PitchMax = 1.02f, Spatial = true, MinDistance = 1f, MaxDistance = 15f } },
             // 快到站的提示音：2026-12-10 起從頭上的天花板喇叭來（3D）
             { Sounds.CarArrival, new Mix { Volume = 0.22f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f } },
-            // 玩家自己的腳步：不屬於地點。2026-12-10 聲音第三輪：七種地面、3D（在腳的位置，聽者下方約 1.5 公尺：最近距離 2 公尺以內不衰減）、經過地點的殘響。
+            // 玩家自己的腳步：不屬於地點。2026-12-10 聲音第三輪：七種地面（第四輪加到十種）、3D（在腳的位置，聽者下方約 1.5 公尺：最近距離 2 公尺以內不衰減）、經過地點的殘響。
             // 檔案的大小照 A 加權對齊（硬地板的腳跟＋前腳掌＝第二輪的一步），所以音量照舊 0.24；地面之間的差在檔案裡（地毯小 11 dB……）
             { Sounds.StepHard, Step() }, { Sounds.StepTrain, Step() }, { Sounds.StepWood, Step() }, { Sounds.StepCarpet, Step() },
             { Sounds.StepAsphalt, Step() }, { Sounds.StepGravel, Step() }, { Sounds.StepElevator, Step() },
+            { Sounds.StepBoardwalk, Step() }, { Sounds.StepSand, Step() }, { Sounds.StepLeaves, Step() },
             // 坐下、站起來：在座位（3D），不屬於地點
             { Sounds.SeatSit, new Mix { Volume = 0.3f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f, FollowsLocation = false } },
             { Sounds.SeatStand, new Mix { Volume = 0.3f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 1.5f, MaxDistance = 15f, FollowsLocation = false } },
@@ -94,6 +95,31 @@ namespace Homebound.Editor.Audio
             // 「一點」配樂：約 -48 dBA（比咖啡廳的背景音樂小約 3–4 dB；三種氣氛的 A 加權音量在檔案裡對齊了）
             { Sounds.AmbCinemaCalmL, Cinema() }, { Sounds.AmbCinemaCalmR, Cinema() }, { Sounds.AmbCinemaBrightL, Cinema() },
             { Sounds.AmbCinemaBrightR, Cinema() }, { Sounds.AmbCinemaTenseL, Cinema() }, { Sounds.AmbCinemaTenseR, Cinema() },
+            // ---- 第四輪（2026-12-10）：五個新去處（大小的算法、量到的 A 加權見 tools-audio4/results/audio4.md 的音量表）----
+            // 海邊：沒有背景音樂，海浪就是主角——看夕陽的展望台整體約 -44 dBA（和別的地方的背景音樂一樣大），海浪比底（遠處的海＋風）大約 5 dB；
+            // 海浪 3D（最近 10 m、最遠 120 m：步道約 22 m、濱崖約 14 m、松林的小路約 32 m）；海鳥在 40–85 m 外，叫的那一秒約 -51 dBA
+            { Sounds.AmbBeachBed, Bed(0.19f) },
+            { Sounds.AmbBeachWavesW, Loop3D(0.55f, 10f, 120f) }, { Sounds.AmbBeachWavesC, Loop3D(0.55f, 10f, 120f) }, { Sounds.AmbBeachWavesE, Loop3D(0.55f, 10f, 120f) },
+            { Sounds.AmbBeachPinesW, Loop3D(0.30f, 5f, 50f) }, { Sounds.AmbBeachPinesE, Loop3D(0.30f, 5f, 50f) },
+            { Sounds.SfxBeachGull, OneShot3D(0.70f, 10f, 150f) },
+            // 遊樂園：廣場約 -44 dBA（人和園區的底是襯底）；鞦韆塔的音樂盒在約 60 m 外（最近 15 m → 約 -12 dB）；鐵板（站在攤子前約 -48）、驅動（排隊的地方約 -52）靠近才明顯
+            { Sounds.AmbAmuseCrowd, Bed(0.37f) }, { Sounds.AmbAmuseBed, Bed(0.25f) },
+            { Sounds.AmbAmuseMusicBox, Loop3D(0.78f, 15f, 200f) }, { Sounds.AmbAmuseGriddle, Loop3D(0.47f, 1.2f, 25f) },
+            { Sounds.AmbAmuseWheel, Loop3D(0.62f, 6f, 80f) }, { Sounds.AmbAmuseGondola, Bed(0.16f) },
+            { Sounds.SfxAmuseCork, OneShot3D(0.70f, 4f, 40f) },
+            // 電玩場所：「聽得出是電玩場所」但不吵到不想待——機台前約 -39 dBA（和行駛中的車廂一樣大；比咖啡廳的交談聲大約 8–9 dB，真實的店大 18 dB）；拍貼機裡約 -46
+            { Sounds.AmbArcadeBed, Bed(0.22f) },
+            { Sounds.AmbArcadeCranesW, Loop3D(0.27f, 2f, 25f) }, { Sounds.AmbArcadeCranesE, Loop3D(0.27f, 2f, 25f) },
+            { Sounds.AmbArcadeRhythmA, Loop3D(0.53f, 2.5f, 30f) }, { Sounds.AmbArcadeRhythmB, Loop3D(0.62f, 2.5f, 30f) },
+            { Sounds.AmbArcadePhoto, Loop3D(0.40f, 2f, 25f) }, { Sounds.AmbArcadeBooth, Bed(0.31f) },
+            { Sounds.SfxArcadeCoin, OneShot3D(0.42f, 1.6f, 20f) },
+            // 百貨：主走道約 -46 dBA、書店角約 -49；賣場的底、賣場音樂都是襯底（賣場音樂只比底大一點：「背景音樂比背景噪音大 3 dB」的店家做法）；
+            // 電扶梯（站在電扶梯口約 -53）、展示櫃（站在櫃前約 -55）靠近才聽得到
+            { Sounds.AmbDeptBed, Bed(0.24f) }, { Sounds.AmbDeptMusic, Bed(0.16f) },
+            { Sounds.AmbDeptEscalator, Loop3D(0.50f, 2f, 25f) }, { Sounds.AmbDeptFridge, Loop3D(0.50f, 0.8f, 8f) },
+            // 山上的步道：最安靜的去處——樹林裡約 -52 dBA、觀景台約 -49（風大一點）；鳥在 12–35 m 外，叫的那一秒約 -43 到 -58（鵯最大、烏鴉最小）
+            { Sounds.AmbHillForest, Bed(0.17f) }, { Sounds.AmbHillLookout, Bed(0.26f) },
+            { Sounds.SfxHillBird, OneShot3D(0.20f, 6f, 80f) },
             { Sounds.UiAdvance, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
             { Sounds.UiChoice, new Mix { Group = SoundGroup.Interface, Volume = 0.15f, FollowsLocation = false } },
             { Sounds.PhoneMessage, new Mix { Group = SoundGroup.Interface, Volume = 0.22f, FollowsLocation = false } },
@@ -102,6 +128,13 @@ namespace Homebound.Editor.Audio
         static Mix Step() => new Mix { Volume = 0.24f, PitchMin = 0.97f, PitchMax = 1.03f, Spatial = true, MinDistance = 2f, MaxDistance = 20f, FollowsLocation = false };
         static Mix Bed(float volume) => new Mix { Group = SoundGroup.Ambience, Volume = volume };
         static Mix Cinema() => new Mix { Group = SoundGroup.Ambience, Volume = 0.26f, Spatial = true, MinDistance = 8f, MaxDistance = 30f };
+        /// <summary>地點的 3D 循環（環境聲：屬於地點）。</summary>
+        static Mix Loop3D(float volume, float min, float max) => new Mix { Group = SoundGroup.Ambience, Volume = volume, Spatial = true, MinDistance = min, MaxDistance = max };
+        /// <summary>地點裡偶爾響一下的 3D 聲音（海鳥、軟木塞槍、硬幣、鳥）：環境聲、屬於地點、音高 ±4%。</summary>
+        static Mix OneShot3D(float volume, float min, float max) => new Mix
+        {
+            Group = SoundGroup.Ambience, Volume = volume, PitchMin = 0.96f, PitchMax = 1.04f, Spatial = true, MinDistance = min, MaxDistance = max,
+        };
 
         /// <summary>不進版本控制的長循環的 .meta 用的 GUID：由檔名算出來（MD5），每台電腦都一樣。</summary>
         public static string GuidFor(string fileName)

@@ -338,6 +338,265 @@ namespace Homebound.Tests.EditMode.StoryLayer
             Assert.AreEqual($"E14_End:{RouteSim.BarShiftRelate.f} {RouteSim.BarShiftRelate.a} {RouteSim.BarShiftRelate.t}", RelatesBefore["E14_BarShift.yarn"][0]);
         }
 
+        // ==== 第八批 W4-E（lines2）：約她、送禮、星期六、五個新去處的活動、拍照 ====
+
+        /// <summary>五個新去處、每個三件事（STORY-DATA.md 第 9 節）。</summary>
+        static readonly (string venue, string[] ids)[] NewVenues =
+        {
+            ("department_store", new[] { "gift_corner", "book_corner", "sweets_counter" }),
+            ("arcade", new[] { "crane_game", "rhythm_game", "photo_booth" }),
+            ("beach", new[] { "boardwalk", "sunset", "shells" }),
+            ("hill_trail", new[] { "trail", "lookout", "pavilion" }),
+            ("amusement_park", new[] { "ferris_wheel", "shooting_stall", "crepe_stand" }),
+        };
+
+        /// <summary>
+        /// 新去處的 15 個活動節點：一次約會可以做兩件事、順序由玩家決定，所以每個節點的開場都問過同一個去處的另外兩件事（did()）；
+        /// 每組選項至少兩個沒有條件的；一個節點最多一個「記得」的選項（第一輪自己檢討：「你記得」太密），而且一定有一個；
+        /// 每個 <c>&lt;&lt;use "x"&gt;&gt;</c> 所在的選項都有 <c>knows("x")</c>。
+        /// </summary>
+        [Test]
+        public void NewVenueActivities_OpenWithDid_OneRememberPerNode_TwoFreeOptionsInEveryMenu()
+        {
+            Dictionary<string, YarnNode> acts = Nodes(Folder + "Story/Activities.yarn").ToDictionary(n => n.Title);
+            int menus = 0;
+            foreach ((string venue, string[] ids) in NewVenues)
+                foreach (string id in ids)
+                {
+                    string title = $"Act_{venue}_{id}";
+                    Assert.IsTrue(acts.TryGetValue(title, out YarnNode node), $"找不到 {title}");
+                    int nodeMenus = 0;
+                    foreach (List<YarnLine> menu in Menus(node))
+                    {
+                        menus++;
+                        nodeMenus++;
+                        Assert.GreaterOrEqual(menu.Count(o => Condition(o).Length == 0), 2,
+                            $"{node}（第 {menu[0].Number} 行）：沒有條件的選項至少兩個：" + string.Join("／", menu.Select(o => o.Text)));
+                    }
+                    Assert.Greater(nodeMenus, 0, $"{node}：至少一個選單（「記得」的選項在選單裡）");
+                    var uses = node.Lines.Select((line, index) => (line, index)).Where(x => Regex.IsMatch(x.line.Text, @"^<<\s*use\s+""")).ToList();
+                    Assert.LessOrEqual(uses.Count, 1, $"{node}：一個節點最多一個「記得」的選項（現在有 {uses.Count} 個）");
+                    Assert.AreEqual(1, uses.Count, $"{node}：要有一個「記得」的選項");
+                    foreach ((YarnLine line, int index) in uses)
+                    {
+                        string fact = Regex.Match(line.Text, @"""([^""]+)""").Groups[1].Value;
+                        YarnLine option = EnclosingOption(node, index);
+                        Assert.IsNotNull(option, $"{node}（第 {line.Number} 行）：<<use>> 要放在「記得」的選項裡");
+                        StringAssert.Contains($"knows(\"{fact}\")", Condition(option), $"{node}（第 {option.Number} 行）：用上 {fact} 的選項只有知道那件事才出現");
+                    }
+                    string text = string.Join("\n", node.Lines.Select(l => l.Text));
+                    foreach (string other in ids.Where(o => o != id))
+                        StringAssert.Contains($"did(\"{other}\")", text, $"{node}：開場要問過另一件事（{other}）做過了沒——第二件事接著第一件事，不是重新到一次");
+                }
+            Assert.GreaterOrEqual(menus, 25, "15 個節點，大部分有兩個選單（2026-12-10 是 27 個；少很多的話是解析錯了）");
+        }
+
+        /// <summary>
+        /// 開工前（第八批 W4-E 改寫之前）Flow.yarn、Photo.yarn 每個節點的指令，照順序（不算 if／elseif／else／endif、face、set、declare）。
+        /// 流程的程式照這些指令走：這一輪只能加台詞、加分路，不能動指令。daily 那位幫手只會在現有的 .yarn 加單獨一行 detour 到自己的 Daily_ 節點，那些不算。
+        /// </summary>
+        static readonly Dictionary<string, Dictionary<string, string[]>> CommandsBefore = new Dictionary<string, Dictionary<string, string[]>>
+        {
+            {
+                "Flow/Flow.yarn", new Dictionary<string, string[]>
+                {
+                    { "Flow_TrainChatAsk", new[] { "detour Flow_TrainChatAskMenu" } },
+                    { "Flow_TrainChatAskMenu", new[] { "ask \"first_date\"", "ask \"go_out\"", "detour E11_Going", "detour E11_Refused", "detour Flow_TrainChatAskMenu",
+                        "ask \"saturday_date\"", "detour Flow_SaturdayAccepted", "detour Flow_SaturdayRefused", "detour Flow_TrainChatAskMenu" } },
+                    { "Flow_Going", new[] { "pick_venue", "detour Flow_GoingReply" } },
+                    { "Flow_GoingReply", new string[0] },
+                    { "Flow_SaturdayAccepted", new[] { "plan_saturday", "detour Flow_SaturdayVenueReply" } },
+                    { "Flow_SaturdayVenueReply", new string[0] },
+                    { "Flow_SaturdayRefused", new[] { "respect_refusal", "respect_refusal" } },
+                    { "Flow_SaturdayArrive", new string[0] },
+                    { "Flow_ActivityTopic", new[] { "topics_open", "detour {callback_node()}", "detour TopicRound" } },
+                    { "Flow_GiftOffer", new[] { "give_gift", "detour {gift_reaction()}" } },
+                    { "Flow_Gift_Wish", new string[0] },
+                    { "Flow_Gift_Great", new string[0] },
+                    { "Flow_Gift_Accepted", new string[0] },
+                    { "Flow_Gift_Meh", new string[0] },
+                    { "Flow_Gift_Cooldown", new string[0] },
+                    { "Flow_Gift_Declined", new string[0] },
+                    { "Flow_PhoneSaturday", new[] { "ask \"saturday_date\"", "plan_saturday", "respect_refusal", "respect_refusal" } },
+                    { "Flow_CranePrize", new[] { "obtain \"grumpy_cat_plush\"", "obtain \"shark_plush\"", "obtain \"jelly_charm\"" } },
+                }
+            },
+            {
+                "Photo/Photo.yarn", new Dictionary<string, string[]>
+                {
+                    { "Photo_Ask", new[] { "ask \"take_photo\"", "jump Photo_Yes", "jump Photo_Refused" } },
+                    { "Photo_Yes", new string[0] },
+                    { "Photo_Refused", new[] { "respect_refusal", "respect_refusal" } },
+                    { "Photo_Offer", new[] { "offer \"take_photo\" \"好啊，我幫你拍。\" \"今天先不用了。\"" } },
+                }
+            },
+        };
+
+        static readonly HashSet<string> NotCommands = new HashSet<string> { "if", "elseif", "else", "endif", "face", "set", "declare" };
+
+        [Test]
+        public void FlowAndPhoto_CommandsInEveryNode_AreTheSameAsBeforeTheRewrite_AndThereIsNoRelate()
+        {
+            foreach (KeyValuePair<string, Dictionary<string, string[]>> file in CommandsBefore)
+            {
+                List<YarnNode> nodes = Nodes(Folder + file.Key);
+                CollectionAssert.AreEqual(file.Value.Keys.ToList(), nodes.Select(n => n.Title).ToList(), $"{file.Key}：節點的名字和順序和開工前一樣");
+                foreach (YarnNode node in nodes)
+                {
+                    var commands = new List<string>();
+                    foreach (YarnLine line in node.Lines)
+                        foreach (Match m in Regex.Matches(line.Text, @"<<\s*(\w+)\s*(.*?)\s*>>"))
+                        {
+                            string name = m.Groups[1].Value, rest = m.Groups[2].Value;
+                            if (NotCommands.Contains(name)) continue;
+                            if (name == "detour" && rest.StartsWith("Daily_", StringComparison.Ordinal)) continue;
+                            Assert.AreNotEqual("relate", name, $"{node}（第 {line.Number} 行）：這裡不加分（開工前沒有 relate）");
+                            commands.Add((name + " " + rest).Trim());
+                        }
+                    CollectionAssert.AreEqual(file.Value[node.Title], commands, $"{node}：指令、參數、順序都要和開工前一樣：{string.Join("；", commands)}");
+                }
+            }
+        }
+
+        // ---- 已知的錯：星期六（明天是星期日）、星期五（明天是星期六）----
+
+        static readonly Regex SaturdayHeader = new Regex(@"^<<(?:else)?if\s+is_saturday\(\)\s*>>$");
+        static readonly Regex FridayHeader = new Regex(@"^<<(?:else)?if\s+weekday\(\)\s*==\s*5\s*>>$");
+
+        /// <summary>
+        /// 第 index 行外面的每一層分路：（這一條分路的開頭那一行，同一個 if 鏈裡在它前面的分路的開頭）。選項也算一層（前面沒有分路）。
+        /// 只認得這個專案的寫法（縮排、if／elseif／else／endif）。
+        /// </summary>
+        static List<(string own, List<string> before)> EnclosingBranches(YarnNode node, int index)
+        {
+            var result = new List<(string, List<string>)>();
+            int indent = node.Lines[index].Indent;
+            for (int k = index - 1; k >= 0; k--)
+            {
+                YarnLine line = node.Lines[k];
+                if (line.Indent >= indent) continue;
+                string t = line.Text;
+                if (t.StartsWith("<<if ", StringComparison.Ordinal) || t.StartsWith("<<elseif", StringComparison.Ordinal) || t.StartsWith("<<else>>", StringComparison.Ordinal))
+                {
+                    var before = new List<string>();
+                    int j = k;
+                    if (!t.StartsWith("<<if ", StringComparison.Ordinal))
+                    {
+                        for (j = k - 1; j >= 0; j--)
+                        {
+                            YarnLine other = node.Lines[j];
+                            if (other.Indent != line.Indent) continue;
+                            if (!other.Text.StartsWith("<<elseif", StringComparison.Ordinal) && !other.Text.StartsWith("<<if ", StringComparison.Ordinal)) continue;
+                            before.Add(other.Text);
+                            if (other.Text.StartsWith("<<if ", StringComparison.Ordinal)) break;
+                        }
+                    }
+                    result.Add((t, before));
+                    indent = line.Indent;
+                    k = j;
+                }
+                else if (line.IsOption)
+                {
+                    result.Add((t, new List<string>()));
+                    indent = line.Indent;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>第 index 行所在的分路排除了星期六嗎（某一層是 not is_saturday()，或同一個 if 鏈前面有一條剛好是 is_saturday() 的分路）；星期五同理（weekday() == 5）。</summary>
+        static (bool saturday, bool friday) Excludes(YarnNode node, int index)
+        {
+            bool saturday = false, friday = false;
+            foreach ((string own, List<string> before) in EnclosingBranches(node, index))
+            {
+                if (own.Contains("not is_saturday()") || before.Any(h => SaturdayHeader.IsMatch(h))) saturday = true;
+                if (Regex.IsMatch(own, @"weekday\(\)\s*!=\s*5") || before.Any(h => FridayHeader.IsMatch(h))) friday = true;
+            }
+            return (saturday, friday);
+        }
+
+        /// <summary>只在平日說得通的話（星期六白天的約會、星期五的道別都會走到同一段對話）；後面的 true 是星期五也不能說。</summary>
+        static readonly (string phrase, bool friday)[] WeekdayOnlyPhrases =
+        {
+            ("明天車上見", true), ("晚上的水族館", false), ("明天也要上班", true), ("明天還要上班", true),
+        };
+
+        [Test]
+        public void KnownErrors_DoNotComeBack_NoWeekdayLinesOnSaturdayPaths_AndNoStageDirections()
+        {
+            int guarded = 0;
+            foreach (string file in Directory.GetFiles(Folder, "*.yarn", SearchOption.AllDirectories))
+                foreach (YarnNode node in Nodes(file))
+                    for (int i = 0; i < node.Lines.Count; i++)
+                    {
+                        string text = node.Lines[i].Text;
+                        Assert.IsFalse(text.Contains("再繼續。）"), $"{node}（第 {node.Lines[i].Number} 行）：像操作說明的旁白，改成戲裡的話：{text}");
+                        foreach ((string phrase, bool friday) in WeekdayOnlyPhrases)
+                        {
+                            if (!text.Contains(phrase)) continue;
+                            (bool saturday, bool notFriday) = Excludes(node, i);
+                            Assert.IsTrue(saturday, $"{node}（第 {node.Lines[i].Number} 行）：「{phrase}」在星期六（is_saturday() 為真）的路上也會出現：{text}");
+                            if (friday) Assert.IsTrue(notFriday, $"{node}（第 {node.Lines[i].Number} 行）：「{phrase}」在星期五的路上也會出現（明天是星期六）：{text}");
+                            guarded++;
+                        }
+                    }
+            Assert.Greater(guarded, 0, "平日才說的那幾句還在（都放在排除星期六的分路裡）：一處都沒找到，代表解析可能錯了");
+
+            // 道別時你說的那一句，哪一天都對
+            YarnNode dating = Nodes(Folder + "E9_Farewell.yarn").Single(n => n.Title == "E9_Dating");
+            Assert.IsFalse(dating.Lines.Any(l => l.IsOption && l.Text.Contains("明天")), "E9_Dating 的道別選項不說「明天」（星期六、星期五的明天不上班）");
+        }
+
+        /// <summary>改壞會失敗：分路的解析抓得到「明天車上見」放在星期六也會走到的地方，也認得排除了星期六、星期五的寫法。</summary>
+        [Test]
+        public void WeekdayGuard_CatchesALineThatSaturdayCanReach()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "【自動測試】lines2_" + Guid.NewGuid().ToString("N") + ".yarn");
+            File.WriteAllText(path,
+                "title: A\n---\n<<if is_saturday()>>\n    她: 星期一見。\n<<elseif weekday() == 5>>\n    她: 星期一見。\n<<else>>\n    她: 明天車上見。\n<<endif>>\n" +
+                "-> 選項\n    <<if stage() == 5>>\n        她: 明天車上見。\n    <<endif>>\n<<if not is_saturday()>>\n    她: 晚上的水族館。\n<<endif>>\n===\n");
+            try
+            {
+                YarnNode node = Nodes(path).Single();
+                int guarded = node.Lines.FindIndex(l => l.Text == "她: 明天車上見。");
+                int reachable = node.Lines.FindLastIndex(l => l.Text == "她: 明天車上見。");
+                int aquarium = node.Lines.FindIndex(l => l.Text == "她: 晚上的水族館。");
+                Assert.AreEqual((true, true), Excludes(node, guarded), "if 鏈前面有星期六、星期五的分路：排除了");
+                Assert.AreEqual((false, false), Excludes(node, reachable), "選項裡面、只看階段的分路：星期六也會走到");
+                Assert.AreEqual((true, false), Excludes(node, aquarium), "not is_saturday()：排除了星期六");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
+        /// 送禮的反應用 gift_name()（剛才拿給她的東西的名稱）分路：比對的名稱都要是 items.json 裡真的名稱（改了名稱這裡會抓到）；
+        /// 她說過想要的那幾樣在 Wish 裡各有一段；不合她的（Meh）她不會表現得很開心。
+        /// </summary>
+        [Test]
+        public void GiftReactions_BranchOnRealItemNames_EachWishItemHasItsOwnScene_AndMehIsNotHappy()
+        {
+            StoryCatalog catalog = StoryRealContentBotTests.RealCatalog(out string message);
+            Assert.AreEqual(string.Empty, message);
+            var names = new HashSet<string>(catalog.Items.Select(i => i.Name));
+            List<YarnNode> flow = Nodes(Folder + "Flow/Flow.yarn");
+            var compared = flow.SelectMany(n => n.Lines).SelectMany(l => Ids(l.Text, @"gift_name\(\)\s*==\s*""([^""]+)""")).ToList();
+            Assert.Greater(compared.Count, 10, "每樣東西有自己的話");
+            foreach (string name in compared) CollectionAssert.Contains(names, name, $"Flow.yarn 比對的「{name}」不是 items.json 裡的名稱");
+            YarnNode wish = flow.Single(n => n.Title == "Flow_Gift_Wish");
+            List<ItemInfo> wished = catalog.Items.Where(i => !string.IsNullOrEmpty(i.WishFact)).ToList();
+            Assert.GreaterOrEqual(wished.Count, 3);
+            foreach (ItemInfo item in wished)
+                Assert.IsTrue(wish.Lines.Any(l => l.Text.Contains($"gift_name() == \"{item.Name}\"")), $"她說過想要的「{item.Name}」在 Flow_Gift_Wish 裡要有自己的一段");
+            YarnNode meh = flow.Single(n => n.Title == "Flow_Gift_Meh");
+            Assert.IsFalse(meh.Lines.Any(l => l.Text.Contains("<<face Happy>>")), "不合她的禮物：她會客氣，但不會表現得很開心");
+            YarnNode offer = flow.Single(n => n.Title == "Flow_GiftOffer");
+            Assert.IsTrue(offer.Lines.Any(l => l.Text.Contains("{gift_name()}")), "拿出來的那一刻說得出是哪一樣東西");
+        }
+
         /// <summary>改壞會失敗：解析的工具本身抓得到沒有 knows 的「記得」、只有一個沒有條件的選項、深一層的選單。</summary>
         [Test]
         public void Parser_CatchesTheMistakesItIsMeantFor()

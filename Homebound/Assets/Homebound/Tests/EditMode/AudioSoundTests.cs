@@ -189,6 +189,20 @@ namespace Homebound.Tests.EditMode
             }
             foreach (string id in new[] { Sounds.AmbTrainRun, Sounds.AmbTrainIdle, Sounds.AmbPlatform, Sounds.UiAdvance, Sounds.UiChoice, Sounds.PhoneMessage })
                 Assert.IsFalse(bank.Find(id).spatial, $"{id}：2D");
+            // 第四輪：五個新去處——2D 的底（自己帶著空間、四面八方）、3D 的有位置的音源；都是環境聲、都屬於地點
+            string[] beds = { Sounds.AmbBeachBed, Sounds.AmbAmuseCrowd, Sounds.AmbAmuseBed, Sounds.AmbAmuseGondola, Sounds.AmbArcadeBed, Sounds.AmbArcadeBooth,
+                              Sounds.AmbDeptBed, Sounds.AmbDeptMusic, Sounds.AmbHillForest, Sounds.AmbHillLookout };
+            foreach (string id in Sounds.Outings)
+            {
+                SoundEntry e = bank.Find(id);
+                Assert.AreEqual(SoundGroup.Ambience, e.group, $"{id}：環境聲");
+                Assert.IsTrue(e.followsLocation, $"{id}：屬於地點（換地點就停）");
+                Assert.AreEqual(!beds.Contains(id), e.spatial, $"{id}：{(beds.Contains(id) ? "2D 的底" : "3D 的音源")}");
+                if (e.spatial) Assert.Less(e.minDistance, e.maxDistance, $"{id}：最近、最遠距離");
+            }
+            Assert.That(bank.Find(Sounds.AmbBeachWavesC).minDistance, Is.InRange(6f, 15f), "海浪：一整條水邊的聲音，近處不會一下子變很大");
+            Assert.That(bank.Find(Sounds.AmbAmuseMusicBox).maxDistance, Is.GreaterThan(80f), "鞦韆塔在約 60 公尺外：最遠距離要比它遠");
+            Assert.That(bank.Find(Sounds.AmbDeptFridge).maxDistance, Is.LessThanOrEqualTo(10f), "展示櫃：靠近才聽得到");
             foreach (string id in Sounds.Steps.Concat(new[] { Sounds.SeatSit, Sounds.SeatStand, Sounds.UiAdvance, Sounds.UiChoice, Sounds.PhoneMessage }))
                 Assert.IsFalse(bank.Find(id).followsLocation, $"{id}：不屬於地點（換地點不會被切掉）");
         }
@@ -245,6 +259,16 @@ namespace Homebound.Tests.EditMode
                 { Sounds.AmbCafeRoom, (12, 20) }, { Sounds.AmbRestaurantRoom, (12, 20) }, { Sounds.AmbAquarium, (15, 20.5) },
                 { Sounds.AmbCinemaCalmL, (40, 90) }, { Sounds.AmbCinemaCalmR, (40, 90) }, { Sounds.AmbCinemaBrightL, (40, 90) }, { Sounds.AmbCinemaBrightR, (40, 90) },
                 { Sounds.AmbCinemaTenseL, (40, 90) }, { Sounds.AmbCinemaTenseR, (40, 90) },
+                // 第四輪：五個新去處（說明書：長的循環至少 40 秒；短的、只在小空間裡的 12–20 秒；新的地面同其他地面）
+                { Sounds.StepBoardwalk, (0.25, 0.4) }, { Sounds.StepSand, (0.25, 0.4) }, { Sounds.StepLeaves, (0.25, 0.4) },
+                { Sounds.AmbBeachBed, (40, 90) }, { Sounds.AmbBeachWavesW, (40, 95) }, { Sounds.AmbBeachWavesC, (40, 95) }, { Sounds.AmbBeachWavesE, (40, 95) },
+                { Sounds.AmbBeachPinesW, (40, 90) }, { Sounds.AmbBeachPinesE, (40, 90) }, { Sounds.SfxBeachGull, (1.0, 3.5) },
+                { Sounds.AmbAmuseCrowd, (40, 90) }, { Sounds.AmbAmuseBed, (40, 90) }, { Sounds.AmbAmuseMusicBox, (40, 90) }, { Sounds.AmbAmuseGriddle, (40, 90) },
+                { Sounds.AmbAmuseWheel, (40, 90) }, { Sounds.AmbAmuseGondola, (40, 90) }, { Sounds.SfxAmuseCork, (0.5, 1.2) },
+                { Sounds.AmbArcadeBed, (40, 90) }, { Sounds.AmbArcadeCranesW, (40, 90) }, { Sounds.AmbArcadeCranesE, (40, 90) }, { Sounds.AmbArcadeRhythmA, (40, 90) },
+                { Sounds.AmbArcadeRhythmB, (40, 90) }, { Sounds.AmbArcadePhoto, (40, 90) }, { Sounds.AmbArcadeBooth, (12, 20) }, { Sounds.SfxArcadeCoin, (0.4, 2.0) },
+                { Sounds.AmbDeptBed, (40, 90) }, { Sounds.AmbDeptMusic, (90, 110) }, { Sounds.AmbDeptEscalator, (12, 20) }, { Sounds.AmbDeptFridge, (10, 20) },
+                { Sounds.AmbHillForest, (40, 90) }, { Sounds.AmbHillLookout, (40, 90) }, { Sounds.SfxHillBird, (0.8, 2.5) },
             };
             foreach (SoundRecipe recipe in SoundRecipes.All)
             {

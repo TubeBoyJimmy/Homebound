@@ -40,7 +40,7 @@ namespace Homebound.Tests.PlayMode
         /// <summary>M5 第六批加的兩個去處（餐廳末班車之後打烊、電影院都開）：這個檔案只用來確認選項的順序，流程在 E17E18DatePlayTests。</summary>
         const string WhereRestaurant = "一起去吃晚餐吧。街角那家小洋食屋。";
         const string WhereCinema = "去看電影吧。車站附近那家小電影院，很晚也有一場。";
-        const string GoodbyeDating = "路上小心。明天車上見。";
+        const string GoodbyeDating = "路上小心。車上見。";
 
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
         CommuteLoop Loop => Root.Commute;
@@ -660,7 +660,7 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(string.Empty, Root.Dialogue.WatchingProvider(), "背對水槽：空字串");
         }
 
-        /// <summary>E16 進行到「一起看魚」：你轉頭看著水母再繼續，她接著說水母的事。戒心不變。</summary>
+        /// <summary>E16 進行到「一起看魚」：她等你的視線停在某一隻上，你轉頭看著水母再繼續，她接著說水母的事。戒心不變。</summary>
         [UnityTest]
         public IEnumerator AquariumDate_SheTalksAboutTheFishYouLookAt()
         {
@@ -673,7 +673,7 @@ namespace Homebound.Tests.PlayMode
             StartEvent(E16AquariumDate.EventId);
             yield return Choose(seen, "晚上的水族館，好安靜。");
             yield return Choose(seen, "那以後累的時候，就來這裡換氣。");
-            yield return ContinueUntilLine(seen, "轉頭看著");
+            yield return ContinueUntilLine(seen, "等你的視線");
             // 水母（圓柱水槽：只會上下漂，不會游走）
             Camera eye = Root.Rig.Camera;
             FishMarker jelly = Root.Location.GetComponentsInChildren<FishMarker>().Where(m => m.SpeciesId == AquariumSpec.JellyfishId)

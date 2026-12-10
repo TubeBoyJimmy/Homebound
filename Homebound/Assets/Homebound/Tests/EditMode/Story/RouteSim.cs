@@ -69,6 +69,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
             public StoryRules Rules;
             /// <summary>第八批第三波的流程（車上主動約、星期六、新的去處、第二件事）。沒有打開時和以前一樣。</summary>
             public bool Flow;
+            /// <summary>
+            /// 第八批 W4-A（日常）：她每天在做的小事（觀察）、請她喝一罐、她睡著了、她今天很糟、列車誤點、下雨共傘，照遊戲的做法（CommuteLoop.Daily）。
+            /// 沒有打開時和以前一模一樣（現有的測試照舊）。
+            /// </summary>
+            public bool Daily;
         }
 
         /// <summary>機器人玩家的做法。</summary>
@@ -100,6 +105,13 @@ namespace Homebound.Tests.EditMode.StoryLayer
             public virtual List<string> ChooseActivities(RouteSim sim, VenueInfo venue, IReadOnlyList<ActivityInfo> available, int slots) => new List<string>();
             /// <summary>星期六沒有約時去咖啡廳打工：出了幾杯、很好的幾杯（0 杯 = 不會煮的機器人，當作在家休息、不算打工）。</summary>
             public virtual (int cups, int great) Shift(RouteSim sim) => MakesCoffee ? (5, 2) : (0, 0);
+
+            // ---- 第八批 W4-A（World.Daily）----
+
+            /// <summary>會不會看著她一會兒（觀察到她在做的小事）。</summary>
+            public virtual bool Observes => false;
+            /// <summary>她在月台時會不會請她喝一罐（一天一次）。</summary>
+            public virtual bool BuysDrinks => false;
         }
 
         public readonly World W;
@@ -204,12 +216,25 @@ namespace Homebound.Tests.EditMode.StoryLayer
             State.Company.End();
             string dateNote = string.Empty;
 
-            if (present) TryEvent(plan.PlatformSlotId, PlatformId, plan, events);
+            // 第八批 W4-A（World.Daily）：她今天在做的小事、睡著、今天很糟、誤點、下雨（照遊戲的做法；沒有打開時什麼都不做）
+            HabitInfo habit = W.Daily && present && Her.stage >= RelationshipStage.Acquaintance ? DailyLife.HabitToday(State.Seed, day, Story, Her.stage) : null;
+            bool badDay = W.Daily && present && Her.mood == Mood.Stressed && Her.stage >= RelationshipStage.Acquaintance && DailyLife.BadDayShows(State.Seed, day, Story.Rules);
+            if (habit != null && habit.Place == DailyPlace.Platform && !badDay && Player.Observes) Observe(habit, day, events);
+            if (badDay) DailyBadDay(plan, events);
+            else if (present) TryEvent(plan.PlatformSlotId, PlatformId, plan, events);
+            if (W.Daily && present) DailyDelayAndDrink(plan, habit, events);
+            bool dozing = W.Daily && present && Her.mood == Mood.Tired && plan.Period != DeparturePeriod.OnTime && Her.stage >= RelationshipStage.Acquaintance
+                && DailyLife.Dozes(State.Seed, day, Story.Rules);
+            if (dozing) events.Add("睡著了");
+            if (habit != null && habit.Place == DailyPlace.Train && !dozing && Player.Observes) Observe(habit, day, events);
             for (int s = 0; s < plan.StationCount - 1; s++)
             {
+                // 她睡著的這一趟：不會有任何事件、不能找她聊天（R8）
+                if (dozing) break;
                 if (present) TryEvent(plan.SegmentSlotId(s), CarId, plan, events);
                 if (s == 0 && present && Player.TalksOnTrain) TryTrainChat(plan, events);
             }
+            if (dozing) Story.DailyBonus(day, 0, Story.Rules.wakeTrust, "叫醒她（機器人）");
 
             CompanionPlan company = State.Company.Current;
             if (company != null && company.Day == day)
@@ -223,6 +248,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     if (after != null && after.DestinationId == "his_room") Visit(plan, events);
                 }
             }
+            else if (W.Daily && present && !dozing && Her.stage >= RelationshipStage.Chatting && DailyLife.IsRainy(State.Seed, day, Story.Rules)) Umbrella(plan, events);
 
             // 一天結束：收入、同行結束、戒心和結局
             State.Company.End();
@@ -396,6 +422,97 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 if (venue != "cafe") s.ChooseDestination(venue);
             }
             s.Relate(InviteRelate.f, InviteRelate.a, InviteRelate.t, "約好下車後一起去");
+        }
+
+        // ---- 第八批 W4-A（World.Daily）：照 CommuteLoop.Daily 和 Dialogue/Daily/Daily.yarn 的寫法 ----
+
+        static readonly EventDefinition DailyDrinkEvent = new EventDefinition { id = "E24_daily_drink", minimumStage = RelationshipStage.Acquaintance };
+        static readonly EventDefinition DailyBadDayEvent = new EventDefinition { id = "E26_daily_bad_day", minimumStage = RelationshipStage.Acquaintance };
+        static readonly EventDefinition DailyUmbrellaEvent = new EventDefinition { id = "E29_daily_umbrella", minimumStage = RelationshipStage.Chatting };
+
+        /// <summary>第八批 W4-A：觀察了幾次、知道了幾件（日常）、請她喝了幾罐、她睡著幾次、今天很糟幾次、誤點時聊了幾次、共撐一把傘幾次。</summary>
+        public int DailyObserved;
+        public int DailyLearnedByObserving;
+        public int DailyDrinks;
+        public int DailyBadDays;
+        public int DailyDelayChats;
+        public int DailyUmbrellas;
+
+        /// <summary>看著她一會兒（一天一次）：還不知道的那件事就知道了（Observe）；已經知道的只是今天又看到。</summary>
+        void Observe(HabitInfo habit, int day, List<string> events)
+        {
+            DailyObserved++;
+            if (Story.Learn(habit.FactId, day, LearnWays.Observe).IsNew)
+            {
+                DailyLearnedByObserving++;
+                events.Add("觀察");
+            }
+        }
+
+        /// <summary>她今天很糟（月台；這一天沒有月台巧遇）：機器人選第一個——安靜地陪她（信任 +1）；朋友以上她自己說一點（project_rejected）。</summary>
+        void DailyBadDay(CommuteDayPlan plan, List<string> events)
+        {
+            DailyBadDays++;
+            events.Add("今天很糟");
+            EventSession s = State.BeginEvent(DailyBadDayEvent, plan.Day);
+            Story.DailyBonus(plan.Day, 0, Story.Rules.quietCompanyTrust, "安靜地陪她（機器人）");
+            if (s.Stage >= RelationshipStage.Friends && !Story.Knows("project_rejected")) Story.Learn("project_rejected", plan.Day, LearnWays.Event);
+            s.End();
+        }
+
+        /// <summary>誤點（第一個選項：一起聊幾句，熟悉度 +1）；會請她喝的機器人，她在月台時買一罐（先問她；知道熱可可就買熱可可＝用上，不知道就買別的、然後知道）。</summary>
+        void DailyDelayAndDrink(CommuteDayPlan plan, HabitInfo habit, List<string> events)
+        {
+            if (DailyLife.DelayMinutes(State.Seed, plan.Day, Story.Rules) > 0)
+            {
+                DailyDelayChats++;
+                events.Add("誤點");
+                Story.DailyBonus(plan.Day, Story.Rules.delayChatFamiliarity, 0, "誤點的閒聊（機器人）");
+            }
+            if (!Player.BuysDrinks || Her.stage < RelationshipStage.Acquaintance || !Story.CanAfford(Story.Rules.drinkPrice)) return;
+            if (habit != null && habit.Pose == HabitPose.HoldCan) return;
+            EventSession s = State.BeginEvent(DailyDrinkEvent, plan.Day);
+            if (!s.CanAsk("offer_drink"))
+            {
+                s.End();
+                return;
+            }
+            if (s.Ask("offer_drink").IsAccepted && Story.TrySpend(plan.Day, Story.Rules.drinkPrice, "請她喝了一罐（機器人）"))
+            {
+                DailyDrinks++;
+                events.Add("請她喝");
+                if (Story.Knows("likes_hot_cocoa")) Story.Use("likes_hot_cocoa", plan.Day);
+                else Story.Learn("likes_hot_cocoa", plan.Day, LearnWays.Event);
+            }
+            else s.RespectLastRefusal();
+            s.End();
+        }
+
+        /// <summary>下雨（住家站，她沒有和你同行時）：她有傘就由她提、機器人答應；不然機器人問。她答應就一起走到路口（回憶 shared_umbrella、信任 +1）。</summary>
+        void Umbrella(CommuteDayPlan plan, List<string> events)
+        {
+            EventSession s = State.BeginEvent(DailyUmbrellaEvent, plan.Day);
+            bool accepted;
+            if (DailyLife.SheHasUmbrella(State.Seed, plan.Day))
+            {
+                ConsentOffer offer = Her.mood == Mood.Stressed ? null : s.Offer("share_umbrella");
+                accepted = offer != null && s.Answer(offer, true).IsAccepted;
+            }
+            else if (s.CanAsk("share_umbrella"))
+            {
+                accepted = s.Ask("share_umbrella").IsAccepted;
+                if (!accepted) s.RespectLastRefusal();
+            }
+            else accepted = false;
+            s.End();
+            if (accepted)
+            {
+                DailyUmbrellas++;
+                events.Add("共撐一把傘");
+                Story.AddMemory("shared_umbrella", plan.Day);
+                Story.DailyBonus(plan.Day, 0, Story.Rules.umbrellaTrust, "共撐一把傘（機器人）");
+            }
+            State.Company.End();
         }
 
         /// <summary>車上聊天（第八批）：聊得來以上、今天還沒在車上聊過，走到她旁邊聊一個話題。</summary>

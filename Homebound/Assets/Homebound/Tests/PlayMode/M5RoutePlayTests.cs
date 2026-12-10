@@ -37,8 +37,8 @@ namespace Homebound.Tests.PlayMode
         const string WhereCafe = "站前那家咖啡廳。";
         const string Confess = "有件事，想趁今天告訴你。";
         const string AskComeOver = "我家就在前面。要不要上來喝杯茶再回去？";
-        const string GoodbyeDating = "路上小心。明天車上見。";
-        const string GoodbyeLovers = "路上小心。明天見。";
+        const string GoodbyeDating = "路上小心。車上見。";
+        const string GoodbyeLovers = "路上小心。到家傳訊息給我。";
 
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
         CommuteLoop Loop => Root.Commute;

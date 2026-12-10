@@ -111,17 +111,38 @@ namespace Homebound.Runtime.Audio
                 "同一座電梯", -600f),
             new RoomPreset(CommuteLoop.RoomId, "他的住處", 0.68f, 0.55f, -100f, -400f, -200f, 0.004f, 1220f, 0.006f, 100f, 100f,
                 "一般的房間：一房一廳約 3×7×2.4 m，有家具、沙發、窗簾，殘響約 0.4–0.5 秒"),
-            // ---- 第八批的新去處（2026-12-10 合併時先給合理的初值；它們自己的環境聲——海浪、機台、賣場的背景音——還沒做）----
-            new RoomPreset(BeachSpec.LocationId, "海邊", 0.9f, 0.35f, -1000f, -900f, -1800f, 0.035f, -700f, 0.03f, 35f, 55f,
-                "最開闊：面前是海、腳下是木棧道和沙，聲音幾乎都散掉；只有背後的黑松林散回來一點點，高頻被吃掉"),
-            new RoomPreset(DepartmentStoreSpec.LocationId, "百貨的禮品樓層", 1.2f, 0.6f, -150f, -400f, -350f, 0.010f, 250f, 0.018f, 100f, 100f,
-                "大賣場：約 20×16×3.2 m（約 1,000 m³），磁磚地面是硬的，但吸音的天花板、整排的商品和書會吸音、擴散：殘響約 0.8–1.0 秒，平滑、不金屬"),
-            new RoomPreset(GroundSurfaces.AmusementParkId, "遊樂園", 1.2f, 0.5f, -650f, -600f, -1100f, 0.022f, -480f, 0.03f, 55f, 70f,
-                "戶外的廣場：和街道差不多開放，四周的攤位、設施反射一點點"),
-            new RoomPreset(GroundSurfaces.ArcadeId, "電玩場所", 0.75f, 0.5f, -100f, -500f, -250f, 0.006f, 300f, 0.010f, 100f, 100f,
-                "室內、天花板低、鋪地毯，機台很多（擴散得很均勻、吸掉高頻）：殘響短，約 0.5–0.6 秒"),
-            new RoomPreset(GroundSurfaces.HillTrailId, "山上的步道", 1.1f, 0.35f, -900f, -900f, -1600f, 0.03f, -500f, 0.035f, 45f, 60f,
-                "樹林裡：樹幹之間散回來一點、葉子吃掉高頻，幾乎沒有殘響"),
+            // ---- 第八批的新去處（聲音第四輪 2026-12-10 重新訂：理由裡的數字見 tools-audio4/results/reference.md 第 5 節）----
+            new RoomPreset(BeachSpec.LocationId, "海邊", 0.9f, 0.35f, -1100f, -900f, -1900f, 0.045f, -750f, 0.03f, 35f, 55f,
+                "最開闊：面前是海（聲音出去就不回來），腳下是木棧道、下面是沙灘；只有背後約 8 公尺的黑松林散回來一點點——第一個反射約 45 毫秒（2 × 8 公尺 ÷ 343 m/s）、" +
+                "很小（比公園再小 2–3 dB）、高頻被松針吃掉（0.35）。所以海浪、腳步幾乎是乾的；空間的感覺來自海浪本身的遠近"),
+            new RoomPreset(DepartmentStoreSpec.LocationId, "百貨的禮品樓層", 1.2f, 0.6f, -150f, -400f, -350f, 0.010f, 150f, 0.018f, 100f, 100f,
+                "大賣場：20 × 16 × 3.2 m（約 1,000 m³）。購物中心的建議殘響時間 1.1–1.3 秒（NOISE-CON 2016 的建議值），這一層的天花板是吸音板、整排的商品和書在擴散和吸音，" +
+                "取 0.8–0.9 秒（設 1.2：高頻散得快 0.6，量到的寬頻殘響比設定短）；地磚是硬的，但沒有金屬感（擴散、密度 100）。" +
+                "臨界距離約 1.9 m（A = 0.161 V/T ≈ 180 m²）：1.5 公尺的腳步直達比殘響大約 2 dB，照第三輪的規則再乾一點"),
+            new RoomPreset(AmusementParkSpec.LocationId, "遊樂園的廣場", 1.1f, 0.5f, -700f, -600f, -1200f, 0.025f, -500f, 0.035f, 55f, 70f,
+                "戶外的廣場（30 × 25 m）：兩排攤位的正面在左右約 13 公尺、北邊是摩天輪的月台——反射回來的晚而且少（第一個約 25 毫秒），" +
+                "和街道差不多開放、比街道小一點（地面是連鎖磚、四周有花圃）"),
+            new RoomPreset(ArcadeSpec.LocationId, "電玩場所", 0.75f, 0.5f, -150f, -500f, -300f, 0.006f, 200f, 0.010f, 100f, 100f,
+                "室內 14 × 18 × 3.2 m（約 800 m³）、天花板沒有吊頂（塗黑、露出風管）、深色地毯、二十幾台機台擠在一起（擴散得很均勻、吸掉高頻）：" +
+                "殘響短，約 0.5–0.6 秒；機台的聲音大多是近的直達聲"),
+            new RoomPreset(GroundSurfaces.HillTrailId, "山上的步道", 1.5f, 0.75f, -950f, -850f, -1600f, 0.028f, -550f, 0.04f, 60f, 70f,
+                "樹林裡：芬蘭的森林量到 1 kHz 的殘響時間 1.3–1.7 秒（樹幹把聲音散回來，1 kHz 以上主要是樹幹的散射），但能量很小（大部分往上、往外散掉）：" +
+                "殘響時間長、大小很小；第一個反射約 28 毫秒（最近的樹幹約 5 公尺）、密度不高（一下一下的散射）"),
+        };
+
+        /// <summary>
+        /// 地點裡的小空間（第四輪，<see cref="VenueZones"/>）：聽者走進去時，殘響滑到這一組。id 是「地點 id#區域」。
+        /// </summary>
+        public static readonly RoomPreset[] ZonePresets =
+        {
+            new RoomPreset(AmusementParkSpec.LocationId + "#" + VenueZones.Gondola, "摩天輪的車廂", 0.3f, 0.95f, 0f, -150f, 0f, 0.0015f, 500f, 0.002f, 50f, 40f,
+                "很小的玻璃盒子：裡面 1.45 × 1.6 × 1.95 m（約 4.5 m³），四面是玻璃和鐵板、只有座墊吸音——Sabine 算約 0.3 秒；反射很早（1.5 毫秒）、" +
+                "玻璃不吃高頻（0.95），回聲和模態的密度低（盒子的染色，像電梯但更亮）。低頻壓 6 dB（同電梯：很小的硬盒子裡低頻會堆起來）", -600f),
+            new RoomPreset(ArcadeSpec.LocationId + "#" + VenueZones.PhotoBooth, "拍貼機的隔間", 0.2f, 0.45f, -200f, -700f, -100f, 0.001f, 0f, 0.002f, 80f, 60f,
+                "很小、很乾的布簾隔間：1.8 × 1.56 × 2.3 m（約 6.5 m³），背景板和兩側的布簾、布簾外是吵的店——殘響很短（約 0.12 秒）、高頻被布吃掉；" +
+                "外面的聲音由 OutingAmbience 壓小、變悶", -300f),
+            new RoomPreset(GroundSurfaces.HillTrailId + "#" + VenueZones.Lookout, "山頂的觀景台", 0.8f, 0.4f, -1200f, -900f, -2200f, 0.04f, -900f, 0.04f, 35f, 50f,
+                "開闊的木造平台（樹林的上面）：幾乎沒有反射，只剩下面的樹林散上來一點點"),
         };
 
         /// <summary>不認得的地點：一般的房間。</summary>
@@ -130,16 +151,31 @@ namespace Homebound.Runtime.Audio
 
         static Dictionary<string, RoomPreset> _byId;
 
+        static void Index()
+        {
+            if (_byId != null) return;
+            _byId = new Dictionary<string, RoomPreset>();
+            foreach (RoomPreset p in Presets) _byId[p.Id] = p;
+            foreach (RoomPreset p in ZonePresets) _byId[p.Id] = p;
+        }
+
         /// <summary>這個地點的殘響（不認得的用 <see cref="Fallback"/>）。</summary>
         public static RoomPreset For(string locationId)
         {
-            if (_byId == null)
-            {
-                _byId = new Dictionary<string, RoomPreset>();
-                foreach (RoomPreset p in Presets) _byId[p.Id] = p;
-            }
+            Index();
             return locationId != null && _byId.TryGetValue(locationId, out RoomPreset preset) ? preset : Fallback;
         }
+
+        /// <summary>這個地點裡這個小區域的殘響（<see cref="VenueZones"/>；區域是 null、或這個區域沒有自己的殘響時用地點的）。</summary>
+        public static RoomPreset For(string locationId, string zone)
+        {
+            Index();
+            if (locationId != null && zone != null && _byId.TryGetValue(locationId + "#" + zone, out RoomPreset preset)) return preset;
+            return For(locationId);
+        }
+
+        /// <summary>現在聽者所在的小區域（沒有就是 null）。</summary>
+        public string Zone { get; private set; }
 
         AudioListener _listener;
         AudioReverbFilter _filter;
@@ -162,7 +198,9 @@ namespace Homebound.Runtime.Audio
         void LateUpdate()
         {
             LocationRoot location = LocationRoot.Current;
-            if (location != null) Target = For(location.Id);
+            // 地點裡的小空間（摩天輪的車廂、拍貼機的隔間…）：看現在的聽者在哪裡（第四輪）
+            Zone = location != null && _listener != null ? VenueZones.ZoneAt(location, _listener.transform.position) : null;
+            if (location != null) Target = For(location.Id, Zone);
             if (!_hasCurrent)
             {
                 CopyFrom(Target);

@@ -9,6 +9,9 @@
 // 第八批（lines）：坐下時先走長椅的那件事（<<detour DateActivity>>：Act_park_bench——椅面涼、她的手很冰），
 //   再接你手上的飲料（手冰的人收到一罐熱的），再選話題，最後是這一次的那一段。第一次來的樣子在長椅那一段，這裡不重複。
 //   熱可可那一段：你知道她最喜歡熱可可時，多一個「記得」的選項；不知道時她說出來（likes_hot_cocoa）。
+// 第八批 W4-E（lines2）：話題聊完、接這一次的那一段之前，照剛才聊的那一類話題（last_topic_category()）接一句過場（沒聊話題、隨便聊聊時不說）；
+//   星期六（白天、放假的約會）不說「今天也辛苦了」「下班之後」「明天也要上班」這一類的話。
+//   星期六的公園是下午兩點（FlowSpec.SaturdayVenueMinute）：池子是白天，對面的窗戶還沒亮——不說「晚上的公園」、不猜窗戶。
 
 title: E15_Start
 ---
@@ -47,7 +50,7 @@ title: E15_Coffee
 title: E15_GreenTea
 ---
 （她的視線落到你手上的罐子。）
-她: 綠茶？……很適合晚上的公園。
+她: 綠茶？……很適合在池子邊喝。
 -> （把綠茶遞給她）茶園的女兒，會不會嫌棄罐裝的？ <<if knows("hometown_tea")>>
     <<use "hometown_tea">>
     <<event give_drink>>
@@ -89,7 +92,9 @@ title: E15_Cocoa
 
 title: E15_NoDrink
 ---
-<<if not has_flag("park_1")>>
+<<if is_saturday()>>
+    她: 入口那台販賣機，白天看起來好普通。……晚上的它，亮得像一盞燈。
+<<elseif not has_flag("park_1")>>
     她: 入口那台販賣機，在夜裡亮得像一盞燈。
 <<else>>
     她: 那台販賣機今天也好亮。……下次來，買一罐熱的坐在這裡喝吧。
@@ -110,6 +115,19 @@ title: E15_NoDrink
 title: E15_Talk
 ---
 <<detour TopicMenu>>
+<<if last_topic_category() == "Past">>
+    （她說完，抬頭看著對面的窗戶，好一陣子沒有說話。）
+<<elseif last_topic_category() == "Like">>
+    她: ……我說太多了。池子都聽膩了吧。
+<<elseif last_topic_category() == "Dislike">>
+    她: 說了自己的缺點，好像輕鬆了一點。……池子不會說出去吧。
+<<elseif last_topic_category() == "Daily">>
+    她: ……又講到公司的事了。好，到這裡為止。現在是公園的時間。
+<<elseif last_topic_category() == "Wish">>
+    她: 說出口了。……池子聽到了，就不能反悔了。
+<<elseif last_topic_category() == "AboutYou">>
+    （她把手縮進袖子裡，看著池子，好一陣子都沒有看你。）
+<<endif>>
 <<if not has_flag("park_1")>>
     <<jump E15_First>>
 <<elseif not has_flag("park_2")>>
@@ -124,13 +142,19 @@ title: E15_Talk
 title: E15_First
 ---
 （遠處的馬路上，有車經過。池子這邊，只聽得到水聲。）
-她: ……原來晚上的公園，是這種聲音。
--> 對面那排窗戶，你今天猜得出來嗎？ <<if knows("likes_lit_windows")>>
+她: ……原來坐在這裡，聽到的是這種聲音。
+<<declare $say_park_quiet = "">>
+<<if is_saturday()>>
+    <<set $say_park_quiet to "白天的公園，比想像中安靜。">>
+<<else>>
+    <<set $say_park_quiet to "晚上的公園，比想像中安靜。">>
+<<endif>>
+-> 對面那排窗戶，你今天猜得出來嗎？ <<if knows("likes_lit_windows") and not is_saturday()>>
     <<use "likes_lit_windows">>
     <<face Happy>>
     她: ……你記得我在猜晚餐。
     她: 嗯……最右邊那一扇，黃色的。一定是咖哩。
--> 晚上的公園，比想像中安靜。
+-> {$say_park_quiet}
     她: 嗯。風也比較涼，剛剛好。
 -> 你常常一個人來嗎？
     她: 偶爾。加班到很晚的時候，會繞到池邊的路上看一下水面，再回家。
@@ -151,7 +175,7 @@ title: E15_First
 
 title: E15_Second
 ---
-她: 今天在公司，一整天都有人在找我。電話、訊息、會議……
+她: 這個星期，每天都有人在找我。電話、訊息、會議……
 她: 現在什麼聲音都沒有，耳朵好像才慢慢回來。
 -> 很多人同時說話，耳朵會「滿出來」，對吧。 <<if knows("dislikes_noisy_crowds")>>
     <<use "dislikes_noisy_crowds">>
@@ -171,17 +195,21 @@ title: E15_Second
     <<face Happy>>
     她: 那說好了。
 -> 要是公司打來呢？
-    她: 那就……讓它響吧。明天再說。
+    她: 那就……讓它響吧。上班的時候再說。
 <<relate 2 0 3 "一起去了公園">>
 <<flag "park_2">>
-她: 跟你坐在這裡，好像真的下班了。
+<<if is_saturday()>>
+    她: 跟你坐在這裡，好像真的放假了。
+<<else>>
+    她: 跟你坐在這裡，好像真的下班了。
+<<endif>>
 ===
 
 title: E15_Third
 ---
 她: 池子裡好像有魚。剛才那邊有東西跳了一下。
 -> 是鯉魚吧。
-    她: 晚上也會出來啊。……跟我們一樣，下班之後才有自己的時間。
+    她: 牠們也有自己的時間啊。……跟我們一樣。
 -> 我沒看到。你眼睛真好。
     她: 因為我一直盯著水面發呆。
 （她把包包放在腳邊，伸了一個懶腰。）
@@ -197,7 +225,7 @@ title: E15_Third
     她: 那我們還真像。
 <<relate 2 0 3 "一起去了公園">>
 <<flag "park_3">>
-她: ……已經這麼晚了。走吧。
+她: ……時間過得好快。走吧。
 ===
 
 title: E15_Usual
@@ -206,7 +234,11 @@ title: E15_Usual
     <<face Happy>>
     她: 今天很順利喔。所以來這裡，是獎勵自己。
 <<elseif mood() == "Neutral">>
-    她: 今天也辛苦了。坐一下再回去吧。
+    <<if is_saturday()>>
+        她: 星期六的池子，好像也在放假。……坐一下再回去吧。
+    <<else>>
+        她: 今天也辛苦了。坐一下再回去吧。
+    <<endif>>
 <<elseif mood() == "Tired">>
     她: 今天有點累。……不過看著水面，就覺得好一點了。
 <<else>>
@@ -216,7 +248,7 @@ title: E15_Usual
     <<use "easy_silence">>
     （你們都沒有說話。風把池面吹皺了一下，又平了。）
     她: ……謝謝你知道，今天不用說話。
--> 今天的窗戶，猜到幾家了？ <<if knows("likes_lit_windows") and (mood() == "Happy" or mood() == "Neutral")>>
+-> 今天的窗戶，猜到幾家了？ <<if knows("likes_lit_windows") and (mood() == "Happy" or mood() == "Neutral") and not is_saturday()>>
     <<use "likes_lit_windows">>
     <<face Happy>>
     她: 三家咖哩、一家火鍋。……今天咖哩特別多。

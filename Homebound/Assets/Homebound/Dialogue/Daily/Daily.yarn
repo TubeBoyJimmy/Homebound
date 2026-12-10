@@ -1,0 +1,450 @@
+// 第八批 W4-A（daily）：日常的小事件和她晚上的訊息。節點的名字和指令不要改（程式照名字找）；台詞是草稿，可以改寫。
+// 規則在 Core 的 DailyLife／StoryState（數字在 StoryRules），指令和函式在 Scripts/Runtime/Dialogue/DailyYarnActions.cs。
+// 寫法照她的小傳（tools-story/results/bible.md）：有禮貌、句子短；累的時候話很少；熟了之後會吐槽、會笑。稱呼一律「你」，不出現名字。
+// 兩個檢查：全部只有對話，沒有接觸（R13）；其他人只是背景，沒有任何「被看到」的判斷（R15）。加分都很小、有每天的上限（daily_bonus）。
+// 每個選單至少兩個沒有條件的選項（StoryLinesTests 的標準）。
+//
+// Daily_Followup     你昨晚回了她的訊息：隔天遇到她時她接一句（E10／E4 的聊幾句、車上聊天的開場用一行 detour 接過來）。
+// Daily_Drink        請她喝一罐（月台的自動販賣機）：先問她（offer_drink，她可以婉拒），再選一罐。
+// Daily_Doze         她在車上睡著了（R8：這一段沒有任何詢問；旁白不寫她的樣子），到住家站時你可以輕聲叫她。
+// Daily_BadDay       她今天很糟（月台）：安靜地陪她／聊點別的／問怎麼了。
+// Daily_Delay        列車誤點：多出來的五分鐘（照階段四種）。
+// Daily_Reply        回她晚上的訊息（手機）：照那一則的種類，兩三個回覆。不加任何數值。
+// Daily_Umbrella     下雨（住家站的車門打開時）：要不要一起撐（share_umbrella）；她有傘的那幾天由她問。
+// Daily_UmbrellaWalk 一起撐傘走到路口：只有雨天才有的那一段，留下回憶 shared_umbrella。
+
+title: Daily_Followup
+---
+<<if followup_pending()>>
+    <<if followup_reply() == "sticker">>
+        她: 昨天那個貼圖……好可愛。你都用那種的啊。
+    <<elseif followup_reply() == "tease">>
+        <<if followup_kind() == "drink_cocoa" or followup_kind() == "drink_other">>
+            她: 昨天說好的喔。下次，我請你。……我記住了。
+        <<else>>
+            她: 昨天你回的那一句，我笑了好久。……很過分耶。
+        <<endif>>
+    <<elseif followup_reply() == "short">>
+        她: 昨天的訊息，謝謝你回。……短短的，可是我有看到。
+    <<elseif followup_kind() == "woke">>
+        她: 昨天……謝謝你沒有笑我。
+    <<elseif followup_kind() == "bad_day_quiet" or followup_kind() == "bad_day_talk" or followup_kind() == "bad_day_asked">>
+        她: 昨天，謝謝你。……今天好一點了。
+    <<elseif followup_kind() == "umbrella_yours">>
+        她: 昨天的傘……你那邊的肩膀，沒事吧？
+    <<elseif followup_kind() == "umbrella_hers">>
+        她: 昨天那把傘，兩個人撐有點小吧。……下次我帶大一點的。
+    <<elseif followup_kind() == "drink_cocoa" or followup_kind() == "drink_other">>
+        她: 昨天那一罐，我喝到最後一口。
+    <<elseif followup_kind() == "confess_yes">>
+        她: ……昨天的事，我到現在還覺得像做夢。
+    <<elseif followup_kind() == "first_date" or followup_kind() == "date" or followup_kind() == "saturday_agreed">>
+        她: 昨天你說的，我記住了喔。……下次，說好了。
+    <<else>>
+        她: 昨天的訊息，我看了兩次。……沒什麼，只是說一下。
+    <<endif>>
+    <<followup_heard>>
+<<endif>>
+===
+
+// ---- 請她喝一罐 ----
+
+title: Daily_Drink
+---
+（你在自動販賣機前停下來，回頭看了一眼。她還在平常等車的地方。）
+-> （走過去問她）要不要喝點什麼？我請你。 <<if can_ask("offer_drink") and can_afford(drink_price())>>
+    <<ask "offer_drink">>
+    <<if consent() == "accepted">>
+        <<jump Daily_DrinkPick>>
+    <<else>>
+        <<jump Daily_DrinkDeclined>>
+    <<endif>>
+-> （還是不要打擾她了）
+-> （看了一下飲料的顏色，走回去等車）
+===
+
+title: Daily_DrinkPick
+---
+<<if mood() == "Tired">>
+    她: ……可以嗎？那……謝謝。今天真的需要。
+<<elseif mood() == "Stressed">>
+    她: ……謝謝。剛好想喝點熱的。
+<<elseif stage() <= 1>>
+    她: 咦……可以嗎？那，謝謝。
+<<else>>
+    她: 這樣不好意思……那，謝謝。下次換我。
+<<endif>>
+（你投了錢。按鈕旁邊沒有字，只有飲料的顏色和一個小小的圖形。）
+-> 熱可可，對吧？ <<if knows("likes_hot_cocoa")>>
+    <<buy_drink "cocoa">>
+    <<use "likes_hot_cocoa">>
+    （你把熱可可遞給她。她用兩隻手接過去。）
+    她: ……你記得。
+    // 咖啡廳（Activities.yarn）也會說「被你記住了」：這裡照日子輪流三句，連著幾天請她喝也不會一直聽到同一句
+    <<if stage() >= 3>>
+        <<if day() % 3 == 0>>
+            她: 每次都是熱可可。……你不會覺得我很無聊嗎？
+        <<elseif day() % 3 == 1>>
+            她: 好燙。……剛剛好。
+        <<else>>
+            她: 這一罐，我要慢慢喝。
+        <<endif>>
+    <<endif>>
+-> （紅褐色的那一罐：熱可可） <<if not knows("likes_hot_cocoa")>>
+    <<buy_drink "cocoa">>
+    （你把熱可可遞給她。她用兩隻手接過去，愣了一下。）
+    她: 熱可可……我最喜歡這個。
+    她: 一年四季都是這個。……好暖。
+    <<learn "likes_hot_cocoa">>
+-> （奶茶色的那一罐：甜的罐裝咖啡）
+    <<buy_drink "sweet_coffee">>
+    （你把罐裝咖啡遞給她。）
+    她: 謝謝。加班的時候常常喝這個。……是燃料。
+    她: 不過說真的，累的時候我比較想喝熱可可。下次換我請你。
+    <<learn "likes_hot_cocoa">>
+-> （綠色的那一罐：熱茶）
+    <<buy_drink "tea">>
+    （你把熱茶遞給她。）
+    她: 茶……謝謝。很暖。
+    她: 不過這種時間，我最想喝的其實是熱可可。……下次我自己買。
+    <<learn "likes_hot_cocoa">>
+-> （淡藍色的那一罐：水）
+    <<buy_drink "water">>
+    （你把水遞給她。）
+    她: 水……謝謝。很健康。
+    她: ……其實我比較想要熱的。熱可可那種。
+    <<learn "likes_hot_cocoa">>
+===
+
+title: Daily_DrinkDeclined
+---
+<<if asked_again()>>
+    她: ……剛才不是說過了嗎。今天真的不用。
+<<else>>
+    她: 不用啦。今天心情很好……換我請你才對。
+    她: 今天先不要，好嗎？下次。
+<<endif>>
+-> 好，那下次。
+    <<respect_refusal>>
+    她: 嗯。說好了喔。
+-> （笑著點點頭，走回去等車）
+    <<respect_refusal>>
+===
+
+// ---- 她睡著了（R8：沒有任何詢問；旁白只說她在睡，不寫她的樣子；不碰她）----
+
+title: Daily_Doze
+---
+（電車到了住家站。車門開了。她還在睡。）
+-> （輕聲叫她）……到了喔。
+    <<event she_wakes>>
+    <<daily_bonus "wake">>
+    （她抬起頭，眨了兩下眼睛，看了一眼窗外的站名。）
+    <<if stage() <= 1>>
+        她: ……啊！謝、謝謝。
+        （她抓起包包，對你點了一下頭。）
+    <<elseif stage() == 2>>
+        她: ……到了？啊……謝謝你叫我。
+        她: 差一點就坐過站了。……好丟臉。
+    <<else>>
+        她: ……到了？……被你看到了。
+        她: 謝謝你叫我。今天真的撐不住了。
+    <<endif>>
+-> （不打擾她，先走到門邊）
+    （提示音響起。她猛地抬起頭，看到站名，抓起包包站了起來。）
+    <<event she_wakes>>
+===
+
+// ---- 她今天很糟 ----
+
+title: Daily_BadDay
+---
+（她站在比平常遠一點的地方。沒有看手機，只是看著軌道那一頭。）
+-> （走過去，安靜地站在她旁邊等車）
+    <<daily_bonus "quiet">>
+    （你站到她旁邊，隔著一個人的距離。兩個人都沒有說話。）
+    （電子看板上的時間跳了一下。她輕輕吐了一口氣。）
+    <<if stage() >= 3 and not knows("project_rejected")>>
+        她: ……新的案子，今天又被退回來了。
+        她: 課長一直問「賣點在哪裡」。……我也很想知道。
+        <<learn "project_rejected">>
+        她: ……謝謝你什麼都沒問。
+    <<elseif stage() >= 3>>
+        她: ……謝謝。這樣就好。
+    <<elseif stage() == 2>>
+        她: ……謝謝。
+    <<else>>
+        （她看了你一眼，很小地點了點頭。）
+    <<endif>>
+-> 聊點別的吧。
+    <<bad_day_choice "talk">>
+    <<topics_open>>
+    <<topic_pick 0>>
+    <<if picked_node() != "">>
+        <<detour {picked_node()}>>
+    <<endif>>
+    她: ……謝謝你陪我說些有的沒的。
+-> 今天……怎麼了嗎？
+    <<bad_day_choice "asked">>
+    <<if stage() <= 2>>
+        她: ……沒什麼。只是有點累。
+        （她笑了一下，沒有再說下去。）
+    <<elseif not knows("project_rejected")>>
+        她: 還好啦。……好吧，不太好。
+        她: 案子又被退了。第四次。
+        <<learn "project_rejected">>
+    <<else>>
+        她: ……還是那個案子。
+        她: 今天先不說這個，好嗎？……不是不想跟你說。
+    <<endif>>
+===
+
+// ---- 列車誤點（照階段四種）----
+
+title: Daily_Delay
+---
+<<detour Daily_Followup>>
+<<if stage() == 0>>
+    （電子看板上的時間跳了一下。她看了一眼，輕輕嘆了一口氣。）
+    （你們的視線對上了一下。她有點不好意思地笑了笑。）
+    -> （也笑了一下）
+        <<daily_bonus "delay">>
+        （她點了點頭，又看回軌道那一頭。）
+    -> （看回電子看板）
+<<elseif stage() <= 2>>
+    她: 晚五分鐘……今天就是這樣的一天。
+    -> 五分鐘，剛好可以發呆。
+        <<daily_bonus "delay">>
+        她: 發呆……好主意。那我發呆五分鐘。
+    -> 前一站的訊號檢查，好像常常這樣。
+        <<daily_bonus "delay">>
+        她: 對啊。上個月也一次。……我記得，因為那天我也很累。
+<<elseif stage() == 3>>
+    她: 誤點了。……你知道嗎，我有點喜歡誤點。
+    她: 誤點的五分鐘，是一天裡唯一不用趕的時間。
+    -> 那我們就好好用掉這五分鐘。
+        <<daily_bonus "delay">>
+        她: ……嗯。那，你今天過得怎麼樣？我先聽你說。
+    -> （一起看著軌道那一頭的燈）
+        <<daily_bonus "delay">>
+        （遠處的號誌從紅色變成黃色。她小聲說：「快了。」）
+<<else>>
+    她: 晚五分鐘。……那我們可以多聊五分鐘。
+    她: 說真的，我剛剛有一點點感謝那個訊號。
+    -> 我也是。
+        <<daily_bonus "delay">>
+        她: 學人精。……不過，嗯。
+    -> 五分鐘夠聊什麼？
+        <<daily_bonus "delay">>
+        她: 夠聊你今天中午吃了什麼。……快說。
+<<endif>>
+===
+
+// ---- 回她晚上的訊息（手機；不加任何數值）----
+
+title: Daily_Reply
+---
+（手機：她昨晚的訊息「{night_text()}」）
+<<if night_kind() == "contacts">>
+    -> 這邊才要請多指教。
+        <<daily_reply "warm">>
+    -> （回一個鞠躬的貼圖）
+        <<daily_reply "sticker">>
+    -> 今天也辛苦了。
+        <<daily_reply "short">>
+<<elseif night_kind() == "first_date">>
+    -> 我也很開心。下次再一起去。
+        <<daily_reply "warm">>
+    -> （回一個熱可可的貼圖）
+        <<daily_reply "sticker">>
+    -> 到家就好。晚安。
+        <<daily_reply "short">>
+<<elseif night_kind() == "date">>
+    -> 我也是。今天謝謝你。
+        <<daily_reply "warm">>
+    -> 下次去哪裡，換你決定。
+        <<daily_reply "tease">>
+    -> （回一個晚安的貼圖）
+        <<daily_reply "sticker">>
+<<elseif night_kind() == "invite_refused">>
+    -> 不用道歉。好好休息。
+        <<daily_reply "warm">>
+    -> 好，下次再約。
+        <<daily_reply "short">>
+<<elseif night_kind() == "confess_yes">>
+    -> 我也是。……明天見。
+        <<daily_reply "warm">>
+    -> 我的心臟也是。晚安。
+        <<daily_reply "tease">>
+<<elseif night_kind() == "confess_not_yet">>
+    -> 不急。我會等。
+        <<daily_reply "warm">>
+    -> 謝謝你認真想。晚安。
+        <<daily_reply "short">>
+<<elseif night_kind() == "visit">>
+    -> 茶的評分，我記住了。
+        <<daily_reply "tease">>
+    -> 到家就好。晚安。
+        <<daily_reply "short">>
+<<elseif night_kind() == "saturday_agreed">>
+    -> 我也很期待。
+        <<daily_reply "warm">>
+    -> （回一個打勾勾的貼圖）
+        <<daily_reply "sticker">>
+    -> 說好了。
+        <<daily_reply "short">>
+<<elseif night_kind() == "saturday_no_show">>
+    -> 對不起，臨時有事。下次一定。
+        <<daily_reply "warm">>
+    -> 抱歉……下次我先到。
+        <<daily_reply "short">>
+<<elseif night_kind() == "drink_cocoa">>
+    -> 不客氣。熱的最好喝。
+        <<daily_reply "warm">>
+    -> 下次換你請，說好了喔。
+        <<daily_reply "tease">>
+    -> （回一個熱可可的貼圖）
+        <<daily_reply "sticker">>
+<<elseif night_kind() == "drink_other">>
+    -> 下次就買熱可可。
+        <<daily_reply "warm">>
+    -> 說好了，下次你請。
+        <<daily_reply "tease">>
+<<elseif night_kind() == "woke">>
+    -> 不會丟臉。……今天辛苦了。
+        <<daily_reply "warm">>
+    -> 已經忘掉了。
+        <<daily_reply "tease">>
+    -> （回一個打瞌睡的貼圖）
+        <<daily_reply "sticker">>
+<<elseif night_kind() == "bad_day_quiet" or night_kind() == "bad_day_talk" or night_kind() == "bad_day_asked">>
+    -> 不用謝。今天早點睡。
+        <<daily_reply "warm">>
+    -> 明天會好一點的。
+        <<daily_reply "short">>
+    -> （回一個熱可可的貼圖）
+        <<daily_reply "sticker">>
+<<elseif night_kind() == "delay">>
+    -> 我也不討厭。
+        <<daily_reply "warm">>
+    -> 下次誤點，換我先找你聊。
+        <<daily_reply "tease">>
+<<elseif night_kind() == "umbrella_yours">>
+    -> 沒事，一下就乾了。
+        <<daily_reply "warm">>
+    -> 下次帶兩把傘。……開玩笑的。
+        <<daily_reply "tease">>
+<<elseif night_kind() == "umbrella_hers">>
+    -> 謝謝你的傘。下次換我撐。
+        <<daily_reply "warm">>
+    -> 有點擠，可是很好玩。
+        <<daily_reply "tease">>
+<<elseif night_kind() == "plain">>
+    -> 今天也辛苦了。
+        <<daily_reply "warm">>
+    -> 我也到家了。晚安。
+        <<daily_reply "short">>
+    -> （回一個晚安的貼圖）
+        <<daily_reply "sticker">>
+<<else>>
+    -> 晚安。
+        <<daily_reply "short">>
+    -> （回一個晚安的貼圖）
+        <<daily_reply "sticker">>
+<<endif>>
+（訊息顯示「已讀」。）
+===
+
+// ---- 下雨：要不要一起撐 ----
+
+title: Daily_Umbrella
+---
+（車門打開。外面在下雨，雨打在月台的屋頂上。）
+<<if she_has_umbrella()>>
+    她: 下雨了……你有帶傘嗎？
+    -> ……沒有。早上明明是晴天。
+    -> （搖搖頭）
+    // 她壓力大的日子不會提（share_umbrella 的 declineMoods），那天她只說一句就先走了
+    <<if mood() != "Stressed">>
+        她: 我有一把。……要一起撐嗎？走到路口就好。
+        <<offer "share_umbrella" "……那就麻煩你了。" "沒關係，我跑一下就到了。">>
+    <<endif>>
+    <<if consent() == "accepted">>
+        她: 嗯。那，走吧。
+        <<jump Daily_UmbrellaAgreed>>
+    <<elseif consent() == "declined">>
+        她: ……好。那你小心，不要感冒了。
+    <<else>>
+        她: ……雨好大。你回家路上小心。
+    <<endif>>
+<<else>>
+    她: ……下雨了。早上明明還是晴天。
+    （她在包包裡翻了一下。沒有傘。）
+    -> 要不要一起撐？我有帶傘。走到路口就好。 <<if can_ask("share_umbrella")>>
+        <<ask "share_umbrella">>
+        <<if consent() == "accepted">>
+            她: ……可以嗎？那，打擾了。
+            <<jump Daily_UmbrellaAgreed>>
+        <<else>>
+            <<jump Daily_UmbrellaDeclined>>
+        <<endif>>
+    -> （點點頭，各自下車）
+    -> 雨好像越下越大了。
+        她: 嗯……跑一下就到了。
+<<endif>>
+===
+
+title: Daily_UmbrellaAgreed
+---
+（你們一起走向車門。）
+===
+
+title: Daily_UmbrellaDeclined
+---
+<<if asked_again()>>
+    她: ……剛才說過了。真的沒關係。
+<<else>>
+    她: 沒關係，跑一下就到了。……謝謝你。
+<<endif>>
+-> 好，那你小心。
+    <<respect_refusal>>
+-> （點點頭）
+    <<respect_refusal>>
+===
+
+title: Daily_UmbrellaWalk
+---
+（出了車站，雨下得正大。兩個人撐著一把傘走，中間空著一個拳頭的距離。）
+<<if she_has_umbrella()>>
+    （她把傘往你這邊偏了一點。傘的另一邊，雨一直滴下來。）
+    -> 傘往你那邊一點。你會淋到。
+        她: 不要緊。……我的傘，我說了算。
+    -> （往外站開一點，讓傘回到中間）
+        她: ……你很奸詐耶。這樣我就不能偏過去了。
+<<else>>
+    （你把傘往她那邊偏了一點。雨打在你另一邊的肩膀上。）
+    她: ……你那邊會淋濕。
+    -> 沒關係，我不怕冷。
+        <<if knows("sensitive_to_cold")>>
+            她: ……你是在說我嗎。冰箱的手，今天也很冰。
+        <<else>>
+            她: 我很怕冷。……所以，謝謝。
+        <<endif>>
+    -> 走慢一點就好，不用趕。
+        她: 嗯。……不用趕。
+<<endif>>
+（雨打在傘上的聲音，比電車還大聲。）
+<<if stage() <= 3>>
+    她: 這條路，平常一個人走，好像比較長。
+<<else>>
+    她: 下雨天，好像也沒那麼討厭了。
+<<endif>>
+（路口到了。她站到屋簷下面。）
+她: 我家往這邊。……今天謝謝你。
+<<memory "shared_umbrella">>
+<<daily_bonus "umbrella">>
+-> 路上小心。
+    她: 嗯。你也是。
+-> 回家記得擦乾頭髮。
+    她: ……你也是。
+===

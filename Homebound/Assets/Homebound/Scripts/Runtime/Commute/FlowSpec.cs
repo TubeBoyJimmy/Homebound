@@ -11,6 +11,42 @@ namespace Homebound.Runtime.Commute
         /// <summary>星期六從幾點開始（在你的住處選「今天要做什麼」）。只是時鐘上的數字：去處的燈光照各自的地點。</summary>
         public const int SaturdayStartMinute = 10 * 60;
 
+        // ---- 星期六的時刻（2026-12-10）----
+        // 星期六早上在家是早上十點；出門之後時鐘往後調到那個去處的時刻。地點照時鐘選白天或晚上的樣子（Locations/SceneTime）：
+        // 以前時鐘一整天停在十點，但海邊是夕陽、公園是深夜——時鐘和畫面對不上。
+
+        /// <summary>星期六去咖啡廳打工是幾點到；一個人去百貨（或出門前先去百貨）是幾點到。</summary>
+        public const int SaturdayShiftMinute = 10 * 60 + 30;
+        public const int SaturdayShoppingMinute = 11 * 60;
+        /// <summary>
+        /// 星期六回到街上（送她到路口、打工收工、逛完百貨回家）最早是幾點：天已經黑了——街道和你的住處回來時是晚上的樣子。
+        /// </summary>
+        public const int SaturdayEveningMinute = 19 * 60 + 30;
+        /// <summary>沒有列在 <see cref="SaturdayVenueMinute"/> 裡的去處，星期六幾點到。</summary>
+        public const int SaturdayDefaultVenueMinute = 14 * 60;
+
+        /// <summary>
+        /// 星期六和她出門，幾點到那個去處：照那個地點做成的時刻（山上、水族館、公園是下午；海邊是夕陽；遊樂園是傍晚亮燈的時候；
+        /// 餐廳是晚餐）。時鐘只會往後調，不會倒退（先去百貨再去找她，到的時間不會比離開百貨早）。
+        /// </summary>
+        public static int SaturdayVenueMinute(string venueId)
+        {
+            switch (venueId)
+            {
+                case "hill_trail": return 13 * 60 + 30;
+                case "aquarium": return 13 * 60 + 30;
+                case "park": return 14 * 60;
+                case "department_store": return 14 * 60;
+                case "cafe": return 15 * 60;
+                case "arcade": return 15 * 60;
+                case "cinema": return 15 * 60 + 30;
+                case "beach": return 17 * 60;
+                case "amusement_park": return 17 * 60 + 45;
+                case "restaurant": return 18 * 60 + 30;
+                default: return SaturdayDefaultVenueMinute;
+            }
+        }
+
         /// <summary>
         /// 星期六去咖啡廳打工，最多幾張點單（推估：點單大約每一兩分鐘一張，做一杯義式或手沖要兩三分鐘，六杯大約是實際玩二十分鐘，
         /// 和平日一趟通勤差不多；做完六杯就自動收工）。

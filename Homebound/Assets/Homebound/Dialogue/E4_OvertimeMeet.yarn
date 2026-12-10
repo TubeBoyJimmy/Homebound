@@ -111,6 +111,7 @@ title: E4_TalkRefused
 // 聊得來、朋友：她的招呼照階段，心情那一句照心情；都照這是第幾次輪流（三種）。
 title: E4_Chat
 ---
+// 第八批 W4-E（lines2）：星期五你問「明天」的時候，她會吐槽你（明天是星期六）。
 <<if stage() >= 4>>
     <<jump E4_Close>>
 <<endif>>
@@ -165,6 +166,7 @@ title: E4_Chat
         她: 今天平平的。……不好也不壞，是最常見的那種。
     <<endif>>
 <<endif>>
+<<detour Daily_Followup>>
 <<detour TopicMenu>>
 <<if visited_count("E4_Chat") % 2 == 0>>
     -> 辛苦了。回去早點睡吧。
@@ -179,7 +181,12 @@ title: E4_Chat
     -> 辛苦了。回去早點睡吧。
         她: 嗯。……你也是，不要在電腦前面睡著喔。
     -> 明天也會加班嗎？
-        她: 看案子。……如果會，那明天見。
+        <<if weekday() == 5>>
+            她: 明天是星期六喔。……你是不是加班加到忘了。
+            她: 下星期的話，看案子。
+        <<else>>
+            她: 看案子。……如果會，那明天見。
+        <<endif>>
 <<endif>>
 <<relate 2 1 0 "加班的電車上聊了幾句">>
 ===
@@ -238,6 +245,7 @@ title: E4_Close
         她: 你今天有吃晚餐嗎？……我猜沒有。我也沒有。
     <<endif>>
 <<endif>>
+<<detour Daily_Followup>>
 <<detour TopicMenu>>
 <<if visited_count("E4_Close") % 2 == 0>>
     -> 辛苦了。到站我叫你。
@@ -251,7 +259,12 @@ title: E4_Close
         她: ……嗯。那我閉一下。數到七就好。
     -> 明天也加班的話，我在這班車上。
         <<face Happy>>
-        她: 說好了喔。那我明天也不急著走。
+        <<if weekday() == 5>>
+            她: ……明天是星期六耶。
+            她: 下星期。下星期加班的話，說好了喔。
+        <<else>>
+            她: 說好了喔。那我明天也不急著走。
+        <<endif>>
 <<endif>>
 <<relate 2 1 0 "加班的電車上聊了幾句">>
 ===

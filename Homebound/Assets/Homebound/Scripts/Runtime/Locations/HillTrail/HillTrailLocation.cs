@@ -108,6 +108,28 @@ namespace Homebound.Runtime.Locations
             // 反射探針最後才拍（要等所有東西都建好）
             HillTrailLighting.RenderProbe(c);
             LastBuildMilliseconds = (float)watch.Elapsed.TotalMilliseconds;
+
+            _pavilionHeroineSeat = null;
+            foreach (Homebound.Runtime.Interactables.SeatSpot seat in hill.GetComponentsInChildren<Homebound.Runtime.Interactables.SeatSpot>(true))
+                if (seat.name == S.PavilionHeroineSeatName) _pavilionHeroineSeat = seat;
+            _bentosFollowSeat = false;
+        }
+
+        Homebound.Runtime.Interactables.SeatSpot _pavilionHeroineSeat;
+        bool _bentosFollowSeat;
+
+        /// <summary>
+        /// 她坐在涼亭的兩人桌時（就是「在涼亭吃便當」那件事：背景人物不會坐這個座位），兩個便當出現在桌上；她站起來就收掉。
+        /// 流程不用知道便當的事。只在她坐下、站起來的那一刻動一次，所以別人直接呼叫 <see cref="ShowBentos"/> 不會被蓋掉。
+        /// （2026-12-10 實機試玩：對話說「你打開帶來的便當」，桌上卻是空的。）
+        /// </summary>
+        void Update()
+        {
+            if (Bentos == null || _pavilionHeroineSeat == null) return;
+            bool seated = _pavilionHeroineSeat.IsOccupied;
+            if (seated == _bentosFollowSeat) return;
+            _bentosFollowSeat = seated;
+            ShowBentos(seated);
         }
 
         /// <summary>三個活動點（id、名稱照 STORY-DATA 第 9 節）。</summary>

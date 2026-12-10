@@ -467,6 +467,23 @@ namespace Homebound.Runtime.Dialogue
         public string CallbackNode => _encounter != null ? Story.Callback(_encounter) : string.Empty;
 
         /// <summary>
+        /// 腳本的 last_topic_category()（第八批 W4-A）：這次相遇剛聊的話題是哪一類的事（Like、Dislike、Daily、Past、Wish、AboutYou）；
+        /// 選了隨便聊聊、還沒聊、資料裡沒有那件事時是空字串。約會時看整次約會共用的那一個「相遇」（坐下時聊的、活動點之後聊的都算）。
+        /// </summary>
+        public string LastTopicCategory
+        {
+            get
+            {
+                TopicEncounter encounter = _encounter;
+                if (encounter == null && Story.CurrentDate != null) DateEncounters.TryGetValue(Story.CurrentDate, out encounter);
+                if (encounter == null || string.IsNullOrEmpty(encounter.PickedTopic)) return string.Empty;
+                TopicInfo topic = Story.Catalog.Topic(encounter.PickedTopic);
+                FactInfo fact = topic != null ? Story.Catalog.Fact(topic.FactId) : null;
+                return fact != null ? fact.Category.ToString() : string.Empty;
+            }
+        }
+
+        /// <summary>
         /// 腳本的 date_activity_node()：這次約會坐下時做的那件事的節點（Act_去處_活動）；資料或節點沒有時是空字串。
         /// 第八批第三波：先在活動點做了別的事（例如公園先散步、再坐到長椅），坐下時要跑的是坐下的那一件，
         /// 所以先找這個去處「坐下時做的那一件」（StoryHooks.MainActivity），沒有再照做過的順序。

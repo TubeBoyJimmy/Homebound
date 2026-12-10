@@ -19,6 +19,7 @@ namespace Homebound.Core
     /// <item><b>里程碑的條件</b>（<see cref="MissingFor"/>）：只決定能不能開口（R4），不是她回答的理由。資料裡沒有「她的事」時一律不算（照第七批的規則走）。</item>
     /// </list>
     /// 同意的規則（R4–R11）完全沒有經過這裡：這裡只會透過 <see cref="RelationshipService.Apply"/> 加熟悉度和好感，不碰信任、戒心、階段。
+    /// 例外只有兩個，都很小：星期六放她鴿子（信任 −2，<see cref="MissSaturday"/>）、日常的小事件（信任或熟悉度 +1、有每天的上限，<see cref="DailyBonus"/>）。
     /// </summary>
     public sealed class StoryState
     {
@@ -893,6 +894,90 @@ namespace Homebound.Core
         }
 
         // =====================================================================
+        // 日常（第八批 W4-A daily；規則在 DailyLife，數字在 StoryRules）
+        // =====================================================================
+
+        int _dailyBonusDay = -1;
+        int _dailyBonusUsed;
+        int _nightDay = -1;
+        string _nightKind = string.Empty;
+        int _replyDay = -1;
+        string _replyKind = string.Empty;
+        string _replyId = string.Empty;
+        bool _replyHeard;
+
+        /// <summary>她晚上的訊息：收到之後幾天內還能回（之後就算了）。</summary>
+        public const int ReplyWindowDays = 3;
+        /// <summary>你回了訊息之後，幾天內遇到她時她會接一句（之後就不提了）。</summary>
+        public const int FollowupWindowDays = 3;
+
+        /// <summary>
+        /// 小事件的加分（叫醒睡著的她、安靜地陪她、誤點時聊幾句、共撐一把傘）：照每天的上限（<see cref="StoryRules.dailyBonusCap"/>，熟悉度＋信任合計）裁掉，
+        /// 回傳實際加了多少。不碰好感、戒心、階段。日常是讓每天不一樣，不是用來刷數值的。
+        /// </summary>
+        public int DailyBonus(int day, int familiarity, int trust, string reason)
+        {
+            if (_dailyBonusDay != day)
+            {
+                _dailyBonusDay = day;
+                _dailyBonusUsed = 0;
+            }
+            int room = Math.Max(0, Rules.dailyBonusCap - _dailyBonusUsed);
+            int f = Math.Max(0, Math.Min(familiarity, room));
+            room -= f;
+            int t = Math.Max(0, Math.Min(trust, room));
+            _dailyBonusUsed += f + t;
+            if (f + t > 0)
+                _relationships.Apply(CharacterId, new RelationshipDelta(f, 0, t), ChangeSource.Event, "日常：" + (reason ?? string.Empty));
+            return f + t;
+        }
+
+        /// <summary>這一天小事件已經加了幾點（上限是 <see cref="StoryRules.dailyBonusCap"/>）。</summary>
+        public int DailyBonusOn(int day) => _dailyBonusDay == day ? _dailyBonusUsed : 0;
+
+        /// <summary>她最近一則可以回的晚上的訊息是哪一天（沒有是 -1）、哪一種（回覆的選項照這個）。</summary>
+        public int NightMessageDay => _nightDay;
+        public string NightMessageKind => _nightKind;
+
+        /// <summary>她今晚傳了一則可以回的訊息（一天結束、存檔之前記下來；舊的那一則就不能回了）。</summary>
+        public void RecordNightMessage(int day, string kind)
+        {
+            if (string.IsNullOrEmpty(kind)) return;
+            _nightDay = day;
+            _nightKind = kind;
+        }
+
+        /// <summary>現在能不能回她最近那一則晚上的訊息：有訊息、還沒回過、收到之後 <see cref="ReplyWindowDays"/> 天內。一則只能回一次（一天最多一次）。</summary>
+        public bool CanReply(int today) =>
+            _nightDay >= 0 && _nightKind.Length > 0 && _replyDay != _nightDay && today >= _nightDay && today - _nightDay <= ReplyWindowDays;
+
+        /// <summary>回了她的訊息（replyId 是你回的那一種：對話裡選的）。不加任何數值。不能回時回傳 false、什麼都不改。</summary>
+        public bool Reply(int today, string replyId)
+        {
+            if (!CanReply(today) || string.IsNullOrEmpty(replyId)) return false;
+            _replyDay = _nightDay;
+            _replyKind = _nightKind;
+            _replyId = replyId;
+            _replyHeard = false;
+            return true;
+        }
+
+        /// <summary>你回的是哪一天的訊息（沒有是 -1）、那一則是哪一種、你回了哪一種。</summary>
+        public int ReplyDay => _replyDay;
+        public string ReplyKind => _replyKind;
+        public string ReplyId => _replyId;
+
+        /// <summary>隔天遇到她時，她要不要接一句你回的訊息：回過、她還沒接、是那則訊息之後的日子、<see cref="FollowupWindowDays"/> 天內。</summary>
+        public bool FollowupPending(int today) =>
+            _replyDay >= 0 && !_replyHeard && _replyId.Length > 0 && today > _replyDay && today - _replyDay <= FollowupWindowDays;
+
+        /// <summary>她接過那一句了（不會再提）。</summary>
+        public void MarkFollowupHeard()
+        {
+            if (_replyDay >= 0) _replyHeard = true;
+        }
+
+        // =====================================================================
         // 當天總結、存檔
         // =====================================================================
 
@@ -921,6 +1006,12 @@ namespace Homebound.Core
                 saturdayDay = _saturdayDay,
                 saturdayVenue = _saturdayVenue,
                 saturdayAgreedDay = _saturdayAgreedDay,
+                nightDay = _nightDay,
+                nightKind = _nightKind,
+                replyDay = _replyDay,
+                replyKind = _replyKind,
+                replyId = _replyId,
+                replyHeard = _replyHeard,
             };
             foreach (KnownFactRecord r in _knownOrder)
                 data.facts.Add(new KnownFactRecord { id = r.id, day = r.day, via = r.via, uses = r.uses, lastUseDay = r.lastUseDay });
@@ -952,11 +1043,19 @@ namespace Homebound.Core
             _inventory.Clear();
             CurrentDate = null;
             LastDate = null;
+            _dailyBonusDay = -1;
+            _dailyBonusUsed = 0;
             if (data == null)
             {
                 Money = Rules.startingMoney;
                 _smallTalkFamiliarityDay = -1;
                 ClearSaturdayPlan();
+                _nightDay = -1;
+                _nightKind = string.Empty;
+                _replyDay = -1;
+                _replyKind = string.Empty;
+                _replyId = string.Empty;
+                _replyHeard = false;
                 return;
             }
             Money = Math.Max(0, data.money);
@@ -964,6 +1063,12 @@ namespace Homebound.Core
             _saturdayDay = data.saturdayDay;
             _saturdayVenue = data.saturdayVenue ?? string.Empty;
             _saturdayAgreedDay = data.saturdayAgreedDay;
+            _nightDay = data.nightDay;
+            _nightKind = data.nightKind ?? string.Empty;
+            _replyDay = data.replyDay;
+            _replyKind = data.replyKind ?? string.Empty;
+            _replyId = data.replyId ?? string.Empty;
+            _replyHeard = data.replyHeard;
             if (data.facts != null)
                 foreach (KnownFactRecord r in data.facts)
                 {

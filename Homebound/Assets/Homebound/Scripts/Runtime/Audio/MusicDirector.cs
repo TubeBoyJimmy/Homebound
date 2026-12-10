@@ -194,6 +194,9 @@ namespace Homebound.Runtime.Audio
             if (talking) target += DialogueDuckDb;
             if (_commute != null && _commute.InCar) target += RidingDuckDb * Mathf.Clamp01(_commute.RunLevel);
             if (GamePause.IsPaused) target += PausedDuckDb;
+            // 地點本身的壓低（第四輪：山上的步道，樹林在前面）
+            LocationRoot here = LocationRoot.Current;
+            if (here != null && ForcedPlaylist == MusicPlaylist.None) target += Music.PlaceDuckDb(here.Id);
             _duckDb = Mathf.MoveTowards(_duckDb, target, dt * Mathf.Abs(DialogueDuckDb) / DuckSlideSeconds);
             float duck = Mathf.Pow(10f, _duckDb / 20f);
 

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Homebound.Editor.Audio
 {
     /// <summary>
-    /// 腳步聲（聲音第三輪，2026-12-10 重做；使用者：「走路我覺得還是算不真實」）。七種地面，每一種 16 個檔：
+    /// 腳步聲（聲音第三輪，2026-12-10 重做；使用者：「走路我覺得還是算不真實」）。十種地面（第四輪加了木棧道、沙、土和落葉），每一種 16 個檔：
     /// <list type="bullet">
     /// <item>變化編號 % 4 是「哪一種」：0 = 左腳跟落地、1 = 右腳跟落地、2 = 前腳掌拍下＋鞋底的摩擦＋另一條腿擺過去的褲管聲、3 = 收腳（停下來時後腳跟上、
     /// 小碎步的輕輕一放）。每一種 4 個變化（力度、共振的位置、摩擦的長短都不一樣）。</item>
@@ -97,11 +97,30 @@ namespace Homebound.Editor.Audio
                     Method = "電梯：塑膠地磚下面是鋼板——空心、帶一點金屬的「咚」（150–210、330–460、700–1100 Hz，散得比地面慢）＋很小的鋼板的響＋悶的接觸；" +
                              "電梯本身很小，箱子的感覺交給殘響",
                 },
+                // ---- 第四輪（2026-12-10）：五個新去處的地面（順序要和 GroundSurface 的列舉一樣：接在電梯後面）----
+                new Surface
+                {
+                    Id = "step_boardwalk", Name = "木棧道（海邊的步道、山頂的觀景台）", HeelDb = -0.5, ToeDb = -3.5, SettleDb = -7.0, Make = Boardwalk,
+                    Method = "木棧道：3 公分厚的硬木床板架在根太上、底下是空的——腳跟的「咚」比室內的木地板低、長（床板和底下空腔的共振 90–130 Hz 35–45 毫秒才散掉，" +
+                             "上面的板共振 230–300、480–650 Hz 很快散掉），四個腳跟裡有一個是鬆一點的板子多晃一下；鞋跟的「叩」軟一點；板子上被風吹上來的細沙被踩到的沙沙聲（3–9 kHz，很小）",
+                },
+                new Surface
+                {
+                    Id = "step_sand", Name = "沙（海邊西端的沙地）", HeelDb = -6.0, ToeDb = -7.0, SettleDb = -11.0, Make = Sand, Seconds = 0.36,
+                    Method = "乾的沙：沒有腳跟敲地的那一下——很悶的「噗」（60–110 Hz、軟的起音）＋沙子被壓下去的顆粒聲（PhISEM：踩下去的一瞬間每秒幾千下的小碰撞、" +
+                             "0.1–0.2 秒慢慢變稀，1–3 kHz 為主）；前腳掌往後推的「沙」＋一點被踢起來的細沙",
+                },
+                new Surface
+                {
+                    Id = "step_leaves", Name = "土和落葉（山上的步道）", HeelDb = -1.5, ToeDb = -3.0, SettleDb = -7.0, Make = Leaves, Seconds = 0.36,
+                    Method = "夯實的土路上鋪著秋天的乾落葉：土的悶響（80–150 Hz）＋落葉被踩碎的脆聲（很多個 1.5–9 kHz 的小碎裂，0.08–0.15 秒）＋葉子被帶動的窸窣；" +
+                             "四個腳跟裡有一個踩到小樹枝（很短的「啪」）",
+                },
             };
             return _surfaces;
         }
 
-        /// <summary>七種地面的 id（腳步的聲音表條目）。</summary>
+        /// <summary>十種地面的 id（腳步的聲音表條目）。</summary>
         public static IEnumerable<string> SurfaceIds()
         {
             foreach (Surface s in Surfaces()) yield return s.Id;
@@ -115,7 +134,7 @@ namespace Homebound.Editor.Audio
             return id;
         }
 
-        /// <summary>七種地面的合成函式（產生器的聲音清單用）。</summary>
+        /// <summary>十種地面的合成函式（產生器的聲音清單用）。</summary>
         public static IEnumerable<SoundRecipe> Recipes()
         {
             foreach (Surface s in Surfaces())
@@ -260,7 +279,7 @@ namespace Homebound.Editor.Audio
         static double[] Buffer(double seconds) => new double[Synth.Frames(seconds)];
 
         // ===================================================================================
-        // 七種地面
+        // 十種地面（第三輪七種＋第四輪的木棧道、沙、土和落葉）
         // ===================================================================================
 
         /// <summary>硬的磁磚、水泥：第二輪 step_hard 的腳跟、前腳掌（分開），去掉做進檔案裡的房間。</summary>
@@ -536,6 +555,158 @@ namespace Homebound.Editor.Audio
                 Synth.Add(x, slap, 0, 0.28);
             }
             return FoleySynth.LowPass(x, 5500.0);
+        }
+
+        // ===================================================================================
+        // 第四輪（2026-12-10）：木棧道、沙、土和落葉
+        // ===================================================================================
+
+        /// <summary>板子上被風吹上來的細沙被踩到：很細、很快散掉的顆粒（3–9 kHz）。</summary>
+        static double[] Grit(SynthRandom rng, double seconds, double rate)
+        {
+            double[] g = FoleySynth.Grains(rng, seconds, t => rate * Math.Exp(-t / (seconds * 0.4)), t => Synth.Swell(t, 0.002, seconds, seconds * 0.8), 0.0008,
+                new[] { (4200.0, 1.3, 1.0), (7800.0, 1.5, 0.6) }, 11000.0);
+            return FoleySynth.Unit(g);
+        }
+
+        /// <summary>
+        /// 木棧道：硬木床板（約 3 公分）架在根太上，底下是 15–20 公分的空間（海邊的步道）或更空的架子（展望台、觀景台）。
+        /// 腳跟：床板和底下空腔的共振比室內的木地板低、散得慢（「咚」：85–140 Hz 的空腔、170–260、300–430 Hz 的板）＋鞋跟的「叩」＋接觸；
+        /// 第 2 個變化是一塊鬆一點的板子：15–25 毫秒後多一下小的、音高不一樣的「喀」。板子上有一點細沙。
+        /// </summary>
+        static double[] Boardwalk(SynthRandom rng, int kind, int k, bool right, double force)
+        {
+            double shoe = right ? 1.03 : 0.98;
+            var x = Buffer(0.30);
+            if (kind == HeelLeft || kind == HeelRight)
+            {
+                double[] boards = FoleySynth.Unit(FoleySynth.Hit(rng, 0.26, 0.0018,
+                    new[]
+                    {
+                        // 最低的「咚」（床板＋底下的空腔）散得最慢；上面的板共振很快散掉——兩個差不多大的共振一起拖長會互相拍（像腳跟敲了兩下）
+                        (rng.Range(90.0, 130.0), 1.0, rng.Range(0.034, 0.045)), (rng.Range(230.0, 300.0), 0.5, 0.015),
+                        (rng.Range(480.0, 650.0), 0.25, 0.010), (rng.Range(800.0, 1100.0), 0.12, 0.006),
+                    }, 0.07));
+                double[] tock = FoleySynth.Unit(FoleySynth.Modes(rng, 16, 550.0 * shoe, 4200.0 * shoe, 0.007, 0.0003, 0.07, 0.4));
+                double[] contact = Contact(rng, 1100.0, 9000.0);
+                Synth.Add(x, boards, 0, 0.70);
+                Synth.Add(x, tock, 0, 0.42);
+                Synth.Add(x, contact, 0, 0.24);
+                Synth.Add(x, Grit(rng, rng.Range(0.025, 0.04), 1800.0), Synth.Frames(0.002), 0.07);
+                if (k == 1)
+                {
+                    // 鬆一點的板子：晃一下又碰回去
+                    double[] rattle = FoleySynth.Unit(FoleySynth.Hit(rng, 0.1, 0.001,
+                        new[] { (rng.Range(220.0, 300.0), 1.0, 0.012), (rng.Range(520.0, 700.0), 0.5, 0.008) }));
+                    Synth.Add(x, rattle, Synth.Frames(rng.Range(0.015, 0.025)), 0.28);
+                }
+            }
+            else if (kind == Toe)
+            {
+                double[] boards = FoleySynth.Unit(FoleySynth.Hit(rng, 0.2, 0.002,
+                    new[] { (rng.Range(120.0, 170.0), 0.8, 0.03), (rng.Range(200.0, 280.0), 1.0, 0.024), (rng.Range(380.0, 520.0), 0.45, 0.014) }));
+                double[] toe = FoleySynth.Unit(FoleySynth.Modes(rng, 10, 500.0, 3000.0, 0.006, 0.0008, 0.05, 0.4));
+                double[] scuff = Scuff(rng, rng.Range(0.03, 0.05), 3200.0);
+                Synth.Add(x, boards, 0, 0.46);
+                Synth.Add(x, toe, 0, 0.26);
+                Synth.Add(x, scuff, Synth.Frames(0.003), 0.16);
+                Synth.Add(x, Grit(rng, rng.Range(0.04, 0.07), 1400.0), Synth.Frames(0.004), 0.10);
+                AddRustle(x, rng, rng.Range(0.08, 0.13), 0.035);
+            }
+            else
+            {
+                double[] boards = FoleySynth.Unit(FoleySynth.Hit(rng, 0.18, 0.003, new[] { (rng.Range(110.0, 160.0), 0.8, 0.028), (rng.Range(210.0, 290.0), 1.0, 0.02) }));
+                double[] slap = FoleySynth.Unit(FoleySynth.Burst(rng, 0.03, 0.001, 0.004, 500.0, 6000.0));
+                Synth.Add(x, boards, 0, 0.42);
+                Synth.Add(x, slap, 0, 0.22);
+                Synth.Add(x, Grit(rng, 0.03, 1000.0), Synth.Frames(0.003), 0.06);
+            }
+            return x;
+        }
+
+        /// <summary>
+        /// 乾的沙：腳跟陷進去，沒有敲擊的起音——很悶的「噗」（60–110 Hz、6 毫秒才起來）＋沙子被壓下去的顆粒聲（PhISEM：一開始每秒幾千下、0.1–0.2 秒慢慢變稀，
+        /// 共振 1–1.5 kHz、2.5–3.5 kHz，很小的 6 kHz）；前腳掌往後推的「沙」（比較長）＋被踢起來的細沙（稀疏的高頻顆粒，晚 40–80 毫秒）。
+        /// </summary>
+        static double[] Sand(SynthRandom rng, int kind, int k, bool right, double force)
+        {
+            var x = Buffer(0.34);
+            double[] Crunch(double seconds, double rate, double tauShape, double bright)
+            {
+                double[] c = FoleySynth.Grains(rng, seconds, t => rate * Math.Exp(-t / tauShape), t => Synth.Swell(t, 0.006, seconds, seconds * 0.8), 0.0011,
+                    new[] { (rng.Range(1000.0, 1500.0), 1.1, 1.0), (rng.Range(2500.0, 3500.0), 1.3, 0.55 * bright), (rng.Range(5500.0, 6800.0), 1.4, 0.18 * bright) }, 9000.0);
+                return FoleySynth.Unit(c);
+            }
+            if (kind == HeelLeft || kind == HeelRight)
+            {
+                double[] thud = FoleySynth.Unit(FoleySynth.Hit(rng, 0.2, 0.006, new[] { (rng.Range(60.0, 110.0), 1.0, 0.022), (rng.Range(140.0, 200.0), 0.35, 0.012) }));
+                Synth.Add(x, thud, 0, 0.55);
+                Synth.Add(x, Crunch(rng.Range(0.13, 0.19), rng.Range(3500.0, 4500.0), 0.06, right ? 1.05 : 0.95), Synth.Frames(0.003), 0.80);
+            }
+            else if (kind == Toe)
+            {
+                double[] thud = FoleySynth.Unit(FoleySynth.Hit(rng, 0.15, 0.008, new[] { (rng.Range(90.0, 140.0), 1.0, 0.016) }));
+                Synth.Add(x, thud, 0, 0.30);
+                Synth.Add(x, Crunch(rng.Range(0.14, 0.2), rng.Range(2500.0, 3200.0), 0.08, 1.0), 0, 0.80);
+                // 被踢起來的細沙：稀疏、很高、很小
+                double[] spray = FoleySynth.Unit(FoleySynth.Grains(rng, 0.12, t => 600.0 * Math.Exp(-t / 0.05), t => Synth.Swell(t, 0.002, 0.12, 0.09), 0.0005,
+                    new[] { (6500.0, 1.2, 1.0) }, 12000.0));
+                Synth.Add(x, spray, Synth.Frames(rng.Range(0.04, 0.08)), 0.14);
+                AddRustle(x, rng, rng.Range(0.09, 0.14), 0.03);
+            }
+            else
+            {
+                Synth.Add(x, Crunch(rng.Range(0.07, 0.1), rng.Range(1800.0, 2400.0), 0.04, 0.8), 0, 0.70);
+            }
+            return x;
+        }
+
+        /// <summary>
+        /// 土和落葉：夯實的土路（悶響 80–150 Hz、15–20 毫秒）上一層乾的落葉——葉子被踩碎（很多個 1.5–9 kHz 的小碎裂，一開始很密、0.08–0.15 秒變稀）、
+        /// 被鞋帶動的窸窣；第 3 個變化踩到一根小樹枝（很短、很乾的「啪」：2–4 kHz 的共振）。前腳掌：第二陣碎裂＋葉子被往後撥。
+        /// </summary>
+        static double[] Leaves(SynthRandom rng, int kind, int k, bool right, double force)
+        {
+            var x = Buffer(0.34);
+            double[] Crunch(double seconds, double rate)
+            {
+                var c = new double[Synth.Frames(seconds + 0.02)];
+                AmbienceKit.Crackle(c, rng, 0.0, seconds, t => rate * Math.Exp(-t / (seconds * 0.35)), t => Synth.Swell(t, 0.002, seconds, seconds * 0.8),
+                    4200.0, 0.8, circular: false);
+                AmbienceKit.Crackle(c, rng, 0.0, seconds, t => rate * 0.4 * Math.Exp(-t / (seconds * 0.3)), t => 0.7 * Synth.Swell(t, 0.002, seconds, seconds * 0.8),
+                    2000.0, 0.7, circular: false);
+                return FoleySynth.Unit(c);
+            }
+            if (kind == HeelLeft || kind == HeelRight)
+            {
+                double[] thud = FoleySynth.Unit(FoleySynth.Hit(rng, 0.2, 0.003, new[] { (rng.Range(80.0, 150.0), 1.0, rng.Range(0.015, 0.02)), (rng.Range(180.0, 260.0), 0.35, 0.01) }));
+                double[] rustle = FoleySynth.Unit(FoleySynth.Fabric(rng, rng.Range(0.08, 0.12), 0.006, 2000.0, 8000.0));
+                Synth.Add(x, thud, 0, 0.45);
+                Synth.Add(x, Crunch(rng.Range(0.09, 0.15), rng.Range(1800.0, 2800.0) * (right ? 1.05 : 0.95)), Synth.Frames(0.002), 0.85);
+                Synth.Add(x, rustle, Synth.Frames(0.01), 0.18);
+                if (k == 2)
+                {
+                    // 小樹枝：很短、很乾的「啪」
+                    double[] twig = FoleySynth.Unit(FoleySynth.Modes(rng, 6, 1800.0, 4500.0, 0.004, 0.0002, 0.04, 0.2, 0.3));
+                    Synth.Add(x, twig, Synth.Frames(rng.Range(0.02, 0.04)), 0.45);
+                }
+            }
+            else if (kind == Toe)
+            {
+                double[] thud = FoleySynth.Unit(FoleySynth.Hit(rng, 0.15, 0.004, new[] { (rng.Range(120.0, 180.0), 1.0, 0.014) }));
+                double[] rustle = FoleySynth.Unit(FoleySynth.Fabric(rng, rng.Range(0.12, 0.18), 0.01, 1800.0, 7500.0));
+                Synth.Add(x, thud, 0, 0.25);
+                Synth.Add(x, Crunch(rng.Range(0.08, 0.13), rng.Range(1400.0, 2000.0)), 0, 0.75);
+                Synth.Add(x, rustle, Synth.Frames(0.02), 0.30);
+                AddRustle(x, rng, rng.Range(0.09, 0.14), 0.03);
+            }
+            else
+            {
+                Synth.Add(x, Crunch(rng.Range(0.05, 0.08), rng.Range(900.0, 1400.0)), 0, 0.65);
+                double[] rustle = FoleySynth.Unit(FoleySynth.Fabric(rng, 0.08, 0.006, 2000.0, 7000.0));
+                Synth.Add(x, rustle, 0, 0.2);
+            }
+            return x;
         }
     }
 }

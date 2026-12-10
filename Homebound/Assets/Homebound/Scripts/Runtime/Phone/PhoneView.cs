@@ -67,6 +67,45 @@ namespace Homebound.Runtime.Phone
             if (kb[PreviousPageKey].wasPressedThisFrame) ShowPage((Page)(((int)CurrentPage + PageNames.Length - 1) % PageNames.Length));
             // 第八批第三波：訊息那一頁按 M 傳訊息問她這個星期六有沒有空（手機和這一批一樣只有桌面的版本；VR 的手機之後再做）
             if (CurrentPage == Page.Messages && !kb.ctrlKey.isPressed && kb[AskSaturdayKey].wasPressedThisFrame) AskSaturdayByMessage(out _);
+            // 第八批 W4-A（日常）：訊息那一頁按 R 回她昨晚的訊息
+            if (CurrentPage == Page.Messages && !kb.ctrlKey.isPressed && kb[ReplyKey].wasPressedThisFrame) ReplyByMessage(out _);
+        }
+
+        /// <summary>訊息那一頁：回她昨晚的訊息（第八批 W4-A）。</summary>
+        public const Key ReplyKey = Key.R;
+
+        /// <summary>
+        /// 現在能不能回她最近那一則晚上的訊息（交換聯絡方式之後、那一則還沒回過、收到之後三天內；選班次的畫面、通勤的路上可以回，
+        /// 約會中、星期六、當天總結的畫面不行；沒有事件和對話在進行）。不行時回傳原因。一則只能回一次，不加任何數值。
+        /// </summary>
+        public string WhyCannotReply()
+        {
+            if (_root == null || _root.State == null || _root.Events == null) return "遊戲還沒準備好";
+            GameState state = _root.State;
+            if (!state.Story.RequirementsActive) return "沒有她的事的資料";
+            if (state.Relationships.StageOf(CharacterIds.Heroine) < RelationshipStage.Friends) return "還沒交換聯絡方式";
+            if (!state.Route.CanShareTrain(CharacterIds.Heroine)) return "她現在不回你的訊息";
+            if (!state.Story.CanReply(_root.Events.Today))
+                return state.Story.NightMessageDay < 0 ? "她還沒有傳可以回的訊息" : "最近那一則已經回過了（或太久了）";
+            CommutePhase phase = _root.Commute != null ? _root.Commute.Phase : CommutePhase.Off;
+            if (phase != CommutePhase.ChooseDeparture && phase != CommutePhase.OriginPlatform && phase != CommutePhase.Riding
+                && phase != CommutePhase.HomePlatform && phase != CommutePhase.Street && phase != CommutePhase.Elevator && phase != CommutePhase.Room)
+                return "現在不是回訊息的時候（選班次、通勤的路上可以回）";
+            if (state.ActiveEvent != null || (_root.Dialogue != null && _root.Dialogue.IsRunning)) return "現在正在說話";
+            bool choosing = _root.Dialogue != null && _root.Dialogue.View != null && _root.Dialogue.View.IsChoosing;
+            if (choosing && phase != CommutePhase.ChooseDeparture) return "畫面上的選單還開著，先選好再回";
+            return null;
+        }
+
+        /// <summary>回她昨晚的訊息（兩三個照那則訊息寫的回覆）。不行時回傳 false 和原因。</summary>
+        public bool ReplyByMessage(out string why)
+        {
+            why = WhyCannotReply();
+            if (why != null) return false;
+            IsOpen = false;
+            // 選班次的畫面上回：選單先收起來（說完之後通勤流程會再擺出來）
+            if (_root.Commute != null) _root.Commute.SuspendDepartureMenu();
+            return _root.Events.TryStartScripted(DailyReplyEvent.Definition, typeof(DailyReplyEvent), null, out why);
         }
 
         /// <summary>訊息那一頁：傳訊息問她這個星期六有沒有空。</summary>
@@ -342,6 +381,13 @@ namespace Homebound.Runtime.Phone
                 string why = WhyCannotAskSaturday();
                 GUI.Label(new Rect(x + 16f, cursor, inner, 26f), why == null ? "[M] 傳訊息問她這個星期六有沒有空" : $"（傳訊息約星期六：{why}）", _textStyle);
                 cursor += 30f;
+                // 第八批 W4-A（日常）：回她昨晚的訊息
+                if (_root.State.Story.NightMessageDay >= 0)
+                {
+                    string replyWhy = WhyCannotReply();
+                    GUI.Label(new Rect(x + 16f, cursor, inner, 26f), replyWhy == null ? DailyTexts.ReplyKeyLine : DailyTexts.CannotReply(replyWhy), _textStyle);
+                    cursor += 30f;
+                }
             }
             cursor += 8f;
 

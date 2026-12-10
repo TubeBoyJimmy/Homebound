@@ -34,7 +34,7 @@ namespace Homebound.Tests.PlayMode
     {
         const string Heroine = CharacterIds.Heroine;
         const string AskFirstDate = "車站前那家咖啡廳好像開到很晚。下車之後，要不要一起去坐一下？";
-        const string GoodbyeDating = "路上小心。明天車上見。";
+        const string GoodbyeDating = "路上小心。車上見。";
         const string TestTag = "【自動測試】";
         /// <summary>貫穿整條線的那件事（id 是資料的合約，不是台詞）。</summary>
         const string Cocoa = "likes_hot_cocoa";

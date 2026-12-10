@@ -224,7 +224,7 @@ namespace Homebound.Runtime.Commute
             {
                 if (Phase != CommutePhase.OriginPlatform || Plan == null) return float.PositiveInfinity;
                 if (TrainArrived) return 0f;
-                return Mathf.Max(0f, (Plan.Departure.departureMinute - CommuteMinute) * RealSecondsPerGameMinute - _realSeconds);
+                return Mathf.Max(0f, (DepartureMinuteNow - CommuteMinute) * RealSecondsPerGameMinute - _realSeconds);
             }
         }
 
@@ -251,7 +251,7 @@ namespace Homebound.Runtime.Commute
             get
             {
                 if (Phase != CommutePhase.Riding || AtStation || Plan == null || Station + 1 >= Plan.StationCount) return float.PositiveInfinity;
-                return Mathf.Max(0f, (Plan.ArrivalMinute(Station + 1) - CommuteMinute) * RealSecondsPerGameMinute - _realSeconds);
+                return Mathf.Max(0f, (ArrivalMinuteNow(Station + 1) - CommuteMinute) * RealSecondsPerGameMinute - _realSeconds);
             }
         }
 
@@ -276,6 +276,8 @@ namespace Homebound.Runtime.Commute
                     && Phase != CommutePhase.DaySummary
                 ? (Today, PeriodNow)
                 : ((int, DeparturePeriod)?)null;
+            // 第八批 W4-A（日常）：她在車上睡著的時候，任何事件裡同意閘門都是關的（R8 的保險；睡著的那一段自己也會設）
+            root.Events.IsAsleep = id => id == CharacterIds.Heroine && HeroineDozing;
             // 約會的去處（M5 第五批）：台詞的 go_to／can_go／open_spots 在執行時的檢查（登記過的 Public 地點、在約會地點表裡、現在開著，R17），
             // 和台詞讀場景的兩個函式（held_drink：你手上的飲料；watching：你看著哪一種魚）。照 period() 的做法由這裡接進對話，
             // 對話那一層不直接找場景物件。玩家（桌面／VR）切換之後照樣讀得到新的鏡頭。
@@ -317,6 +319,8 @@ namespace Homebound.Runtime.Commute
 
         void EnterChooseDeparture()
         {
+            // 第八批 W4-A（日常）：昨天的日常收掉（星期六也一樣：星期六沒有日常）
+            ClearDaily();
             // 第八批第三波：有「她的事」的資料時，星期六是可以玩的一天（沒有資料時照舊跳過，時鐘根本不會停在星期六）
             RefreshDateTable();
             if (SaturdayIsPlayable(_root.State.Clock.Day))
@@ -410,6 +414,8 @@ namespace Homebound.Runtime.Commute
             int day = _root.State.Clock.Day;
             Plan = new CommuteDayPlan(_timetable, _heroineSchedule, _root.State.Seed, day, departureId);
             RollMood(day);
+            // 第八批 W4-A（日常）：今天她在做的小事、雨、誤點……照種子決定（沒有她的事的資料時什麼都沒有）
+            ResetDaily(day);
             // 她今天會不會出現在你這節車廂：出發時決定，當天不變（躲你的那幾天、結局之後離開這條線，都不會）
             _sheSharesTrain = _root.State.Route.CanShareTrain(CharacterIds.Heroine);
             _root.State.Company.End();
@@ -461,13 +467,17 @@ namespace Homebound.Runtime.Commute
                     }
                     break;
                 case CommutePhase.OriginPlatform:
+                    // 第八批 W4-A（日常）：她今天很糟（這一天月台巧遇不再另外發生）、誤點、觀察
+                    if (UpdateDailyPlatform()) break;
                     if (TryPlatformEvent()) break;
                     // 第八批第三波：日曆上的日子（她的生日：你知道而且遇到她）
                     if (TryStartCalendarEvent()) break;
-                    if (!TrainArrived && !Busy()) Tick(Plan.Departure.departureMinute);
-                    if (!TrainArrived && CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
+                    if (!TrainArrived && !Busy()) Tick(DepartureMinuteNow);
+                    if (!TrainArrived && CommuteMinute >= DepartureMinuteNow) TrainArrives();
                     break;
                 case CommutePhase.Riding:
+                    // 第八批 W4-A（日常）：到住家站時叫醒睡著的她、下雨的共傘；觀察
+                    if (UpdateDailyRide()) break;
                     if (TryStartCalendarEvent()) break;
                     UpdateRide();
                     UpdateTrainChat();
@@ -489,6 +499,8 @@ namespace Homebound.Runtime.Commute
                     UpdateFarewell();
                     break;
                 case CommutePhase.Street:
+                    // 第八批 W4-A（日常）：一起撐傘走到路口的那一段
+                    if (UpdateDailyStreet()) break;
                     UpdateStreetGuide();
                     break;
                 case CommutePhase.Elevator:
@@ -583,7 +595,7 @@ namespace Homebound.Runtime.Commute
             }
             TrySegmentEvent();
             if (_root.State.ActiveEvent != null) return;
-            int next = Plan.ArrivalMinute(Station + 1);
+            int next = ArrivalMinuteNow(Station + 1);
             Tick(next);
             if (CommuteMinute >= next) ArriveAt(Station + 1);
         }
@@ -615,6 +627,8 @@ namespace Homebound.Runtime.Commute
             if (_segmentEventTried) return;
             _segmentEventTried = true;
             if (!AutoEventsEnabled) return;
+            // 第八批 W4-A（日常）：她睡著的這一趟不會有任何事件（R8：睡著的人不能被問任何事）
+            if (HeroineDozing) return;
             _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, IsAutoEvent, out string message);
             LastMessage = message;
         }
@@ -642,6 +656,8 @@ namespace Homebound.Runtime.Commute
             _segmentEventTried = false;
             _scenery = _root.Location != null ? _root.Location.GetComponentInChildren<WindowScenery>() : null;
             Say($"往{Plan.StationName(Plan.HomeStation)}方向，下一站：{Plan.StationName(Station + 1)}。");
+            // 第八批 W4-A（日常）：雨從電車上開始下；離開出發的那一站時，她累、坐著的日子可能睡著
+            DailyOnDepart();
         }
 
         void ArriveAt(int station)
@@ -649,7 +665,7 @@ namespace Homebound.Runtime.Commute
             Station = station;
             AtStation = true;
             _stopTimer = StationStopSeconds;
-            CommuteMinute = Math.Max(CommuteMinute, Plan.ArrivalMinute(station));
+            CommuteMinute = Math.Max(CommuteMinute, ArrivalMinuteNow(station));
             SetClock();
             if (station == Plan.HomeStation)
             {
@@ -745,7 +761,8 @@ namespace Homebound.Runtime.Commute
                     // 道別的事件在 UpdateFarewell 開始（等換地點結束、她站好）；事件結束之後才有「回家」
                     break;
                 case CommutePhase.Street:
-                    BeginStreet(location, withHer: Accompanied);
+                    // 第八批 W4-A（日常）：一起撐傘走到路口的那一天，先跑雨天的那一段（UpdateDailyStreet），她回家之後才是一個人回家的路
+                    if (!UmbrellaWalkPending) BeginStreet(location, withHer: Accompanied);
                     break;
                 case CommutePhase.Elevator:
                     foreach (PressButton b in location.GetComponentsInChildren<PressButton>())
@@ -758,6 +775,8 @@ namespace Homebound.Runtime.Commute
                     Say(HeroineIsHere() ? "到家了。她跟著你進門。" : "到家了：對準床按 E 睡覺，結束今天。");
                     break;
             }
+            // 第八批 W4-A（日常）：海報、她在做的小事、販賣機、雨、找她聊天的提示（沒有她的事的資料時什麼都不做）
+            DailyOnEntered(location);
         }
 
         /// <summary>街道：放「回家」的出入口。一個人時提示公寓在哪裡、看你往哪走；和她一起時已經站在公寓門口。</summary>
@@ -917,6 +936,8 @@ namespace Homebound.Runtime.Commute
             FinishDateIfAny();
             LeaveActivities();
             _root.Passengers.SetTargetDensity(DensityFor(PeriodNow));
+            // 星期六：回到街上時天已經黑了（時鐘往後調；平日不動）
+            SetSaturdayClock(FlowSpec.SaturdayEveningMinute);
             // 有同行才有「送她到路口」；沒有的話（例如除錯跳過）直接回到街上
             if (Accompanied) Go(CommutePhase.Farewell, StreetId, HomeStreetSpec.JunctionSpawnId);
             else Go(CommutePhase.Street, StreetId, LocationRoot.DefaultSpawnId);
@@ -1071,6 +1092,8 @@ namespace Homebound.Runtime.Commute
 
         void OnExitStation()
         {
+            // 第八批 W4-A（日常）：她答應一起撐傘：兩個人走到路口
+            if (TryUmbrellaExit()) return;
             CompanionPlan plan = CompanionToday();
             DateSpot spot = plan != null ? DateSpots.Find(plan.DestinationId) : null;
             if (spot != null && _root.Content != null && _root.Content.FindLocation(spot.LocationId) != null)
@@ -1173,6 +1196,13 @@ namespace Homebound.Runtime.Commute
             if (state.Relationships.StageOf(CharacterIds.Heroine) < RelationshipStage.Friends) return;
             if (!state.Route.CanShareTrain(CharacterIds.Heroine)) return;
             string text = null;
+            // 第八批 W4-A（日常）：每一則訊息的種類（回覆的選項、隔天她接的那一句照這個）
+            string kind = null;
+            void Set(string t, string k)
+            {
+                text = t;
+                kind = k;
+            }
             string marker = $"@d{day}#";
             foreach (ConsentResolution r in state.Consent.Log)
             {
@@ -1180,33 +1210,44 @@ namespace Homebound.Runtime.Commute
                 switch (r.RequestId)
                 {
                     case "confess":
-                        text = r.IsAccepted ? PhoneTexts.AfterConfession : r.IsRefusalByCharacter ? PhoneTexts.AfterConfessionNotYet : text;
+                        if (r.IsAccepted) Set(PhoneTexts.AfterConfession, DailyTexts.NightKinds.ConfessYes);
+                        else if (r.IsRefusalByCharacter) Set(PhoneTexts.AfterConfessionNotYet, DailyTexts.NightKinds.ConfessNotYet);
                         break;
                     case "come_over":
-                        if (r.IsAccepted) text = PhoneTexts.AfterVisit;
+                        if (r.IsAccepted) Set(PhoneTexts.AfterVisit, DailyTexts.NightKinds.Visit);
                         break;
                     case "first_date":
-                        if (r.IsAccepted) text = text ?? PhoneTexts.AfterFirstDate;
-                        else if (r.IsRefusalByCharacter) text = text ?? PhoneTexts.AfterInviteRefused;
+                        if (text != null) break;
+                        if (r.IsAccepted) Set(PhoneTexts.AfterFirstDate, DailyTexts.NightKinds.FirstDate);
+                        else if (r.IsRefusalByCharacter) Set(PhoneTexts.AfterInviteRefused, DailyTexts.NightKinds.InviteRefused);
                         break;
                     case "go_out":
                         // 再約一次：照今天去的約會地點說（咖啡廳是原本的 PhoneTexts.AfterDate；公園、水族館的話在約會地點表）
-                        if (r.IsAccepted) text = text ?? (DateSpots.Find(_dateSpotToday) ?? DateSpots.Cafe).NightMessage(day);
-                        else if (r.IsRefusalByCharacter) text = text ?? PhoneTexts.AfterInviteRefused;
+                        if (text != null) break;
+                        if (r.IsAccepted) Set((DateSpots.Find(_dateSpotToday) ?? DateSpots.Cafe).NightMessage(day), DailyTexts.NightKinds.Date);
+                        else if (r.IsRefusalByCharacter) Set(PhoneTexts.AfterInviteRefused, DailyTexts.NightKinds.InviteRefused);
                         break;
                     case "exchange_contacts":
-                        if (r.IsAccepted) text = text ?? PhoneTexts.AfterContacts;
+                        if (text == null && r.IsAccepted) Set(PhoneTexts.AfterContacts, DailyTexts.NightKinds.Contacts);
                         break;
                     case StoryState.SaturdayRequestId:
                         // 第八批第三波：她答應了這個星期六（約好的去處寫在訊息裡）
+                        if (text != null) break;
                         if (r.IsAccepted && state.Story.SaturdayPlanAgreedDay == day && state.Story.SaturdayPlanDay > day)
-                            text = text ?? FlowTexts.SaturdayAgreedMessage(VenueName(state.Story.SaturdayPlanVenue));
-                        else if (r.IsRefusalByCharacter) text = text ?? PhoneTexts.AfterInviteRefused;
+                            Set(FlowTexts.SaturdayAgreedMessage(VenueName(state.Story.SaturdayPlanVenue)), DailyTexts.NightKinds.SaturdayAgreed);
+                        else if (r.IsRefusalByCharacter) Set(PhoneTexts.AfterInviteRefused, DailyTexts.NightKinds.InviteRefused);
                         break;
                 }
             }
-            text = SaturdayNightMessage(day, text);
-            if (text != null) state.Phone.AddMessage(day, CharacterIds.Heroine, text);
+            string saturdayText = SaturdayNightMessage(day, text);
+            if (saturdayText != text) Set(saturdayText, IsSaturdayToday && _saturday.Summary.MissedDate ? DailyTexts.NightKinds.SaturdayNoShow : DailyTexts.NightKinds.Date);
+            // 第八批 W4-A（日常）：今天沒有特別的事件時，照今天的日常傳一則（她睡著了、你請她喝的、下雨……；什麼都沒有的晚上偶爾也傳）
+            if (text == null && !IsSaturdayToday) (text, kind) = DailyNightMessage(day);
+            if (text != null)
+            {
+                state.Phone.AddMessage(day, CharacterIds.Heroine, text);
+                if (state.Story.RequirementsActive) state.Story.RecordNightMessage(day, kind ?? DailyTexts.NightKinds.Plain);
+            }
         }
 
         /// <summary>結局畫面按 E：換成當天總結。</summary>
@@ -1222,7 +1263,8 @@ namespace Homebound.Runtime.Commute
             var sb = new StringBuilder();
             GameClock clock = _root.State.Clock;
             sb.AppendLine($"第 {Plan.Day + 1} 天（{WeekdayName(GameClock.WeekdayOf(Plan.Day))}）結束");
-            sb.AppendLine($"搭的車：{PeriodName(Plan.Period)} {GameClock.Format(Plan.Departure.departureMinute)} 發車，{GameClock.Format(Plan.ArrivalMinute(Plan.HomeStation))} 到{Plan.StationName(Plan.HomeStation)}");
+            sb.AppendLine($"搭的車：{PeriodName(Plan.Period)} {GameClock.Format(Plan.Departure.departureMinute)} 發車，{GameClock.Format(ArrivalMinuteNow(Plan.HomeStation))} 到{Plan.StationName(Plan.HomeStation)}" +
+                (DelayNow > 0 ? $"（誤點 {DelayNow} 分鐘）" : string.Empty));
             Avoidance avoidance = _root.State.Route.AvoidanceOf(CharacterIds.Heroine);
             sb.AppendLine(HeroineOnTrain ? "她今天搭同一班車。"
                 : _root.State.Route.Ending == Ending.Normal || avoidance == Avoidance.Gone ? "她不再搭這條線了。"
@@ -1255,6 +1297,8 @@ namespace Homebound.Runtime.Commute
             if (report.NewMemories.Count > 0) sb.AppendLine($"相簿：{string.Join("、", report.NewMemories)}");
             // 第八批第三波：今天送的禮物、包包、星期六的約
             AppendFlowSummary(sb, Today);
+            // 第八批 W4-A（日常）：今天注意到的、請她喝的、小事件、雨、誤點
+            AppendDailySummary(sb);
         }
 
         /// <summary>錢的寫法（例如 2,000 圓）。</summary>
@@ -1310,10 +1354,10 @@ namespace Homebound.Runtime.Commute
             {
                 if (Phase == CommutePhase.OriginPlatform && !TrainArrived)
                 {
-                    if (TryPlatformEvent() || Busy()) return;
+                    if (UpdateDailyPlatform() || TryPlatformEvent() || Busy()) return;
                     CommuteMinute++;
                     SetClock();
-                    if (CommuteMinute >= Plan.Departure.departureMinute) TrainArrives();
+                    if (CommuteMinute >= DepartureMinuteNow) TrainArrives();
                 }
                 else if (Phase == CommutePhase.Riding)
                 {
@@ -1327,7 +1371,7 @@ namespace Homebound.Runtime.Commute
                     if (_root.State.ActiveEvent != null) return;
                     CommuteMinute++;
                     SetClock();
-                    if (CommuteMinute >= Plan.ArrivalMinute(Station + 1)) ArriveAt(Station + 1);
+                    if (CommuteMinute >= ArrivalMinuteNow(Station + 1)) ArriveAt(Station + 1);
                 }
                 else return;
             }
@@ -1474,7 +1518,8 @@ namespace Homebound.Runtime.Commute
             {
                 case CommutePhase.HomePlatform: return HeroineAlightSpawnId;
                 case CommutePhase.Farewell: return HomeStreetSpec.HeroineJunctionSpawnId;
-                case CommutePhase.Street: return HomeStreetSpec.HeroineEntranceSpawnId;
+                // 第八批 W4-A（日常）：一起撐傘走到路口的那一天，她在路口
+                case CommutePhase.Street: return UmbrellaWalkPending ? HomeStreetSpec.HeroineJunctionSpawnId : HomeStreetSpec.HeroineEntranceSpawnId;
                 default: return null;
             }
         }
@@ -1688,12 +1733,13 @@ namespace Homebound.Runtime.Commute
 
         void OnGUI()
         {
-            if (_trainChatAimed && Phase == CommutePhase.Riding)
+            if ((_trainChatAimed || _dozeAimed) && Phase == CommutePhase.Riding)
             {
                 Vector2 s = UiScale.Apply();
                 var prompt = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 18 };
                 prompt.normal.textColor = Color.white;
-                GUI.Label(new Rect(s.x / 2f - 300f, s.y / 2f + 20f, 600f, 30f), "[E] 找她聊天", prompt);
+                // 第八批 W4-A（日常）：她睡著的時候不能找她聊天（R8），提示寫「她睡著了」
+                GUI.Label(new Rect(s.x / 2f - 300f, s.y / 2f + 20f, 600f, 30f), _dozeAimed ? DailyTexts.DozePrompt : "[E] 找她聊天", prompt);
             }
             if (Phase != CommutePhase.DaySummary || string.IsNullOrEmpty(Summary)) return;
             Vector2 screen = UiScale.Apply();

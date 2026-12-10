@@ -36,6 +36,8 @@ namespace Homebound.Runtime.Commute
             StoryState story = _root.State.Story;
             int day = Today;
             if (day < 0 || !story.RequirementsActive || !HeroineIsHere()) return null;
+            // 第八批 W4-A（日常）：她睡著的時候不開始任何事（R8）；醒來之後（到站時）才輪到
+            if (HeroineDozing) return null;
             LocationRoot location = _root.Location;
             foreach (CalendarDayInfo d in story.CalendarOn(day))
             {

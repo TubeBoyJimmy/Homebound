@@ -27,6 +27,14 @@ namespace Homebound.Core
         public int saturdayDay = -1;
         public string saturdayVenue = string.Empty;
         public int saturdayAgreedDay = -1;
+        /// <summary>日常（第八批 W4-A）：她最近一則可以回的晚上的訊息是哪一天、哪一種（沒有是 -1）。</summary>
+        public int nightDay = -1;
+        public string nightKind = string.Empty;
+        /// <summary>你回了哪一天的訊息、那則是哪一種、你回了哪一種；隔天她接過那一句了沒。</summary>
+        public int replyDay = -1;
+        public string replyKind = string.Empty;
+        public string replyId = string.Empty;
+        public bool replyHeard;
     }
 
     /// <summary>知道的一件事：哪一天知道的、怎麼知道的、用上過幾次、最後一次用上是哪一天。</summary>

@@ -20,12 +20,22 @@ namespace Homebound.Runtime.Characters
         float _timer;
         float _nextBlinkIn;
         bool _blinking;
+        bool _holding;
 
         /// <summary>到目前為止眨了幾次（測試用）。</summary>
         public int BlinkCount { get; private set; }
 
         /// <summary>目前的閉眼程度（0 張開，1 閉上）。</summary>
         public float Weight { get; private set; }
+
+        /// <summary>
+        /// 眼睛一直閉著（第八批 W4-A daily 的掛勾：她在車上睡著的時候）。true 的時候慢慢閉上、不眨眼；改回 false 之後張開，照原本的節奏眨眼。
+        /// false（預設）＝和原本一樣。只改外觀。
+        /// </summary>
+        public bool HoldClosed { get; set; }
+
+        /// <summary>閉上、張開眼睛（<see cref="HoldClosed"/>）花幾秒。</summary>
+        public const float HoldBlendSeconds = 0.4f;
 
         public void Init(Vrm10Instance instance, int seed)
         {
@@ -47,6 +57,21 @@ namespace Homebound.Runtime.Characters
         void Update()
         {
             if (_expression == null) return;
+            if (HoldClosed || _holding)
+            {
+                // 睡著：慢慢閉上、一直閉著；醒來時慢慢張開，完全張開之後才照原本的節奏眨眼
+                _holding = true;
+                Weight = Mathf.MoveTowards(Weight, HoldClosed ? 1f : 0f, Time.deltaTime / HoldBlendSeconds);
+                _blinking = false;
+                _timer = 0f;
+                _expression.SetWeight(ExpressionKey.Blink, Weight);
+                if (!HoldClosed && Weight <= 0f)
+                {
+                    _holding = false;
+                    _nextBlinkIn = NextInterval();
+                }
+                return;
+            }
             _timer += Time.deltaTime;
             if (!_blinking && _timer >= _nextBlinkIn)
             {

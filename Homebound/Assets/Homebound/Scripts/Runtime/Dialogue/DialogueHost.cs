@@ -20,6 +20,9 @@ namespace Homebound.Runtime.Dialogue
         public const string ScriptLanguage = "zh-TW";
 
         DialogueRunner _runner;
+        HbVariableStorage _storage;
+        /// <summary>對話的次數現在是照哪一份遊戲狀態放進來的（換了一份——讀檔、開新遊戲——就重新放）。</summary>
+        GameState _countersFor;
         CancellationTokenSource _stop;
 
         public DialogueView View { get; private set; }
@@ -70,7 +73,15 @@ namespace Homebound.Runtime.Dialogue
                 return;
             }
             _runner = gameObject.AddComponent<DialogueRunner>();
+            // 換成我們的變數儲存：「走過這個節點幾次」要跟著存檔走（見 HbVariableStorage）。
+            // DialogueRunner 一加上去就自己建了一個內建的；它的 Dialogue 要到第一次用才建，所以在那之前換掉。
+            VariableStorageBehaviour builtIn = _runner.VariableStorage;
+            _storage = gameObject.AddComponent<HbVariableStorage>();
+            _runner.VariableStorage = _storage;
+            if (builtIn != null && builtIn != _storage) Destroy(builtIn);
             _runner.SetProject(project);
+            // 內建的 visited_count 查不到節點、永遠是 0（見 VisitCountResponder）：夾一層把節點名稱取對
+            _runner.Dialogue.Responder = new VisitCountResponder(_runner, () => _runner != null ? _runner.Dialogue : null);
             _runner.AddPresenter(View);
             if (_runner.LineProvider is BuiltinLocalisedLineProvider builtin)
             {
@@ -98,12 +109,20 @@ namespace Homebound.Runtime.Dialogue
                 topicPlace: TopicPlaceProvider != null ? () => TopicPlaceProvider(session) : (Func<(string, string)>)null,
                 nodeExists: name => Project != null && Project.NodeNames.Contains(name));
             DialogueBridge.Current = bridge;
+            // 「走過這個節點幾次」跟著遊戲狀態（存檔）走：第一次替這份狀態跑對話時放進來，每段對話結束時抄回去
+            GameState gameState = session.State;
+            if (_storage != null && !ReferenceEquals(_countersFor, gameState))
+            {
+                _storage.LoadCounters(gameState);
+                _countersFor = gameState;
+            }
             try
             {
                 await _runner.RunDialogue(startNode);
             }
             finally
             {
+                if (_storage != null) _storage.SaveCounters(gameState);
                 // 對話結束或被停掉：還在等的選擇（例如她的邀請）一律取消，不會把下一次選擇當成這次的回答
                 _stop.Cancel();
                 _stop.Dispose();

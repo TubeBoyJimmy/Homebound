@@ -320,8 +320,20 @@ namespace Homebound.Runtime.Commute
             _saturday.Summary.Venue = VenueName(spot.LocationId);
             _saturdayArrivalPending = true;
             _root.Passengers.SetTargetDensity(spot.DensityFor(DeparturePeriod.OnTime));
+            SetSaturdayClock(FlowSpec.SaturdayVenueMinute(spot.LocationId));
             Go(CommutePhase.Cafe, spot.LocationId, LocationRoot.DefaultSpawnId);
             if (Phase == CommutePhase.Cafe) _dateSpotToday = spot.LocationId;
+        }
+
+        /// <summary>
+        /// 星期六：把時鐘往後調到 minute（只往後、只在星期六；平日的時鐘照搭車的時間走）。
+        /// 地點照時鐘選白天或晚上的樣子，所以換地點之前先調。
+        /// </summary>
+        void SetSaturdayClock(int minute)
+        {
+            if (!IsSaturdayToday) return;
+            GameClock clock = _root.State.Clock;
+            if (minute > clock.MinuteOfDay && minute < GameClock.MinutesPerDay) clock.Set(clock.Day, minute);
         }
 
         /// <summary>星期六到了去處：換地點結束、她站好之後，開始到了去處的那一小段（只一次）。進行中回傳 true（這一幀不做別的事）。</summary>
@@ -432,6 +444,7 @@ namespace Homebound.Runtime.Commute
         {
             if (_saturday != null) _saturday.Summary.Shift = true;
             _root.Passengers.SetTargetDensity(CafeDensityFor(DeparturePeriod.OnTime));
+            SetSaturdayClock(FlowSpec.SaturdayShiftMinute);
             Go(CommutePhase.Shift, CafeId, LocationRoot.DefaultSpawnId);
         }
 
@@ -534,6 +547,7 @@ namespace Homebound.Runtime.Commute
                 return;
             }
             _root.Passengers.SetTargetDensity(DensityFor(PeriodNow));
+            SetSaturdayClock(FlowSpec.SaturdayEveningMinute);
             Go(CommutePhase.Street, StreetId, LocationRoot.DefaultSpawnId);
         }
 
@@ -584,6 +598,7 @@ namespace Homebound.Runtime.Commute
             if (_saturday != null) _saturday.Summary.Shopped = true;
             DateSpot store = DateSpots.Find(ShopCounters.DepartmentStore);
             _root.Passengers.SetTargetDensity(store != null ? store.DensityFor(PeriodNow) : PassengerDensity.Some);
+            SetSaturdayClock(FlowSpec.SaturdayShoppingMinute);
             Go(CommutePhase.Shopping, ShopCounters.DepartmentStore, LocationRoot.DefaultSpawnId);
         }
 
@@ -596,6 +611,7 @@ namespace Homebound.Runtime.Commute
                 return;
             }
             _root.Passengers.SetTargetDensity(DensityFor(PeriodNow));
+            SetSaturdayClock(FlowSpec.SaturdayEveningMinute);
             Go(CommutePhase.Street, StreetId, LocationRoot.DefaultSpawnId);
         }
 

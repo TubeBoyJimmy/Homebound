@@ -75,18 +75,21 @@ namespace Homebound.Runtime.Photo
 
         // ---- 她說的話 ----
 
-        /// <summary>換到這個姿勢時她偶爾說的一句（每種兩三句，不連續說同一句）。</summary>
+        /// <summary>
+        /// 換到這個姿勢時她偶爾說的一句（每種三句，不連續說同一句）。照小傳：她不太會擺姿勢，比 YA 的時候會自己吐槽自己；
+        /// 這裡的話曖昧、戀人都會說（資料沒有「只在戀人時說」的欄位：戀人才說的那一句要等程式加欄位，見 lines2 的回報）。
+        /// </summary>
         public static readonly Dictionary<PhotoPoseId, string[]> PoseLines = new Dictionary<PhotoPoseId, string[]>
         {
-            { PhotoPoseId.StandNatural, new[] { "這樣站著就好嗎？", "……不知道手要放哪裡。", "普通一點的，比較像我。" } },
-            { PhotoPoseId.StandHandsFront, new[] { "這樣……好像在等公車。", "乖乖站好。……噗，好像在拍證件照。", "這樣可以嗎？" } },
-            { PhotoPoseId.StandPeace, new[] { "YA……這樣？好久沒比了。", "……不要笑喔。", "說真的，有點不好意思。" } },
-            { PhotoPoseId.StandWave, new[] { "要一直揮嗎？手會酸耶。", "這是在跟你揮手喔。", "嗨。……這樣好像在跟誰打招呼。" } },
-            { PhotoPoseId.StandLookBack, new[] { "回頭……這樣？", "……你在笑什麼。", "這個角度好難，脖子會抽筋。" } },
-            { PhotoPoseId.StandHair, new[] { "頭髮……有亂掉嗎？", "我整理一下，等我一下。", "這樣好像在拍廣告。" } },
-            { PhotoPoseId.SitNatural, new[] { "坐著拍也可以嗎？", "這樣就好。……我不太會擺姿勢。" } },
-            { PhotoPoseId.SitHandsLap, new[] { "這樣坐，好像在面試。", "包包放好……嗯，可以了。" } },
-            { PhotoPoseId.SitPeace, new[] { "坐著也要比嗎？……好吧。", "……YA。這樣？" } },
+            { PhotoPoseId.StandNatural, new[] { "這樣站著就好？……好普通。", "……就這樣站著？好像在等紅綠燈。", "普通一點的，比較像我。" } },
+            { PhotoPoseId.StandHandsFront, new[] { "這樣……好像在等公車。", "乖乖站好。……噗，好像在拍證件照。", "這樣好像在等課長開會。……換一個好不好。" } },
+            { PhotoPoseId.StandPeace, new[] { "YA……我只會這個。不要笑。", "……比 YA 的時候，臉要怎麼辦。", "二十四歲還在比 YA。……這張不准給別人看。" } },
+            { PhotoPoseId.StandWave, new[] { "要一直揮嗎？手會酸耶。", "這是在跟你揮手喔。不是跟鏡頭。", "嗨。……好像在月台上跟你打招呼。" } },
+            { PhotoPoseId.StandLookBack, new[] { "回頭……這樣？好像在車站被叫住。", "……你在笑什麼。", "這個角度好難。脖子要抽筋了，快拍。" } },
+            { PhotoPoseId.StandHair, new[] { "頭髮……有亂掉嗎？", "這樣好像在拍洗髮精的廣告。……好丟臉，快拍。", "等一下，我整理一下。……好，可以了。" } },
+            { PhotoPoseId.SitNatural, new[] { "坐著拍也可以嗎？", "這樣就好。……我不太會擺姿勢。", "坐著的話，比較不緊張。……一點點。" } },
+            { PhotoPoseId.SitHandsLap, new[] { "這樣坐，好像在面試。", "包包放好……嗯，可以了。", "手放在膝蓋上……好像在等叫號。" } },
+            { PhotoPoseId.SitPeace, new[] { "坐著也要比嗎？……好吧。", "……YA。這樣？", "坐著比 YA……今天的我，好像有點放得開。" } },
         };
 
         /// <summary>按下快門之後她說的一句（拍之前沒說話的時候，相簿那一筆的那一句就用它）。</summary>
@@ -97,12 +100,12 @@ namespace Homebound.Runtime.Photo
             "好了嗎？一直笑，臉都僵了。",
         };
 
-        /// <summary>戀人之後，按下快門之後她說的一句。</summary>
+        /// <summary>戀人之後，按下快門之後她說的一句（她會要你給她看照片）。</summary>
         public static readonly string[] ShutterLinesLovers =
         {
-            "這張要傳給我喔。說好了喔。",
-            "……拍得好看嗎？",
-            "下次換我幫你拍。",
+            "這張要傳給我。……說好了喔。",
+            "……拍得好看嗎？給我看。不好看的話，要重拍。",
+            "下次換我幫你拍。不准逃。",
             "拍得好看的話，我要拿來當手機桌布。",
         };
     }

@@ -64,6 +64,12 @@ namespace Homebound.Runtime.Events
         /// </summary>
         public Func<(int day, DeparturePeriod period)?> CommuteDay { get; set; }
 
+        /// <summary>
+        /// 這個角色現在是不是睡著了（第八批 W4-A：她在車上睡著的那一趟，由通勤流程設定）。睡著的時候開始的任何事件，她的狀態一開始就是「睡著」：
+        /// 同意閘門關閉，問什麼都是「無法詢問」（R8 的保險）。沒有設定時一律當成醒著（和以前一樣）。
+        /// </summary>
+        public Func<string, bool> IsAsleep { get; set; }
+
         /// <summary>事件用的「今天」：通勤中是出發那天（末班車過了午夜也不變），其他時候是時鐘的日期。同行（Company）也用這個日子。</summary>
         public int Today
         {
@@ -233,6 +239,7 @@ namespace Homebound.Runtime.Events
         void StartEvent(EventDefinition definition, Type scriptType, int? day = null)
         {
             EventSession session = _state.BeginEvent(definition, day);
+            if (IsAsleep != null && IsAsleep(definition.characterId)) session.CharacterCondition = ParticipantCondition.Asleep;
             var go = new GameObject($"Event {session.InstanceId}");
             go.transform.SetParent(transform, false);
             var script = (EventScript)go.AddComponent(scriptType);

@@ -27,6 +27,19 @@ namespace Homebound.Core
         public List<PhoneMessage> phoneMessages = new List<PhoneMessage>();
         public List<RideRecord> rides = new List<RideRecord>();
         public StorySaveData story = new StorySaveData();
+        /// <summary>
+        /// 對話裡「走過這個節點幾次」（2026-12-10 加的；舊的存檔沒有這一欄，讀進來是空的＝都還沒走過，不用升版）。
+        /// 月台、車上、道別的開場照這個輪流換說法；不存的話每次開遊戲又從第一種開始。
+        /// </summary>
+        public List<DialogueCounter> dialogueCounters = new List<DialogueCounter>();
+    }
+
+    /// <summary>對話的一個節點走過幾次。</summary>
+    [Serializable]
+    public sealed class DialogueCounter
+    {
+        public string name;
+        public int count;
     }
 
     /// <summary>存檔的序列化介面。Core 只定義介面，實作在 Runtime（JsonUtility）。</summary>

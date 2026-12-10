@@ -74,6 +74,7 @@ namespace Homebound.Editor.Audio
             list.AddRange(StepRecipes.Recipes());
             list.AddRange(StepRecipes.SeatRecipes());
             list.AddRange(PlaceRecipes.Recipes());
+            list.AddRange(VenueRecipes.Recipes());
             return list;
         }
 

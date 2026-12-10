@@ -171,15 +171,17 @@ namespace Homebound.Tests.EditMode
         }
 
         [Test]
-        public void Steps_SevenSurfaces_SixteenFilesEach_HeelThenToe_LeftAndRight_AndEquallyAudible()
+        public void Steps_TenSurfaces_SixteenFilesEach_HeelThenToe_LeftAndRight_AndEquallyAudible()
         {
-            // 2026-12-10 聲音第三輪：七種地面，每一種 16 個檔（變化編號 % 4：0 左腳跟、1 右腳跟、2 前腳掌、3 收腳），乾的（空間感交給地點的殘響）
-            CollectionAssert.AreEquivalent(Sounds.Steps, StepRecipes.SurfaceIds(), "七種地面");
-            // 5 kHz 以上至少要有的細節（%）：硬的地面有鞋跟的「叩」、碎石有「沙沙」；地毯、地墊、電梯本來就悶
+            // 2026-12-10 聲音第三輪：七種地面，每一種 16 個檔（變化編號 % 4：0 左腳跟、1 右腳跟、2 前腳掌、3 收腳），乾的（空間感交給地點的殘響）；
+            // 第四輪加了木棧道、沙、土和落葉
+            CollectionAssert.AreEquivalent(Sounds.Steps, StepRecipes.SurfaceIds(), "十種地面");
+            // 5 kHz 以上至少要有的細節（%）：硬的地面有鞋跟的「叩」、碎石和落葉有「沙沙」「啪啦」；地毯、地墊、電梯本來就悶；沙是悶的顆粒
             var minHigh = new Dictionary<string, double>
             {
                 { Sounds.StepHard, 0.4 }, { Sounds.StepWood, 0.3 }, { Sounds.StepAsphalt, 0.4 }, { Sounds.StepGravel, 2.0 },
                 { Sounds.StepTrain, 0.01 }, { Sounds.StepCarpet, 0.01 }, { Sounds.StepElevator, 0.01 },
+                { Sounds.StepBoardwalk, 0.2 }, { Sounds.StepSand, 0.3 }, { Sounds.StepLeaves, 2.0 },
             };
             foreach (string id in Sounds.Steps)
             {
@@ -206,7 +208,8 @@ namespace Homebound.Tests.EditMode
                 double[] step = HeelPlusToe(recipe, 0, 2, gap);
                 double interval = HeelToToeOnsets(step, out double heelAt);
                 Assert.That(heelAt, Is.InRange(0.016, 0.028), $"{id}：腳跟在 20 毫秒附近");
-                if (id != Sounds.StepGravel && id != Sounds.StepCarpet)
+                // 顆粒的地面（碎石、沙、落葉）、地毯：「沙沙」連成一片、沒有清楚的第二下起音，這個量法量不準（照設計排的間隔一樣）
+                if (id != Sounds.StepGravel && id != Sounds.StepCarpet && id != Sounds.StepSand && id != Sounds.StepLeaves)
                     Assert.That(interval, Is.InRange(0.05, 0.13), $"{id}：腳跟到前腳掌（{interval * 1000:F0} 毫秒）");
                 Assert.GreaterOrEqual(HighShare(step, 5000), minHigh[id], $"{id}：5 kHz 以上的能量（%）");
             }
@@ -216,6 +219,26 @@ namespace Homebound.Tests.EditMode
             double train = AudioAnalysis.AEnergyDb(SoundRecipes.Find(Sounds.StepTrain).Render(0).Samples);
             Assert.Greater(hard - carpet, 8.0, "地毯比磁磚小很多");
             Assert.Greater(hard - train, 3.0, "電車的地墊比磁磚悶、小");
+            // 第四輪：沙比磁磚小（沒有腳跟敲地的那一下）；木棧道比室內的木地板低、長（底下是空的）
+            double sand = AudioAnalysis.AEnergyDb(SoundRecipes.Find(Sounds.StepSand).Render(0).Samples);
+            Assert.Greater(hard - sand, 4.0, "沙比磁磚悶、小");
+            double[] board = SoundRecipes.Find(Sounds.StepBoardwalk).Render(0).Samples, wood = SoundRecipes.Find(Sounds.StepWood).Render(0).Samples;
+            Assert.Greater(AudioAnalysis.ShareBelow(board, 300.0), AudioAnalysis.ShareBelow(wood, 300.0), "木棧道的「咚」比室內的木地板低（300 Hz 以下的能量多）");
+            Assert.Greater(TailEnergy(board, 0.05), TailEnergy(wood, 0.05), "木棧道的腳跟散得比室內的木地板慢（腳跟之後 50 毫秒以後的能量比例高）");
+        }
+
+        /// <summary>最大值之後 after 秒以後的能量佔全部的比例（散得慢 → 大）。</summary>
+        static double TailEnergy(double[] x, double after)
+        {
+            int peak = 0;
+            for (int i = 1; i < x.Length; i++) if (Math.Abs(x[i]) > Math.Abs(x[peak])) peak = i;
+            double all = 0, tail = 0;
+            for (int i = 0; i < x.Length; i++)
+            {
+                all += x[i] * x[i];
+                if (i > peak + Synth.Frames(after)) tail += x[i] * x[i];
+            }
+            return tail / Math.Max(1e-30, all);
         }
 
         // ---- 交談聲、電影院的配樂（不進版本控制的長循環：直接在記憶體裡合成來量，不依賴檔案存在）----

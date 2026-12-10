@@ -73,6 +73,9 @@ namespace Homebound.Core
         /// <summary>「她的事」這一層（第八批）：對話的 learn、use、memory、spend 和選話題都經過這裡。</summary>
         public StoryState Story => _state.Story;
 
+        /// <summary>這個事件所屬的遊戲狀態（對話系統用它帶著「走過節點幾次」存檔）。</summary>
+        public GameState State => _state;
+
         /// <summary>
         /// 玩家詢問她；她依關係與心情回答（R9：同一天問過幾次不影響她的判斷）。她拒絕時：今天第一次 → 記下來；
         /// 今天已經拒絕過這件事 → 白目，信任馬上下降，之後好好接受也不加分（R10 的改寫）。

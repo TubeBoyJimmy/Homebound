@@ -55,6 +55,8 @@ title: TrainChat_Start
 // 第八批（lines）：開場不要每天一樣——照階段的招呼（三種）＋照心情的那一句（三種），都照「這是第幾次在車上聊」輪流（visited_count，
 // Yarn 內建的函式：這一次遊戲裡走過這個節點幾次；讀檔之後從頭算）。她說「還好啦」的時候通常不好：朋友以後她會自己補一句。
 // 結尾還是最後兩句（電車慢下來的旁白、她的一句話）；她的那一句照階段和心情。
+// 第八批 W4-E（lines2）：招呼和心情的那一句中間，多一行 <<detour Commute_TrainLine>>（這個檔最後的節點：上次約會去了哪裡、多久沒約）；
+//   星期五戀人的那一句不說「明天也一起」。心情普通時，「今天」那一句說了，照心情的那一句就不說（$day_line_said；累、壓力、心情好的那一句照舊）。
 （你走到她旁邊。她抬起頭，看到是你，輕輕點了點頭。）
 <<if stage() <= 2>>
     <<if visited_count("TrainChat_Start") % 3 == 0>>
@@ -89,6 +91,7 @@ title: TrainChat_Start
         她: ……嗯。你在旁邊，車廂好像就變安靜了。
     <<endif>>
 <<endif>>
+<<detour Commute_TrainLine>>
 <<if mood() == "Tired">>
     <<if visited_count("TrainChat_Start") % 3 == 0>>
         她: ……今天好累。
@@ -116,7 +119,7 @@ title: TrainChat_Start
     <<else>>
         她: 你今天看起來也不錯。……我是說，氣色。
     <<endif>>
-<<else>>
+<<elseif not $day_line_said>>
     <<if visited_count("TrainChat_Start") % 3 == 0>>
         她: 今天的車，晃得剛剛好。
     <<elseif visited_count("TrainChat_Start") % 3 == 1>>
@@ -125,11 +128,16 @@ title: TrainChat_Start
         （她看了一眼窗外。外面的燈，一盞一盞往後跑。）
     <<endif>>
 <<endif>>
+<<detour Daily_Followup>>
 <<detour TopicMenu>>
 <<detour Flow_TrainChatAsk>>
 （電車慢了下來，廣播說快到站了。）
 <<if stage() == 5>>
-    <<if visited_count("TrainChat_Start") % 2 == 0>>
+    <<if weekday() == 5 and saturday_planned()>>
+        她: ……到了。明天見，說好了喔。
+    <<elseif weekday() == 5>>
+        她: ……到了。下星期也一起，說好了喔。
+    <<elseif visited_count("TrainChat_Start") % 2 == 0>>
         她: ……到了。明天也一起，說好了喔。
     <<else>>
         她: 今天也是在你旁邊下車。……嗯，很好。
@@ -151,6 +159,115 @@ title: TrainChat_Start
         她: 時間過得好快。
     <<else>>
         她: ……快到了。下次，換我走過去找你。
+    <<endif>>
+<<endif>>
+===
+
+title: Commute_DayLine
+---
+// 第八批 W4-E（lines2）：月台上開場的招呼之後，多一句「今天」的話——星期五、第幾週（季節）。E10（月台巧遇）用一行 <<detour Commute_DayLine>> 接過來。
+// 車上的那一句在下一個節點 Commute_TrainLine（上次約會去了哪裡、多久沒約了），同一天月台和車上都會說話時，說的不會是同一件事。
+// 換說法、說不說都用 day_variant（同一天一樣、隔天會換；不用 visited_count：遊戲裡每天都落在第一種）。星期六不說（星期六沒有通勤）。
+// 用的是 daily 加的函式；沒有資料的時候（第 1 週星期一）走「前兩週」那一條。台詞不寫死月份。
+// 說了這一句的時候 $day_line_said 是 true：E10 的「照心情」那一句在她心情普通時就不說（三句疊在一起像一口氣說三件沒關係的事）。
+<<declare $day_line_said = false>>
+<<set $day_line_said to false>>
+<<if not is_saturday()>>
+    <<if weekday() == 5>>
+        <<set $day_line_said to true>>
+        <<if saturday_planned() and stage() >= 4>>
+            她: 明天的事，我昨天晚上就在想了。……所以今天的工作，一件都沒有留下來。
+        <<elseif period() == "LastTrain">>
+            她: 星期五。……這麼晚了，可是明天不用早起。
+        <<elseif day_variant("Commute_DayLine", 4) == 0>>
+            她: 星期五了。……這一週，好長。
+        <<elseif day_variant("Commute_DayLine", 4) == 1>>
+            她: 今天一整天都在把事情做完。這樣週末，才不會一直想。
+        <<elseif day_variant("Commute_DayLine", 4) == 2 and knows("friday_pudding")>>
+            她: 星期五。……等一下要去買布丁。你不准笑。
+        <<else>>
+            她: 星期五的電車，大家的臉好像都鬆了一點。
+        <<endif>>
+    <<elseif day_variant("Commute_DayLine_say", 2) == 0>>
+        <<if week() >= 11>>
+            <<set $day_line_said to true>>
+            <<if knows("transfer_offer") and day_variant("Commute_DayLine", 4) == 0>>
+                她: ……那個星期五，越來越近了。
+            <<elseif day_variant("Commute_DayLine", 4) == 1>>
+                她: 最近大家都在說年底的事。……時間過得好快。
+            <<elseif day_variant("Commute_DayLine", 4) == 2>>
+                她: 天黑得好早。走出公司的時候，天就已經暗了。
+            <<elseif day_variant("Commute_DayLine", 4) == 3>>
+                她: 公司的走廊，開始貼明年的行事曆了。
+            <<else>>
+                她: 冬天真的來了。……我的手，已經放棄了。
+            <<endif>>
+        <<elseif week() == 8>>
+            <<set $day_line_said to true>>
+            <<if knows("favorite_sweater")>>
+                她: 今天終於可以穿那件毛衣了。……你看不出來吧，在外套裡面。
+            <<else>>
+                她: 今天早上，第一次想穿毛衣。
+            <<endif>>
+        <<elseif week() <= 2>>
+            <<set $day_line_said to true>>
+            <<if day_variant("Commute_DayLine", 4) == 0>>
+                她: 白天還好熱，晚上就涼了。……衣服好難穿。
+            <<elseif day_variant("Commute_DayLine", 4) == 1>>
+                她: 傍晚的天空，最近顏色好漂亮。
+            <<elseif day_variant("Commute_DayLine", 4) == 2>>
+                她: 月台的風，開始有一點秋天的味道了。
+            <<else>>
+                她: 這個季節，晚上的電車最舒服。不冷也不熱。
+            <<endif>>
+        <<endif>>
+    <<endif>>
+<<endif>>
+===
+
+title: Commute_TrainLine
+---
+// 第八批 W4-E（lines2）：車上聊天（TrainChat_Start）開場的招呼之後，多一句「今天」的話——上次約會去了哪裡（剛約完的兩天內）、
+// 隔了很久沒約（十天以上；曖昧以後）。月台上的那一句在 Commute_DayLine。換說法用 day_variant；星期六不說。
+// 沒有資料的時候（沒約過：999、空字串）不說話。說了這一句的時候 $day_line_said 是 true（TrainChat_Start 心情普通的那一句就不說）。
+<<set $day_line_said to false>>
+<<if not is_saturday()>>
+    <<if days_since_date() <= 2 and last_date_venue() != "">>
+        <<set $day_line_said to true>>
+        <<if last_date_venue() == "cafe">>
+            她: 上次的熱可可，我回家之後，手一直是暖的。
+        <<elseif last_date_venue() == "park">>
+            她: 上次的公園，風好舒服。……今天的車廂，就沒有那個風。
+        <<elseif last_date_venue() == "aquarium">>
+            她: 上次在水族館坐太久，我今天開會的時候，還覺得自己在水裡。
+        <<elseif last_date_venue() == "restaurant">>
+            她: 上次的洋食屋，我今天中午差點就跑去附近，找一樣的味道。
+        <<elseif last_date_venue() == "cinema">>
+            她: 上次的電影，我今天看到天空的顏色，就想起來了。
+        <<elseif last_date_venue() == "department_store">>
+            她: 上次逛百貨，我回家才發現，我一直在講書腰的事。……你很有耐心。
+        <<elseif last_date_venue() == "arcade">>
+            她: 上次在電玩場所，我是不是玩得太認真了。……回家才覺得有點丟臉。
+        <<elseif last_date_venue() == "beach">>
+            她: 上次的海，我到家的時候，鞋子裡還有沙。
+        <<elseif last_date_venue() == "hill_trail">>
+            她: 上次山頂的風，我今天在公司的頂樓找了一下。……沒有。
+        <<elseif last_date_venue() == "amusement_park">>
+            她: 上次的摩天輪，最高的那一下，我到現在還記得。
+        <<else>>
+            <<set $day_line_said to false>>
+        <<endif>>
+    <<elseif days_since_date() >= 10 and days_since_date() < 999 and stage() >= 4 and day_variant("Commute_TrainLine_say", 2) == 0>>
+        <<set $day_line_said to true>>
+        <<if day_variant("Commute_TrainLine", 4) == 0>>
+            她: 最近……好像都只在車上見面。
+        <<elseif day_variant("Commute_TrainLine", 4) == 1>>
+            她: 上一次一起出去，好像是很久以前了。……我不是在抱怨喔。
+        <<elseif day_variant("Commute_TrainLine", 4) == 2>>
+            她: 週末都在洗衣服。……好像少了什麼。
+        <<else>>
+            她: 我手機裡那一頁想去的地方，最近一直沒有減少。
+        <<endif>>
     <<endif>>
 <<endif>>
 ===

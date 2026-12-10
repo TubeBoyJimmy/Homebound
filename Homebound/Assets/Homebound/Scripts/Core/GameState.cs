@@ -82,7 +82,19 @@ namespace Homebound.Core
                 phoneMessages = Phone.CaptureMessages(),
                 rides = Phone.CaptureRides(),
                 story = Story.Capture(),
+                dialogueCounters = CaptureDialogueCounters(),
             };
+        }
+
+        /// <summary>對話裡每個節點走過幾次（Runtime 的對話系統在每段對話結束時更新；Core 只負責帶著它存檔、讀檔）。</summary>
+        public List<DialogueCounter> DialogueCounters { get; } = new List<DialogueCounter>();
+
+        List<DialogueCounter> CaptureDialogueCounters()
+        {
+            var copy = new List<DialogueCounter>(DialogueCounters.Count);
+            foreach (DialogueCounter counter in DialogueCounters)
+                if (counter != null) copy.Add(new DialogueCounter { name = counter.name, count = counter.count });
+            return copy;
         }
 
         public static GameState Restore(SaveData data, IEnumerable<EventDefinition> events,
@@ -97,6 +109,9 @@ namespace Homebound.Core
             state.Route.Restore(data.route);
             state.Phone.Restore(data.phoneMessages, data.rides);
             state.Story.Restore(data.story);
+            if (data.dialogueCounters != null)
+                foreach (DialogueCounter counter in data.dialogueCounters)
+                    if (counter != null && !string.IsNullOrEmpty(counter.name)) state.DialogueCounters.Add(new DialogueCounter { name = counter.name, count = counter.count });
             return state;
         }
     }

@@ -204,6 +204,32 @@ namespace Homebound.Runtime.Audio
             public AnimationCurve LowPassCurve;
             /// <summary>這個音源不經過聽者上的殘響（2D）。</summary>
             public bool Bypass;
+            /// <summary>遮擋的低通（<see cref="SetLoopMuffle"/>）用哪一格（-1 = 沒有）。</summary>
+            public int MuffleStep = -1;
+        }
+
+        /// <summary>
+        /// 遮擋的低通（第四輪：摩天輪的車廂、拍貼機的隔間、松林裡，外面的聲音變悶）可以用的截止頻率（Hz）。要求的頻率取最接近的一格（對數），
+        /// 每一格的曲線開機時先算好：換格子時只是換一條已經有的曲線，播放的時候不配置記憶體。
+        /// </summary>
+        public static readonly float[] MuffleSteps = { 12000f, 8000f, 5000f, 3200f, 2000f, 1300f, 800f, 500f };
+
+        /// <summary>這個截止頻率用哪一格（≥ 16 kHz 或 ≤ 0 是 -1：不遮擋）。</summary>
+        public static int MuffleStepFor(float cutoffHz)
+        {
+            if (cutoffHz <= 0f || cutoffHz >= 16000f) return -1;
+            int best = 0;
+            float bestDiff = float.MaxValue;
+            for (int i = 0; i < MuffleSteps.Length; i++)
+            {
+                float d = Mathf.Abs(Mathf.Log(cutoffHz / MuffleSteps[i]));
+                if (d < bestDiff)
+                {
+                    bestDiff = d;
+                    best = i;
+                }
+            }
+            return best;
         }
 
         readonly Voice[] _voices = new Voice[MaxVoices];
@@ -216,6 +242,10 @@ namespace Homebound.Runtime.Audio
         readonly Dictionary<string, AudioClip> _lastPlayed = new Dictionary<string, AudioClip>(64, StringComparer.Ordinal);
         /// <summary>每種「最遠距離」一條距離低通的曲線（開機時先算好：播放的時候不配置記憶體）。</summary>
         readonly Dictionary<float, AnimationCurve> _cutoffCurves = new Dictionary<float, AnimationCurve>(16);
+        /// <summary>遮擋的低通：每種最遠距離 × 每一格一條（距離的低通和遮擋取比較低的那個）；2D 的音源用平的。</summary>
+        readonly Dictionary<float, AnimationCurve[]> _muffleCurves = new Dictionary<float, AnimationCurve[]>(16);
+        AnimationCurve[] _flatMuffle;
+        int _peakVoices;
         float _pauseLevel = 1f;
         SoundBank _bank;
         LocationSwitcher _switcher;
@@ -313,6 +343,7 @@ namespace Homebound.Runtime.Audio
             go.AddComponent<MusicDirector>().Init(audio, root, root.Content != null && root.Content.sounds != null ? root.Content.sounds.music : null);
             go.AddComponent<RoomAcoustics>();
             go.AddComponent<PlaceAmbience>().Init(root, audio);
+            go.AddComponent<OutingAmbience>().Init(root, audio);
             return audio;
         }
 
@@ -374,10 +405,20 @@ namespace Homebound.Runtime.Audio
             }
             _location = LocationRoot.Current;
             Current = this;
-            // 3D 的聲音的距離低通：每一種最遠距離一條曲線，先算好
+            // 3D 的聲音的距離低通：每一種最遠距離一條曲線，先算好（遮擋的低通也是）
             if (_bank != null)
                 foreach (SoundEntry e in _bank.entries)
-                    if (e != null && e.spatial) CutoffCurveFor(e.maxDistance);
+                    if (e != null && e.spatial)
+                    {
+                        CutoffCurveFor(e.maxDistance);
+                        MuffleCurvesFor(e.maxDistance);
+                    }
+            if (_flatMuffle == null)
+            {
+                _flatMuffle = new AnimationCurve[MuffleSteps.Length];
+                for (int k = 0; k < MuffleSteps.Length; k++)
+                    _flatMuffle[k] = new AnimationCurve(new Keyframe(0f, MuffleSteps[k] / 22000f), new Keyframe(1f, MuffleSteps[k] / 22000f));
+            }
             // 有好幾個變化的聲音：先放好「每一組上一次用哪個」的欄位（之後播放不配置記憶體）
             if (_bank != null)
                 foreach (SoundEntry e in _bank.entries)
@@ -457,6 +498,100 @@ namespace Homebound.Runtime.Audio
             _cutoffCurves.Add(maxDistance, curve);
             return curve;
         }
+
+        /// <summary>最遠距離 maxDistance 的聲音的遮擋曲線（每一格一條：截止頻率 = min(距離的低通, 那一格)）。</summary>
+        AnimationCurve[] MuffleCurvesFor(float maxDistance)
+        {
+            maxDistance = Mathf.Max(1f, maxDistance);
+            if (_muffleCurves.TryGetValue(maxDistance, out AnimationCurve[] curves)) return curves;
+            curves = new AnimationCurve[MuffleSteps.Length];
+            for (int k = 0; k < MuffleSteps.Length; k++)
+            {
+                var keys = new List<Keyframe>();
+                foreach (float d in new[] { 0f, 3f, 5f, 8f, 12f, 20f, 30f, 45f, 60f, 90f, 120f })
+                {
+                    if (d > maxDistance) break;
+                    keys.Add(new Keyframe(d / maxDistance, Mathf.Min(DistanceCutoff(d), MuffleSteps[k]) / 22000f));
+                }
+                keys.Add(new Keyframe(1f, Mathf.Min(DistanceCutoff(maxDistance), MuffleSteps[k]) / 22000f));
+                curves[k] = new AnimationCurve(keys.ToArray());
+            }
+            _muffleCurves.Add(maxDistance, curves);
+            return curves;
+        }
+
+        /// <summary>
+        /// 循環的遮擋（第四輪）：外面的聲音隔著東西（摩天輪的車廂、拍貼機的布簾、松林）時變悶——在距離的低通之外再加一個上限 cutoffHz
+        /// （≥ 16 kHz 或 0 = 拿掉）。2D 的循環（環境的底）也可以：打開它的低通、用平的曲線。取最接近的一格（<see cref="MuffleSteps"/>），換格子才真的改。
+        /// </summary>
+        public void SetLoopMuffle(string key, float cutoffHz)
+        {
+            Voice v = FindLoop(key);
+            if (v == null || v.Stopping) return;
+            ApplyMuffle(v, MuffleStepFor(cutoffHz));
+        }
+
+        /// <summary>這個循環現在遮擋的截止頻率（Hz；沒有遮擋是 0）。</summary>
+        public float LoopMuffle(string key)
+        {
+            Voice v = FindLoop(key);
+            return v != null && !v.Stopping && v.MuffleStep >= 0 ? MuffleSteps[v.MuffleStep] : 0f;
+        }
+
+        void ApplyMuffle(Voice v, int step)
+        {
+            if (v.MuffleStep == step || v.LowPass == null || v.Entry == null) return;
+            v.MuffleStep = step;
+            bool spatial = !v.Bypass;
+            AnimationCurve curve;
+            if (step < 0)
+            {
+                if (!spatial)
+                {
+                    v.LowPass.enabled = false;
+                    return;
+                }
+                curve = CutoffCurveFor(v.Entry.maxDistance);
+            }
+            else curve = spatial ? MuffleCurvesFor(v.Entry.maxDistance)[step] : _flatMuffle[step];
+            v.LowPass.enabled = true;
+            if (v.LowPassCurve != curve)
+            {
+                v.LowPass.customCutoffCurve = curve;
+                v.LowPassCurve = curve;
+            }
+        }
+
+        /// <summary>
+        /// 開始一個循環、從檔案的第 startSeconds 秒開始播（取模；和畫面對時間的循環用：海浪照海面的時間）。其他同 <see cref="StartLoop(string,string,Transform,float,float)"/>。
+        /// 已經在播同一個 id 時不會重頭播（要重新對時間請用另一個 key 交叉淡接）。
+        /// </summary>
+        public bool StartLoopAt(string key, string id, float startSeconds, Transform follow = null, float volume = 1f, float pitch = 1f)
+        {
+            bool existed = IsLoopPlaying(key) && LoopSoundId(key) == id;
+            if (!StartLoop(key, id, follow, volume, pitch)) return false;
+            if (existed) return true;
+            Voice v = FindLoop(key);
+            if (v != null && v.Source.clip != null && v.Source.clip.samples > 0)
+            {
+                AudioClip clip = v.Source.clip;
+                int at = (int)(Mathf.Repeat(startSeconds, clip.length) * clip.frequency);
+                v.Source.timeSamples = Mathf.Clamp(at, 0, clip.samples - 1);
+            }
+            return true;
+        }
+
+        /// <summary>這個循環現在播到檔案的第幾秒（AudioSource.time；沒有這個循環是 -1）。</summary>
+        public float LoopTime(string key)
+        {
+            Voice v = FindLoop(key);
+            return v != null && !v.Stopping && v.Source.clip != null ? v.Source.time : -1f;
+        }
+
+        /// <summary>開機（或上一次 <see cref="ResetPeakVoices"/>）以來，同時用掉最多幾個音源（含背景音樂借去的）。</summary>
+        public int PeakVoicesInUse => _peakVoices;
+
+        public void ResetPeakVoices() => _peakVoices = 0;
 
         /// <summary>跟著物件播一次（3D）：每一幀移到物件的位置，物件不見了就停掉。</summary>
         public bool PlayOn(string id, Transform target, float volume = 1f)
@@ -975,6 +1110,7 @@ namespace Homebound.Runtime.Audio
             // 3D 的聲音在那個空間裡發生：經過殘響、遠的高頻少；2D 的（介面、環境底）不經過
             v.Bypass = !spatial;
             s.bypassListenerEffects = v.Bypass;
+            v.MuffleStep = -1;
             if (v.LowPass != null)
             {
                 v.LowPass.enabled = spatial;
@@ -1084,6 +1220,10 @@ namespace Homebound.Runtime.Audio
             _pauseLevel = Mathf.MoveTowards(_pauseLevel, paused ? PausedLoopLevel : 1f, dt * (1f - PausedLoopLevel) / (paused ? 0.3f : 0.5f));
 
             float smoothing = 1f - Mathf.Exp(-dt / 0.06f);
+            int used = 0;
+            foreach (Voice v in _voices)
+                if (v != null && v.InUse) used++;
+            if (used > _peakVoices) _peakVoices = used;
             foreach (Voice v in _voices)
             {
                 if (v == null || !v.InUse) continue;

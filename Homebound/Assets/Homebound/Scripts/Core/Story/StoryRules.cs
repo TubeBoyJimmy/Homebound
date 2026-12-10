@@ -140,6 +140,51 @@ namespace Homebound.Core
         /// <summary>幾天之內第二份禮物不再加好感。</summary>
         public int giftCooldownDays = 3;
 
+        // ---- 日常（第八批 W4-A daily：她每天在做的小事、請她喝一罐、三個小事件、下雨、她晚上的訊息；規則在 DailyLife）----
+
+        /// <summary>看著她多久（秒）才算注意到她在做的那件小事（觀察：一天一次，看到了就結束）。</summary>
+        public double observeSeconds = 2.0;
+        /// <summary>請她喝一罐（公司站月台的自動販賣機）：一罐多少錢。一天一次；錢只動好感（用上她的事的那一點）。</summary>
+        public int drinkPrice = 150;
+        /// <summary>她睡著了：快到站時輕聲叫她，信任 +多少。不叫她不會怎樣。</summary>
+        public int wakeTrust = 1;
+        /// <summary>她今天很糟：安靜地陪她等車，信任 +多少。</summary>
+        public int quietCompanyTrust = 1;
+        /// <summary>列車誤點：多出來的五分鐘一起聊了幾句，熟悉度 +多少。</summary>
+        public int delayChatFamiliarity = 1;
+        /// <summary>下雨：一起撐一把傘走到路口，信任 +多少（另外留下回憶 shared_umbrella）。</summary>
+        public int umbrellaTrust = 1;
+        /// <summary>小事件的加分（熟悉度＋信任合計）一天最多幾點：日常是讓每天不一樣，不是拿來刷數值的。</summary>
+        public int dailyBonusCap = 2;
+        /// <summary>雨天：每兩週有幾天（平日；開頭兩天沒有）。</summary>
+        public int rainPerFortnightMin = 1;
+        public int rainPerFortnightMax = 2;
+        /// <summary>列車誤點：每兩週幾次、晚幾分鐘（遊戲的分鐘）。</summary>
+        public int delaysPerFortnight = 1;
+        public int delayMinutes = 5;
+        /// <summary>
+        /// 她累、坐著的日子（加班、末班車那幾班；準時下班的尖峰她站著），在車上睡著的機率。這種日子本來就少（十二週大約六天），
+        /// 0.5 的時候預設的存檔整整十二週只睡著一次，所以訂高一點。
+        /// </summary>
+        public double dozeChance = 0.75;
+        /// <summary>她壓力大的日子，「今天很糟」表現在月台上的機率。</summary>
+        public double badDayChance = 0.6;
+        /// <summary>什麼特別的事都沒有的晚上，她傳一則訊息的機率（朋友以上）。</summary>
+        public double plainNightMessageChance = 0.4;
+
+        /// <summary>小事件的那一種加多少（熟悉度、信任）：wake 叫醒她、quiet 安靜陪她、delay 誤點的閒聊、umbrella 共撐一把傘。不認得的是 (0, 0)。</summary>
+        public (int familiarity, int trust) DailyBonusFor(string kind)
+        {
+            switch (kind)
+            {
+                case "wake": return (0, wakeTrust);
+                case "quiet": return (0, quietCompanyTrust);
+                case "delay": return (delayChatFamiliarity, 0);
+                case "umbrella": return (0, umbrellaTrust);
+                default: return (0, 0);
+            }
+        }
+
         // ---- 里程碑的條件（只決定能不能開口，R4）----
 
         public List<MilestoneRequirement> milestones = new List<MilestoneRequirement>
@@ -218,6 +263,13 @@ namespace Homebound.Core
                 problems.Add("約會三個等級的好感要由小到大");
             if (giftCooldownDays < 0 || repeatWindowDays < 0 || smallTalkRepeatDays < 0 || callbackRepeatDays < 0) problems.Add("天數不能是負的");
             if (callbackChance < 0 || callbackChance > 1) problems.Add("提起以前的事的機率必須在 0–1 之間");
+            if (observeSeconds <= 0 || drinkPrice < 0) problems.Add("觀察的秒數要大於 0；一罐飲料的錢不能是負的");
+            if (wakeTrust < 0 || quietCompanyTrust < 0 || delayChatFamiliarity < 0 || umbrellaTrust < 0 || dailyBonusCap < 0)
+                problems.Add("日常的小事只會加一點點、不會扣分（數字不能是負的）");
+            if (rainPerFortnightMin < 0 || rainPerFortnightMax < rainPerFortnightMin || rainPerFortnightMax > 10) problems.Add("雨天的天數要在 0–10，最少不能比最多多");
+            if (delaysPerFortnight < 0 || delayMinutes < 0) problems.Add("誤點的次數、分鐘不能是負的");
+            if (dozeChance < 0 || dozeChance > 1 || badDayChance < 0 || badDayChance > 1 || plainNightMessageChance < 0 || plainNightMessageChance > 1)
+                problems.Add("日常的機率必須在 0–1 之間");
             if (milestones != null)
                 foreach (MilestoneRequirement m in milestones)
                     if (m == null || string.IsNullOrEmpty(m.requestId)) problems.Add("里程碑的條件要寫同意請求的 id");
