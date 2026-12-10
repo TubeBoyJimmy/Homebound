@@ -94,6 +94,12 @@ namespace Homebound.Tests.EditMode.StoryLayer
             public Func<RouteSim, CommuteDayPlan, List<string>, bool> NightsRide;
             /// <summary>她來你家（E13）之前：一起搭的那一趟電梯（E6）。</summary>
             public Action<RouteSim, int, List<string>> NightsBeforeVisit;
+
+            // ---- 第八批（early）：她不在你這一班的那一天、一個人的回家路的掛勾；由 Tests/EditMode/Early/EarlyRouteSim.cs 設定（BalanceLab.World 裝上）。沒有設定時和以前一模一樣 ----
+            /// <summary>她今天不在你這一班（沒遇到她）的那一天，車上之後：一個人的回家路上的那一段（模擬、這一天的計畫、今天的事件清單）。</summary>
+            public Action<RouteSim, CommuteDayPlan, List<string>> EarlyAlone;
+            /// <summary>遇到她、聊天的開場（月台巧遇、加班巧遇、車上聊天的 Daily_Followup 那一行）：說起前幾天看到的事、問她要不要你帶的小東西。</summary>
+            public Action<RouteSim, EventSession> EarlyMeet;
         }
 
         /// <summary>機器人玩家的做法。</summary>
@@ -282,6 +288,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 if (s == 0 && present && Player.TalksOnTrain) TryTrainChat(plan, events);
             }
             if (dozing) Story.DailyBonus(day, 0, Story.Rules.wakeTrust, "叫醒她（機器人）");
+            // 第八批（early）：她不在你這一班：一個人的回家路上的那一段（Tests/EditMode/Early/EarlyRouteSim）
+            if (!present) W.EarlyAlone?.Invoke(this, plan, events);
 
             CompanionPlan company = State.Company.Current;
             if (company != null && company.Day == day)
@@ -407,6 +415,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 else s.RespectLastRefusal();
                 return;
             }
+            // 第八批（early）：聊天的開場（Daily_Followup 的那一行）：說起前幾天看到的事、問她要不要你帶的東西
+            W.EarlyMeet?.Invoke(this, s);
             TopicMenu(s, place, string.Empty);
             s.Relate(2, 1, 0, "聊了幾句");
         }
@@ -585,6 +595,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 if (r.eventId == TrainChat && r.day == plan.Day) return;
             events.Add("車上聊天");
             EventSession s = State.BeginEvent(_trainChat, plan.Day);
+            W.EarlyMeet?.Invoke(this, s); // 第八批（early）：車上聊天的開場
             TopicMenu(s, StoryCatalog.Train, string.Empty);
             if (W.Flow) AskAfterTrainChat(s, plan, events);
             s.End();

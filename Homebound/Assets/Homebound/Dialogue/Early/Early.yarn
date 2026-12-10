@@ -1,0 +1,412 @@
+// 第八批（early）：一個人的回家路。她今天不在你這一班的平日，月台、車上、出站後的街上，有機會出現一小段只有你的事。
+// 節點的名字和指令不要改（程式照名字找）；台詞可以改寫。規則在 Core 的 EarlyLife（今天演哪一段、每個選項留下什麼、花多少錢），
+// 數字在 StoryRules（earlySegmentChance、earlyRepeatDays…），指令和函式在 Scripts/Runtime/Dialogue/EarlyYarnActions.cs。
+//
+// 寫法：她不在場。這裡沒有任何對她的詢問（沒有 ask、offer）、沒有接觸、沒有 learn、use、memory、relate——不多給「知道的事」。
+// 每一段都連到她（下次有話可以說、替她準備的小東西）或連到明天（你自己的生活、還沒到的日子）。
+// 旁白照她的小傳的世界：安靜、細節多、不灑狗血。不寫「四下無人」這一類的話；其他人只是背景。稱呼一律「你」。
+// 每個選單至少兩個沒有條件的選項（玩家可以選不做）；要花錢、要替她買的選項放在後面，條件是 early_can（錢夠、手上還沒有別的要給她的東西）。
+// 每個選項都呼叫 <<early_choose "段落.選項">>，順序和 EarlyLife.Segments 裡的一樣（機器人玩家的模擬照那張表）。
+//
+// Early_Home        沒有月台、車上那一段的日子：月台上那一句（她今天不在這一班），後面接 Early_GoHomeAsk。
+// Early_GoHomeAsk   要不要直接回家（月台、車上的那一段之後；第一個選項照舊搭回去）。
+// Early_<段落 id>   二十五段（月台八段、車上七段、街上十段）。
+
+title: Early_Home
+---
+// 還只是認得臉（還沒打過招呼）：不提她，只是一個普通的月台
+<<if stage() == 0>>
+    <<if day_variant("Early_Home", 3) == 0>>
+        （月台上的人一批一批地來。你在平常的位置站好，等電車進站。）
+    <<elseif day_variant("Early_Home", 3) == 1>>
+        （電子看板上的時間跳了一下。今天，好像少了一張常看到的臉。）
+    <<else>>
+        （樓梯口吹上來一陣風。下班的人，一個一個從你旁邊走過。）
+    <<endif>>
+<<elseif day_variant("Early_Home", 5) == 0>>
+    （電子看板上的時間跳了一下。她常站的那扇門前，今天站著別人。）
+<<elseif day_variant("Early_Home", 5) == 1>>
+    （廣播說，電車三分鐘後進站。你看了一圈。……她今天不在這一班。）
+<<elseif day_variant("Early_Home", 5) == 2>>
+    （月台上的人換了一批又一批。那個熟悉的位置，今天是空的。）
+<<elseif day_variant("Early_Home", 5) == 3>>
+    （樓梯口吹上來一陣風。你下意識地看向那扇門。……今天沒有她。）
+<<else>>
+    （你在平常的位置站好，看了一眼月台的另一頭。她今天不在這一班。）
+<<endif>>
+===
+
+title: Early_GoHomeAsk
+---
+<<if early_place() == "train">>
+    -> （照平常，看著窗外搭回去）
+    -> （直接回家）
+        <<early_go_home>>
+        （你靠在門邊，閉上眼睛。……再睜開的時候，廣播正在說住家站的名字。）
+<<else>>
+    -> （等車，照平常搭回去）
+    -> （直接回家）
+        <<early_go_home>>
+        （電車進站。你找了一個角落站著，戴上耳機。七站，一下子就過去了。）
+<<endif>>
+===
+
+// ==== 公司站的月台 ====
+
+title: Early_door
+---
+（她常站的那扇門前，今天是空的。）
+（你這才發現，自己每天走上月台，第一眼都是看那裡。）
+-> （站到那扇門旁邊等）
+    <<early_choose "door.stand">>
+    （從那個位置看出去，軌道一路延伸到很遠的地方，號誌的燈一顆接著一顆。）
+    （……原來她每天等車的時候，看的是這個。）
+-> （照平常，站在自己的位置）
+    <<early_choose "door.usual">>
+    （一直到電車進站，那扇門前都沒有人。）
+===
+
+title: Early_vending
+---
+（月台的自動販賣機，最下面那一排換上了紅色的標籤。熱的飲料，開始賣了。）
+<<if knows("likes_hot_cocoa")>>
+    （紅色那一排的最右邊，是熱可可。）
+<<endif>>
+-> （記住紅色的那一排）
+    <<early_choose "vending.look">>
+    （晚上的風從月台的另一頭吹過來，已經不是夏天的風了。）
+-> （看了一眼，走回平常的位置）
+    <<early_choose "vending.pass">>
+-> （買一罐熱的，自己喝） <<if early_can("vending.buy")>>
+    <<early_choose "vending.buy">>
+    （罐子比想像中燙。你兩隻手換著拿，一直拿到電車進站。）
+===
+
+title: Early_poster
+---
+（樓梯旁邊那張水母特展的海報下面，多貼了一張小小的告示：特展那一個禮拜，開館延長到八點半。）
+-> （用手機拍下日期）
+    <<early_choose "poster.photo">>
+    （照片裡，水母的觸手在一片藍裡散開。你把它存在相簿最新的那一格。）
+-> （看了一下，走回平常的位置）
+    <<early_choose "poster.look">>
+    （海報上的水母，好像在發呆。）
+===
+
+title: Early_bookstore
+---
+（走進月台之前，你在剪票口旁邊的小書店停了一下。平台上的新書，每一本都包著寫了大大的字的書腰。）
+（其中一本寫著：「讀到最後一頁的時候，電車剛好到站。」）
+-> （把那一句記在手機裡）
+    <<early_choose "bookstore.note">>
+    （寫下來之後再看一次，好像更好了。）
+-> （放回去，走進月台）
+    <<early_choose "bookstore.pass">>
+-> （買下來，在車上讀） <<if early_can("bookstore.buy")>>
+    <<early_choose "bookstore.buy">>
+    （店員把收據夾進書裡，當成書籤。書比想像中輕。）
+===
+
+title: Early_warmer
+---
+（剪票口旁邊的小店，收銀台前面多了一個紙箱：拋棄式的暖暖包，一個 {early_cost("warmer.one")} 圓。）
+<<if knows("sensitive_to_cold")>>
+    （你想起筆記本上那一行：她很怕冷，手一年四季都是冰的。）
+<<else>>
+    （這幾天的晚上，手放在外面，已經有一點冷了。）
+<<endif>>
+-> （還不用。今天沒那麼冷）
+    <<early_choose "warmer.no">>
+-> （等真的冷了再說）
+    <<early_choose "warmer.later">>
+-> （買一個，自己用） <<if early_can("warmer.one")>>
+    <<early_choose "warmer.one">>
+    （撕開袋子，搖一搖。走到月台的時候，口袋裡已經暖起來了。）
+-> （買兩個，一個留給她） <<if early_can("warmer.two")>>
+    <<early_choose "warmer.two">>
+    （一個放進口袋，一個放進包包的內袋。……下次遇到她，問她要不要。）
+===
+
+title: Early_notebook
+---
+（你拿出手機，打開通勤筆記。{early_tally()}）
+-> （在今天這一格寫下：沒遇到）
+    <<early_choose "notebook.write">>
+    （寫完之後，你又看了一眼明天那一格。）
+-> （把手機收起來）
+    <<early_choose "notebook.close">>
+    （電子看板上的時間又跳了一分鐘。）
+===
+
+title: Early_wednesday
+---
+（星期三。印象中，星期三她幾乎都在這一班。……今天沒有。）
+-> （大概是請假吧）
+    <<early_choose "wednesday.leave">>
+    （你看著她常站的那扇門，一直到電車進站。）
+-> （說不定只是今天要加班）
+    <<early_choose "wednesday.late">>
+    （你想像她還在車站對面那棟大樓裡，對著螢幕皺眉。）
+===
+
+title: Early_sky
+---
+（月台的盡頭，兩棟大樓中間，天空只剩下一條很細的橘色。）
+-> （就這樣看著，一直到它暗掉）
+    <<early_choose "sky.watch">>
+    （橘色變成紫色，再變成和大樓一樣的灰。電車的燈，從那一頭開過來。）
+-> （拿出手機拍下來）
+    <<early_choose "sky.photo">>
+    （拍出來的顏色比眼睛看到的淡。你還是存下來了。）
+===
+
+// ==== 車上（離開第一站之後；最晚是到住家站、下車之前）====
+
+title: Early_windows
+---
+（窗外的公寓，一格一格亮著燈。）
+（黃色的窗，是咖哩。……她的猜法，完全沒有根據。）
+-> （也猜猜看）
+    <<early_choose "windows.guess">>
+    （下一格是黃色的。……咖哩。你差一點笑出來。）
+-> （看著燈一盞一盞往後跑）
+    <<early_choose "windows.watch">>
+    （每一格亮著的窗裡，都有一個人回到家了。）
+===
+
+title: Early_count
+---
+（電車離開了第二站。你想起筆記本上那一行：她累的時候會在心裡數站，數到第七站，就算撐過今天。）
+-> （接著數下去）
+    <<early_choose "count.seven">>
+    （三。四。窗外的燈一直往後跑。……數著數著，好像真的比較撐得下去。）
+-> （數了兩站，就看窗外看得忘了）
+    <<early_choose "count.lost">>
+    （等你想起來，已經不知道數到哪裡了。）
+===
+
+title: Early_window_spot
+---
+（車廂比平常空。你站到靠窗的那一邊。）
+（你想起筆記本上那一行：看得到外面，才知道自己在哪裡。）
+-> （看著窗外，認一認經過的地方）
+    <<early_choose "window_spot.look">>
+    （便利商店的招牌、一座小小的公園、一棟還亮著燈的辦公大樓。……原來每天經過的，是這些。）
+-> （靠著門，閉一下眼睛）
+    <<early_choose "window_spot.rest">>
+    （電車晃了一下。你睜開眼睛，看了一眼窗外的站名。）
+===
+
+title: Early_headphones
+---
+（今天的車廂很吵。後面有人一直在講電話，前面有一群人在笑。）
+-> （戴上耳機，什麼都不放）
+    <<early_choose "headphones.quiet">>
+    （聲音一下子遠了。窗外的燈，一盞一盞往後跑。）
+-> （戴上耳機，放一張很久沒聽的專輯）
+    <<early_choose "headphones.music">>
+    （第三首歌，是你剛出社會的時候每天聽的。那時候每天都很累。現在也是。）
+    （……不過，好像有一點不一樣了。）
+===
+
+title: Early_doze
+---
+（今天有位子。你坐下來，才發現腳好痠。）
+（電車晃得剛剛好。眼皮越來越重。）
+-> （撐著，看車門上方的路線圖）
+    <<early_choose "doze.awake">>
+    （路線圖上，住家站的那一格被很多手指點過，顏色比別的站淡。）
+-> （閉上眼睛一下）
+    <<early_choose "doze.sleep">>
+    （……再睜開眼睛的時候，已經過了兩站。你坐直身子，假裝什麼事都沒有。）
+===
+
+title: Early_rain
+---
+（雨越下越大。車窗上的雨滴被風拉成一條一條的斜線。）
+（你這才想起來，今天沒帶傘。）
+-> （到站之後，用跑的回去）
+    <<early_choose "rain.run">>
+    （你把包包抱在胸前，算了一下從車站到家要跑幾步。）
+-> （到了車站，等雨小一點再走）
+    <<early_choose "rain.wait">>
+    （車站的屋簷下，一定已經站滿了跟你一樣的人。）
+-> （到站之後，在便利商店買一把透明傘） <<if early_can("rain.umbrella")>>
+    <<early_choose "rain.umbrella">>
+    （家裡的玄關，大概又要多一把透明傘了。）
+===
+
+title: Early_reading
+---
+（你翻開那本文庫本。書腰上寫著：讀到最後一頁的時候，電車剛好到站。）
+（一站，讀兩頁。）
+-> （繼續讀）
+    <<early_choose "reading.read">>
+    （讀到第五站，你抬頭看了一下窗外，又低頭找剛才讀到的那一行。）
+-> （把書闔上，看窗外）
+    <<early_choose "reading.window">>
+    （書腰說的那一頁，還很遠。）
+===
+
+// ==== 住家站，出站之後的街上 ====
+
+title: Early_bakery
+---
+（車站旁邊那家麵包店，鐵捲門拉下了一半。玻璃櫃裡，竟然還剩兩個可頌。）
+<<if visited_count("SmallTalk_bakery_croissant") > 0 or visited_count("E8_SmallTalk") > 0>>
+    （她說過，下班經過的時候，每次都賣完了。……傳說中的可頌。）
+<<endif>>
+-> （記住這件事）
+    <<early_choose "bakery.tell">>
+    （奶油的味道，從拉了一半的鐵捲門下面飄出來。）
+-> （看了一眼，走回家）
+    <<early_choose "bakery.pass">>
+-> （買一個，當明天的早餐） <<if early_can("bakery.one")>>
+    <<early_choose "bakery.one">>
+    （店員把可頌放進紙袋。袋子的底部，馬上印出一圈奶油的痕跡。）
+-> （兩個都買下來，一個留給她） <<if early_can("bakery.two")>>
+    <<early_choose "bakery.two">>
+    （兩個可頌，一個紙袋。你把它放在包包最上面，怕壓扁。）
+===
+
+title: Early_cafe
+---
+（站前那家咖啡廳還亮著燈。門口的小黑板，用粉筆寫著今天的豆子：淺焙，帶一點莓果的酸。）
+（下面一行小字：咖啡兩杯加一塊蛋糕，大約 {early_venue_cost("cafe")} 圓。）
+-> （把價錢記在手機裡）
+    <<early_choose "cafe.note">>
+    （記下來之後，你又看了一眼窗裡。靠窗的那一桌，空著。）
+-> （隔著窗子，看一下裡面的位子）
+    <<early_choose "cafe.look">>
+    （燈是暖的。櫃台後面，有人在擦杯子。）
+-> （走過去）
+    <<early_choose "cafe.pass">>
+-> （進去，外帶一杯今天的豆子） <<if early_can("cafe.takeout")>>
+    <<early_choose "cafe.takeout">>
+    （紙杯很燙。第一口是酸的，像莓果。……後面，慢慢變甜了。）
+===
+
+title: Early_cat
+---
+（便利商店旁邊的機車座墊上，一隻橘貓縮成一團。牠睜開一隻眼睛看你，一臉在審核什麼的表情。）
+-> （蹲下來，跟牠點個頭）
+    <<early_choose "cat.nod">>
+    （牠看了你很久，然後把眼睛閉上了。……大概是通過了。）
+-> （不打擾牠，走過去）
+    <<early_choose "cat.pass">>
+    （走了幾步回頭，牠還在看你。）
+===
+
+title: Early_dinner
+---
+（便利商店的燈亮得刺眼。你站在門口想：今天晚上，吃什麼。）
+<<if has_flag("early_you_cook")>>
+    （上次自己煮的那一盤，其實還不錯。）
+<<endif>>
+-> （家裡還有泡麵）
+    <<early_choose "dinner.noodle">>
+    （熱水倒下去，等三分鐘。今天的晚餐，就是這三分鐘。）
+-> （今天不太餓，回家再說）
+    <<early_choose "dinner.skip">>
+-> （進去買一個便當） <<if early_can("dinner.bento")>>
+    <<early_choose "dinner.bento">>
+    （最上面那一排，有煎蛋的那一個。店員微波的時候，你看著轉盤轉。）
+-> （買一點菜，回家自己煮） <<if early_can("dinner.cook")>>
+    <<early_choose "dinner.cook">>
+    （兩顆蛋、半顆洋蔥、一小盒冷凍的蝦仁。回到家，抽油煙機的聲音蓋過了整個房間。）
+===
+
+title: Early_brew
+---
+<<if has_flag("early_you_brew")>>
+    （站前那家咖啡廳的櫃台旁邊，擺著幾包豆子。上次在家沖的那一杯，離店裡的味道還很遠。）
+<<else>>
+    （站前那家咖啡廳的櫃台旁邊，擺著幾包豆子。你想起家裡那支細嘴的手沖壺，買了之後只用過兩次。）
+<<endif>>
+-> （今天先不要）
+    <<early_choose "brew.skip">>
+-> （回家，用剩下的豆子練習）
+    <<if has_flag("early_you_brew")>>
+        （這一次，你量了水溫，也數了秒。……比上次好。還不到好喝。）
+    <<else>>
+        // 咖啡的細節：放很久的豆子氣都散了，悶蒸的時候粉幾乎不會膨；會膨起來的是新鮮的豆子（買新豆的那個選項）
+        （熱水繞著圈倒下去，粉只微微鼓了一下。放太久的豆子，氣都跑光了。……第一口，只有苦。）
+    <<endif>>
+    <<early_choose "brew.home">>
+-> （買一包淺焙的，回家練習） <<if early_can("brew.beans")>>
+    <<early_choose "brew.beans">>
+    （新的豆子，一打開袋子就聞得到。熱水倒下去，粉膨起來，像在呼吸。你數了三十秒。）
+===
+
+title: Early_pudding
+---
+（便利商店的冷藏櫃，布丁那一格多了一個新口味：栗子的。）
+<<if weekday() == 5>>
+    （今天是星期五。她大概又留到末班車了。等一下，她也會站在某一家便利商店的這一格前面吧。）
+<<else>>
+    （明天是星期五。……她的布丁之夜。）
+<<endif>>
+-> （記住它的樣子）
+    <<early_choose "pudding.look">>
+-> （看一眼就走）
+    <<early_choose "pudding.pass">>
+-> （買一個，自己試試看） <<if early_can("pudding.buy")>>
+    <<early_choose "pudding.buy">>
+    （栗子的味道很淡。……原味大概比較好。）
+===
+
+title: Early_tea
+---
+（便利商店的飲料櫃，新出了一款瓶裝的烏龍茶。標籤上畫著一座山，山腰上一排一排的茶園。）
+-> （記住這個標籤）
+    <<early_choose "tea.look">>
+-> （看一眼就走）
+    <<early_choose "tea.pass">>
+-> （買一瓶） <<if early_can("tea.buy")>>
+    <<early_choose "tea.buy">>
+    （有一點澀。……她家的茶，是什麼味道呢。）
+===
+
+title: Early_candy
+---
+（便利商店的收銀台旁邊，擺著一排喉糖。蜂蜜口味的，小小的鐵盒子。）
+（天氣一變涼，辦公室的冷氣和外面的風，喉嚨最先受不了。）
+-> （看一眼就走）
+    <<early_choose "candy.pass">>
+-> （拿起來看了看，又放回去）
+    <<early_choose "candy.look">>
+-> （買一盒，自己吃） <<if early_can("candy.self")>>
+    <<early_choose "candy.self">>
+-> （買一盒，下次帶給她） <<if early_can("candy.buy")>>
+    <<early_choose "candy.buy">>
+    （鐵盒子在包包裡，走一步，就輕輕響一下。）
+===
+
+title: Early_home_window
+---
+（公寓大樓的窗戶，一格一格亮著。你家的那一格是暗的。）
+（一個人住，就是這樣。回到家，要自己開燈。）
+-> （回家，先開燈，再開音樂）
+    <<early_choose "home_window.light">>
+    （開了燈，房間還是很安靜。你把音樂開大了一點。）
+-> （回家，先煮一壺熱水）
+    <<early_choose "home_window.kettle">>
+    （水壺的聲音慢慢變大。……有聲音的房間，好一點。）
+-> （走回車站旁邊的花店，買一小把花放在窗邊） <<if early_can("home_window.flowers")>>
+    <<early_choose "home_window.flowers">>
+    （黃色的小花，用報紙包著。放在窗邊開了燈，那一格窗好像沒那麼空了。）
+===
+
+title: Early_mom
+---
+（走到一半，手機震了一下。是你媽：「天氣變涼了，有沒有多穿一件？」）
+-> （回：「有啦。」）
+    <<early_choose "mom.text">>
+    （其實沒有。風從領口灌進來。）
+-> （直接打電話回去）
+    <<early_choose "mom.call">>
+    （響了兩聲就接了。電話那頭講了二十分鐘，你說了三次「還好啦」。）
+-> （回頭到站前買一盒點心，週末寄回家） <<if early_can("mom.parcel")>>
+    <<early_choose "mom.parcel">>
+    （一盒烤得很香的小點心。你在盒子上貼了一張便條：有多穿。）
+===

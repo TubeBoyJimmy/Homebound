@@ -407,6 +407,12 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(CommutePhase.ChooseDeparture, Loop.Phase);
             RelationshipState before = Her.Clone();
             Assert.IsNull(Root.Phone.WhyCannotReply(), "選班次的畫面可以回");
+            // 有訊息可以回的時候，打開手機先看到「訊息」那一頁（不用先翻頁）
+            Root.Phone.ShowPage(Homebound.Runtime.Phone.PhoneView.Page.Us);
+            if (Root.Phone.IsOpen) Root.Phone.Toggle();
+            Root.Phone.Toggle();
+            Assert.AreEqual(Homebound.Runtime.Phone.PhoneView.Page.Messages, Root.Phone.CurrentPage, "有訊息可以回：打開手機先看到訊息頁");
+            Root.Phone.Toggle();
             Assert.IsTrue(Root.Phone.ReplyByMessage(out string why), why);
             var seen = new List<string>();
             yield return PlayDialogue(seen, "今天也辛苦了。");

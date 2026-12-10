@@ -20,6 +20,11 @@ namespace Homebound.Runtime.Phone
     /// 第八批多兩頁（開著時按 ← → 換頁）：「筆記本」（她的事照六類列出來，不知道的顯示「？？？」和那一類還有幾件）、
     /// 「相簿」（回憶：標題、那一句話、哪一天；照片之後另一位會接）。錢包顯示在每一頁的標題旁邊（選班次的畫面也有）。資料在 Core 的 StoryState。
     /// </para>
+    /// <para>
+    /// 第八批 thread（把現有的東西串成「章」）：最前面多一頁「我們」，手機打開先看到它——現在是第幾章、今天是第幾天、走過的路（每一個跨過的階段、哪一天）、
+    /// 下一步（你心裡的話，全部用字）、最近的回憶、接下來的日子。章的資料和提示在 Core 的 <see cref="StoryChapters"/>。
+    /// 章的過場在播的時候，選班次畫面上的那一行先收起來（<see cref="Banner"/>）。
+    /// </para>
     /// </summary>
     public sealed class PhoneView : MonoBehaviour
     {
@@ -28,9 +33,12 @@ namespace Homebound.Runtime.Phone
         public const Key NextPageKey = Key.RightArrow;
         const int MessagesShown = 8;
 
-        /// <summary>手機的頁：訊息和通勤筆記、筆記本（她的事）、相簿；第八批第三波多了包包（買了還沒送的東西）、日曆（這一週和下一週、星期六的約）。</summary>
-        public enum Page { Messages, Notebook, Album, Bag, Calendar }
-        static readonly string[] PageNames = { "訊息", "筆記本", "相簿", "包包", "日曆" };
+        /// <summary>
+        /// 手機的頁：訊息和通勤筆記、筆記本（她的事）、相簿；第八批第三波多了包包（買了還沒送的東西）、日曆（這一週和下一週、星期六的約）；
+        /// 第八批 thread 在最前面多了「我們」（手機打開先看到這一頁）。
+        /// </summary>
+        public enum Page { Us, Messages, Notebook, Album, Bag, Calendar }
+        static readonly string[] PageNames = { "我們", "訊息", "筆記本", "相簿", "包包", "日曆" };
 
         /// <summary>筆記本的六類（順序就是顯示的順序）和名稱。</summary>
         public static readonly (FactCategory category, string name)[] NotebookSections =
@@ -49,6 +57,9 @@ namespace Homebound.Runtime.Phone
         GUIStyle _textStyle;
         GUIStyle _cellStyle;
         GUIStyle _bannerStyle;
+        GUIStyle _chapterStyle;
+        GUIStyle _subtleStyle;
+        GUIStyle _tabsStyle;
 
         public bool IsOpen { get; private set; }
 
@@ -253,6 +264,168 @@ namespace Homebound.Runtime.Phone
 
         readonly List<float> _albumHeights = new List<float>();
 
+        // ---- 第八批 thread：「我們」（現在是第幾章、走過的路、下一步）----
+
+        /// <summary>「我們」那一頁的「今天」：通勤中是出發那天（末班車過了午夜也一樣）、星期六是那一天，其他時候是時鐘的日期。</summary>
+        int UsToday() => _root.Commute != null && _root.Commute.Today >= 0 ? _root.Commute.Today : _root.State.Clock.Day;
+
+        /// <summary>「第 23 天（第 4 週星期二）」。</summary>
+        public static string DayLabel(int day) =>
+            $"第 {day + 1} 天（第 {StoryState.WeekOf(day)} 週星期{"一二三四五六日"[(int)GameClock.WeekdayOf(day)]}）";
+
+        ChapterInfo UsChapter() => StoryChapters.For(_root.State.Relationships.StageOf(CharacterIds.Heroine));
+
+        /// <summary>「我們」那一頁最上面：現在的章（第幾章〈名字〉）、副標、今天和她現在是什麼。</summary>
+        public string UsHeader()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            ChapterInfo chapter = UsChapter();
+            return $"{chapter.Number}〈{chapter.Title}〉\n{UsSubline(chapter)}";
+        }
+
+        string UsSubline(ChapterInfo chapter) => $"{chapter.Subtitle}\n今天：{DayLabel(UsToday())}　她：{chapter.StageName}";
+
+        /// <summary>
+        /// 「我們」那一頁的內容：現在（這一章是什麼樣子）、走過的路（每一個跨過的階段一行、哪一天）、下一步（你心裡的話，一到三行，全部用字）、
+        /// 最近的回憶（標題；全部在相簿）、接下來的日子（日曆上你知道的日子、星期六的約；她的生日要先知道是哪天才有）。
+        /// </summary>
+        public string UsBody()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            GameState state = _root.State;
+            ChapterInfo chapter = UsChapter();
+            int today = UsToday();
+            var sb = new StringBuilder();
+            sb.AppendLine("【現在】");
+            sb.AppendLine(chapter.Now);
+            List<ChapterMilestone> road = StoryChapters.Timeline(state);
+            if (road.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("【走過的路】");
+                foreach (ChapterMilestone m in road) sb.AppendLine("・" + (m.Day >= 0 ? DayLabel(m.Day) + "　" : string.Empty) + m.Line);
+            }
+            sb.AppendLine();
+            sb.AppendLine("【下一步】");
+            foreach (string line in StoryChapters.NextStepLines(state, today)) sb.AppendLine("・" + line);
+            List<string> recent = RecentMemoryTitles(3);
+            if (recent.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("【最近的回憶】（全部在相簿）");
+                sb.AppendLine("・" + string.Join("、", recent));
+            }
+            List<string> days = UpcomingDays(today, 14, 3);
+            if (days.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("【接下來的日子】");
+                foreach (string line in days) sb.AppendLine("・" + line);
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>「我們」那一頁的全部文字（上面的三行＋內容）。測試也用這個檢查。</summary>
+        public string BuildUsText()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            return UsHeader() + "\n\n" + UsBody();
+        }
+
+        /// <summary>最近的幾筆回憶的標題（新的在前面：照哪一天，同一天照留下的順序）。</summary>
+        List<string> RecentMemoryTitles(int count)
+        {
+            var recent = new List<(int day, int order, string title)>();
+            IReadOnlyList<MemoryRecord> memories = _root.State.Story.Memories;
+            for (int i = 0; i < memories.Count; i++)
+            {
+                MemoryRecord m = memories[i];
+                if (m != null) recent.Add((m.day, i, m.title.Length > 0 ? m.title : m.id));
+            }
+            recent.Sort((a, b) => a.day != b.day ? b.day.CompareTo(a.day) : b.order.CompareTo(a.order));
+            var titles = new List<string>();
+            for (int i = 0; i < recent.Count && titles.Count < count; i++) titles.Add(recent[i].title);
+            return titles;
+        }
+
+        /// <summary>
+        /// 接下來 days 天裡日曆上的日子（照日曆頁的規則：特展、上映大家都知道；她的生日要先知道）和星期六的約，最多 max 行。
+        /// 連續好幾天都是同一件事（水母特展一整週）時寫成一行：「星期一到星期六（第 36～41 天）：水族館的特展」。
+        /// </summary>
+        List<string> UpcomingDays(int today, int days, int max)
+        {
+            var lines = new List<string>();
+            StoryState story = _root.State.Story;
+            int runStart = -1, runEnd = -1;
+            string runText = null;
+            void Flush()
+            {
+                if (runText == null) return;
+                string when = runStart == runEnd
+                    ? $"星期{WeekdayChar(runStart)}（第 {runStart + 1} 天）"
+                    : $"星期{WeekdayChar(runStart)}到星期{WeekdayChar(runEnd)}（第 {runStart + 1}～{runEnd + 1} 天）";
+                bool includesToday = today >= runStart && today <= runEnd;
+                lines.Add(when + (includesToday ? "【今天】" : string.Empty) + "：" + runText);
+                runText = null;
+            }
+            for (int day = Mathf.Max(0, today); day < today + days; day++)
+            {
+                var items = new List<string>();
+                foreach (CalendarDayInfo d in story.CalendarOn(day))
+                    if (story.KnowsAbout(d)) items.Add(CalendarName(d));
+                if (story.HasSaturdayPlan(day)) items.Add("和她去" + (_root.Commute != null ? _root.Commute.VenueName(story.SaturdayPlanVenue) : story.SaturdayPlanVenue));
+                string text = items.Count > 0 ? string.Join("、", items) : null;
+                if (text != null && text == runText && day == runEnd + 1)
+                {
+                    runEnd = day;
+                    continue;
+                }
+                Flush();
+                if (lines.Count >= max) break;
+                if (text == null) continue;
+                runText = text;
+                runStart = runEnd = day;
+            }
+            if (lines.Count < max) Flush();
+            return lines;
+        }
+
+        static char WeekdayChar(int day) => "一二三四五六日"[(int)GameClock.WeekdayOf(day)];
+
+        /// <summary>標題下面那一行：每一頁的名字（現在這一頁加括號）和按鍵（← → 換頁、Tab 關閉）。</summary>
+        public string PageTabs()
+        {
+            var sb = new StringBuilder("← ");
+            for (int i = 0; i < PageNames.Length; i++)
+            {
+                if (i > 0) sb.Append('　');
+                sb.Append(i == (int)CurrentPage ? "［" + PageNames[i] + "］" : PageNames[i]);
+            }
+            sb.Append(" →　Tab 關閉");
+            return sb.ToString();
+        }
+
+        /// <summary>「我們」那一頁：章的名字用大一點的字，副標和今天用淡一點的字，內容可以捲。文字和 <see cref="BuildUsText"/> 一樣。</summary>
+        void DrawUs(Rect view)
+        {
+            ChapterInfo chapter = UsChapter();
+            float y = view.y;
+            string head = $"{chapter.Number}〈{chapter.Title}〉";
+            float h = _chapterStyle.CalcHeight(new GUIContent(head), view.width);
+            GUI.Label(new Rect(view.x, y, view.width, h), head, _chapterStyle);
+            y += h + 2f;
+            string sub = UsSubline(chapter);
+            h = _subtleStyle.CalcHeight(new GUIContent(sub), view.width);
+            GUI.Label(new Rect(view.x, y, view.width, h), sub, _subtleStyle);
+            y += h + 10f;
+            string body = UsBody();
+            var area = new Rect(view.x, y, view.width, Mathf.Max(40f, view.yMax - y));
+            float bh = _textStyle.CalcHeight(new GUIContent(body), area.width - 16f);
+            _scroll = GUI.BeginScrollView(area, _scroll, new Rect(0f, 0f, area.width - 16f, bh));
+            GUI.Label(new Rect(0f, 0f, area.width - 16f, bh), body, _textStyle);
+            GUI.EndScrollView();
+        }
+
         /// <summary>每一頁標題旁邊的那一行：錢包。</summary>
         public string WalletLine() => _root != null && _root.State != null ? "錢包 " + CommuteLoop.Yen(_root.State.Story.Money) : string.Empty;
 
@@ -366,6 +539,9 @@ namespace Homebound.Runtime.Phone
         public void Toggle()
         {
             IsOpen = !IsOpen;
+            // 打開的時候：有可以回的訊息，就先翻到「訊息」那一頁（第一頁是「我們」，不然回訊息要先多按一下）。
+            // 其他時候留在上次看的那一頁。
+            if (IsOpen && WhyCannotReply() == null) ShowPage(Page.Messages);
         }
 
         /// <summary>她今天傳來的最後一則訊息；沒有就是空字串。「今天」是時鐘的日期（選班次時就是今天）。</summary>
@@ -383,6 +559,8 @@ namespace Homebound.Runtime.Phone
         public string Banner()
         {
             if (_root == null || _root.Commute == null || _root.Commute.Phase != CommutePhase.ChooseDeparture) return string.Empty;
+            // 第八批 thread：序章（或讀舊存檔補播的那一章）在播的時候，這一行先收起來（不疊在章的標題上）
+            if (_root.Commute.ChapterSceneActive) return string.Empty;
             string text = TodaysMessage();
             string banner = text.Length == 0 ? string.Empty : $"她的訊息：「{text}」";
             // 第八批第三波：這個星期六約好了的話，選班次的畫面上也看得到
@@ -432,7 +610,8 @@ namespace Homebound.Runtime.Phone
             }
 
             if (!IsOpen) return;
-            float width = Mathf.Min(520f, screen.x - 40f);
+            // 第八批 thread：寬一點（520 → 560）；按鍵的說明從標題那一行移到下一行（原本在 4K 175% 的畫面上，標題那一行的「Tab 關閉」被切掉）
+            float width = Mathf.Min(560f, screen.x - 40f);
             float height = Mathf.Min(640f, screen.y - 40f);
             float x = screen.x - width - 20f;
             float y = 20f;
@@ -440,8 +619,15 @@ namespace Homebound.Runtime.Phone
             float inner = width - 32f;
             float cursor = y + 14f;
 
-            GUI.Label(new Rect(x + 16f, cursor, inner, 30f), $"手機・{PageNames[(int)CurrentPage]}　{WalletLine()}　（← → 換頁　Tab 關閉）", _titleStyle);
-            cursor += 38f;
+            GUI.Label(new Rect(x + 16f, cursor, inner, 30f), $"手機・{PageNames[(int)CurrentPage]}　{WalletLine()}", _titleStyle);
+            cursor += 32f;
+            GUI.Label(new Rect(x + 16f, cursor, inner, 22f), PageTabs(), _tabsStyle);
+            cursor += 28f;
+            if (CurrentPage == Page.Us)
+            {
+                DrawUs(new Rect(x + 16f, cursor, inner, y + height - cursor - 14f));
+                return;
+            }
             if (CurrentPage == Page.Album)
             {
                 DrawAlbum(new Rect(x + 16f, cursor, inner, y + height - cursor - 14f));
@@ -530,6 +716,12 @@ namespace Homebound.Runtime.Phone
                 padding = new RectOffset(16, 16, 10, 10),
             };
             _bannerStyle.normal.background = background;
+            _chapterStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = true };
+            _chapterStyle.normal.textColor = new Color(1f, 0.85f, 0.55f);
+            _subtleStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true };
+            _subtleStyle.normal.textColor = new Color(0.8f, 0.83f, 0.9f);
+            _tabsStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = false, clipping = TextClipping.Clip };
+            _tabsStyle.normal.textColor = new Color(0.72f, 0.75f, 0.82f);
             _bannerStyle.normal.textColor = new Color(1f, 0.95f, 0.8f);
         }
     }

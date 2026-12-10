@@ -1,0 +1,546 @@
+// 第八批（early）：遇到她的時候，說起一個人的回家路上看到的事、問她要不要你帶的小東西。
+// 入口：Daily/Daily.yarn 的 Daily_Followup 最後一行 <<detour Early_Followup>>（月台巧遇、加班巧遇、車上聊天、誤點的閒聊的開場都會走到）。
+// 一天一次、聊得來以上；先問小東西（手上有、而且今天還能開口問），再說那件事（earlyTellDays 天之內）。
+// 規則：不多給「知道的事」——這裡沒有 learn、use、memory、relate。說完（<<early_told>>）、她收下（<<early_give>>）熟悉度照日常每天的上限 +1。
+// 她說話照小傳：有禮貌、句子短；熟了之後會吐槽、說「學人精」「說好了喔」「那我們還真像」。她的事只在 knows() 成立的分路裡提（不知道就不說內容）。
+// 問她要不要（offer_snack）一定有她說不要的路（她壓力大的日子）；好好接受用 <<respect_refusal>>，沒有任何「再問一次」的路。
+// 每個選單至少兩個沒有條件的選項。
+// 她說話的地方放換表情的指令（<<face …>>，照主專案的對話）：平常、道謝、說不要 Neutral；開心、吐槽 Happy；意外 Surprised。
+
+title: Early_Followup
+---
+<<if early_followup() == "offer">>
+    <<detour Early_Offer>>
+<<elseif early_followup() == "seed" and early_seed_node() != "">>
+    <<detour {early_seed_node()}>>
+<<endif>>
+===
+
+// ---- 問她要不要你帶的小東西 ----
+
+title: Early_Offer
+---
+<<if early_item() == "croissant">>
+    （你想起包包最上面的那個紙袋。）
+<<elseif early_item() == "warmer_pack">>
+    （你想起包包內袋裡的暖暖包。）
+<<else>>
+    （你想起包包裡那個小小的鐵盒子。）
+<<endif>>
+-> （拿出來，問她要不要） <<if can_ask("offer_snack")>>
+    <<if early_item() == "croissant">>
+        你: 車站旁邊那家麵包店，{early_item_when()}晚上竟然還剩兩個可頌。……我多買了一個。
+    <<elseif early_item() == "warmer_pack">>
+        你: 這個。剪票口旁邊的小店在賣暖暖包，我多買了一個。
+    <<else>>
+        你: 這個，蜂蜜的喉糖。……要不要？
+    <<endif>>
+    <<ask "offer_snack">>
+    <<if consent() == "accepted">>
+        <<early_give>>
+        <<detour Early_OfferYes>>
+    <<else>>
+        <<early_keep>>
+        <<detour Early_OfferNo>>
+    <<endif>>
+-> （今天先不拿出來）
+    <<early_later>>
+-> （等一下再說）
+    <<early_later>>
+===
+
+title: Early_OfferYes
+---
+<<face Happy>>
+<<if early_given() == "croissant">>
+    她: ……可頌？那一家的？
+    她: 傳說中的可頌……它真的存在。
+    <<if stage() >= 3>>
+        她: 明天早上，我要把它烤熱了再吃。……謝謝你。我會好好吃完。
+    <<else>>
+        她: 可以嗎？……謝謝。明天的早餐，有著落了。
+    <<endif>>
+<<elseif early_given() == "warmer_pack">>
+    <<if knows("sensitive_to_cold")>>
+        她: ……你記得我的手很冰。
+        她: 好暖。我要放在口袋裡，兩隻手輪流握。
+    <<else>>
+        她: 暖暖包……謝謝。今天的風，有一點冷。
+        她: 回家的路上，不會冷了。
+    <<endif>>
+<<else>>
+    她: 喉糖……謝謝。這個季節，辦公室的冷氣好乾。
+    <<if stage() >= 3>>
+        她: 蜂蜜的。……我一天吃一顆，慢慢吃。
+    <<else>>
+        她: 我會在開會的時候偷偷吃一顆。
+    <<endif>>
+<<endif>>
+===
+
+title: Early_OfferNo
+---
+<<face Neutral>>
+<<if asked_again()>>
+    她: ……剛才不是說過了嗎。今天真的不用。
+<<elseif early_given() == "croissant">>
+    她: ……可頌。謝謝你。可是今天，真的什麼都吃不下。
+    她: 今天先不要，好嗎？……你自己吃，要吃得很好吃喔。
+<<else>>
+    她: ……謝謝。可是今天，腦袋裡全是工作的事。
+    她: 今天先不要，好嗎？下次。
+<<endif>>
+-> 好，那下次。
+    <<respect_refusal>>
+    她: ……嗯。謝謝你。
+-> （點點頭，收回包包裡）
+    <<respect_refusal>>
+===
+
+// ---- 說起前幾天看到的事（Early_Tell_<段落 id>）----
+
+title: Early_Tell_door
+---
+你: {early_when()}你不在。我站到你那扇門去了。
+<<if stage() >= 3>>
+    <<face Happy>>
+    她: ……那是我的門。
+    她: 開玩笑的。……景色怎麼樣？
+    -> 看得到軌道一路延伸出去。
+        她: 對吧。號誌的燈一顆接著一顆，像在幫人數站。
+    -> 普通。
+        她: 普通？……時間不對啦。下次我教你看。
+<<else>>
+    <<face Surprised>>
+    她: 咦……我的門？
+    <<face Happy>>
+    她: 被你發現了。那扇門的位置，看得到很遠的地方。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_vending
+---
+你: 月台的販賣機，熱的那一排開始賣了。
+<<if early_seed_opt() == "vending.buy">>
+    你: 我{early_when()}買了一罐。比想像中燙。
+<<endif>>
+<<face Happy>>
+<<if knows("likes_hot_cocoa")>>
+    她: 我看到了。……我的季節開始了。
+<<else>>
+    她: 真的？……那我也要從那一排開始買了。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_poster
+---
+<<if knows("wants_jelly_exhibit")>>
+    你: 那張水母的海報，下面多貼了一張小的。你看到了嗎？
+    <<face Happy>>
+    她: 看到了！……特展那一個禮拜，開到八點半。
+    她: 下班之後，說不定趕得上。……我是說，說不定。
+<<else>>
+    你: 月台那張水母的海報，下面多貼了一張告示。
+    <<face Surprised>>
+    她: ……你也在看那張海報？
+    <<face Happy>>
+    她: 水母的藍色，在月台上好顯眼。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_bookstore
+---
+<<if knows("bought_for_the_obi")>>
+    你: {early_when()}在剪票口旁邊的書店，看到一句書腰：「讀到最後一頁的時候，電車剛好到站。」
+    <<face Happy>>
+    她: ……好狡猾的一句。
+    她: 不要告訴我是哪一本。我會想買。……我已經被騙過一次了。
+<<elseif knows("likes_bookstore_corner")>>
+    你: 剪票口旁邊的書店，有一本的書腰寫著：「讀到最後一頁的時候，電車剛好到站。」
+    <<face Happy>>
+    她: ……寫得真好。一句話就讓人想拿起來。
+<<else>>
+    你: 剪票口旁邊的書店，有一本書的書腰寫得很好。
+    <<face Surprised>>
+    她: 書腰？……寫了什麼？
+    你: 「讀到最後一頁的時候，電車剛好到站。」
+    <<face Happy>>
+    她: ……真的。下次經過，我也要去看。
+<<endif>>
+<<if early_seed_opt() == "bookstore.buy">>
+    你: ……我買了。
+    她: 看完要告訴我，它有沒有騙人。……說好了喔。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_wednesday
+---
+你: 星期三你不在。
+<<if day_variant("Early_Tell_wednesday", 3) == 0>>
+    <<face Surprised>>
+    她: 啊……那天請了半天假，去看牙醫。
+    <<face Happy>>
+    她: ……你有注意到啊。
+<<elseif day_variant("Early_Tell_wednesday", 3) == 1>>
+    <<face Neutral>>
+    她: 那天去工廠看樣品，直接從那邊回家了。
+    她: 星期三沒搭這一班，整個晚上都怪怪的。
+<<else>>
+    <<face Neutral>>
+    她: 那天感冒，在家睡了一整天。……已經好了。
+    <<face Happy>>
+    她: 被你發現了。……我是說，謝謝你注意到。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_sky
+---
+你: {early_when()}月台盡頭的天空，只剩一條橘色。很好看。
+<<if early_seed_opt() == "sky.photo">>
+    你: ……我拍了。
+    <<if stage() >= 3>>
+        <<face Happy>>
+        她: 給我看。……顏色比較淡耶。
+        <<face Neutral>>
+        她: 不過我知道那個顏色。看到它，就覺得今天終於要結束了。
+    <<else>>
+        <<face Happy>>
+        她: 給我看看？……真的。那個時間的天空，一下子就暗了。
+    <<endif>>
+<<else>>
+    <<face Neutral>>
+    她: 那個時間的天空，一下子就暗了。……你有看到最後嗎？
+    -> 看到了。變成紫色，再變成灰色。
+        <<face Happy>>
+        她: ……我也是。每次都看到最後，然後電車就來了。
+    -> 電車來了，沒看完。
+        <<face Happy>>
+        她: 那就下次吧。天空每天都有。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_windows
+---
+你: {early_when()}在車上，我也猜了窗裡的晚餐。黃色的那一格，我猜是咖哩。
+<<face Happy>>
+她: ……學人精。
+<<if stage() >= 3>>
+    她: 不過黃色是咖哩，這個我同意。那白色的呢？
+    -> 火鍋。
+        她: 完全沒有根據。……可是我也這樣猜。
+    -> 白色的，是還沒開始煮。
+        她: ……那一家，大概跟我一樣。
+<<else>>
+    她: 那是我的猜法耶。……你覺得，有猜中嗎？
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_count
+---
+<<if early_seed_opt() == "count.seven">>
+    你: {early_when()}我也數了站。從三開始，一直數到七。
+<<else>>
+    你: {early_when()}我也數了站。……數了兩站，就忘了數到哪裡。
+<<endif>>
+<<face Happy>>
+她: ……你在學我。
+<<if stage() >= 3>>
+    她: 七站，剛剛好。多一站太長，少一站，就撐不過去。
+<<else>>
+    <<face Neutral>>
+    她: 要很累的時候，才數得下去喔。……那天很累嗎？
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_window_spot
+---
+你: {early_when()}我站在靠窗的那一邊，一直看著外面。……好像懂你為什麼喜歡靠窗了。
+<<face Neutral>>
+她: 看得到外面，才知道自己在哪裡。……對吧？
+<<if stage() >= 3>>
+    <<face Happy>>
+    她: 那是我的祕密景點。……現在多一個人知道了。
+<<else>>
+    <<face Happy>>
+    她: 不要跟別人說喔。那是我的祕密。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_headphones
+---
+你: {early_when()}車上好吵，我戴上耳機，聽了一張很久沒聽的專輯。
+<<if knows("dislikes_noisy_crowds")>>
+    <<face Neutral>>
+    她: 人多的時候，耳朵會滿出來吧。……我懂。
+<<else>>
+    <<face Happy>>
+    她: 耳機。……你也是那一派的。
+<<endif>>
+<<if stage() >= 3>>
+    <<face Happy>>
+    她: 什麼樣的專輯？……不用說名字。說是什麼顏色的就好。
+    -> 傍晚的顏色。
+        她: ……那一定很好聽。
+    -> 深藍色的。
+        她: 深夜電車的那種藍。……我大概會喜歡。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_doze
+---
+你: {early_when()}我在車上睡著了。醒來的時候，已經過了兩站。
+<<face Happy>>
+<<if visited_count("Daily_Doze") > 0>>
+    她: ……換你了。
+    她: 下次你睡著，我叫你。……說好了喔。
+<<elseif stage() >= 3>>
+    她: 還好沒坐過站。……下次換我叫你。
+<<else>>
+    她: 那個時間的電車，晃得剛剛好吧。……我也常常差一點。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_rain
+---
+<<if early_seed_opt() == "rain.umbrella">>
+    你: {early_when()}下雨，我又沒帶傘。……便利商店的透明傘，家裡又多一把了。
+    <<face Happy>>
+    <<if visited_count("SmallTalk_umbrellas_at_office") > 0>>
+        她: 我辦公室有三把。……我們兩個的傘加起來，可以開店了。
+    <<else>>
+        她: 透明傘，好像每個人家裡都有好幾把。……我也是。
+    <<endif>>
+<<else>>
+    你: {early_when()}下雨，我沒帶傘，一路跑回家。
+    <<face Surprised>>
+    她: ……沒有感冒吧？
+    <<face Neutral>>
+    她: 下次下雨……算了，沒事。你要記得帶傘。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_reading
+---
+你: 我最近在車上看書。一站，讀兩頁。
+<<if knows("reads_paperbacks")>>
+    <<face Happy>>
+    她: 一站兩頁？……你比我快。我看兩三頁，就抬頭看窗外了。
+<<else>>
+    <<face Surprised>>
+    她: 在車上看書？……不會暈嗎？
+    <<face Happy>>
+    她: 讀到哪裡了？……不用說內容，說到第幾站就好。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_bakery
+---
+<<if early_seed_opt() == "bakery.one">>
+    你: 車站旁邊那家麵包店，{early_when()}晚上竟然還有可頌。我買到了。
+    <<face Surprised>>
+    她: ……它真的存在？
+    -> 很酥。奶油的味道很重。
+        <<face Happy>>
+        她: ……不要說了。我也要。下次我早一點下班，說好了。
+    -> 普通。
+        <<face Happy>>
+        她: 普通？……傳說中的可頌，被你說成普通。
+<<else>>
+    你: 車站旁邊那家麵包店，{early_when()}晚上竟然還剩兩個可頌。
+    <<face Happy>>
+    她: ……真的？那我也要早一點下班了。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_cafe
+---
+<<if early_seed_opt() == "cafe.takeout">>
+    你: 我{early_when()}去站前那家咖啡廳，外帶了一杯淺焙的。第一口是酸的，後面慢慢變甜。
+    <<if knows("likes_bright_coffee")>>
+        <<face Happy>>
+        她: ……第一口酸，後面會甜。那就是我喜歡的那種。
+        她: 你很奸詐耶。這樣我就會一直想著那一杯了。
+    <<else>>
+        <<face Surprised>>
+        她: 酸的咖啡？……我很少喝到好喝的。
+        <<face Happy>>
+        她: 那一家，好喝嗎？……下次經過，我也要進去。
+    <<endif>>
+<<elseif knows("likes_bright_coffee")>>
+    你: 站前那家咖啡廳，{early_when()}的豆子寫著：淺焙，帶一點莓果的酸。
+    <<face Happy>>
+    她: ……偏酸的。我喜歡那種。
+    她: 你在幫我記菜單嗎？……好啦，記得很好。
+<<else>>
+    你: 站前那家咖啡廳，你進去過嗎？
+    <<face Neutral>>
+    她: 還沒有。每次經過都想，下次吧。……然後就到家了。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_cat
+---
+<<face Happy>>
+<<if knows("neighborhood_cat")>>
+    你: 我家附近也有一隻橘貓。一臉在審核人的表情。
+    她: ……那是課長的親戚。審核的表情，是家族遺傳。
+<<else>>
+    你: {early_when()}在路上看到一隻橘貓，一臉在審核我的表情。
+    她: 橘貓都是那樣的。……我家巷口也有一隻。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_dinner
+---
+<<if early_seed_opt() == "dinner.cook">>
+    你: {early_when()}我自己煮了晚餐。
+    <<if knows("bad_at_cooking")>>
+        <<face Surprised>>
+        她: ……成功了嗎？我照影片做漢堡排，下鍋那一秒就散掉了。
+        你: 蝦仁炒蛋。有一點焦。
+        <<face Happy>>
+        她: 焦一點才好吃。……我是說，比散掉好。
+    <<else>>
+        <<face Surprised>>
+        她: 自己煮？……好厲害。煮了什麼？
+        你: 蝦仁炒蛋。有一點焦。
+        <<face Happy>>
+        她: 焦的地方最好吃。……這是我的理論。
+    <<endif>>
+    <<flag "you_cook_dinner">>
+<<elseif early_seed_opt() == "dinner.bento">>
+    你: {early_when()}的晚餐，是便利商店的便當。最上面那一排，有煎蛋的那一個。
+    <<face Happy>>
+    <<if stage() >= 3>>
+        她: 那個我也吃過。煎蛋是甜的。……那我們還真像。
+    <<else>>
+        她: 那個我也吃過。煎蛋是甜的。
+    <<endif>>
+    <<flag "you_convenience_dinner">>
+<<else>>
+    你: {early_when()}的晚餐，是泡麵。
+    <<face Happy>>
+    她: ……我也常常這樣。我們這樣不行耶。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_brew
+---
+你: {early_when()}我在家練習手沖。
+<<if knows("coffee_videos")>>
+    <<face Happy>>
+    她: ……悶蒸幾秒？
+    -> 三十秒。
+        她: 標準答案。……我只會講，不會沖。
+    -> 沒有算。
+        她: 要算啦。……下次，我幫你算。
+<<else>>
+    <<face Surprised>>
+    她: 手沖？用那種細細的壺嘴的？
+    <<face Happy>>
+    她: 好厲害。……我只看過別人沖。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_pudding
+---
+你: 便利商店的布丁，出了新口味。栗子的。
+<<face Happy>>
+她: ……你在偵查我的布丁嗎。
+<<if early_seed_opt() == "pudding.buy">>
+    你: 我試過了。很淡。原味比較好。
+    她: 我就知道。……謝謝你替我試吃。
+<<else>>
+    她: 栗子……好吧，我會考慮。這個星期五，先維持原味。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_tea
+---
+你: 便利商店出了一款茶，標籤上畫著山，山腰上都是茶園。……想到你說的老家。
+<<face Neutral>>
+她: ……山上的茶園，畫出來都長那樣。
+<<if early_seed_opt() == "tea.buy">>
+    你: 我買了一瓶。有一點澀。
+    <<face Happy>>
+    她: 說真的，我家的比較好喝。……這是事實，不是自誇。
+<<else>>
+    <<face Happy>>
+    她: 我爸每一季都寄一包茶葉來。……我的櫃子，已經塞不下了。
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_home_window
+---
+<<if early_seed_opt() == "home_window.flowers">>
+    你: 我在窗邊放了一把花。……從樓下看，那一格好像沒那麼暗了。
+    <<face Happy>>
+    <<if knows("likes_lit_windows")>>
+        她: 那你家的窗，現在是什麼顏色？
+        -> 黃色的。
+            她: ……咖哩。
+            她: 開玩笑的。……聽起來是一扇很好的窗。
+        -> 跟花一樣的顏色。
+            她: ……那一定很好看。我回家的路上，會想像一下。
+    <<else>>
+        她: 花？……你好會過日子。我家的窗邊，只有曬不乾的毛巾。
+    <<endif>>
+<<else>>
+    你: {early_when()}回家的時候，從樓下看，我家的窗是暗的。
+    <<if knows("likes_lit_windows")>>
+        <<face Neutral>>
+        她: ……所以別人家的燈，才那麼好看吧。
+    <<else>>
+        <<face Neutral>>
+        她: 一個人住，就是這樣呢。……我家也是。
+    <<endif>>
+    <<if stage() >= 3>>
+        她: 我回到家，都先開電視，再開燈。……聲音比較重要。
+    <<endif>>
+<<endif>>
+<<early_told>>
+===
+
+title: Early_Tell_mom
+---
+<<face Happy>>
+<<if early_seed_opt() == "mom.parcel">>
+    你: 我{early_when()}買了一盒點心，週末寄回家。家裡一直問我有沒有多穿一件。
+    她: ……好孝順。
+    <<if stage() >= 3>>
+        她: 我媽也每個星期日都打來。我都只說「還好啦」。……下次，我也寄一點東西回去好了。
+    <<else>>
+        她: 收到的人，一定很開心。
+    <<endif>>
+<<else>>
+    你: {early_when()}家裡打電話來，問我有沒有多穿一件。
+    <<if stage() >= 3>>
+        她: ……我媽也是。每個星期日都打。大多是她在說，我只說「還好啦」。
+        你: 我也是說「還好啦」。
+        她: ……那我們還真像。
+    <<else>>
+        她: 家裡的人都是這樣的。……我家也很會講電話。
+    <<endif>>
+<<endif>>
+<<early_told>>
+===

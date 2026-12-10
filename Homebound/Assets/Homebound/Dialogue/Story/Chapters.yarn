@@ -1,0 +1,122 @@
+// 章的過場（第八批 thread：把現有的東西串成「章」）。一章一個節點：Chapter_0（序章）… Chapter_5（第五章）。
+// 什麼時候播、播幾次在 CommuteLoop.Chapters.cs；章的名字、副標、手機上的那幾句在 Core 的 StoryChapters.cs。
+// 畫面：暗下來 → 章的標題（程式畫）→ 這裡的兩到五句（對話框）→ 亮回來。
+//
+// 只有旁白和你心裡的話：沒有選項、沒有詢問（不用 ask／offer）、不加任何數值（不用 relate／learn／memory／use／spend／flag）。
+// 稱呼一律寫「你」，不出現名字；不寫接觸；沒有「四下無人」這一類的話；沒有酒、沒有真實的品牌。寫法照她的小傳（tools-story/results/bible.md）。
+// 她說過的話只引用事件裡真的說過的（E9 的告白、E8 的大頭貼、E10／E4 的「其實我早就認得你了」）。
+//
+// 照你知道的事、有的回憶換說法：knows()、has_memory()、unforgettable_count()、days_since_date()、last_date_venue()、venue_name()、period()、day_variant()。
+// 這一檔自己的兩個函式（ChapterYarnActions.cs）：
+//   chapter_framing()：start（開新遊戲的序章）、night（那一天晚上的第一段）、more（同一晚的第二段以後）、replay（讀這個功能之前的存檔，補播現在這一章）。
+//   chapter_where()：跨進這一章的時候在哪裡（platform、train、date、junction、home；不知道是空字串）。
+// 過場在你睡覺的時候播（序章在第一天選班次之前；補播在讀檔之後選班次之前），所以 night 的開頭是「那天晚上」，replay 不說「那天晚上」。
+// 星期五、星期六的明天不上班：這裡不說「明天」。
+
+title: Chapter_0
+---
+（你在公司站附近上班。下班的時間，月台總是擠滿了要回家的人。）
+（回家的路是同一條線：公司站到住家站，七站，十五分鐘。你大多搭傍晚六點四十那一班。）
+（車廂裡總有一個人，站在同一扇門旁邊，靠窗的那一側。）
+（她常常看著窗外，嘴唇輕輕地動，像在數著什麼。）
+（你認得她的臉。她大概也認得你——只是，你們還沒有說過話。）
+===
+
+title: Chapter_1
+---
+<<if chapter_framing() == "replay">>
+    （在月台上遇到她的時候，你們會互相點個頭、說一聲你好了。）
+<<else>>
+    <<if chapter_where() == "train">>
+        （那天晚上，你想起車上的那一聲「你好」。）
+    <<else>>
+        （那天晚上，你想起月台上的那一聲「你好」。）
+    <<endif>>
+    <<if has_memory("badge_returned")>>
+        （員工證還給她的時候，她說謝謝的聲音好小。後來的那一聲「你好」，大聲了一點。）
+    <<else>>
+        （很小聲、很客氣的一聲。可是，她是看著你說的。）
+    <<endif>>
+<<endif>>
+<<if day_variant("Chapter_1_end", 2) == 0>>
+    （下次在月台上遇到，就點個頭吧。……她大概也會。）
+<<else>>
+    （下次遇到，換你先點頭。……她會不會也點頭呢。）
+<<endif>>
+===
+
+title: Chapter_2
+---
+<<if chapter_framing() == "replay">>
+    （等車的時候、車上的十五分鐘，你們開始有話可以說了。）
+<<elseif chapter_framing() == "more">>
+    <<if chapter_where() == "train">>
+        （還有，回家的電車上，第一次和她好好說了話。）
+    <<else>>
+        （還有，等車的時候，第一次和她好好說了話。）
+    <<endif>>
+<<elseif chapter_where() == "train">>
+    <<if period() == "Overtime">>
+        （那天晚上，你想起加班的電車上，第一次和她好好說了話。）
+    <<else>>
+        （那天晚上，你想起回家的電車上，第一次和她好好說了話。）
+    <<endif>>
+<<else>>
+    （那天晚上，你想起月台上，第一次和她好好說了話。）
+<<endif>>
+<<if knows("noticed_you_early")>>
+    （她說，她早就認得你了：你總是站在同一扇門旁邊。）
+    （原來你看著她的那些日子，她也看見了你。）
+<<else>>
+    （每天搭同一班車，卻是第一次好好聊天。她說，有點奇怪。）
+<<endif>>
+（下次，想多聽她說一點她自己的事。）
+===
+
+title: Chapter_3
+---
+<<if chapter_framing() == "replay">>
+    （交換了聯絡方式之後，她偶爾會傳訊息來。）
+<<elseif chapter_framing() == "more">>
+    （還有，你們交換了聯絡方式。）
+<<else>>
+    （那天晚上，手機亮了一下。是她傳來的第一則訊息。）
+<<endif>>
+<<if knows("neighborhood_cat")>>
+    （大頭貼是巷口那隻誰都不理的橘貓。她偷偷叫牠「課長」。）
+<<endif>>
+（車廂以外的地方，也找得到她了。……下了車的她，是什麼樣子呢。）
+===
+
+title: Chapter_4
+---
+<<if chapter_framing() == "replay">>
+    （下車之後，你們會一起去坐坐了。）
+<<elseif days_since_date() == 0 and last_date_venue() != "">>
+    （那天晚上，你想起今天。你們一起去了{venue_name(last_date_venue())}——第一次，下了車沒有各自回家。）
+<<else>>
+    （那天晚上，你想起她說「好啊」的那一下。）
+<<endif>>
+<<if has_memory("first_date")>>
+    （她說，一個人的時候，一直不好意思走進那家店。）
+<<elseif has_memory("first_cafe")>>
+    （她雙手捧著杯子說：像這樣坐下來，跟在電車上不太一樣。）
+<<endif>>
+（回家的路，好像變長了一點。……是好的那種長。）
+===
+
+title: Chapter_5
+---
+<<if chapter_framing() == "replay">>
+    （說出口了。她也是。）
+<<else>>
+    （那天晚上，你一直想起路口的那一句話。）
+    （她說：每天上車之前，都會先找你在哪裡。）
+<<endif>>
+<<if knows("transfer_offer")>>
+    （年底要回覆公司的那件事——她說，她已經知道要怎麼回答了。）
+<<elseif unforgettable_count() >= 2>>
+    （一起去過的那些地方，她說，每一個都記得。）
+<<endif>>
+（從今以後，回家的路上，你們會先在月台上找對方。）
+===

@@ -91,7 +91,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
         {
             var library = AssetDatabase.LoadAssetAtPath<ContentLibrary>(LibraryPath);
             Assert.IsNotNull(library, $"找不到內容清單 {LibraryPath}");
-            return new RouteSim.World
+            // 第八批（early）：她不在你這一班的那一天、一個人的回家路（一局一個，記著那一局的段落和花費；Tests/EditMode/Early/EarlyRouteSim）
+            return new Homebound.Tests.EditMode.Early.EarlyRouteSim().Install(new RouteSim.World
             {
                 Timetable = library.timetable.ToData(),
                 HeroineSchedule = library.heroineSchedule.ToData(),
@@ -103,7 +104,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 Flow = true,
                 Daily = true,
                 Dialogue = true,
-            };
+            });
         }
 
         /// <summary>一種機器人跑 seeds 個種子（1..seeds）。rules／changes 是 null 時照遊戲現在的數字。</summary>

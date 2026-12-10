@@ -197,6 +197,23 @@ namespace Homebound.Core
             }
         }
 
+        // ---- 一個人的回家路（第八批 early：她沒搭同一班車的那一天；規則在 EarlyLife）----
+
+        /// <summary>
+        /// 她不在你這一班的平日，回家路上有一小段「只有你的事」的機率（月台、車上、出站後的街上，EarlyLife.SegmentToday）。
+        /// 不是 1：有的日子就只是安靜地回家（不變成每天的例行公事）。
+        /// </summary>
+        public double earlySegmentChance = 0.8;
+        /// <summary>同一段幾天之內不再出現（兩個禮拜）。</summary>
+        public int earlyRepeatDays = 14;
+        /// <summary>那一段留下的「下次的話」，幾天之內遇到她還會提（跨一個週末還來得及）；之後就算了。</summary>
+        public int earlyTellDays = 5;
+        /// <summary>
+        /// 說起前幾天看到的事、她收下你帶的小東西：熟悉度 +多少（照日常每天的上限 dailyBonusCap，和其他小事件合計）。
+        /// 只有熟悉度：熟悉度不是任何里程碑和同意請求的條件，所以不會把十二週的節奏拉快。
+        /// </summary>
+        public int earlyFamiliarity = 1;
+
         // ---- 里程碑的條件（只決定能不能開口，R4）----
 
         /// <summary>
@@ -304,6 +321,8 @@ namespace Homebound.Core
             if (delaysPerFortnight < 0 || delayMinutes < 0) problems.Add("誤點的次數、分鐘不能是負的");
             if (dozeChance < 0 || dozeChance > 1 || badDayChance < 0 || badDayChance > 1 || plainNightMessageChance < 0 || plainNightMessageChance > 1)
                 problems.Add("日常的機率必須在 0–1 之間");
+            if (earlySegmentChance < 0 || earlySegmentChance > 1) problems.Add("一個人的回家路的機率必須在 0–1 之間");
+            if (earlyRepeatDays < 0 || earlyTellDays < 0 || earlyFamiliarity < 0) problems.Add("一個人的回家路的天數、熟悉度不能是負的");
             if (milestones != null)
                 foreach (MilestoneRequirement m in milestones)
                     if (m == null || string.IsNullOrEmpty(m.requestId)) problems.Add("里程碑的條件要寫同意請求的 id");

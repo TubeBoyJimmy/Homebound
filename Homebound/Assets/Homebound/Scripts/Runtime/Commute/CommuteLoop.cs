@@ -446,6 +446,8 @@ namespace Homebound.Runtime.Commute
             _realSeconds = 0f;
             _root.Locations.PassengerSeedDay = Plan.Day;
             _root.Passengers.SetTargetDensity(DensityFor(Plan.Period));
+            // 第八批（early）：她今天不在你這一班的話，挑好今天一個人的回家路上的那一段（沒有她的事的資料時什麼都沒有）
+            ResetEarly(day);
             Go(CommutePhase.OriginPlatform, PlatformId, LocationRoot.DefaultSpawnId);
             Say($"公司站的月台：等 {GameClock.Format(Plan.Departure.departureMinute)} 的電車。");
         }
@@ -473,6 +475,8 @@ namespace Homebound.Runtime.Commute
                 case CommutePhase.OriginPlatform:
                     // 第八批 W4-A（日常）：她今天很糟（這一天月台巧遇不再另外發生）、誤點、觀察
                     if (UpdateDailyPlatform()) break;
+                    // 第八批（early）：她不在這一班：一個人的那一段、要不要直接回家
+                    if (UpdateEarlyPlatform()) break;
                     if (TryPlatformEvent()) break;
                     // 第八批第三波：日曆上的日子（她的生日：你知道而且遇到她）
                     if (TryStartCalendarEvent()) break;
@@ -484,6 +488,8 @@ namespace Homebound.Runtime.Commute
                     if (UpdateNightsRide()) break;
                     // 第八批 W4-A（日常）：到住家站時叫醒睡著的她、下雨的共傘；觀察
                     if (UpdateDailyRide()) break;
+                    // 第八批（early）：她不在這一班：車上的那一段、要不要直接回家
+                    if (UpdateEarlyRide()) break;
                     if (TryStartCalendarEvent()) break;
                     UpdateRide();
                     UpdateTrainChat();
@@ -507,6 +513,8 @@ namespace Homebound.Runtime.Commute
                 case CommutePhase.Street:
                     // 第八批 W4-A（日常）：一起撐傘走到路口的那一段
                     if (UpdateDailyStreet()) break;
+                    // 第八批（early）：她不在這一班：出站後街上的那一段；選了直接回家的話，演完就回到家
+                    if (UpdateEarlyStreet()) break;
                     UpdateStreetGuide();
                     break;
                 case CommutePhase.Elevator:
@@ -535,6 +543,8 @@ namespace Homebound.Runtime.Commute
             }
             UpdateWalkThroughExits();
             UpdateScenery();
+            // 第八批 thread：章的過場（播完之後收尾；序章、讀舊存檔之後補播現在這一章）
+            UpdateChapters();
         }
 
         /// <summary>面向車門站到門前這麼久（秒，遊戲時間）就上（下）車。</summary>
@@ -789,6 +799,8 @@ namespace Homebound.Runtime.Commute
             DailyOnEntered(location);
             // 第八批 W4-B（nights）：受困的電梯、救援之後的電梯、機廠的車廂
             NightsOnEntered(location);
+            // 第八批（early）：一個人的回家路（月台、街上的那一段什麼時候開始）
+            EarlyOnEntered(location);
         }
 
         /// <summary>街道：放「回家」的出入口。一個人時提示公寓在哪裡、看你往哪走；和她一起時已經站在公寓門口。</summary>
@@ -1143,6 +1155,8 @@ namespace Homebound.Runtime.Commute
         void Sleep()
         {
             if (Phase != CommutePhase.Room) return;
+            // 第八批 thread：今天跨過了一個階段 → 先播這一章的過場，播完才結束這一天
+            if (ChapterBeforeSleep()) return;
             string why = _root.Locations.WhyNotNow();
             if (why == null && HeroineIsHere()) why = "她還在，先陪她";
             if (why != null)
@@ -1179,6 +1193,8 @@ namespace Homebound.Runtime.Commute
             SettleBirthday(day);
             ReceiveNightMessage(day, ending);
             Summary = BuildSummary();
+            // 第八批 thread：當天總結的最前面多一段「〈章的標題〉　下一步：……」（平日、星期六都有）
+            Summary = WithChapterLine(Summary);
             EndingOnScreen = ending;
             // 隔天：出發那天的下一個通勤日（末班車過了午夜也一樣，不會跳過一天；週末照設定跳過）。
             // 第八批第三波：有「她的事」的資料時，星期五之後是星期六（可以玩的一天）；星期六之後是星期一
@@ -1296,7 +1312,12 @@ namespace Homebound.Runtime.Commute
             AppendStorySummary(sb);
             int events = 0;
             foreach (EventFireRecord record in _root.State.Events.History)
-                if (record.day == Plan.Day) events++;
+            {
+                if (record.day != Plan.Day) continue;
+                // 月台上「她今天不在這一班」那一句只是直接回家的入口，不算今天發生的事件（一個人的那一段照算）
+                if (record.eventId == EarlyLife.HomeEventId) continue;
+                events++;
+            }
             sb.Append($"今天發生的事件：{events} 個");
             return sb.ToString();
         }

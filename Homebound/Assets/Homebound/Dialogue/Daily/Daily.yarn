@@ -57,6 +57,7 @@ title: Daily_Followup
     <<endif>>
     <<followup_heard>>
 <<endif>>
+<<detour Early_Followup>>
 ===
 
 // ---- 請她喝一罐 ----
