@@ -10,7 +10,8 @@ namespace Homebound.Runtime.Barista
     /// <list type="bullet">
     /// <item>濾杯是「用手上的東西對它做事」的目標：拿著接粉杯對它按 E 就把粉倒進去（VR 是在它上方把接粉杯倒過來）。</item>
     /// <item>秤顯示注進去的水量和碼表（第一滴水開始算；最後一次注水之後滴完就停住）。</item>
-    /// <item>沖完的粉要先清掉才能再沖：空手對濾杯按 E（換濾紙）。</item>
+    /// <item>第八批 bar1（使用者第 7 點）：濾杯裡要先放一張折好的濾紙（<see cref="FilterPaper"/>，放在 <see cref="FilterSpot"/>）才能倒粉；
+    /// 沖完把濾紙連粉一起拿起來（那一刻濾杯清空，<see cref="ChangeFilter"/>），丟進濾紙桶。以前「空手對濾杯按 E 換濾紙」改成這個。</item>
     /// <item>水注在濾杯外面：算灑了。沒放下壺：滴下來的流掉了。</item>
     /// </list>
     /// </summary>
@@ -24,9 +25,20 @@ namespace Homebound.Runtime.Barista
         float _pendingG;
         float _pendingRadius;
         float _serverTaken;
+        float _lastGroundsAt = -10f;
 
         public ItemSocket ScaleSpot { get; private set; }
         public Dripper Dripper { get; private set; }
+        /// <summary>濾杯上收濾紙的放置點（濾紙的原點對到濾杯杯口的中心）。</summary>
+        public ItemSocket FilterSpot { get; private set; }
+        /// <summary>濾杯裡的那張濾紙（沒有就是 null）。</summary>
+        public FilterPaper Filter => FilterSpot != null ? FilterSpot.Occupant as FilterPaper : null;
+        /// <summary>濾杯裡有一張可以用的濾紙（折好的、不是用過的）。</summary>
+        public bool HasFilter => Filter != null && !Filter.Used;
+        /// <summary>濾杯裡有東西：粉、或已經開始沖了（拿濾紙起來時要一起拿走、丟掉）。</summary>
+        public bool HasUsedContents => GroundsG > 0.05f || Brew != null || Spent;
+        /// <summary>已經開始注水、還沒滴完：這時濾紙拿不起來。</summary>
+        public bool StillDripping => Brew != null && Brew.Started && !Brew.Drained && !Spent;
         /// <summary>濾杯裡的粉（還沒注水之前可以一直加）。</summary>
         public float GroundsG { get; private set; }
         public float Grind { get; private set; }
@@ -39,10 +51,28 @@ namespace Homebound.Runtime.Barista
         public Vector3 DripperCentre => _dripperCentre.position;
 
         public void Setup(BarStation station, ItemSocket scaleSpot, Dripper dripper, Transform dripperCentre, Transform bed,
-            SegmentDisplay gramsDisplay, SegmentDisplay timeDisplay)
+            SegmentDisplay gramsDisplay, SegmentDisplay timeDisplay, ItemSocket filterSpot = null)
         {
             _station = station;
             ScaleSpot = scaleSpot;
+            FilterSpot = filterSpot;
+            if (FilterSpot != null)
+            {
+                FilterSpot.Owner = this;
+                FilterSpot.Gate = item =>
+                {
+                    if (!(item is FilterPaper paper)) return null;
+                    if (paper.Used) return "這張是用過的：丟進濾紙桶";
+                    if (!paper.Folded) return "先沿著接縫折一下（桌面：拿著濾紙按左鍵；VR：另一隻手捏一下接縫）";
+                    return null;
+                };
+                FilterSpot.Placed += item =>
+                {
+                    if (!(item is FilterPaper paper)) return;
+                    paper.OnPlacedInDripper(FilterSpot);
+                    _station.Sound.Raise(BarCue.FilterPlace, FilterSpot.transform.position);
+                };
+            }
             Dripper = dripper;
             _dripperCentre = dripperCentre;
             _bed = bed;
@@ -59,6 +89,11 @@ namespace Homebound.Runtime.Barista
 
         public bool CanTakeGrounds(out string reason)
         {
+            if (FilterSpot != null && !HasFilter)
+            {
+                reason = Filter != null ? "濾杯裡是用過的濾紙：先拿起來丟掉" : "濾杯裡還沒有濾紙：先從那一疊拿一張，折一下放進來";
+                return false;
+            }
             if (Spent)
             {
                 reason = "濾杯裡是沖過的粉，先換濾紙";
@@ -78,10 +113,13 @@ namespace Homebound.Runtime.Barista
             if (grams <= 0f || !CanTakeGrounds(out _)) return;
             Grind = (Grind * GroundsG + grind * grams) / (GroundsG + grams);
             GroundsG += grams;
+            // 一次倒的開頭才算一聲（VR 是一幀一幀慢慢倒的）
+            if (_station != null && Time.time - _lastGroundsAt > 0.3f) _station.Sound.Raise(BarCue.GroundsIntoDripper, DripperCentre, string.Empty, grams);
+            _lastGroundsAt = Time.time;
             ShowBed();
         }
 
-        /// <summary>換濾紙：把濾杯清空，可以重新開始。</summary>
+        /// <summary>濾杯清空（濾紙連粉一起拿起來的那一刻、重新開店），可以重新開始。</summary>
         public void ChangeFilter()
         {
             GroundsG = 0f;
@@ -141,9 +179,13 @@ namespace Homebound.Runtime.Barista
                 float dripped = Brew.ServerG - before;
                 Server server = ServerOnScale;
                 if (server != null && dripped > 0f) server.AddLiquid(dripped);
+                // 聲音：咖啡滴進下壺（流量、下壺的滿度）；沒放下壺時滴到秤上，一樣交出流量
+                Vector3 at = server != null ? server.transform.position : ScaleSpot.transform.position;
+                _station.Sound.Level(BarLoop.ServerInflow, "下壺", at, dripped > 1e-4f, dripped / dt, server != null ? server.LiquidG / Mathf.Max(1f, BaristaLayout.ServerCapacityG) : 0f);
                 ShowBed();
                 ShowNumbers();
             }
+            else _station.Sound.Level(BarLoop.ServerInflow, "下壺", ScaleSpot.transform.position, false);
             _pendingG = 0f;
         }
 
@@ -187,13 +229,14 @@ namespace Homebound.Runtime.Barista
     }
 
     /// <summary>
-    /// 手沖架上的濾杯：拿著接粉杯對它「使用」就把粉倒進去；空手按它是換濾紙（把沖過的粉清掉）。
+    /// 手沖架上的濾杯：拿著接粉杯對它「使用」就把粉倒進去（濾杯裡要先有一張折好的濾紙）。
+    /// 第八批 bar1：以前空手按它是換濾紙；現在濾紙是真的一張（<see cref="FilterPaper"/>）：沖完把它連粉拿起來丟掉，所以空手按濾杯不做事。
     /// </summary>
-    public sealed class Dripper : MonoBehaviour, IToolTarget, IPressable
+    public sealed class Dripper : MonoBehaviour, IToolTarget
     {
         PourOverStation _station;
 
-        public string InteractableName => _station != null && (_station.Spent || _station.GroundsG > 0.3f) ? "濾杯（換濾紙）" : "濾杯";
+        public string InteractableName => _station != null && _station.FilterSpot != null && _station.Filter == null ? "濾杯（還沒放濾紙）" : "濾杯";
 
         internal void Setup(PourOverStation station)
         {
@@ -220,10 +263,5 @@ namespace Homebound.Runtime.Barista
         }
 
         public string UseVerb(IGrabbable tool) => "把粉倒進濾杯";
-
-        public void OnPressed()
-        {
-            _station.ChangeFilter();
-        }
     }
 }

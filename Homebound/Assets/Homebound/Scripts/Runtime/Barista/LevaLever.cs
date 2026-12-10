@@ -16,6 +16,8 @@ namespace Homebound.Runtime.Barista
     {
         BarStation _station;
         LeverSpring _spring;
+        bool _pulling;
+        bool _wasReturning;
 
         public HingeControl Hinge { get; private set; }
         public LeverSpring Spring => _spring;
@@ -44,6 +46,25 @@ namespace Homebound.Runtime.Barista
         {
             _spring.Release();
             Hinge.Locked = true;
+            _station.Sound.Raise(BarCue.LevaReleased, Hinge.GripPoint, name);
+        }
+
+        /// <summary>聲音（第八批 bar1）：開始往下拉、拉到底、放手、回到頂；每一幀交出拉霸的位置、壓力和狀態。</summary>
+        void UpdateSound()
+        {
+            BarSoundEvents sound = _station.Sound;
+            bool returning = _spring.Returning;
+            bool away = Hinge.Value01 > 0.02f;
+            if (Hinge.IsHeld && away && !_pulling && !returning && !_spring.HeldDown)
+            {
+                _pulling = true;
+                sound.Raise(BarCue.LevaPullStart, Hinge.GripPoint, name);
+            }
+            if (!away) _pulling = false;
+            if (!returning && _wasReturning) sound.Raise(BarCue.LevaTop, Hinge.GripPoint, name);
+            _wasReturning = returning;
+            float state = _spring.HeldDown ? 1f : returning ? 2f : 0f;
+            sound.Level(BarLoop.LevaLever, name, Hinge.GripPoint, away || state > 0f, Hinge.Value01, PressureBar, state);
         }
 
         public void OnWaterMoved(float grams, float deltaTime)
@@ -54,6 +75,12 @@ namespace Homebound.Runtime.Barista
         void Update()
         {
             if (_station == null) return;
+            UpdateLever();
+            UpdateSound();
+        }
+
+        void UpdateLever()
+        {
             BaristaFeel feel = _station.Feel;
             float fraction = Hinge.Value01;
             if (_spring.Returning)
@@ -75,6 +102,7 @@ namespace Homebound.Runtime.Barista
                 {
                     _spring.Cock();
                     _station.Pulse(Hinge.HeldBy, feel.hapticLimit);
+                    _station.Sound.Raise(BarCue.LevaCocked, Hinge.GripPoint, name);
                 }
                 else if (_spring.HeldDown && fraction < feel.leverLetGoFraction)
                 {

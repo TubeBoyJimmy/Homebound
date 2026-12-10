@@ -54,7 +54,10 @@ namespace Homebound.Core
         /// <summary>這台機器的流速是標準的幾倍（拉霸機的粉磨得粗一點，見 <see cref="CoffeeSettings.leverFlowScale"/>）。</summary>
         public float FlowScale { get; }
 
-        public EspressoShot(CoffeeSettings settings, float doseG, float tamp, float tiltDegrees, float flowScale = 1f)
+        /// <summary>這份粉是接在沒擦過的粉碗裡（敲掉粉餅之後沒用毛巾擦；第八批 bar1）。</summary>
+        public bool WetBasket { get; }
+
+        public EspressoShot(CoffeeSettings settings, float doseG, float tamp, float tiltDegrees, float flowScale = 1f, bool wetBasket = false)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             if (doseG <= 0f) throw new ArgumentOutOfRangeException(nameof(doseG), "沒有粉不能萃取");
@@ -62,6 +65,7 @@ namespace Homebound.Core
             Tamp = Clamp01(tamp);
             TiltDegrees = Math.Abs(tiltDegrees);
             FlowScale = flowScale > 0f ? flowScale : 1f;
+            WetBasket = wetBasket;
         }
 
         /// <summary>粉量、填壓對流速的影響（1 = 都剛好）。</summary>
@@ -152,6 +156,13 @@ namespace Homebound.Core
                 grade = DrinkGrade.Good;
             else
                 grade = DrinkGrade.Poor;
+            // 沒擦粉碗：一個小小的扣分（寬鬆：預設只是「很棒」變「不錯」，其他都照算；設定 2 就完全不扣）
+            if (WetBasket)
+            {
+                notes |= DrinkNotes.WetBasket;
+                int cap = Math.Max(0, Math.Min(2, s.wetBasketMaxGrade));
+                if ((int)grade > cap) grade = (DrinkGrade)cap;
+            }
             return new DrinkResult(DrinkKind.Espresso, grade, DrinkResult.TasteOf(extraction), notes, DoseG, cup, Seconds, extraction);
         }
 

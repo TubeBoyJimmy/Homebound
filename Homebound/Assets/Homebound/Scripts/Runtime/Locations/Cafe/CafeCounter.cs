@@ -230,7 +230,7 @@ namespace Homebound.Runtime.Locations
             parts.Box(m.Dark, new Vector3(xMid + 0.02f, Kick / 2f, zMid), new Vector3(f.SizeX - 0.04f, Kick, f.SizeZ));
             parts.Box(m.CounterWood, new Vector3(xMid, (Kick + top - 0.03f) / 2f, zMid), new Vector3(f.SizeX, top - 0.03f - Kick, f.SizeZ));
             parts.Box(m.Stainless, new Vector3(xMid - 0.01f, top - 0.015f, zMid), new Vector3(f.SizeX + 0.02f, 0.03f, f.SizeZ));
-            // 櫃門的縫和把手
+            // 櫃門的縫和把手（牛奶冰箱那一格的不鏽鋼門蓋在這上面，見 BuildBackBarPrep）
             for (float z = f.ZMin + 0.5f; z < f.ZMax - 0.2f; z += 0.5f)
             {
                 parts.Box(m.Dark, new Vector3(front - 0.001f, (Kick + top - 0.03f) / 2f, z), new Vector3(0.002f, top - 0.03f - Kick, 0.004f));
@@ -310,11 +310,49 @@ namespace Homebound.Runtime.Locations
             P.Pot(parts, lathe, m, new Vector3(sx, sy, sTo - 0.16f), 0.07f, 0.10f, m.Ceramic);
             P.Leaves(parts, m, random, new Vector3(sx, sy + 0.08f, sTo - 0.16f), 8, 0.14f, 0.26f, 30f, 0.035f);
 
+            BuildBackBarPrep(parts, lathe, m, solids.parent);
+
             // 菜單板（層架上方的牆上）：木框、只有線條和色塊
             const float boardW = 1.20f, boardH = 0.60f, boardY = 2.08f;
             float boardZ = (S.CounterWest.ZMin + S.CounterWest.ZMax) / 2f - 0.6f;
             parts.Box(m.PictureFrame, new Vector3(wall - 0.011f, boardY, boardZ), new Vector3(0.022f, boardH + 0.07f, boardW + 0.07f));
             parts.Quad(m.MenuBoard, new Vector3(wall - 0.0225f, boardY, boardZ), Vector3.left, new Vector2(boardW, boardH), new Rect(0f, 0f, 1f, 1f));
+        }
+
+        // ---- 後吧台的備料（第八批 bar1）----
+
+        /// <summary>
+        /// 後吧台的備料（使用者 2026-12-10 第 6 點：吧台後方放牛奶、冰塊、輕食……）：牛奶冰箱（檯下冷藏櫃的不鏽鋼門、橫向把手，裡面兩瓶牛奶、布丁、三明治）、
+        /// 冰桶和冰勺、可可粉罐和量匙、攪拌匙、一疊工作用的盤子和蛋糕夾、可頌的玻璃罩、倒扣的冰飲玻璃杯。
+        /// 這一段只是擺設：每一樣在 <see cref="CafeSpec.BackBarGroupName"/> 底下有一個同名的空物件（位置照 CafeSpec），之後的段落照名字找來做成拿得起來的；
+        /// 外觀畫在吧台的網格裡（Barista.BarBackBar）。沒有任何文字、商標。
+        /// </summary>
+        static void BuildBackBarPrep(ApartmentParts parts, CafeLathe lathe, CafeMaterials m, Transform interior)
+        {
+            // 外觀不在這裡畫：咖啡廳的大網格是「晚上和開工前一模一樣」檢查的對象（DaytimePlayTests），
+            // 備料是吧台的一部分（之後會變成拿得起來的），外觀畫在吧台的網格裡（BarBench 的濾紙架那一組，Barista.BarBackBar）。
+            // 這裡只放同名的空物件，讓之後的段落照名字找。
+            if (interior == null) return;
+            Transform group = ApartmentParts.Group(interior, S.BackBarGroupName);
+            void Anchor(string name, Vector3 at, Transform parent = null)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(parent != null ? parent : group, false);
+                go.transform.localPosition = parent != null ? at - parent.localPosition : at;
+            }
+            var fridge = new GameObject("牛奶冰箱").transform;
+            fridge.SetParent(group, false);
+            fridge.localPosition = S.MilkFridgeDoor;
+            for (int i = 0; i < S.MilkFridgeItems.Length; i++) Anchor(S.MilkFridgeItemNames[i], S.MilkFridgeItems[i], fridge);
+            Anchor("冰桶", S.IceBin);
+            Anchor("冰勺", S.IceScoop);
+            Anchor("可可粉罐", S.CocoaCanister);
+            Anchor("量匙", S.CocoaSpoons + new Vector3(0f, 0f, -0.04f));
+            Anchor("攪拌匙", S.CocoaSpoons + new Vector3(0f, 0f, 0.03f));
+            Anchor("工作用的盤子", S.WorkPlates);
+            Anchor("蛋糕夾", S.CakeTongs);
+            Anchor("可頌", S.CroissantDome);
+            Anchor("冰飲的玻璃杯", S.IcedGlasses);
         }
 
         // ---- 員工進出的矮門 ----

@@ -147,13 +147,27 @@ namespace Homebound.Runtime.Barista
         public static readonly Vector3 Ek43Dial = new Vector3(Ek43CenterX, 0.458f, Ek43FrontZ + 0.036f);
         public const float Ek43DialRadius = 0.039f;
         public const float Ek43DialDegrees = 270f;
-        /// <summary>刻度的數字顯示（實機沒有：放在立柱正面的中段，操作者看得到、不擋正面的輪廓）。</summary>
-        public static readonly Vector3 Ek43Display = new Vector3(Ek43CenterX, 0.17f, Ek43FrontZ + 0.1527f);
+        /// <summary>
+        /// 刻度的數字顯示（實機沒有：放在立柱正面的下段，操作者看得到、不擋正面的輪廓）。
+        /// 第八批 bar1：接粉杯改成夾在出粉口、懸空掛著，原本 0.17 的高度會被杯子擋住，往下移到 0.115（從站著的眼睛看過去在杯子下面）。
+        /// </summary>
+        public static readonly Vector3 Ek43Display = new Vector3(Ek43CenterX, 0.115f, Ek43FrontZ + 0.1495f);
         /// <summary>開關：立柱右側（+X）面上的兩顆圓形按鈕，原點在兩顆按鈕中間、按鈕的面上。</summary>
         public static readonly Vector3 Ek43Switch = new Vector3(Ek43CenterX + 0.0769f, 0.2375f, Ek43FrontZ + 0.271f);
-        /// <summary>出粉口（刻度盤下方的不鏽鋼滑槽的下端），和接粉杯的位置（正下方：底座凹槽裡的托盤上）。</summary>
+        /// <summary>出粉口（刻度盤下方的不鏽鋼滑槽的下端）。</summary>
         public static readonly Vector3 Ek43Spout = new Vector3(Ek43CenterX, 0.30f, Ek43FrontZ + 0.082f);
-        public static readonly Vector3 CatchCupSpot = new Vector3(Ek43CenterX, 0.004f, Ek43FrontZ + 0.082f);
+        /// <summary>
+        /// 接粉杯的位置（杯底的中心）：第八批 bar1 照使用者的話（2026-12-10 第 3 點）改成<b>夾在出粉口</b>——
+        /// 出粉口左邊那片有彈簧的夾片（原本是夾咖啡袋的）把杯子夾在滑槽上，滑槽伸進杯口 <see cref="CatchCupSpoutInside"/>；
+        /// 杯子懸空掛著，底座凹槽裡的托盤留著當外觀。（以前是 y = 0.004，放在托盤上。）
+        /// </summary>
+        public const float CatchCupSpoutInside = 0.012f;
+        public static readonly Vector3 CatchCupSpot = new Vector3(Ek43CenterX, 0.30f + CatchCupSpoutInside - CatchCupHeight, Ek43FrontZ + 0.082f);
+        /// <summary>底座凹槽裡托盤的盤面高度（以前接粉杯放在這裡，現在只是外觀）。</summary>
+        public const float Ek43TrayY = 0.004f;
+        /// <summary>夾片的轉軸（夾片頂端，橫板下面、滑槽左邊）：沒夾杯子時夾片貼著滑槽，夾著杯子時往外轉 <see cref="Ek43ClampOpenDegrees"/> 度壓住杯子的外壁。</summary>
+        public static readonly Vector3 Ek43ClampPivot = new Vector3(Ek43CenterX - 0.040f, 0.392f, Ek43FrontZ + 0.070f);
+        public const float Ek43ClampOpenDegrees = 15f;
         /// <summary>豆杯平常放的位置（EK43 左前方的檯面上）。</summary>
         public static readonly Vector3 BeanCupHome = new Vector3(Ek43CenterX - 0.15f, 0f, 0.10f);
 
@@ -203,6 +217,79 @@ namespace Homebound.Runtime.Barista
         public const float CupCapacityG = 90f;
         /// <summary>沖煮頭下面放得下的杯子最高多高（濃縮杯放得下，馬克杯放不下）。</summary>
         public const float GroupCupClearance = 0.075f;
+
+        // ---- Leva 頂上的溫杯格柵（第八批 bar1，使用者第 4 點）：卡布杯、拿鐵杯、濃縮杯都是真的拿得起來的杯子 ----
+        // 格柵的範圍（RefinedEspressoLeva.CupWarmer）：x 1.915–2.585、z 0.254–0.468、頂面 y = LevaBodyTopY + 0.008。
+        // 前排（離操作的人近）放卡布杯和拿鐵杯，後排放 Leva 用的濃縮杯；其餘的空位是合併網格的擺設杯（倒扣、疊著），不擋這幾個位置。
+
+        /// <summary>Leva 溫杯格柵的頂面（杯子放在這裡）。</summary>
+        public const float LevaCupWarmerY = LevaBodyTopY + 0.008f;
+        /// <summary>Leva 用的濃縮杯（和 Strada 頂上的同一種）。</summary>
+        public const int LevaCupCount = 2;
+        public static Vector3 LevaCupHome(int index) => new Vector3(2.33f + 0.09f * index, LevaCupWarmerY, 0.430f);
+        /// <summary>
+        /// 卡布奇諾杯（連杯碟）：170 ml、杯口直徑約 9 公分、杯高 6.5 公分（鬱金香形）＋杯碟 0.8 公分＝放到沖煮頭下面的高度 7.3 公分（設計 §2.2）。
+        /// 杯碟直徑 14 公分。名稱 <c>CappuccinoCupHome(i)</c> 是設計和第二段約好的。
+        /// </summary>
+        public const int CappuccinoCupCount = 2;
+        public static Vector3 CappuccinoCupHome(int index) => new Vector3(2.015f + 0.15f * index, LevaCupWarmerY, 0.330f);
+        public const float CappuccinoCupRadius = 0.045f;
+        public const float CappuccinoCupOnlyHeight = 0.065f;
+        public const float CappuccinoSaucerRadius = 0.070f;
+        public const float CappuccinoSaucerHeight = 0.008f;
+        public const float CappuccinoCupHeight = CappuccinoCupOnlyHeight + CappuccinoSaucerHeight;
+        public const float CappuccinoCupCapacityG = 170f;
+        /// <summary>拿鐵杯：280 ml、寬口的碗形、口徑約 10.5 公分、高 7.2 公分（沖煮頭下面只放得下 7.5 公分；設計 §2.2）。</summary>
+        public const int LatteCupCount = 2;
+        public static Vector3 LatteCupHome(int index) => new Vector3(2.310f + 0.13f * index, LevaCupWarmerY, 0.330f);
+        public const float LatteCupRadius = 0.0525f;
+        public const float LatteCupHeight = 0.072f;
+        public const float LatteCupCapacityG = 280f;
+
+        // ---- 濾紙（第八批 bar1，使用者第 7 點）：一疊濾紙 → 折 → 放進濾杯 → 沖完連粉拿起來丟進濾紙桶 ----
+
+        /// <summary>濾紙放在濾杯裡時，濾紙（物件的原點）的位置：濾杯杯口的中心。濾紙比杯口高出 <see cref="FilterAboveRim"/>（真的 V60 濾紙就是這樣）。</summary>
+        public static readonly Vector3 DripperFilterSpot = new Vector3(PourOverCenterX, DripperRimY, 0.27f);
+        public const float FilterAboveRim = 0.018f;
+        /// <summary>一疊濾紙（手沖架的左邊、馬克杯的後面）：底座的中心、底座的高度；最上面那一張（拿得起來的那一張）的原點在底座上面。</summary>
+        public static readonly Vector3 FilterStackBase = new Vector3(2.785f, 0f, 0.400f);
+        public const float FilterStackHeight = 0.016f;
+        public static Vector3 FilterStackTop => FilterStackBase + Vector3.up * FilterStackHeight;
+        /// <summary>攤平的濾紙（扇形）的大小：寬（左右）、深（前後）。</summary>
+        public const float FilterFlatWidth = 0.115f;
+        public const float FilterFlatDepth = 0.090f;
+        /// <summary>
+        /// 濾紙桶（手沖區的左後方、Leva 的右邊、那一疊濾紙的後面）：底的中心、半徑、高。丟濾紙的放置點在桶口。
+        /// 不放在手沖區的右後方：一日店長收工的鈴在那裡（E14BarShift.BellPosition），桶子會擋住準心。
+        /// </summary>
+        public static readonly Vector3 FilterBin = new Vector3(2.730f, 0f, 0.610f);
+        public const float FilterBinRadius = 0.055f;
+        public const float FilterBinHeight = 0.120f;
+
+        // ---- 擦粉碗的乾毛巾（第八批 bar1，使用者第 8 點）：摺好放在填壓墊和敲渣桶之間（敲完轉身就擦得到） ----
+
+        public static readonly Vector3 TowelHome = new Vector3(1.030f, 0f, 0.312f);
+        public static readonly Vector3 TowelSize = new Vector3(0.150f, 0.022f, 0.090f);
+
+        // ---- 第二段會用到、這一段先擺的（外觀）：奶缸和它的橡膠墊、擦蒸氣管的濕毛巾（Strada 的右邊蒸氣管旁、沖煮頭和磨豆機之間） ----
+
+        public static readonly Vector3 PitcherHome = new Vector3(0.880f, 0.004f, 0.420f);
+        public const float PitcherRadius = 0.040f;
+        public const float PitcherHeight = 0.100f;
+        public static readonly Vector3 SteamTowelHome = new Vector3(0.880f, 0f, 0.565f);
+
+        // ---- 店長的筆記（順序指引的立牌，第八批 bar1）：兩個擺的位置，照這一杯是哪一台換 ----
+
+        /// <summary>Strada 那一杯：E80S 的後面、敲渣桶的右後方（從 Strada、填壓區都看得到）。</summary>
+        public static readonly Vector3 GuideStandStrada = new Vector3(1.200f, 0f, 0.625f);
+        /// <summary>Leva 和手沖：吧台最右邊的後角（收工的鈴的後面，不擋它）。</summary>
+        public static readonly Vector3 GuideStandRight = new Vector3(3.200f, 0f, 0.665f);
+        /// <summary>立牌（攤開的筆記本）的寬、高（斜靠在架子上）和往後仰的角度。</summary>
+        public const float GuideStandWidth = 0.180f;
+        public const float GuideStandHeight = 0.130f;
+        public const float GuideStandTilt = 28f;
+        /// <summary>筆記本的頁面（左下角）在架子原點的哪裡：頁面從這裡往上、往後仰。</summary>
+        public static readonly Vector3 GuidePageOrigin = new Vector3(0f, 0.012f, -0.012f);
         public const float BeanCupRadius = 0.035f;
         public const float BeanCupHeight = 0.06f;
         public const float CatchCupRadius = 0.04f;

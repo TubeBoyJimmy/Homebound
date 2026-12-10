@@ -149,8 +149,8 @@ namespace Homebound.Runtime.Barista
                 foreach (float z in new[] { BaseFront + 0.020f, BaseBack - 0.022f })
                     mesh.Lathe(m.Chrome, At(x, 0f, z), foot.Points, 16, RefinedPourOverMaterials.FullUv);
 
-            // 凹槽裡的托盤（接粉杯放在 y = CatchCupSpot.y 的盤面上）：外緣、矮矮的邊、盤面
-            float floor = BaristaLayout.CatchCupSpot.y;
+            // 凹槽裡的托盤（以前接粉杯放在這裡；第八批 bar1 起接粉杯夾在出粉口上，托盤留著當外觀）：外緣、矮矮的邊、盤面
+            const float floor = 0.004f;
             var tray = new RefinedPourOverProfile()
                 .To(TrayRadius, 0f)
                 .To(TrayRadius, 0.007f)
@@ -332,18 +332,7 @@ namespace Homebound.Runtime.Barista
                 .To(0.0105f, bottom - 0.006f);
             mesh.Lathe(m.Chrome, new Vector3(exit.x, 0f, exit.z), chute.Points, 20, RefinedPourOverMaterials.FullUv);
 
-            // 夾片：滑槽左邊的黑色長板（上端在橫板下面，下端往右收），左邊一顆銀色的旋鈕；下緣往前翹
-            // （下緣停在出粉口的高度上面：接粉杯上方到出粉口要空著）
-            Quaternion lean = Quaternion.Euler(0f, 0f, 10f);
-            Vector3 plate = At(-0.033f, bottom - 0.043f, 0.070f);
-            mesh.Box(m.Black, plate, new Vector3(0.015f, 0.086f, 0.003f), lean, RefinedPourOverMaterials.FullUv);
-            Vector3 lipBase = plate + lean * new Vector3(0f, -0.043f, 0f);
-            mesh.Box(m.Black, lipBase + new Vector3(0f, 0.002f, -0.004f), new Vector3(0.015f, 0.003f, 0.009f), Quaternion.Euler(-30f, 0f, 10f), RefinedPourOverMaterials.FullUv);
-            mesh.Box(m.Black, At(-0.041f, bottom - 0.030f, 0.072f), new Vector3(0.010f, 0.020f, 0.014f), Quaternion.identity, RefinedPourOverMaterials.FullUv);
-            mesh.SetFrame(At(-0.046f, bottom - 0.031f, 0.072f), Quaternion.Euler(0f, 0f, 90f));
-            var knob = new RefinedPourOverProfile().To(0.0068f, -0.001f).To(0.0068f, 0.0035f).To(0.0052f, 0.0060f).To(0f, 0.0066f);
-            mesh.Lathe(m.Chrome, Vector3.zero, knob.Points, 18, RefinedPourOverMaterials.FullUv);
-            mesh.ResetFrame();
+            // 夾片（黑色長板、旋鈕）是會動的另一個零件（第八批 bar1：接粉杯夾在出粉口），見 Clamp
 
             // 拍粉桿：扁的黑色桿子從滑槽右邊往右伸出去，尾端一片往下彎的握片
             Vector3 root = At(0.012f, bottom - 0.012f, 0.072f);
@@ -352,6 +341,28 @@ namespace Homebound.Runtime.Barista
             mesh.Sweep(m.Black, new[] { root, elbow, end }, 0.0036f, 0.0052f, 8, Vector3.up, true, false);
             Quaternion droop = Quaternion.Euler(0f, 0f, -38f);
             mesh.Box(m.Black, end + droop * new Vector3(0.014f, 0f, 0f), new Vector3(0.031f, 0.0052f, 0.021f), droop, RefinedPourOverMaterials.FullUv);
+        }
+
+        /// <summary>
+        /// EK43 的夾片（第八批 bar1 從機身拆出來，才能動）：原點在轉軸 <see cref="BaristaLayout.Ek43ClampPivot"/>（夾片頂端，橫板下面）。
+        /// 滑槽左邊的黑色長板（往下、下端往右收 10 度），左邊一塊座和一顆銀色的旋鈕；下緣往前翹。
+        /// 夾著接粉杯時整片往外轉，下緣壓著杯子的外壁（Ek43Grinder 轉它）。
+        /// </summary>
+        public static void Clamp(RefinedPourOverMesh mesh, RefinedPourOverMaterials m)
+        {
+            Vector3 pivot = BaristaLayout.Ek43ClampPivot;
+            float bottom = DialY - HousingHalfHeight;
+            Quaternion lean = Quaternion.Euler(0f, 0f, 10f);
+            Vector3 plate = At(-0.033f, bottom - 0.043f, 0.070f) - pivot;
+            mesh.Box(m.Black, plate, new Vector3(0.015f, 0.086f, 0.003f), lean, RefinedPourOverMaterials.FullUv);
+            Vector3 lipBase = plate + lean * new Vector3(0f, -0.043f, 0f);
+            mesh.Box(m.Black, lipBase + new Vector3(0f, 0.002f, -0.004f), new Vector3(0.015f, 0.003f, 0.009f), Quaternion.Euler(-30f, 0f, 10f), RefinedPourOverMaterials.FullUv);
+            mesh.Box(m.Black, At(-0.041f, bottom - 0.030f, 0.072f) - pivot, new Vector3(0.010f, 0.020f, 0.014f), Quaternion.identity, RefinedPourOverMaterials.FullUv);
+            // 旋鈕：用亮面黑（夾片是一個會動的零件，只用一種材質：少畫一次）
+            mesh.SetFrame(At(-0.046f, bottom - 0.031f, 0.072f) - pivot, Quaternion.Euler(0f, 0f, 90f));
+            var knob = new RefinedPourOverProfile().To(0.0068f, -0.001f).To(0.0068f, 0.0035f).To(0.0052f, 0.0060f).To(0f, 0.0066f);
+            mesh.Lathe(m.Black, Vector3.zero, knob.Points, 18, RefinedPourOverMaterials.FullUv);
+            mesh.ResetFrame();
         }
 
         // ---- 頸、豆倉 ----

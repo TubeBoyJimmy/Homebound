@@ -1,0 +1,231 @@
+// 收藏・第一段（collect1）：她送你東西的那幾段（HerGift_）、她提起收藏的東西（KeepsakeTalk_），和通用的入口 Keepsake_Moments。
+// 設計：tools-collect/results/collection-design.md 第 2、5 節。資料在 Content/Collection/Resources/Collection/keepsakes.json、eventbook.json。
+// 入口：聊天的開場（月台、加班的車上、車上聊天、誤點）都會經過 Daily_Followup → 那裡最後的一行 detour（一個人的回家路的那一段）→
+//   它的最後一行 detour 到這裡的 Keepsake_Moments。同一次開場，前面那一段已經演過的話，這裡不演（程式擋：keepsake_moment() 回傳空字串）。
+// 規則：一天最多一段；她送你的只看你們相處過的事（不看錢、不看你送過什麼）；收下、婉拒兩條路都是正常的路，婉拒不扣任何東西。
+// 這個檔沒有 relate、learn、use、memory、spend：收藏不加任何數值、不算回憶、不多給「知道的事」（設計第 9 節，測試檢查）。
+// 寫法照她的小傳（tools-story/results/bible.md）：有禮貌、句子短，重要的話之前停一下；熟了之後會吐槽。稱呼一律「你」。
+// 東西都是「遞過去」：不寫手碰到手。每個選單兩個沒有條件的選項：第一個收下、第二個婉拒。
+
+title: Keepsake_Moments
+---
+<<declare $keepsake_node = "">>
+<<set $keepsake_node to keepsake_moment()>>
+<<if $keepsake_node != "">>
+    <<detour {$keepsake_node}>>
+<<endif>>
+===
+
+// ---- 她送你的（聊天的開場）----
+
+title: HerGift_ThanksNote
+---
+（她從包包的側袋，拿出一張對摺的便條紙。）
+<<face Neutral>>
+她: 那個……員工證的事，一直想好好謝謝你。
+她: 拖了這麼久。……這個，給你。
+（淡黃色的便條紙。上面寫著「謝謝」兩個字，旁邊畫了一節小小的電車。）
+-> （收下）謝謝。……這是電車？
+    <<keepsake "her_note_thanks">>
+    <<face Happy>>
+    她: ……是我們每天搭的那一節。畫得不像，不要說出來。
+-> 那麼小的事，不用謝啦。
+    <<keepsake_decline "her_note_thanks">>
+    <<face Neutral>>
+    她: ……好吧。那這張，我先自己留著。
+    她: 當作提醒：有人幫過我。
+===
+
+title: HerGift_Tea
+---
+（她拿出一個小小的紙袋，袋口用膠帶封著。）
+<<face Neutral>>
+她: 上次你泡的茶……這是回禮。
+<<if knows("hometown_tea")>>
+    她: 我家的茶。茶園的那個家。……爸爸每一季都寄來，我的櫃子已經塞不下了。
+<<else>>
+    她: 我家寄來的茶。爸爸每一季都寄，我的櫃子已經塞不下了。
+<<endif>>
+-> （收下）那下次你來，我泡這個。
+    <<keepsake "her_tea">>
+    <<face Happy>>
+    她: ……好。那我要認真評分。用我家的茶，就沒有藉口了喔。
+-> 這是你爸爸寄給你的，你留著喝吧。
+    <<keepsake_decline "her_tea">>
+    <<face Neutral>>
+    她: ……也是。那這一包，我先留著。
+    她: 哪天你想喝了，跟我說。我泡給你喝。說好了喔。
+===
+
+title: HerGift_JacketCocoa
+---
+（她遞過來一個紙袋。裡面是摺得整整齊齊的外套。）
+<<face Neutral>>
+她: 外套。……那天謝謝你。洗過了。
+她: 口袋裡放了一包東西。……是利息。
+-> （收下）利息也太多了。
+    <<keepsake "her_jacket_cocoa">>
+    <<face Happy>>
+    她: 不多。那四十分鐘，值這麼多。
+-> 外套收下就好，口袋裡的你留著。
+    <<keepsake_decline "her_jacket_cocoa">>
+    <<face Neutral>>
+    她: ……那我拿回去了。
+    她: 下次冷的時候，我泡給你喝。……這是規定。
+===
+
+title: HerGift_NotebookSample
+---
+（她從包包裡拿出一本小小的手帳。封面是有點灰的藍，角落燙著一行小字：「回家路上」。）
+<<face Neutral>>
+她: 第一批樣品，今天到了。
+<<if has_flag("ks_promised_sample")>>
+    她: 說好的。……第一本，給你。
+<<else>>
+    她: 第一本，想給你。……理由，不用問。
+<<endif>>
+她: 第一頁，我先寫了。……不准笑。
+（第一頁只有一行，是她的字：「今天回家的路上，跟你一起。」）
+-> （收下）……我會每天寫一行。
+    <<keepsake "her_notebook_sample">>
+    <<face Happy>>
+    她: ……說好了喔。寫滿了，給我看。我的也給你看。
+-> 這是第一本耶。你自己留著吧。
+    <<keepsake_decline "her_notebook_sample">>
+    <<face Surprised>>
+    她: ……我還有第二本。
+    <<face Happy>>
+    她: 好吧。那這一本，我先替你保管。哪天你想要了，它就是你的。
+===
+
+// ---- 她提起收藏的東西（1–3 句；拿到兩天以上、最近七天沒提過、整份存檔最多兩次；你自己買的筆記本是拿到之後第一次見面就提）----
+
+title: KeepsakeTalk_doze
+---
+<<face Neutral>>
+她: 那次在車上睡著……你叫我的聲音，好小。
+<<if has_memory("badge_returned")>>
+    <<face Happy>>
+    她: 跟我第一次跟你說謝謝的時候，一樣小。
+<<else>>
+    <<face Happy>>
+    她: 小到我以為是在做夢。……還好不是。
+<<endif>>
+===
+
+title: KeepsakeTalk_duo_selfie_first
+---
+<<if stage() >= 5>>
+    <<face Happy>>
+    她: 那張自拍，我設成手機的鎖定畫面了。……不准偷看。
+<<else>>
+    <<face Neutral>>
+    她: 上次那張照片，我看了好幾次。
+    <<face Happy>>
+    她: ……是在檢查有沒有閉眼睛。真的。
+<<endif>>
+===
+
+title: KeepsakeTalk_blue_notebook
+---
+<<face Surprised>>
+她: ……架上少了一本。那個位置，空了一格。
+她: 是你？你買了？那本？灰藍色的那本？
+<<face Happy>>
+她: ……寫什麼都好。不要寫我的壞話。
+===
+
+title: KeepsakeTalk_her_note_thanks
+---
+<<face Neutral>>
+她: 那張便條紙，你還留著？
+<<face Happy>>
+她: ……那節電車，我畫了三次。最後那一張，是最不像的。
+她: 對了，那張紙是我們公司做的。……你已經有一樣我們家的東西了。
+===
+
+title: KeepsakeTalk_her_tea
+---
+<<if visited_count("E13_Again") > 0>>
+    <<face Happy>>
+    她: 我家的茶，你泡得比我還好喝。……爸爸要是知道，會很不甘心。
+<<else>>
+    <<face Neutral>>
+    她: 那包茶，泡了嗎？
+    <<face Happy>>
+    她: ……水不要太燙，八十五度。這是專家的意見。
+<<endif>>
+===
+
+title: KeepsakeTalk_her_notebook_sample
+---
+<<face Happy>>
+她: 手帳寫到第幾頁了？
+她: ……我的已經寫到第二十三頁。今天的那一行，還沒寫。下車之後再寫。
+===
+
+title: KeepsakeTalk_gift_mustard_scarf
+---
+<<face Happy>>
+她: 今天圍了。……你送的那條。
+<<if knows("sensitive_to_cold")>>
+    她: 冰箱的脖子，今天放假。
+<<else>>
+    她: 好暖。今年的冬天，好像沒那麼可怕了。
+<<endif>>
+===
+
+title: KeepsakeTalk_gift_jelly_nightlight
+---
+<<face Neutral>>
+她: 昨天開著你送的小夜燈。……一下子就睡著了。
+<<face Happy>>
+她: 兩點還醒著的晚上，好像變少了。
+===
+
+title: KeepsakeTalk_gift_pour_over_kit
+---
+<<face Happy>>
+她: 昨天用你送的那組沖了一杯。
+她: ……第一口酸，後面會甜。成功了一半。剩下的一半，下次沖給你喝。
+===
+
+title: KeepsakeTalk_gift_grumpy_cat
+---
+<<if keepsake_item("gift_grumpy_cat") == "grumpy_cat_mug">>
+    <<face Happy>>
+    她: 「課長」的杯子，我放在公司了。……每天審核我喝水。
+<<else>>
+    <<face Happy>>
+    她: 「課長」放在床頭。……真的課長看到，大概會生氣。
+<<endif>>
+===
+
+title: KeepsakeTalk_gave_warmer_pack
+---
+<<face Happy>>
+她: 上次那個暖暖包，我握到下車。……手難得是熱的。
+===
+
+title: KeepsakeTalk_gave_croissant
+---
+<<face Happy>>
+她: 上次的可頌，烤熱了真的好好吃。
+她: ……我後來下班去那家看了一次。又賣完了。果然是傳說。
+===
+
+title: KeepsakeTalk_gave_throat_candy
+---
+<<face Neutral>>
+她: 你給的喉糖，我放在公司的抽屜。
+<<face Happy>>
+她: 開會前吃一顆，課長的聲音就沒那麼大了。……大概。
+===
+
+title: KeepsakeTalk_photo_her
+---
+<<face Neutral>>
+她: 你上次拍的那張，我傳給媽媽了。
+<<face Happy>>
+她: ……她問我是誰拍的。我說，還好啦。
+===

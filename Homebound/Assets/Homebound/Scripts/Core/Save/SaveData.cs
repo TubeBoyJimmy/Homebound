@@ -32,6 +32,13 @@ namespace Homebound.Core
         /// 月台、車上、道別的開場照這個輪流換說法；不存的話每次開遊戲又從第一種開始。
         /// </summary>
         public List<DialogueCounter> dialogueCounters = new List<DialogueCounter>();
+        /// <summary>
+        /// 收藏（collect1，2026-12-10 加的；舊的存檔沒有這一欄，讀進來是空的，不用升版）：拿到的、婉拒的、她提過的、合照的組、收藏頁上次看到哪一天。
+        /// 和回憶完全分開：不算進告白要的筆數、不碰任何數值。
+        /// </summary>
+        public CollectionSaveData collection = new CollectionSaveData();
+        /// <summary>男主角（你）：年齡（collect1 先留位置，第三段的台詞用；舊的存檔沒有這一欄，讀進來是預設的 30 歲）。</summary>
+        public ProtagonistSaveData protagonist = new ProtagonistSaveData();
     }
 
     /// <summary>對話的一個節點走過幾次。</summary>
@@ -97,6 +104,9 @@ namespace Homebound.Core
             if (story.gifts == null) story.gifts = new List<GiftRecord>();
             if (story.inventory == null) story.inventory = new List<string>();
             if (story.saturdayVenue == null) story.saturdayVenue = string.Empty;
+            // collect1：收藏、男主角（2026-12-10 加的兩欄；舊存檔沒有＝空的、預設的年齡）
+            if (data.collection == null) data.collection = new CollectionSaveData();
+            if (data.protagonist == null) data.protagonist = new ProtagonistSaveData();
             return data;
         }
     }

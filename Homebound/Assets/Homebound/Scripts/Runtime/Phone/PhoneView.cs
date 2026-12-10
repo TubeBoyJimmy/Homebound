@@ -3,6 +3,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Homebound.Core;
+using Homebound.Runtime.Collection;
 using Homebound.Runtime.Commute;
 using Homebound.Runtime.Events;
 
@@ -35,10 +36,15 @@ namespace Homebound.Runtime.Phone
 
         /// <summary>
         /// 手機的頁：訊息和通勤筆記、筆記本（她的事）、相簿；第八批第三波多了包包（買了還沒送的東西）、日曆（這一週和下一週、星期六的約）；
-        /// 第八批 thread 在最前面多了「我們」（手機打開先看到這一頁）。
+        /// 第八批 thread 在最前面多了「我們」（手機打開先看到這一頁）；collect1 在相簿和包包中間多了「收藏」。
         /// </summary>
-        public enum Page { Us, Messages, Notebook, Album, Bag, Calendar }
-        static readonly string[] PageNames = { "我們", "訊息", "筆記本", "相簿", "包包", "日曆" };
+        public enum Page { Us, Messages, Notebook, Album, Keepsakes, Bag, Calendar }
+        static readonly string[] PageNames = { "我們", "訊息", "筆記本", "相簿", "收藏", "包包", "日曆" };
+
+        // ---- collect1：收藏和數值的呈現（今天開始時的數值、提示；手機每一幀叫一次，不用改 GameRoot）----
+        readonly CollectionTracker _tracker = new CollectionTracker();
+        /// <summary>這一次打開手機有沒有看到收藏頁（離開那一頁時才把「新」拿掉）。</summary>
+        bool _keepsakesShown;
 
         /// <summary>筆記本的六類（順序就是顯示的順序）和名稱。</summary>
         public static readonly (FactCategory category, string name)[] NotebookSections =
@@ -60,6 +66,11 @@ namespace Homebound.Runtime.Phone
         GUIStyle _chapterStyle;
         GUIStyle _subtleStyle;
         GUIStyle _tabsStyle;
+        GUIStyle _richStyle;
+        GUIStyle _barLabelStyle;
+        GUIStyle _barNumberStyle;
+        GUIStyle _barTodayStyle;
+        GUIStyle _barNoteStyle;
 
         public bool IsOpen { get; private set; }
 
@@ -70,6 +81,8 @@ namespace Homebound.Runtime.Phone
 
         void Update()
         {
+            // collect1：今天開始時的數值、收藏和數值變動的提示（沒有鍵盤時也要記：放在讀鍵盤之前）
+            _tracker.Tick(_root);
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
             if (kb[ToggleKey].wasPressedThisFrame) Toggle();
@@ -125,8 +138,172 @@ namespace Homebound.Runtime.Phone
         /// <summary>換到這一頁（測試也用這個）。</summary>
         public void ShowPage(Page page)
         {
+            if (page != Page.Keepsakes) LeaveKeepsakes();
             CurrentPage = page;
             _scroll = Vector2.zero;
+        }
+
+        // ---- collect1：收藏那一頁 ----
+
+        /// <summary>收藏那一頁的文字（合照、她送你的、紀念品、你送她的、她的照片、事件簿）。測試也用這個檢查。</summary>
+        public string BuildKeepsakesText() => CollectionPage.Build(_root);
+
+        /// <summary>離開收藏頁（換頁、關手機）：看過的就不再標「新」。</summary>
+        void LeaveKeepsakes()
+        {
+            if (!_keepsakesShown || _root == null || _root.State == null) return;
+            _keepsakesShown = false;
+            _root.State.Collection.MarkSeen(CollectionTracker.TodayOf(_root));
+        }
+
+        /// <summary>
+        /// 收藏頁：一段文字可以捲；還沒拿到、還沒發生的那幾行（「？？？」）畫得很淡。
+        /// 「她的照片」那一行下面畫最近三張的縮圖（和相簿頁同一個快取：用到才讀、只讀捲到看得到的）。
+        /// </summary>
+        void DrawKeepsakes(Rect view)
+        {
+            _keepsakesShown = true;
+            string plain = BuildKeepsakesText();
+            string[] lines = plain.Split('\n');
+            int photoLine = System.Array.FindIndex(lines, l => l.StartsWith("【她的照片】", System.StringComparison.Ordinal));
+            List<MemoryRecord> photos = photoLine >= 0 ? RecentPhotoMemories(3) : new List<MemoryRecord>();
+            string top = Faint(lines, 0, photoLine >= 0 && photos.Count > 0 ? photoLine + 1 : lines.Length);
+            string bottom = photoLine >= 0 && photos.Count > 0 ? Faint(lines, photoLine + 1, lines.Length) : string.Empty;
+            float width = view.width - 16f;
+            float h1 = _richStyle.CalcHeight(new GUIContent(top), width);
+            float row = photos.Count > 0 ? AlbumThumbHeight + AlbumRowGap : 0f;
+            float h2 = bottom.Length > 0 ? _richStyle.CalcHeight(new GUIContent(bottom), width) : 0f;
+            _scroll = GUI.BeginScrollView(view, _scroll, new Rect(0f, 0f, width, h1 + row + h2));
+            GUI.Label(new Rect(0f, 0f, width, h1), top, _richStyle);
+            if (photos.Count > 0 && Event.current.type == EventType.Repaint && h1 + row >= _scroll.y && h1 <= _scroll.y + view.height)
+                for (int i = 0; i < photos.Count; i++)
+                {
+                    var box = new Rect(i * (AlbumThumbWidth + AlbumThumbGap), h1, AlbumThumbWidth, AlbumThumbHeight);
+                    Texture2D thumb = Photo.PhotoAlbum.Thumbnail(photos[i].id);
+                    if (thumb != null) GUI.DrawTexture(box, thumb, ScaleMode.ScaleToFit);
+                    else GUI.Box(box, "照片不見了", _cellStyle);
+                }
+            if (bottom.Length > 0) GUI.Label(new Rect(0f, h1 + row, width, h2), bottom, _richStyle);
+            GUI.EndScrollView();
+        }
+
+        /// <summary>lines[from, to) 接成一段，「？？？」開頭的那幾行包上很淡的顏色。</summary>
+        static string Faint(string[] lines, int from, int to)
+        {
+            var sb = new StringBuilder();
+            for (int i = from; i < to; i++)
+            {
+                if (i > from) sb.Append('\n');
+                sb.Append(CollectionPage.IsFaintLine(lines[i]) ? "<color=#8d939e>" + lines[i] + "</color>" : lines[i]);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>最近幾筆有照片的回憶（新的在前面）。</summary>
+        List<MemoryRecord> RecentPhotoMemories(int count)
+        {
+            var list = new List<MemoryRecord>();
+            IReadOnlyList<MemoryRecord> memories = _root.State.Story.Memories;
+            for (int i = memories.Count - 1; i >= 0 && list.Count < count; i--)
+                if (memories[i] != null && memories[i].kind == nameof(MemoryKind.Photo) && Photo.PhotoAlbum.HasPhotos(memories[i].id)) list.Add(memories[i]);
+            return list;
+        }
+
+        // ---- collect1：「我們」頁最上面的那一塊（三條量表、今天的變化、說得出口的條件）----
+
+        /// <summary>
+        /// 「我們」頁最上面那一塊的文字版（測試照這個檢查；也放在 <see cref="BuildUsText"/> 的【現在】前面）：
+        /// 【她和你】、熟悉度／好感／信任和今天的變化、下一個請求「說得出口的條件」還差多少。
+        /// </summary>
+        public string BuildUsStatusText()
+        {
+            if (_root == null || _root.State == null) return string.Empty;
+            return RelationshipSummary.StatusText(_root.State, CollectionTracker.DayStart(_root.State, UsToday()));
+        }
+
+        Texture2D _white;
+
+        /// <summary>畫三條量表（固定在上面、不捲動）；回傳用掉的高度。</summary>
+        float DrawStatusBlock(Rect area)
+        {
+            GameState state = _root.State;
+            RelationshipState her = state.Relationships.Get(CharacterIds.Heroine);
+            RelationshipValues? start = CollectionTracker.DayStart(state, UsToday());
+            RequirementView need = RelationshipSummary.Requirements(state);
+            bool confess = need.HasItems && !need.AllMet;
+            float y = area.y;
+            void Row(string name, int value, int? from, Color color, int gift, int threshold)
+            {
+                float x = area.x;
+                GUI.Label(new Rect(x, y, CollectionSpec.BarNameWidth, CollectionSpec.BarRowHeight), name, _barLabelStyle);
+                x += CollectionSpec.BarNameWidth + CollectionSpec.BarGap;
+                float barY = y + (CollectionSpec.BarRowHeight - CollectionSpec.BarHeight) / 2f;
+                var bar = new Rect(x, barY, CollectionSpec.BarWidth, CollectionSpec.BarHeight);
+                Fill(bar, CollectionSpec.BarBackground);
+                float ratio = Mathf.Clamp01(value / (float)RelationshipService.MaxValue);
+                float giftRatio = Mathf.Clamp01(Mathf.Min(gift, value) / (float)RelationshipService.MaxValue);
+                Fill(new Rect(bar.x, bar.y, bar.width * (ratio - giftRatio), bar.height), color);
+                if (giftRatio > 0f)
+                    Fill(new Rect(bar.x + bar.width * (ratio - giftRatio), bar.y, bar.width * giftRatio, bar.height),
+                        new Color(color.r, color.g, color.b, CollectionSpec.GiftAlpha));
+                if (threshold > 0)
+                {
+                    float tx = bar.x + bar.width * Mathf.Clamp01(threshold / (float)RelationshipService.MaxValue);
+                    Fill(new Rect(tx - 1f, bar.y - 3f, 2f, bar.height + 6f), CollectionSpec.ThresholdColor);
+                }
+                x += CollectionSpec.BarWidth + CollectionSpec.BarGap;
+                GUI.Label(new Rect(x, y, CollectionSpec.BarNumberWidth, CollectionSpec.BarRowHeight), value.ToString(), _barNumberStyle);
+                x += CollectionSpec.BarNumberWidth + CollectionSpec.BarGap;
+                if (from != null)
+                {
+                    int d = value - from.Value;
+                    Color old = _barTodayStyle.normal.textColor;
+                    _barTodayStyle.normal.textColor = d > 0 ? CollectionSpec.UpColor : d < 0 ? CollectionSpec.DownColor : CollectionSpec.SameColor;
+                    GUI.Label(new Rect(x, y, CollectionSpec.BarTodayWidth, CollectionSpec.BarRowHeight), "今天 " + RelationshipSummary.Delta(d), _barTodayStyle);
+                    _barTodayStyle.normal.textColor = old;
+                }
+                y += CollectionSpec.BarRowHeight;
+            }
+            Row("熟悉度", her.familiarity, start?.Familiarity, CollectionSpec.FamiliarityColor, 0, 0);
+            Row("好感", her.affection, start?.Affection, CollectionSpec.AffectionColor, her.giftAffection, confess ? need.AffectionLine : 0);
+            Row("信任", her.trust, start?.Trust, CollectionSpec.TrustColor, 0, confess ? need.TrustLine : 0);
+            var notes = new List<string>();
+            if (her.giftAffection > 0) notes.Add($"淡色：禮物帶來的好感 {her.giftAffection}（她回答任何請求時不看這一部分）");
+            if (confess)
+            {
+                // 圖例一行（「說得出口」的條件是什麼意思），還差多少一行（數字不要被擠到下一行）
+                // 一行放得下（內寬約 512、字 14：三十多個字）；請求的名字在下一行（「告白還差：…」）
+                notes.Add((need.AffectionLine > 0 || need.TrustLine > 0 ? "細線＝說得出口的條件。" : "說得出口的條件：") + RelationshipSummary.ConditionNote);
+                notes.Add($"{need.Name}還差：{RelationshipSummary.RequirementParts(need)}");
+            }
+            else
+            {
+                string line = RelationshipSummary.RequirementLine(need);
+                if (line.Length > 0) notes.Add(line);
+            }
+            if (notes.Count > 0)
+            {
+                string text = string.Join("\n", notes);
+                float h = _barNoteStyle.CalcHeight(new GUIContent(text), area.width);
+                GUI.Label(new Rect(area.x, y + 2f, area.width, h), text, _barNoteStyle);
+                y += h + 4f;
+            }
+            return y - area.y;
+        }
+
+        void Fill(Rect r, Color color)
+        {
+            if (Event.current.type != EventType.Repaint || r.width <= 0f || r.height <= 0f) return;
+            if (_white == null)
+            {
+                _white = new Texture2D(1, 1);
+                _white.SetPixel(0, 0, Color.white);
+                _white.Apply();
+            }
+            Color old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(r, _white);
+            GUI.color = old;
         }
 
         /// <summary>
@@ -325,11 +502,11 @@ namespace Homebound.Runtime.Phone
             return sb.ToString().TrimEnd();
         }
 
-        /// <summary>「我們」那一頁的全部文字（上面的三行＋內容）。測試也用這個檢查。</summary>
+        /// <summary>「我們」那一頁的全部文字（上面的三行＋數值那一塊（collect1）＋內容）。測試也用這個檢查。</summary>
         public string BuildUsText()
         {
             if (_root == null || _root.State == null) return string.Empty;
-            return UsHeader() + "\n\n" + UsBody();
+            return UsHeader() + "\n\n" + BuildUsStatusText() + "\n\n" + UsBody();
         }
 
         /// <summary>最近的幾筆回憶的標題（新的在前面：照哪一天，同一天照留下的順序）。</summary>
@@ -417,7 +594,9 @@ namespace Homebound.Runtime.Phone
             string sub = UsSubline(chapter);
             h = _subtleStyle.CalcHeight(new GUIContent(sub), view.width);
             GUI.Label(new Rect(view.x, y, view.width, h), sub, _subtleStyle);
-            y += h + 10f;
+            y += h + 8f;
+            // collect1：三條量表固定在上面（打開手機就看得到），下面的內容照舊可以捲
+            y += DrawStatusBlock(new Rect(view.x, y, view.width - 16f, 200f)) + 8f;
             string body = UsBody();
             var area = new Rect(view.x, y, view.width, Mathf.Max(40f, view.yMax - y));
             float bh = _textStyle.CalcHeight(new GUIContent(body), area.width - 16f);
@@ -539,6 +718,7 @@ namespace Homebound.Runtime.Phone
         public void Toggle()
         {
             IsOpen = !IsOpen;
+            if (!IsOpen) LeaveKeepsakes(); // collect1：關手機也算離開收藏頁
             // 打開的時候：有可以回的訊息，就先翻到「訊息」那一頁（第一頁是「我們」，不然回訊息要先多按一下）。
             // 其他時候留在上次看的那一頁。
             if (IsOpen && WhyCannotReply() == null) ShowPage(Page.Messages);
@@ -633,6 +813,11 @@ namespace Homebound.Runtime.Phone
                 DrawAlbum(new Rect(x + 16f, cursor, inner, y + height - cursor - 14f));
                 return;
             }
+            if (CurrentPage == Page.Keepsakes)
+            {
+                DrawKeepsakes(new Rect(x + 16f, cursor, inner, y + height - cursor - 14f));
+                return;
+            }
             if (CurrentPage != Page.Messages)
             {
                 string text = CurrentPage == Page.Notebook ? BuildNotebookText() : CurrentPage == Page.Album ? BuildAlbumText()
@@ -723,6 +908,13 @@ namespace Homebound.Runtime.Phone
             _tabsStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = false, clipping = TextClipping.Clip };
             _tabsStyle.normal.textColor = new Color(0.72f, 0.75f, 0.82f);
             _bannerStyle.normal.textColor = new Color(1f, 0.95f, 0.8f);
+            // collect1：收藏頁（很淡的那幾行用 rich text 上色）、「我們」頁的量表
+            _richStyle = new GUIStyle(_textStyle) { richText = true };
+            _barLabelStyle = new GUIStyle(_textStyle) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft };
+            _barNumberStyle = new GUIStyle(_textStyle) { fontSize = 16, wordWrap = false, alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold };
+            _barTodayStyle = new GUIStyle(_textStyle) { fontSize = 14, wordWrap = false, alignment = TextAnchor.MiddleLeft };
+            _barNoteStyle = new GUIStyle(_textStyle) { fontSize = 14, wordWrap = true };
+            _barNoteStyle.normal.textColor = new Color(0.8f, 0.83f, 0.9f);
         }
     }
 }

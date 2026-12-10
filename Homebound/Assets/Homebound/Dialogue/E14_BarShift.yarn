@@ -125,6 +125,8 @@ title: E14_End
         她: 謝謝招待，店長。
     <<endif>>
     <<memory "bar_shift">>
+    （老闆把寫著「一日店長」的名牌拆下來，塞進你的口袋。）
+    <<keepsake "cafe_nametag">>
     -> 說好的。下次換你站進來，我教你。 <<if knows("wants_pour_over")>>
         <<use "wants_pour_over">>
         <<face Surprised>>

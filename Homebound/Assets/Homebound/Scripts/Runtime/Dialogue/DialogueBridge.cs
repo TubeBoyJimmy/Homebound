@@ -526,7 +526,9 @@ namespace Homebound.Runtime.Dialogue
                 return;
             }
             if (_character == null || _character.Face == null) return;
-            _character.Face.SetExpression(face);
+            // 「笑」先閉眼笑一下，再換成睜著眼的微笑停著（用她本人的模型看過：Happy 是完全閉眼的笑，整句話都閉著眼很怪）。
+            // 只有對話的這一條路這樣做；拍照的姿勢、除錯的 F2 直接設表情，不受影響。
+            _character.Face.SetDialogueExpression(face);
         }
 
         public static string Describe(ConsentOutcome outcome)

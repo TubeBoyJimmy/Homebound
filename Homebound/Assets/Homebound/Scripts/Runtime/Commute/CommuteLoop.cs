@@ -1308,7 +1308,7 @@ namespace Homebound.Runtime.Commute
             if (avoidance == Avoidance.OtherCar) sb.AppendLine("她好像在躲你：換了車廂。給她一點空間。");
             else if (avoidance == Avoidance.OtherTrain) sb.AppendLine("她好像在躲你：改搭別的班次了。");
             RelationshipState r = _root.State.Relationships.Get(CharacterIds.Heroine);
-            sb.AppendLine($"她：{StageName(r.stage)}　熟悉度 {r.familiarity}　好感 {r.affection}　信任 {r.trust}");
+            sb.AppendLine(RelationshipSummary.Line(_root.State, Homebound.Runtime.Collection.CollectionTracker.DayStart(_root.State, Plan.Day))); // collect1：今天的變化、說得出口的條件（r 照舊留著）
             AppendStorySummary(sb);
             int events = 0;
             foreach (EventFireRecord record in _root.State.Events.History)

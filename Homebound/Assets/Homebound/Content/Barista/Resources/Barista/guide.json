@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "recipes": [
+    {
+      "id": "pour_over",
+      "name": "一杯手沖",
+      "machine": "",
+      "drink": "pour_over",
+      "steps": [
+        { "id": "fold_filter", "text": "從那一疊濾紙拿一張，沿著接縫折一下", "desktop": "對準那一疊濾紙按 E 拿一張，再按一下左鍵折", "vr": "用握把抓起一張濾紙；另一隻手伸到濾紙的接縫，扣一下扳機（捏一下）", "target": "filter_paper", "done": "filter_folded", "optional": false, "skipWhen": "" },
+        { "id": "place_filter", "text": "把折好的濾紙撐開，放進濾杯（手沖架上那個錐形的杯子）", "desktop": "拿著濾紙，對準濾杯按 E", "vr": "拿著濾紙移到濾杯上方，放開握把", "target": "filter_paper>dripper", "done": "filter_in_dripper", "optional": false, "skipWhen": "" },
+        { "id": "load_beans", "text": "把豆杯裡的豆子倒進磨豆機（EK43）上面的豆倉", "desktop": "對準豆杯按 E 拿起來，再對準豆倉按 E 倒進去", "vr": "抓起豆杯，拿到豆倉上方，手腕一翻倒進去", "target": "bean_cup>hopper", "done": "hopper_has_beans", "optional": false, "skipWhen": "" },
+        { "id": "clamp_catch_cup", "text": "確認接粉杯夾在出粉口（刻度盤下面那根不鏽鋼的管子）", "desktop": "接粉杯不在那裡的話：拿著它對準出粉口按 E，夾片會夾住它", "vr": "接粉杯不在那裡的話：拿著它靠到出粉口，放開握把就夾上", "target": "catch_cup>ek43_spout", "done": "catch_cup_clamped", "optional": false, "skipWhen": "" },
+        { "id": "set_grind", "text": "轉正面的大刻度盤，把粗細轉到 9（手沖用的中等粗細）", "desktop": "對準刻度盤按住左鍵，往右拖變粗、往左拖變細，看機身上的數字", "vr": "握住刻度盤，像轉門把一樣轉，看機身上的數字", "target": "ek43_dial", "done": "grind_set", "optional": false, "skipWhen": "grinding_done" },
+        { "id": "grind", "text": "按一下開關開始磨，豆子磨完會自己停", "desktop": "對準機身右側的開關按 E", "vr": "用食指戳一下機身右側的開關", "target": "ek43_switch", "done": "grinding_done", "optional": false, "skipWhen": "" },
+        { "id": "dose_dripper", "text": "拿下接粉杯，把粉倒進濾杯裡的濾紙", "desktop": "對準接粉杯按 E 拿下來，再對準濾杯按 E", "vr": "抓起接粉杯，拿到濾杯上方，手腕一翻倒進去", "target": "catch_cup>dripper", "done": "grounds_in_dripper", "optional": false, "skipWhen": "" },
+        { "id": "server_on_scale", "text": "確認下壺（接咖啡的玻璃壺）放在濾杯下面的秤上", "desktop": "下壺不在秤上的話：拿著它對準秤按 E", "vr": "下壺不在秤上的話：拿著它放到秤上，放開握把", "target": "scale", "done": "server_on_scale", "optional": false, "skipWhen": "" },
+        { "id": "bloom", "text": "悶蒸：先注一點點水（30–40 公克）把粉全部弄濕，停下來等一下，等秤上的碼表多走 15 秒", "desktop": "對準細口壺按 E 拿起來，對準濾杯按住左鍵注水，看秤上的克數，到了就放開", "vr": "抓起細口壺，壺嘴對著濾杯往下傾就出水；看秤上的克數，到了就把壺放平", "target": "kettle>dripper", "done": "bloomed", "optional": false, "skipWhen": "water_at_target" },
+        { "id": "pour", "text": "再分幾次、繞著圈注水，注到秤上 240 公克", "desktop": "按住左鍵注水，移動滑鼠在濾杯上畫小圈（滾輪調水量）", "vr": "壺嘴對著濾杯傾斜，在濾杯上方繞小圈", "target": "kettle>dripper", "done": "water_at_target", "optional": false, "skipWhen": "" },
+        { "id": "drain", "text": "把細口壺放回去，等濾杯滴完（碼表大約兩分半到三分鐘時會停）", "desktop": "按 F 放開細口壺（它會自己回到壺座），等秤上的碼表停下來", "vr": "把細口壺放回壺座，等秤上的碼表停下來", "target": "none", "done": "drained", "optional": false, "skipWhen": "" },
+        { "id": "pour_to_cup", "text": "拿起下壺，把咖啡倒進馬克杯", "desktop": "對準下壺按 E 拿起來，再對準馬克杯按 E", "vr": "抓起下壺，拿到馬克杯上方傾斜倒進去", "target": "server>mug", "done": "cup_filled", "optional": false, "skipWhen": "" },
+        { "id": "serve", "text": "把馬克杯放到出杯的位置（吧台前面的杯墊）", "desktop": "對準馬克杯按 E 拿起來，再對準杯墊按 E", "vr": "抓起馬克杯，移到杯墊上方放開握把", "target": "brewed_cup>serving_spot", "done": "served", "optional": false, "skipWhen": "" },
+        { "id": "discard_filter", "text": "收拾：把濾紙連粉一起拿起來，丟進濾紙桶", "desktop": "空手對準濾杯裡的濾紙按 E 拿起來，再對準濾紙桶按 E", "vr": "用握把抓起濾杯裡的濾紙，拿到濾紙桶上方放開", "target": "filter_paper>filter_bin", "done": "filter_discarded", "optional": false, "skipWhen": "" }
+      ]
+    },
+    {
+      "id": "strada",
+      "name": "一杯義式（Strada：撥桿的那台）",
+      "machine": "strada",
+      "drink": "espresso",
+      "steps": [
+        { "id": "unlock_portafilter", "text": "把沖煮把手（前面有小碗、後面有握柄的那支）從沖煮頭卸下來", "desktop": "對準沖煮頭上的把手按 E，直接拿下來", "vr": "握住握柄，往左轉到底，再往下拉出來", "target": "portafilter", "done": "portafilter_in_hand", "optional": false, "skipWhen": "" },
+        { "id": "knock_puck", "text": "裡面有上一杯的粉餅（壓成一塊的咖啡渣）的話，在敲渣桶的橫桿上敲掉", "desktop": "拿著把手對準敲渣桶按 E", "vr": "拿著把手往敲渣桶的橫桿敲下去", "target": "portafilter>knock_box", "done": "basket_empty", "optional": false, "skipWhen": "" },
+        { "id": "wipe_basket", "text": "用乾毛巾把粉碗（把手前面放粉的小碗）擦乾淨", "desktop": "拿著把手對準毛巾按 E", "vr": "拿著把手，把粉碗在毛巾上抹一下", "target": "portafilter>towel", "done": "basket_wiped", "optional": false, "skipWhen": "dosed" },
+        { "id": "grind_dose", "text": "把把手放上義式磨豆機的把手架，它會自己磨到 18 公克", "desktop": "拿著把手對準磨豆機下面的把手架按 E，等數字停在 18.0，再按 E 拿回來", "vr": "把把手放到磨豆機的把手架上、放開握把，等數字停在 18.0 再拿回來", "target": "portafilter>grinder_fork", "done": "dosed", "optional": false, "skipWhen": "" },
+        { "id": "tamp", "text": "把把手放在填壓墊上，用填壓器（像印章的那個）垂直往下壓平", "desktop": "拿著把手對準填壓墊按 E，再拿起填壓器，對準粉按住左鍵壓（按住時滑鼠不要動）", "vr": "把手放到填壓墊上，拿起填壓器對準粉，垂直往下壓到底再提起來", "target": "tamp", "done": "tamped", "optional": false, "skipWhen": "" },
+        { "id": "lock_portafilter", "text": "把手裝回沖煮頭，往右轉到鎖緊", "desktop": "拿著把手對準沖煮頭按 E（會自己轉到鎖緊）", "vr": "把手往上頂進沖煮頭，往右轉到底", "target": "portafilter>group", "done": "portafilter_locked", "optional": false, "skipWhen": "" },
+        { "id": "cup_under_group", "text": "從機器頂上的溫杯區拿一個濃縮杯，放到沖煮頭正下方", "desktop": "對準頂上的杯子按 E 拿起來，再對準沖煮頭下面的滴水盤按 E", "vr": "抓起頂上的杯子，移到沖煮頭正下方放開", "target": "warmer_cup>group_tray", "done": "cup_on_tray", "optional": false, "skipWhen": "" },
+        { "id": "brew", "text": "把撥桿往左撥：先撥一點點（低壓，讓粉先濕透：預浸），幾秒後再撥到底", "desktop": "對準沖煮頭上面的撥桿按住左鍵往左拖", "vr": "握住撥桿往左撥", "target": "paddle", "done": "shot_started", "optional": false, "skipWhen": "" },
+        { "id": "stop_shot", "text": "杯子到 36 公克左右（大約 25–30 秒）時，把撥桿撥回來", "desktop": "看沖煮頭左邊小螢幕上的克數，按住左鍵往右拖回去", "vr": "看小螢幕上的克數，把撥桿往右撥回去", "target": "paddle", "done": "shot_done", "optional": false, "skipWhen": "" },
+        { "id": "serve", "text": "把杯子放到出杯的位置（吧台前面的杯墊）", "desktop": "對準杯子按 E 拿起來，再對準杯墊按 E", "vr": "抓起杯子，移到杯墊上方放開握把", "target": "brewed_cup>serving_spot", "done": "served", "optional": false, "skipWhen": "" },
+        { "id": "cleanup_portafilter", "text": "收拾：卸下把手、敲掉粉餅、用毛巾擦粉碗，裝回沖煮頭保溫", "desktop": "和第 1、2、3、6 步一樣", "vr": "和第 1、2、3、6 步一樣", "target": "portafilter", "done": "portafilter_home", "optional": true, "skipWhen": "" }
+      ]
+    },
+    {
+      "id": "leva",
+      "name": "一杯義式（Leva：拉霸的那台）",
+      "machine": "leva",
+      "drink": "espresso",
+      "steps": [
+        { "id": "unlock_portafilter", "text": "把沖煮把手（前面有小碗、後面有握柄的那支）從沖煮頭卸下來", "desktop": "對準沖煮頭上的把手按 E，直接拿下來", "vr": "握住握柄，往左轉到底，再往下拉出來", "target": "portafilter", "done": "portafilter_in_hand", "optional": false, "skipWhen": "" },
+        { "id": "knock_puck", "text": "裡面有上一杯的粉餅（壓成一塊的咖啡渣）的話，在敲渣桶的橫桿上敲掉", "desktop": "拿著把手對準敲渣桶按 E", "vr": "拿著把手往敲渣桶的橫桿敲下去", "target": "portafilter>knock_box", "done": "basket_empty", "optional": false, "skipWhen": "" },
+        { "id": "wipe_basket", "text": "用乾毛巾把粉碗（把手前面放粉的小碗）擦乾淨", "desktop": "拿著把手對準毛巾按 E", "vr": "拿著把手，把粉碗在毛巾上抹一下", "target": "portafilter>towel", "done": "basket_wiped", "optional": false, "skipWhen": "dosed" },
+        { "id": "grind_dose", "text": "把把手放上義式磨豆機的把手架，它會自己磨到 18 公克", "desktop": "拿著把手對準磨豆機下面的把手架按 E，等數字停在 18.0，再按 E 拿回來", "vr": "把把手放到磨豆機的把手架上、放開握把，等數字停在 18.0 再拿回來", "target": "portafilter>grinder_fork", "done": "dosed", "optional": false, "skipWhen": "" },
+        { "id": "tamp", "text": "把把手放在填壓墊上，用填壓器（像印章的那個）垂直往下壓平", "desktop": "拿著把手對準填壓墊按 E，再拿起填壓器，對準粉按住左鍵壓（按住時滑鼠不要動）", "vr": "把手放到填壓墊上，拿起填壓器對準粉，垂直往下壓到底再提起來", "target": "tamp", "done": "tamped", "optional": false, "skipWhen": "" },
+        { "id": "lock_portafilter", "text": "把手裝回拉霸機的沖煮頭，往右轉到鎖緊", "desktop": "拿著把手對準沖煮頭按 E（會自己轉到鎖緊）", "vr": "把手往上頂進沖煮頭，往右轉到底", "target": "portafilter>group", "done": "portafilter_locked", "optional": false, "skipWhen": "" },
+        { "id": "cup_under_group", "text": "從機器頂上的格柵拿一個濃縮杯（後排的小杯子），放到沖煮頭正下方", "desktop": "對準頂上的小杯子按 E 拿起來，再對準沖煮頭下面的滴水盤按 E", "vr": "抓起頂上的小杯子，移到沖煮頭正下方放開", "target": "warmer_cup>group_tray", "done": "cup_on_tray", "optional": false, "skipWhen": "" },
+        { "id": "pull_lever", "text": "握住拉霸（上面那根長長的桿子）往下拉到底，停幾秒（水慢慢把粉浸濕：預浸）", "desktop": "對準拉霸的握把按住左鍵往下拖到底，停幾秒", "vr": "握住拉霸往下拉到底，停幾秒", "target": "lever", "done": "lever_cocked", "optional": false, "skipWhen": "" },
+        { "id": "release_lever", "text": "放手：彈簧會把拉霸慢慢帶回去，同時把咖啡推出來", "desktop": "放開左鍵", "vr": "放開握把", "target": "lever", "done": "lever_released", "optional": false, "skipWhen": "" },
+        { "id": "take_cup", "text": "杯子到 36 公克左右時，把杯子拿走（拉霸機多半是這樣收）", "desktop": "看沖煮頭左邊小螢幕上的克數，對準杯子按 E 拿起來", "vr": "看小螢幕上的克數，抓起杯子", "target": "brewed_cup", "done": "shot_done", "optional": false, "skipWhen": "" },
+        { "id": "serve", "text": "把杯子放到出杯的位置（吧台前面的杯墊）", "desktop": "拿著杯子對準杯墊按 E", "vr": "移到杯墊上方放開握把", "target": "brewed_cup>serving_spot", "done": "served", "optional": false, "skipWhen": "" },
+        { "id": "cleanup_portafilter", "text": "收拾：等拉霸回到頂上，再卸下把手、敲掉粉餅、用毛巾擦粉碗，裝回沖煮頭保溫", "desktop": "和第 1、2、3、6 步一樣（拉霸還在動時把手卸不下來）", "vr": "和第 1、2、3、6 步一樣（拉霸還在動時把手卸不下來）", "target": "portafilter", "done": "portafilter_home", "optional": true, "skipWhen": "" }
+      ]
+    }
+  ]
+}

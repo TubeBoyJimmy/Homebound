@@ -145,7 +145,9 @@ namespace Homebound.Tests.PlayMode
             yield return Frames(20);
             Assert.AreEqual(4, _station.Groups.Count, "Strada、Leva 各兩個沖煮頭");
             Assert.AreEqual(2, _station.Portafilters.Count);
-            Assert.AreEqual(BaristaLayout.CupCount + BaristaLayout.MugCount, _station.Cups.Count, "濃縮杯＋馬克杯");
+            // 第八批 bar1：Leva 的溫杯格柵上多了 Leva 用的濃縮杯、卡布奇諾杯、拿鐵杯（加在最後面，前面的索引照舊）
+            Assert.AreEqual(BaristaLayout.CupCount + BaristaLayout.MugCount + BaristaLayout.LevaCupCount + BaristaLayout.CappuccinoCupCount + BaristaLayout.LatteCupCount,
+                _station.Cups.Count, "濃縮杯＋馬克杯＋Leva 格柵上的杯子");
             Assert.IsNotNull(_station.Grinder);
             Assert.IsNotNull(_station.KnockBox);
             Assert.IsNotNull(_station.TampMat);
@@ -162,7 +164,7 @@ namespace Homebound.Tests.PlayMode
             Assert.IsNotNull(_station.Ek43);
             Assert.IsNotNull(_station.PourOver);
             Assert.AreSame(_station.Server, _station.PourOver.ServerOnScale, "下壺在電子秤上");
-            Assert.AreSame(_station.CatchCup, _station.Ek43.CatchSpot.Occupant, "接粉杯在出粉口下面");
+            Assert.AreSame(_station.CatchCup, _station.Ek43.CatchSpot.Occupant, "接粉杯夾在出粉口");
             Assert.IsNotNull(_station.BeanCup.Socket);
             Assert.IsNotNull(_station.Kettle.Socket);
             Assert.AreEqual(_coffee.pourDoseG, _station.BeanCup.BeansG, 1e-3f, "豆杯裡是一份豆子");
@@ -679,9 +681,10 @@ namespace Homebound.Tests.PlayMode
             kettle.DriveByPointer(new PointerDrive { UseUp = true, DeltaTime = Step });
         }
 
-        /// <summary>倒豆、設刻度、磨、把粉倒進濾杯。回來時手是空的。</summary>
+        /// <summary>折濾紙、放進濾杯（第八批 bar1 多的兩步）、倒豆、設刻度、磨、把粉倒進濾杯。回來時手是空的。</summary>
         IEnumerator GrindForPourOver(float grind)
         {
+            BarTestSteps.FoldAndPlaceFilter(_router, _station, Hand);
             Ek43Grinder ek43 = _station.Ek43;
             Grab(_station.BeanCup);
             IntentResult beans = _router.Submit(Intent.Use(Hand, ek43.Hopper));
@@ -769,13 +772,16 @@ namespace Homebound.Tests.PlayMode
             PutOn(_station.ServingSpots[0].Socket);
             Assert.AreSame(mug, served);
 
-            // 沖過的粉要先換濾紙才能再沖
+            // 沖過的粉要先換濾紙才能再沖（第八批 bar1：把濾紙連粉一起拿起來、丟進濾紙桶；以前是空手按濾杯）
             Assert.IsFalse(pourOver.CanTakeGrounds(out string why));
             StringAssert.Contains("換濾紙", why);
-            StringAssert.Contains("換濾紙", pourOver.Dripper.InteractableName);
-            Assert.IsTrue(_router.Submit(Intent.Press(Hand, pourOver.Dripper)).Accepted);
+            Assert.IsFalse(_router.Submit(Intent.Press(Hand, pourOver.Dripper)).Accepted, "空手按濾杯不再換濾紙");
+            BarTestSteps.DiscardFilter(_router, _station, Hand);
             Assert.IsFalse(pourOver.Spent);
             Assert.AreEqual(0f, pourOver.GroundsG);
+            Assert.IsFalse(pourOver.CanTakeGrounds(out string noFilter), "濾杯是空的：要先放一張新的濾紙");
+            StringAssert.Contains("還沒有濾紙", noFilter);
+            BarTestSteps.FoldAndPlaceFilter(_router, _station, Hand);
             Assert.IsTrue(pourOver.CanTakeGrounds(out _));
             yield return null;
             Assert.AreEqual("0:00", time.Text, $"換濾紙之後碼表歸零（剛才是 {timeAtEnd}）");

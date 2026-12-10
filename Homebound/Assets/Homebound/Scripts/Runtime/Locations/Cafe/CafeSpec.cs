@@ -454,6 +454,42 @@ namespace Homebound.Runtime.Locations
         /// <summary>吧台座標 → 咖啡廳的座標。</summary>
         public static Vector3 BarToWorld(Vector3 bar) => BarOrigin + BarRotation * bar;
 
+        // ---- 後吧台的備料（第八批 bar1，使用者第 6 點的「擺設」）：牛奶、冰塊、可可、盤子、可頌、冰飲的杯子 ----
+        // 這一段只是擺設（不能互動）；第二、三段會把它們做成拿得起來的：物件的名字和位置照這裡找（BackBarGroupName 底下）。
+        // 後櫃：x 2.15（正面，朝工作走道）–2.70（東牆），檯面高 0.85；站在工作走道上轉身就拿得到。
+
+        /// <summary>備料的物件放在這個群組底下（每一樣一個空物件，名字照下面的說明）。</summary>
+        public const string BackBarGroupName = "後吧台的備料";
+        /// <summary>
+        /// 「牛奶冰箱」：後櫃的一格（z 5.12–5.62，兩台義式機中間正後方，從 Strada、Leva 轉身都差不多一步）改成檯下冷藏櫃：
+        /// 不鏽鋼門、橫向把手（門現在不會開）。這是門面的中心。
+        /// </summary>
+        public static readonly Vector3 MilkFridgeDoor = new Vector3(HalfWidth - BackCounterDepth - 0.006f, 0.455f, CounterSouthZ + CounterDepth + 1.75f);
+        public const float MilkFridgeDoorWidth = 0.48f;
+        public const float MilkFridgeDoorHeight = 0.70f;
+        /// <summary>冰箱裡（門後面）：牛奶 2 瓶（沒有字）在下層，布丁、包好的三明治在上層。名字：牛奶 1、牛奶 2、布丁、三明治。</summary>
+        public static readonly Vector3[] MilkFridgeItems =
+        {
+            new Vector3(HalfWidth - BackCounterDepth + 0.14f, 0.12f, MilkFridgeDoor.z - 0.08f),
+            new Vector3(HalfWidth - BackCounterDepth + 0.14f, 0.12f, MilkFridgeDoor.z + 0.04f),
+            new Vector3(HalfWidth - BackCounterDepth + 0.16f, 0.47f, MilkFridgeDoor.z - 0.10f),
+            new Vector3(HalfWidth - BackCounterDepth + 0.18f, 0.47f, MilkFridgeDoor.z + 0.08f),
+        };
+        public static readonly string[] MilkFridgeItemNames = { "牛奶 1", "牛奶 2", "布丁", "三明治" };
+        /// <summary>「冰桶」（隔熱的冰桶，蓋子掀開一點）和「冰勺」：牛奶冰箱正上方的檯面（瀝水架和小烤箱之間）。檯面上的底的中心。</summary>
+        public static readonly Vector3 IceBin = new Vector3(HalfWidth - BackCounterDepth + 0.15f, BackCounterHeight, CounterSouthZ + CounterDepth + 1.70f);
+        public static readonly Vector3 IceScoop = new Vector3(HalfWidth - BackCounterDepth + 0.33f, BackCounterHeight, CounterSouthZ + CounterDepth + 1.70f);
+        /// <summary>「可可粉罐」（深棕色、沒有字）、「量匙」「攪拌匙」（放在小盤上）：糖罐那一排的旁邊。</summary>
+        public static readonly Vector3 CocoaCanister = new Vector3(HalfWidth - 0.14f, BackCounterHeight, CounterSouthZ + CounterDepth + 3.88f);
+        public static readonly Vector3 CocoaSpoons = new Vector3(HalfWidth - BackCounterDepth + 0.16f, BackCounterHeight, CounterSouthZ + CounterDepth + 3.80f);
+        /// <summary>「工作用的盤子」一疊、「蛋糕夾」：靠糕點櫃的那一端（水槽的南邊）。</summary>
+        public static readonly Vector3 WorkPlates = new Vector3(HalfWidth - BackCounterDepth + 0.17f, BackCounterHeight, CounterSouthZ + CounterDepth + 0.20f);
+        public static readonly Vector3 CakeTongs = new Vector3(HalfWidth - BackCounterDepth + 0.17f, BackCounterHeight, CounterSouthZ + CounterDepth + 0.38f);
+        /// <summary>「可頌」的玻璃罩（木底座、玻璃罩、三個可頌）：小烤箱和托盤之間。</summary>
+        public static readonly Vector3 CroissantDome = new Vector3(HalfWidth - BackCounterDepth + 0.16f, BackCounterHeight, CounterSouthZ + CounterDepth + 2.49f);
+        /// <summary>「冰飲的玻璃杯」：倒扣在瀝水架前排（4 個）。</summary>
+        public static readonly Vector3 IcedGlasses = new Vector3(HalfWidth - BackCounterDepth + 0.15f, BackCounterHeight + 0.02f, CounterSouthZ + CounterDepth + 1.18f);
+
         /// <summary>收銀的平板（第 2 版搬到吧台南段靠糕點櫃的那一頭；西段整段留給器材）。</summary>
         public static readonly Vector3 RegisterPosition = new Vector3(CounterFrontX + ShowcaseDepth + 0.20f, CounterHeight, CounterSouthZ + CounterDepth - 0.24f);
 

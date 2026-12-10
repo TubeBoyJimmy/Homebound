@@ -644,6 +644,8 @@ namespace Homebound.Tests.PlayMode
             Transform grounds = VisualOf(_station.CatchCup).Find(RefinedPourOverVisuals.GroundsPivotName);
             Transform beans = VisualOf(_station.BeanCup).Find(RefinedPourOverVisuals.BeansPivotName);
             Assert.IsFalse(bed.gameObject.activeSelf, "濾杯一開始是空的");
+            // 第八批 bar1：先折一張濾紙放進濾杯（共用的小幫手，走的是玩家的意圖）
+            BarTestSteps.FoldAndPlaceFilter(_router, _station, Hand);
 
             // 倒豆 → 轉刻度 → 磨
             Grab(_station.BeanCup);

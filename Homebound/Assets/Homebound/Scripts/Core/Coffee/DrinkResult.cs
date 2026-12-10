@@ -41,6 +41,11 @@ namespace Homebound.Core
         TooCoarse = 1 << 11,
         /// <summary>灑到外面或滿出來。</summary>
         Spilled = 1 << 12,
+        /// <summary>
+        /// 敲掉粉餅之後沒用毛巾擦粉碗就接了下一份粉（第八批 bar1：粉碗是濕的、沾著殘粉，粉會結塊、水流不均）。
+        /// 一個小瑕疵：照 <see cref="CoffeeSettings.wetBasketMaxGrade"/> 限制這一杯最多是哪一級。之後新加的旗標排在它後面。
+        /// </summary>
+        WetBasket = 1 << 13,
     }
 
     /// <summary>做好的一杯：等級、味道、特別的地方，和幾個數字。</summary>

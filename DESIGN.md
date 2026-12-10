@@ -1584,6 +1584,8 @@ M0 ✅ → M3 ✅ → M1a 桌面互動骨架 ✅ → M2 角色工作鏈 ✅ → 
     - 年齡和故事：`you_age()`、`you_vs_her()`；交換聯絡方式時她問你幾歲、告白時她說的話照年齡分（一定要做的約 16 行）；`Early_headphones` 那一句「剛出社會的時候」改成不提年紀的說法。
     - 先後：① 收藏第一段 → ② 合照＋預設的男主角 → ③ 你的造型第一層 → ④ 你的房間擺出來、她來時的反應 → ⑤ 第二層。Codex 的模型可以現在就開始，不擋前四段。
     - 等你決定的四件事（STATUS.md §9）：男主角預設的樣子和第一層的範圍、第二層要不要現在交給 Codex、數字變動的當下要不要跳提示、第一人稱的眼睛高度要不要跟著身高。
+  - **第一段做好了（2026-12-10 17:47 合併）**：`Scripts/Core/Collection/`（資料、狀態、她什麼時候送的規則、事件簿、當天總結那一行）、`Scripts/Runtime/Collection/`（收藏頁、提示、她送你東西的時機）、`Scripts/Runtime/Dialogue/CollectionYarnActions.cs`、`Content/Collection/Resources/Collection/keepsakes.json`／`eventbook.json`、`Dialogue/Collection/Keepsakes.yarn`；存檔多 `collection`、`protagonist` 兩欄（不升版本）。38 樣裡 31 樣現在拿得到。和設計不同的 13 處：`E:/Dev/hb/tools-collect1/results/notes.md`。我對設計的三個調整：「她送你的」也顯示「N／8」和空格；數值變動的提示三種可切換（`CollectionSpec.StatNotice`，預設一段對話結束時出一行）；同一次開場不擠兩段（先演一個人的回家路的那一段，收藏的留到下一次）。
+  - **第二段在做**（合照＋預設的男主角，副本 `collect2`）。
 
 **十四、主線的串聯：章（2026-12-10 做完、已合併）**
 
@@ -1631,6 +1633,21 @@ M0 ✅ → M3 ✅ → M1a 桌面互動骨架 ✅ → M2 角色工作鏈 ✅ → 
   - `Scripts/Runtime/Barista/` 一次只給一位幫手改，三段照順序合併。
   - 打工的收入今天才平衡過（一杯 300、很好 +200、有上限），前五週的錢包已經偏高：多了飲品和餐點之後，一次打工賺的不能比現在多；會變多就重跑 `BalanceRouteTests`。
   - 現在點單循環「不催促、沒有倒數、不會失敗」是第一版的預設，不是規則；第三段要不要有「忙一點」的選項由你決定。
+- **第一段做好了（2026-12-10 18:28 合併）**：指引在 `Scripts/Runtime/Barista/Guide/`（`BarGuide`、`BarGuideConditions`、`BarGuideData`、`BarGuideViews`、`BarNotebookShape`），資料 `Content/Barista/Resources/Barista/guide.json`（格式說明 `E:/Dev/hb/tools-bar1/results/guide-format.md`）；濾紙 `FilterPaper.cs`、毛巾 `BarTowel.cs`、聲音的事件 `BarSoundEvents.cs`；Leva 格柵上的杯子 `Refined/Espresso/RefinedEspressoCups.cs`；後吧台的擺設在 `Locations/Cafe/CafeCounter.cs`。按 N 開關步驟卡、Shift+N 換做法。沒擦粉碗就接粉，這一杯最高「不錯」（`CoffeeSettings.wetBasketMaxGrade`）。咖啡廳的 MeshRenderer 到了測試的上限 170（第二段可以提到 190）。
+- **規則做好了（同一時間放進來）**：`Scripts/Core/Coffee/` 的 `MilkSteam`、`MilkSettings`、`DrinkMenu`、`DrinkBuild`（還沒接進器材）。
+- **聲音合成好了、還沒接**：`E:/Dev/hb/tools-barsound/`（配方 `src/BaristaRecipes.cs`、對照表 `results/hookup.md`）；試聽頁 `E:/Dev/hb/barsound/listen/index.html`。
+- **第二段在做**（奶類的飲品，副本 `barmilk`）；第三段（點單、客人的反應、餐點）的說明書寫好了：`E:/Dev/hb/tools-barorders/BRIEF.md`。
+
+**十七、成為戀人之後（規劃；2026-12-10 設計做好了，還沒排實作）**
+
+- **為什麼**：告白成功之後，她說的話、每天會發生的事和之前幾乎一樣（全部的對話檔裡戀人專屬的分路只有十來處）；好結局的畫面在「成為戀人後第 10 個通勤日」出現，之後可以繼續玩但沒有新的事，也沒有真正的最後一天。
+- **設計**：`E:/Dev/hb/tools-lovers/results/lovers-design.md`（開頭一頁是結論），台詞草稿 `drafts/`（8 個對話檔、15 個單位，還沒在 Unity 編譯過）。
+  - 主題是她的口頭禪「說好了喔」：告白之前是了解她，告白之後是把一路上說好的事一件一件做到（手機「我們」頁多一塊「說好的事」）。
+  - 44 個內容單位，每一個都連回告白之前發生過的事：每天的小變化（「我們的門」、一起走到路口、早上七點的訊息）、兩個人的距離（牽手、靠肩、送她到樓下）、你家（一起煮、手沖的第一杯）、她自己的那條線（手帳「回家路上」、她學會說「幫我一下」）、年底的日子、兩個很輕的波折、第 12 週星期五的最後一天、一年後。
+  - 分六段：每天 → 兩個人的距離／你家／她的線和日子／她不在的日子和波折 → 最後一天。新的量尺 `LoversWeeksProbe`（跑到第 12 週星期五、不在好結局停）。
+- **你定的要求（2026-12-10 17:28，STATUS.md §9 第 106 項）：走到好結局之後，要能無限地繼續過日常**——同一份存檔一週接一週玩下去，而且一直有東西可以玩（現在技術上可以繼續，但之後沒有任何新的事）。所以這一段的內容要分成兩種：只發生一次的（故事）和會一直重複的（日常）；重複的那一類要夠多、輪得夠久，日曆上的日子（生日、紀念日）要能再來；「最後一天」是故事那一章的結尾，不是遊戲的結尾。補充設計：`E:/Dev/hb/tools-lovers/results/endless-design.md`（寫的人正在做）。
+- **不改告白之前的節奏**：新的內容全部只在戀人階段出現；新的回憶只有戀人拿得到；`BalanceRouteTests` 的門檻不動。
+- **等你決定的**（驗收清單第 7 節 E）：四個新的接觸類同意請求（牽手、靠著你的肩、一起走到路口、送她到樓下——照 §1 的規則做得到，但要不要做、要多親近是你的決定）；好結局改到第 12 週的星期五；要不要「一年後」；第 12 週星期三要不要明講節日；波折要多輕；戀人之後數值怎麼用。
 
 **接下來（M5 其餘部分）**：
 - 選下班時間、月台、搭乘、到站、下車後分支（一般版本）、當天總結與存檔。

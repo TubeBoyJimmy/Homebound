@@ -10,6 +10,7 @@ namespace Homebound.Runtime.Barista
     {
         BarStation _station;
         SegmentDisplay _display;
+        bool _wasGrinding;
 
         public ItemSocket Fork { get; private set; }
         public bool Grinding { get; private set; }
@@ -38,6 +39,12 @@ namespace Homebound.Runtime.Barista
             Grinding = p != null && !p.Spent && !p.Tamped && p.DoseG < target - 1e-3f;
             if (Grinding) p.AddGrounds(Mathf.Min(target - p.DoseG, _station.Feel.grinderGramsPerSecond * Time.deltaTime));
             if (_display != null) _display.Show(p != null ? p.DoseG : 0f, 1);
+            // 聲音的時刻（第八批 bar1）：開始磨、停、磨的時候的粉量
+            Vector3 at = Fork.transform.position;
+            if (Grinding && !_wasGrinding) _station.Sound.Raise(BarCue.E80sGrindStart, at, "E80S", target);
+            if (!Grinding && _wasGrinding) _station.Sound.Raise(BarCue.E80sGrindStop, at, "E80S", p != null ? p.DoseG : 0f);
+            _station.Sound.Level(BarLoop.E80sMotor, "E80S", at, Grinding, p != null ? p.DoseG : 0f, target, _station.Feel.grinderGramsPerSecond);
+            _wasGrinding = Grinding;
         }
     }
 }

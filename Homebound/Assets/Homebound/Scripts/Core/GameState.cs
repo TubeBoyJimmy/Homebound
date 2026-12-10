@@ -33,6 +33,10 @@ namespace Homebound.Core
         /// 遊戲照第七批的規則走（里程碑多出來的條件不算）。
         /// </summary>
         public StoryState Story { get; }
+        /// <summary>收藏（collect1）：拿到的、婉拒的、她提過的。不碰任何數值、不是回憶（設計 tools-collect/results/collection-design.md 第 9 節）。</summary>
+        public CollectionState Collection { get; } = new CollectionState();
+        /// <summary>男主角（你）在存檔裡的部分：年齡（collect1 先留位置）。</summary>
+        public ProtagonistState Protagonist { get; } = new ProtagonistState();
 
         public GameState(int seed, IEnumerable<EventDefinition> events, IEnumerable<ConsentRequestDefinition> consentRequests = null,
             RouteSettings routeSettings = null, StoryCatalog story = null, StoryRules storyRules = null)
@@ -83,6 +87,8 @@ namespace Homebound.Core
                 rides = Phone.CaptureRides(),
                 story = Story.Capture(),
                 dialogueCounters = CaptureDialogueCounters(),
+                collection = Collection.Capture(),
+                protagonist = Protagonist.Capture(),
             };
         }
 
@@ -109,6 +115,8 @@ namespace Homebound.Core
             state.Route.Restore(data.route);
             state.Phone.Restore(data.phoneMessages, data.rides);
             state.Story.Restore(data.story);
+            state.Collection.Restore(data.collection);
+            state.Protagonist.Restore(data.protagonist);
             if (data.dialogueCounters != null)
                 foreach (DialogueCounter counter in data.dialogueCounters)
                     if (counter != null && !string.IsNullOrEmpty(counter.name)) state.DialogueCounters.Add(new DialogueCounter { name = counter.name, count = counter.count });

@@ -140,11 +140,16 @@ namespace Homebound.Tests.VR
             _rig.Camera.transform.SetPositionAndRotation(Bench(x, 0.7f, -0.45f), Facing);
         }
 
-        /// <summary>設定初始狀態：濾杯裡直接放一份磨好的粉（手沖的刻度）。做壞的那幾個短測試和水壺的測試用，省掉磨豆的步驟。</summary>
-        void StartWithGroundsInTheDripper()
+        /// <summary>
+        /// 設定初始狀態：先用兩隻手折一張濾紙放進濾杯（第八批 bar1 多的兩步，見 <see cref="VrBarSteps"/>），
+        /// 再把一份磨好的粉（手沖的刻度）直接放進濾杯。做壞的那幾個短測試和水壺的測試用，省掉磨豆的步驟。
+        /// </summary>
+        IEnumerator StartWithGroundsInTheDripper()
         {
+            yield return VrBarSteps.FoldAndPlaceFilter(_rig, Router, _station, Facing);
             PourOver.AddGrounds(_coffee.pourDoseG, _coffee.grindTarget);
             Assert.AreEqual(_coffee.pourDoseG, PourOver.GroundsG, 1e-3f);
+            StandAt(BaristaLayout.PourOverCenterX);
         }
 
         // ---- 手的動作 ----
@@ -350,6 +355,9 @@ namespace Homebound.Tests.VR
             Assert.AreEqual(_coffee.pourDoseG, beans.BeansG, 1e-3f, "豆杯裡是一份豆子");
             Assert.AreEqual(_feel.ek43StartGrind, ek43.Grind, 0.05f, "一開始的刻度偏細");
 
+            // 0. 第八批 bar1：先折一張濾紙放進濾杯（左手拿、右手捏接縫、左手放進濾杯）
+            yield return VrBarSteps.FoldAndPlaceFilter(_rig, Router, _station, Facing);
+
             // 1. 左手拿豆杯，提到 EK43 的豆倉上方，手腕往右翻、把杯子倒過來
             StandAt(BaristaLayout.Ek43CenterX);
             yield return Move(Left, beans.transform.position + Offset(0f, 0.03f, -0.08f));
@@ -469,6 +477,10 @@ namespace Homebound.Tests.VR
             Assert.AreEqual(DrinkKind.PourOver, served.Result.Kind);
             Assert.AreEqual(DrinkGrade.Great, served.Result.Grade, served.Result.ToString());
             Assert.AreEqual(DrinkSources.PourOver, served.Source, "記得是手沖做的");
+            // 12. 第八批 bar1：收拾——右手抓起濾杯裡的濾紙（連粉），丟進濾紙桶
+            yield return VrBarSteps.DiscardFilter(_rig, Router, _station, Facing);
+            Assert.AreEqual(0f, PourOver.GroundsG, "濾杯清空了");
+            Assert.IsFalse(PourOver.Spent);
             Debug.Log($"[VR 手沖・吧台 {_yaw:0} 度] {served.Result}；悶蒸 {brew.BloomWaterG:F1} g；均勻 {brew.Evenness:F2}（{rings}）；" +
                       $"灑了 {brew.SpilledG:F1} g；馬克杯 {mug.LiquidG:F1} g");
             VrTestUtil.AssertXrNotStarted("VR 的手做一杯手沖");
@@ -481,7 +493,7 @@ namespace Homebound.Tests.VR
         {
             yield return LoadScene();
             // 濾杯裡有粉：注進去的水才會開始一壺，看得到注進去多少
-            StartWithGroundsInTheDripper();
+            yield return StartWithGroundsInTheDripper();
             Kettle kettle = Kettle;
             ItemSocket rest = kettle.Socket;
             yield return TakeKettle();
@@ -575,7 +587,7 @@ namespace Homebound.Tests.VR
         public IEnumerator PourOver_AllInOneGo_WithoutABloom_HasNoBloom()
         {
             yield return LoadScene();
-            StartWithGroundsInTheDripper();
+            yield return StartWithGroundsInTheDripper();
             ItemSocket rest = Kettle.Socket;
             yield return TakeKettle();
             // 一口氣繞圈注到目標，中間沒有停（傾得少一點、慢慢倒，碼表照樣在範圍裡）
@@ -601,7 +613,7 @@ namespace Homebound.Tests.VR
         public IEnumerator PourOver_OnlyTheCentre_IsAnUnevenPour()
         {
             yield return LoadScene();
-            StartWithGroundsInTheDripper();
+            yield return StartWithGroundsInTheDripper();
             ItemSocket rest = Kettle.Socket;
             yield return TakeKettle();
             // 悶蒸照做，但從頭到尾只沖正中間
@@ -633,7 +645,7 @@ namespace Homebound.Tests.VR
         public IEnumerator PourOver_PouringOutsideTheDripper_IsSpilled()
         {
             yield return LoadScene();
-            StartWithGroundsInTheDripper();
+            yield return StartWithGroundsInTheDripper();
             ItemSocket rest = Kettle.Socket;
             yield return TakeKettle();
             // 先在濾杯裡繞圈注一些
@@ -662,13 +674,13 @@ namespace Homebound.Tests.VR
 
         /// <summary>
         /// 拿著水壺時扣扳機，不會把濾杯「換濾紙」（2026-12-09：VR 倒水時不小心扣到扳機，正在沖的那一壺會被清掉）。
-        /// 和桌面同一個規則：手上拿著東西時，扳機只會「用手上的工具對它做事」，不會按東西；空著的手才換得了濾紙。
+        /// 第八批 bar1：濾紙是真的一張，沖完用握把拿起來丟掉；扳機（不管哪隻手）都不再清濾杯。
         /// </summary>
         [UnityTest]
         public IEnumerator Trigger_WhileHoldingTheKettle_DoesNotChangeTheFilter_AnEmptyHandDoes()
         {
             yield return LoadScene();
-            StartWithGroundsInTheDripper();
+            yield return StartWithGroundsInTheDripper();
             Dripper dripper = PourOver.Dripper;
             yield return TakeKettle();
             Intent? holding = VrIntentMapper.ForTrigger(HandSide.Right, dripper, null, Router);
@@ -677,12 +689,11 @@ namespace Homebound.Tests.VR
             yield return null;
             Assert.AreEqual(_coffee.pourDoseG, PourOver.GroundsG, 1e-3f, "粉還在濾杯裡");
             Assert.AreSame(Kettle, Router.HeldIn(HandSide.Right), "水壺還在手上");
-            // 空著的那隻手：扳機是「按下濾杯」＝換濾紙
+            // 空著的那隻手：扳機也不會清濾杯（濾杯不是按鈕；濾紙要用握把拿起來丟掉）
             Intent? empty = VrIntentMapper.ForTrigger(HandSide.Left, dripper, null, Router);
-            Assert.IsTrue(empty.HasValue && empty.Value.Kind == IntentKind.Press, "空著的手：扳機是按下濾杯");
-            Assert.IsTrue(Router.Submit(empty.Value).Accepted);
+            Assert.IsFalse(empty.HasValue && empty.Value.Kind == IntentKind.Press, "空著的手：扳機不是按下濾杯");
             yield return null;
-            Assert.AreEqual(0f, PourOver.GroundsG, 1e-3f, "空手按下去：換了濾紙");
+            Assert.AreEqual(_coffee.pourDoseG, PourOver.GroundsG, 1e-3f, "粉還在濾杯裡");
             VrTestUtil.AssertXrNotStarted("拿著水壺扣扳機");
         }
 

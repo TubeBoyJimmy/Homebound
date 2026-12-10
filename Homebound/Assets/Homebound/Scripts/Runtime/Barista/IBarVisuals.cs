@@ -72,6 +72,27 @@ namespace Homebound.Runtime.Barista
         /// 功能零件只會把這個外觀整個打開、關掉。
         /// </summary>
         void GroupStream(Transform visual, BarStation station);
+
+        // ---- 第八批 bar1 ----
+
+        /// <summary>卡布奇諾杯（連杯碟，鬱金香形）：原點在杯碟底的中心。回傳液面的支點（在杯子內側的底）。尺寸見 BaristaLayout 的 Cappuccino*。</summary>
+        Transform CappuccinoCup(Transform visual, BarStation station);
+
+        /// <summary>拿鐵杯（寬口的碗形）：原點在杯底中心。回傳液面的支點。尺寸見 BaristaLayout 的 Latte*。</summary>
+        Transform LatteCup(Transform visual, BarStation station);
+
+        /// <summary>
+        /// 擦粉碗的乾毛巾（摺好的一條，固定在檯面上）：原點在毛巾底面的中心，大小 <see cref="BaristaLayout.TowelSize"/>。
+        /// 精修版畫在敲渣桶的網格裡（咖啡廳的繪製數量有上限），這裡可以不畫。
+        /// </summary>
+        void Towel(Transform visual, BarStation station);
+
+        /// <summary>
+        /// 吧台上的擺設（吧台座標）：兩台溫杯區上的擺設杯（倒扣、疊著；不擋真的杯子的位置）、奶缸和它的橡膠墊（<see cref="BaristaLayout.PitcherHome"/>）、
+        /// 擦蒸氣管的濕毛巾（<see cref="BaristaLayout.SteamTowelHome"/>）、Strada 那一邊的店長的筆記本（<see cref="BaristaLayout.GuideStandStrada"/>）。
+        /// 精修版併在機器和敲渣桶的網格裡（每種材質一個 renderer，咖啡廳的繪製數量有上限），這裡可以不畫。
+        /// </summary>
+        void Extras(Transform visual, BarStation station);
     }
 
     /// <summary>
@@ -111,6 +132,24 @@ namespace Homebound.Runtime.Barista
 
         /// <summary>濾杯裡的粉床和水面：外觀的原點在粉床底的中心。回傳支點。</summary>
         Transform DripperBed(Transform visual, BarStation station);
+
+        // ---- 第八批 bar1 ----
+
+        /// <summary>
+        /// 濾紙：四個支點各自打開、關掉（功能零件決定，同一時間只開一個或兩個）——flat 攤平的扇形（原點在扇形的中心、貼著底下的東西）、
+        /// folded 折好的（攤平的扇形加上接縫折過的那一道）、cone 放進濾杯時的錐形（原點在濾杯杯口的中心，往下貼著內壁，上緣比杯口高
+        /// <see cref="BaristaLayout.FilterAboveRim"/>）、used 錐形裡的濕粉。
+        /// </summary>
+        void FilterPaper(Transform visual, BarStation station, out Transform flat, out Transform folded, out Transform cone, out Transform used);
+
+        /// <summary>
+        /// 一疊濾紙的底座（上面疊著幾張攤平的濾紙，最上面那一張是功能零件的濾紙）、濾紙桶、手沖那一邊的店長的筆記本（吧台座標）。
+        /// 精修版畫在手沖區的網格裡，這裡可以不畫。
+        /// </summary>
+        void FilterStand(Transform visual, BarStation station);
+
+        /// <summary>EK43 的夾片（黑色長板、下緣往外翹、左邊的銀色旋鈕）：原點在夾片的轉軸 <see cref="BaristaLayout.Ek43ClampPivot"/>，繞 Z 轉。</summary>
+        void Ek43Clamp(Transform visual, BarStation station);
     }
 
     /// <summary>
@@ -142,6 +181,10 @@ namespace Homebound.Runtime.Barista
         public void Tamper(Transform visual, BarStation station) => _espresso.Tamper(visual, station);
         public Transform EspressoCup(Transform visual, BarStation station) => _espresso.EspressoCup(visual, station);
         public void GroupStream(Transform visual, BarStation station) => _espresso.GroupStream(visual, station);
+        public Transform CappuccinoCup(Transform visual, BarStation station) => _espresso.CappuccinoCup(visual, station);
+        public Transform LatteCup(Transform visual, BarStation station) => _espresso.LatteCup(visual, station);
+        public void Towel(Transform visual, BarStation station) => _espresso.Towel(visual, station);
+        public void Extras(Transform visual, BarStation station) => _espresso.Extras(visual, station);
 
         public void Ek43(Transform visual, BarStation station) => _pourOver.Ek43(visual, station);
         public void PourOverStand(Transform visual, BarStation station) => _pourOver.PourOverStand(visual, station);
@@ -153,5 +196,9 @@ namespace Homebound.Runtime.Barista
         public Transform CatchCup(Transform visual, BarStation station) => _pourOver.CatchCup(visual, station);
         public Transform Kettle(Transform visual, BarStation station) => _pourOver.Kettle(visual, station);
         public Transform DripperBed(Transform visual, BarStation station) => _pourOver.DripperBed(visual, station);
+        public void FilterPaper(Transform visual, BarStation station, out Transform flat, out Transform folded, out Transform cone, out Transform used)
+            => _pourOver.FilterPaper(visual, station, out flat, out folded, out cone, out used);
+        public void FilterStand(Transform visual, BarStation station) => _pourOver.FilterStand(visual, station);
+        public void Ek43Clamp(Transform visual, BarStation station) => _pourOver.Ek43Clamp(visual, station);
     }
 }

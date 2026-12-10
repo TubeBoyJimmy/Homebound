@@ -6,7 +6,7 @@ using Homebound.Runtime.Interactables;
 namespace Homebound.Runtime.Barista
 {
     /// <summary>吧台上拿得起來的東西是哪一種（放置點用這個決定收不收）。</summary>
-    public enum ItemKind { Portafilter, Tamper, Cup, CatchCup, Kettle, BeanCup, Server }
+    public enum ItemKind { Portafilter, Tamper, Cup, CatchCup, Kettle, BeanCup, Server, Filter, Towel }
 
     /// <summary>
     /// 咖啡吧台上拿在手上的工具（DESIGN.md §5 M5 第五批）：沖煮把手、填壓器、杯子、水壺……
@@ -64,6 +64,22 @@ namespace Homebound.Runtime.Barista
         {
             _gripPosition = localPosition;
             _gripRotation = localRotation;
+        }
+
+        /// <summary>原位是哪一個放置點（沒有就是 null）。</summary>
+        public ItemSocket HomeSocket => _homeSocket;
+
+        /// <summary>
+        /// 把原位換成另一個放置點（第八批 bar1：濾紙放進濾杯之後，放開時要回到濾杯，不是回到那一疊濾紙上）。
+        /// 東西的原點對到那個放置點、方向和它一樣。
+        /// </summary>
+        public void SetHome(ItemSocket socket)
+        {
+            if (socket == null) return;
+            _homeSocket = socket;
+            _homeParent = socket.transform;
+            _homeLocalPosition = Vector3.zero;
+            _homeLocalRotation = Quaternion.identity;
         }
 
         /// <summary>把現在的位置記成原位（放在放置點裡時，原位就是那個放置點）。</summary>

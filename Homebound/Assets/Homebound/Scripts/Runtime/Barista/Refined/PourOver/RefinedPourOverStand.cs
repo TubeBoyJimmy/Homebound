@@ -123,20 +123,7 @@ namespace Homebound.Runtime.Barista
             foreach (Vector2 p in ear) path.Add(new Vector3(Cx - p.x, p.y, Cz));
             mesh.Sweep(m.Ceramic, path, 0.0065f, 0.0032f, 6, Vector3.forward, false, false, default, 2);
 
-            // 濾紙：貼著內壁（往裡 1.2 公釐），上緣比杯口高 1 公分、往外張；朝裡的那一面（由上往下走）和杯口以上朝外的那一面
-            Rect paper = RefinedPourOverMaterials.CellUv(RefinedPourOverMaterials.Cell.Paper);
-            var inside = new RefinedPourOverProfile()
-                .To(0.0641f, rimY + 0.0095f)
-                .To(0.0606f, rimY - 0.0002f)
-                .To(0.0398f, BaristaLayout.DripperBedY)
-                .To(0.0352f, 0.1975f)
-                .To(0.0225f, 0.1905f)
-                .To(0f, 0.1885f);
-            mesh.Lathe(m.Atlas, origin, inside.Points, 20, paper);
-            var outside = new RefinedPourOverProfile()
-                .To(0.0609f, rimY + 0.0004f)
-                .To(0.0644f, rimY + 0.0095f);
-            mesh.Lathe(m.Atlas, origin, outside.Points, 20, paper);
+            // 濾紙不畫在這裡（第八批 bar1）：濾紙是一張拿得起來的東西（FilterPaper），放進濾杯時才看得到，外觀見 RefinedPourOverTools.FilterCone
         }
 
         /// <summary>

@@ -109,6 +109,20 @@ namespace Homebound.Runtime.Barista
         public float ek43GramsPerSecond = 6f;
         public float ek43IdleOffSeconds = 0.6f;
 
+        // ---- 第八批 bar1：擦粉碗、接粉杯的夾片、順序指引 ----
+
+        /// <summary>VR：拿著沖煮把手，濾杯離毛巾多近（公尺）、而且在動（每秒幾公尺以上：抹的動作）就算擦了一下。</summary>
+        public float towelWipeRadius = 0.09f;
+        public float towelWipeSpeed = 0.12f;
+        /// <summary>接粉杯夾上、拿下時，夾片彈過去花幾秒。</summary>
+        public float clampSnapSeconds = 0.12f;
+        /// <summary>順序指引：這一杯做完之後過幾秒，下一次拿起東西時從頭開始新的一杯。</summary>
+        public float guideRestartSeconds = 3f;
+        /// <summary>順序指引的小箭頭：在目標上方幾公尺、上下晃動的幅度（公尺）和速度（每秒幾次）。</summary>
+        public float guideMarkerHeight = 0.10f;
+        public float guideMarkerBob = 0.012f;
+        public float guideMarkerBobPerSecond = 1.2f;
+
         // ---- 震動（VR） ----
 
         public float hapticClick = 0.35f;
@@ -138,6 +152,8 @@ namespace Homebound.Runtime.Barista
             if (serverStartTilt >= serverFullTilt || serverMaxPourGPerSecond <= 0f) problems.Add("下壺的傾斜角度或倒出的速度不對");
             if (beanCupPourGPerSecond <= 0f || catchCupPourGPerSecond <= 0f || ek43GramsPerSecond <= 0f || ek43IdleOffSeconds < 0f)
                 problems.Add("豆杯、接粉杯、EK43 的速度必須大於 0");
+            if (towelWipeRadius <= 0f || towelWipeSpeed < 0f || clampSnapSeconds < 0f) problems.Add("毛巾、夾片的數字不對");
+            if (guideRestartSeconds < 0f || guideMarkerHeight < 0f || guideMarkerBob < 0f) problems.Add("順序指引的數字不能是負的");
             return problems;
         }
     }

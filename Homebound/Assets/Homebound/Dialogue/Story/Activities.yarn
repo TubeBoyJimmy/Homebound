@@ -141,6 +141,23 @@ title: Act_park_stroll
 <<endif>>
 （走到池子的另一邊，她停下來，回頭看了一眼你們走過來的路。）
 她: 走一圈，好像把今天也走完了。
+<<if not keepsake_settled("her_leaf") and week() <= 9>>
+    <<if is_saturday()>>
+        （一片紅色的葉子落在步道上。她撿起來，對著太陽轉了轉。）
+    <<else>>
+        （一片紅色的葉子落在步道上。她撿起來，對著路燈轉了轉。）
+    <<endif>>
+    <<face Happy>>
+    她: ……好紅。給你。
+    她: 夾在書裡，會變成書籤。我的手帳裡，也有一片去年的。
+    -> （收下）那我夾在最常看的那一本。
+        <<keepsake "her_leaf">>
+        她: ……嗯。翻到的時候，就想起今天。
+    -> 你留著吧，你的手帳比較需要。
+        <<keepsake_decline "her_leaf">>
+        <<face Neutral>>
+        她: ……也是。那這一片，夾在今天的那一頁。
+<<endif>>
 ===
 
 title: Act_park_bench
@@ -294,6 +311,18 @@ title: Act_restaurant_choose_dishes
 她: 你呢？……不要學我喔。我想看你點什麼。
 （廚房那邊傳來鍋子的聲音。她吸了一口氣，又看了一眼黑板。）
 她: ……這家店，連等的時候都很香。
+<<if first_visit()>>
+    （櫃台上放著一疊手寫的名片。你拿了一張。）
+    <<keepsake "restaurant_card">>
+<<elseif has_keepsake("restaurant_card")>>
+    <<if knows("napolitan_old_shop")>>
+        <<face Neutral>>
+        她: 以前那家店的名片，我也還留著一張。……收掉的那一天，去拿的。
+    <<else>>
+        <<face Happy>>
+        她: 那張名片背面的地圖，是老闆手畫的吧。……我也拿了一張。
+    <<endif>>
+<<endif>>
 ===
 
 title: Act_cinema_pick_film
@@ -321,6 +350,13 @@ title: Act_cinema_pick_film
 <<endif>>
 （你們買了兩張票。她把票根對摺，收進包包的內袋。）
 她: 票根我都會留著。……夾在手帳裡，一年翻一次。
+<<if first_visit()>>
+    （你也把你的那一張，收進了皮夾。）
+    <<keepsake "cinema_stub">>
+<<elseif has_keepsake("cinema_stub")>>
+    <<face Happy>>
+    她: 你也留著吧。上次那一張。……我看到你收進皮夾了。
+<<endif>>
 ===
 
 // ---- 五個新去處（第八批 W4-E，lines2）----
@@ -358,6 +394,10 @@ title: Act_department_store_gift_corner
     她: 沒事。……只是習慣。
 <<endif>>
 （她蹲下來，把最下面一排的一本布面筆記本，偷偷轉成了正面朝外。）
+<<if has_keepsake("blue_notebook")>>
+    <<face Happy>>
+    她: 架上少了一本的那個位置……是你買走的那一本。
+<<endif>>
 -> （伸手把旁邊那一本也轉成正面朝外） <<if knows("first_product_shelf")>>
     <<use "first_product_shelf">>
     <<face Happy>>
@@ -595,6 +635,9 @@ title: Act_arcade_photo_booth
 <<else>>
     （又是角落的拍貼機。布簾還是半拉著。）
     她: 上次那張，還貼在我的手機背面。……今天拍第二張。
+    <<if has_keepsake("duo_booth")>>
+        她: 你的那一半呢？……貼在哪裡，要老實說。
+    <<endif>>
 <<endif>>
 （她拉開布簾，看了一眼裡面，停了一下。）
 -> 簾子不用拉上，留一點縫。 <<if knows("afraid_of_small_spaces")>>
@@ -702,6 +745,9 @@ title: Act_beach_sunset
 <<else>>
     （又站到這段欄杆前面。太陽一樣低低地掛在海的上面，光一樣是橘色的。）
     她: 第二次看，還是不知道要說什麼。
+    <<if has_keepsake("duo_sunset")>>
+        她: 上次請人拍的那張，太陽剛好在我們中間。……今天換一邊站。
+    <<endif>>
 <<endif>>
 （橘色的光照在她的臉上。她一直看著海和太陽之間的那一條線。）
 -> 你說過，想看一次太陽沉進海裡。今天就在這裡看。 <<if knows("wants_sunset_sea")>>
@@ -772,6 +818,23 @@ title: Act_beach_shells
     她: 嗯。說好了喔。
 -> 冬天結束，就是春天了。
     她: ……對耶。我都忘了，冬天會結束。
+<<if not keepsake_settled("her_shell")>>
+    （她想了一下，又把手帕打開，挑出最白的那一個。）
+    <<face Happy>>
+    她: ……這個給你。
+    <<if has_memory("she_visited")>>
+        她: 你的窗戶看得到電車。……窗邊，也要有一點海。
+    <<else>>
+        她: 你家的窗邊，也要有一點海。
+    <<endif>>
+    -> （收下）那我放在窗邊。
+        <<keepsake "her_shell">>
+        她: ……嗯。每天看一眼，就會想起今天的浪。
+    -> 這是你挑了好久的，你留著吧。
+        <<keepsake_decline "her_shell">>
+        <<face Neutral>>
+        她: ……好。那它在我的窗台上，替你看著。
+<<endif>>
 ===
 
 title: Act_hill_trail_trail
@@ -850,6 +913,10 @@ title: Act_hill_trail_lookout
 <<else>>
     （又站到觀景台的欄杆前。城市還是在腳下，遠遠的，安安靜靜的。）
     她: 上次站的就是這裡。……我記得那根柱子。
+    <<if has_keepsake("duo_lookout")>>
+        <<face Happy>>
+        她: 上次在這裡拍的那張……我的瀏海被吹成一團。那張不准給別人看。
+    <<endif>>
 <<endif>>
 她: 你看，那邊是我們搭的那條線。電車好小。
 （遠遠的高架上，一列電車慢慢滑進車站，停了一下，又開走了。）
@@ -879,6 +946,8 @@ title: Act_hill_trail_lookout
 <<endif>>
 <<if first_visit()>>
     她: 好想把這個風，裝進包包帶回去。
+    （觀景台旁的小屋有一個紀念章。她拿出手帳先蓋，再把章遞給你。）
+    <<keepsake "hill_stamp">>
 <<else>>
     她: 每次上來，城市都好安靜。……明明下面那麼吵。
 <<endif>>
@@ -957,6 +1026,10 @@ title: Act_amusement_park_ferris_wheel
 <<else>>
     （又坐進摩天輪的車廂。門關上，車廂輕輕晃了一下，開始往上爬。）
     她: 這次，我要從一開始就看著窗外。
+    <<if has_keepsake("duo_ferris")>>
+        <<face Happy>>
+        她: 上次那張紀念照，我夾在手帳的封底。……兩個人都好僵，好好笑。
+    <<endif>>
 <<endif>>
 （車廂慢慢往上爬。窗外的天空是很深的藍色，只有遠遠的地平線那邊，還留著一點橘。）
 -> 傍晚的摩天輪。……你說過，最喜歡這個時間。 <<if knows("likes_dusk_ferris_wheel")>>
@@ -1027,6 +1100,17 @@ title: Act_amusement_park_shooting_stall
     她: 對吧。……雖然只拿到最小的那個獎品。
 -> 換我。
     她: 加油。……那個大的，是我的。
+<<if not keepsake_settled("her_prize")>>
+    （她把剛才打中的小獎品遞給你：一個摩天輪形狀的小鑰匙圈。）
+    <<face Happy>>
+    她: 給你。……今天的戰利品，要分一半。
+    -> （收下）那我掛在家裡的鑰匙上。
+        <<keepsake "her_prize">>
+        她: ……嗯。每天出門的時候，就會看到。
+    -> 你打中的，你留著吧。
+        <<keepsake_decline "her_prize">>
+        她: ……那我掛在包包上。下次來，換你打一個給我。說好了喔。
+<<endif>>
 ===
 
 title: Act_amusement_park_crepe_stand

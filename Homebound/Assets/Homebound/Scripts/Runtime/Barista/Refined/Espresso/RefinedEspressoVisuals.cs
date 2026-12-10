@@ -27,6 +27,7 @@ namespace Homebound.Runtime.Barista
         BarStation _owner;
         RefinedEspressoMaterials _m;
         List<RefinedEspressoMesh.Part> _paddle, _lever, _portafilter, _grounds, _tamper, _cup, _liquid, _stream;
+        List<RefinedEspressoMesh.Part> _cappa, _cappaLiquid, _latte, _latteLiquid;
 
         public RefinedEspressoVisuals()
         {
@@ -39,6 +40,7 @@ namespace Homebound.Runtime.Barista
             _owner = station;
             _m = RefinedEspressoMaterials.Create(station);
             _paddle = _lever = _portafilter = _grounds = _tamper = _cup = _liquid = _stream = null;
+            _cappa = _cappaLiquid = _latte = _latteLiquid = null;
         }
 
         delegate void Draw(RefinedEspressoMesh builder, RefinedEspressoMaterials materials);
@@ -87,7 +89,12 @@ namespace Homebound.Runtime.Barista
         {
             // 拉霸機構的透明外殼、圓鼓的透明圓盤不投射影子
             Ensure(station);
-            Build(visual, station, "Leva", RefinedEspressoLeva.Body, _m.Hopper);
+            // 第八批 bar1：Leva 溫杯格柵後排的擺設杯也併在這裡（同樣的材質，不多畫一次）
+            Build(visual, station, "Leva", (b, m) =>
+            {
+                RefinedEspressoLeva.Body(b, m);
+                RefinedEspressoCups.LevaWarmerExtras(b, m);
+            }, _m.Hopper);
         }
 
         public void EspressoGrinder(Transform visual, BarStation station)
@@ -103,7 +110,12 @@ namespace Homebound.Runtime.Barista
 
         public void KnockBox(Transform visual, BarStation station)
         {
-            Build(visual, station, "敲渣桶", RefinedEspressoStations.KnockBox);
+            // 第八批 bar1：擦粉碗的乾毛巾、奶缸和橡膠墊、擦蒸氣管的濕毛巾也併在這裡（同樣的材質，不多畫一次）
+            Build(visual, station, "敲渣桶", (b, m) =>
+            {
+                RefinedEspressoStations.KnockBox(b, m);
+                RefinedEspressoCups.CounterExtras(b, m);
+            });
         }
 
         public void ServingMat(Transform visual, BarStation station)
@@ -149,6 +161,34 @@ namespace Homebound.Runtime.Barista
         public void GroupStream(Transform visual, BarStation station)
         {
             Shared(visual, station, ref _stream, "水柱", RefinedEspressoTools.Stream);
+        }
+
+        // ---- 第八批 bar1 ----
+
+        public Transform CappuccinoCup(Transform visual, BarStation station)
+        {
+            Shared(visual, station, ref _cappa, "卡布杯", RefinedEspressoCups.Cappuccino);
+            Transform pivot = Pivot(visual, LiquidPivotName, new Vector3(0f, RefinedEspressoCups.CappuccinoFloorY, 0f));
+            Shared(pivot, station, ref _cappaLiquid, "液面", RefinedEspressoCups.CappuccinoLiquid);
+            return pivot;
+        }
+
+        public Transform LatteCup(Transform visual, BarStation station)
+        {
+            Shared(visual, station, ref _latte, "拿鐵杯", RefinedEspressoCups.Latte);
+            Transform pivot = Pivot(visual, LiquidPivotName, new Vector3(0f, RefinedEspressoCups.LatteFloorY, 0f));
+            Shared(pivot, station, ref _latteLiquid, "液面", RefinedEspressoCups.LatteLiquid);
+            return pivot;
+        }
+
+        /// <summary>精修版的毛巾畫在敲渣桶的網格裡（<see cref="KnockBox"/>）。</summary>
+        public void Towel(Transform visual, BarStation station)
+        {
+        }
+
+        /// <summary>精修版的擺設畫在 Leva、敲渣桶的網格裡（<see cref="Leva"/>、<see cref="KnockBox"/>）。</summary>
+        public void Extras(Transform visual, BarStation station)
+        {
         }
     }
 }

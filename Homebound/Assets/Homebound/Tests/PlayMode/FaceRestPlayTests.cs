@@ -77,5 +77,36 @@ namespace Homebound.Tests.PlayMode
             }
             her.Face.SetExpression(FaceExpression.Neutral);
         }
+
+        [UnityTest]
+        public IEnumerator DialogueSmile_LaughsWithEyesClosedFirst_ThenSmilesWithEyesOpen_UnlessHerFaceChangedMeanwhile()
+        {
+            CharacterActor her = CharacterActor.Find(Heroine);
+            if (her == null || her.Face == null || !her.Face.Supports(FaceExpression.Happy) || !her.Face.Supports(FaceExpression.Relaxed))
+                Assert.Ignore("她沒有模型（膠囊沒有臉），這個測試要她的模型");
+
+            // 對話的 <<face Happy>>（DialogueBridge.Face 走的就是這個入口）：先是閉眼的笑
+            her.Face.SetDialogueExpression(FaceExpression.Happy);
+            Assert.AreEqual(FaceExpression.Happy, her.Face.Current, "先笑");
+            Assert.IsTrue(her.Face.HasPendingChange, "排了等一下換成微笑");
+            yield return new WaitForSeconds(CharacterFace.DialogueLaughSeconds + 0.4f);
+            Assert.AreEqual(FaceExpression.Relaxed, her.Face.Current, "過一下子換成睜著眼的微笑");
+            Assert.Greater(her.Face.WeightOf(FaceExpression.Relaxed), 0.9f, "微笑的表情真的送到模型上");
+            Assert.Less(her.Face.WeightOf(FaceExpression.Happy), 0.1f, "閉眼的笑退掉了");
+
+            // 笑到一半下一句換了表情：不會被之前排的那一次蓋回去
+            her.Face.SetDialogueExpression(FaceExpression.Happy);
+            yield return new WaitForSeconds(0.3f);
+            her.Face.SetDialogueExpression(FaceExpression.Surprised);
+            Assert.IsFalse(her.Face.HasPendingChange, "換了表情，之前排的就不算");
+            yield return new WaitForSeconds(CharacterFace.DialogueLaughSeconds + 0.4f);
+            Assert.AreEqual(FaceExpression.Surprised, her.Face.Current, "還是後來的那個表情");
+
+            // 直接設表情（拍照的姿勢、除錯）不會自己變
+            her.Face.SetExpression(FaceExpression.Happy);
+            yield return new WaitForSeconds(CharacterFace.DialogueLaughSeconds + 0.4f);
+            Assert.AreEqual(FaceExpression.Happy, her.Face.Current, "直接設的笑不會自己換掉");
+            her.Face.SetExpression(FaceExpression.Neutral);
+        }
     }
 }

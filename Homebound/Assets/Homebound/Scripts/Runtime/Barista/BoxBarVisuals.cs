@@ -9,7 +9,7 @@ namespace Homebound.Runtime.Barista
     /// </summary>
     public sealed class BoxBarVisuals : IBarVisuals
     {
-        Material _steel, _dark, _mat, _ceramic, _coffee, _wood, _accent, _water, _bean, _display;
+        Material _steel, _dark, _mat, _ceramic, _coffee, _wood, _accent, _water, _bean, _display, _paper, _cloth;
         BarStation _owner;
 
         void Ensure(BarStation station)
@@ -25,6 +25,8 @@ namespace Homebound.Runtime.Barista
             _accent = Lit(station, "BarAccent", new Color(0.72f, 0.16f, 0.12f), 0.5f, 0.2f);
             _water = Lit(station, "BarWater", new Color(0.62f, 0.78f, 0.9f), 0.9f, 0f);
             _bean = Lit(station, "BarBean", new Color(0.22f, 0.13f, 0.08f), 0.4f, 0f);
+            _paper = Lit(station, "BarPaper", new Color(0.95f, 0.94f, 0.90f), 0.15f, 0f);
+            _cloth = Lit(station, "BarCloth", new Color(0.82f, 0.83f, 0.80f), 0.1f, 0f);
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
             _display = station.Own(new Material(unlit != null ? unlit : CarMeshes.DefaultMaterial.shader) { name = "BarDisplay" });
             _display.SetColor("_BaseColor", new Color(0.55f, 1f, 0.75f));
@@ -113,8 +115,9 @@ namespace Homebound.Runtime.Barista
             Vector3 spout = BaristaLayout.Ek43Spout;
             float chamberBottom = axisY - motor;
             Box(v, "出粉口", new Vector3(spout.x, (spout.y + chamberBottom) / 2f, spout.z), new Vector3(0.025f, chamberBottom - spout.y, 0.025f), _steel);
+            // 底座凹槽的托盤（接粉杯現在夾在出粉口上，托盤只是外觀）
             Vector3 cup = BaristaLayout.CatchCupSpot;
-            Cyl(v, "托盤", new Vector3(cup.x, cup.y / 2f, cup.z), BaristaLayout.CatchCupRadius + 0.012f, cup.y, _dark);
+            Cyl(v, "托盤", new Vector3(cup.x, 0.002f, cup.z), BaristaLayout.CatchCupRadius + 0.012f, 0.004f, _dark);
         }
 
         public void TampStation(Transform v, BarStation station)
@@ -284,6 +287,77 @@ namespace Homebound.Runtime.Barista
             Ensure(station);
             float length = BaristaLayout.SpoutY - BaristaLayout.TrayY;
             Cyl(v, "水柱", new Vector3(0f, -length / 2f, 0f), 0.0035f, length, _coffee);
+        }
+
+        // ---- 第八批 bar1 ----
+
+        public Transform CappuccinoCup(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Cyl(v, "杯碟", new Vector3(0f, BaristaLayout.CappuccinoSaucerHeight / 2f, 0f), BaristaLayout.CappuccinoSaucerRadius, BaristaLayout.CappuccinoSaucerHeight, _ceramic);
+            Transform cup = Pivot(v, "杯子", new Vector3(0f, BaristaLayout.CappuccinoSaucerHeight, 0f));
+            return CupLike(cup, BaristaLayout.CappuccinoCupRadius, BaristaLayout.CappuccinoCupOnlyHeight, _ceramic, _coffee);
+        }
+
+        public Transform LatteCup(Transform v, BarStation station)
+        {
+            Ensure(station);
+            return CupLike(v, BaristaLayout.LatteCupRadius, BaristaLayout.LatteCupHeight, _ceramic, _coffee);
+        }
+
+        public void Towel(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Vector3 size = BaristaLayout.TowelSize;
+            Box(v, "毛巾", new Vector3(0f, size.y / 2f, 0f), size, _cloth);
+        }
+
+        public void Extras(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Vector3 p = BaristaLayout.PitcherHome;
+            Box(v, "奶缸的橡膠墊", new Vector3(p.x, p.y / 2f, p.z), new Vector3(0.10f, p.y, 0.10f), _mat);
+            Cyl(v, "奶缸", new Vector3(p.x, p.y + BaristaLayout.PitcherHeight / 2f, p.z), BaristaLayout.PitcherRadius, BaristaLayout.PitcherHeight, _steel);
+            Vector3 t = BaristaLayout.SteamTowelHome;
+            Box(v, "濕毛巾", new Vector3(t.x, 0.01f, t.z), new Vector3(0.07f, 0.02f, 0.11f), _cloth);
+            Notebook(v, BaristaLayout.GuideStandStrada);
+        }
+
+        void Notebook(Transform v, Vector3 slot)
+        {
+            foreach ((BarNotebookShape.Part part, Vector3 centre, Vector3 size, Quaternion rotation) in BarNotebookShape.Boxes(slot))
+                Box(v, "筆記本", centre, size, part == BarNotebookShape.Part.Page ? _paper : _dark).transform.localRotation = rotation;
+        }
+
+        public void FilterPaper(Transform v, BarStation station, out Transform flat, out Transform folded, out Transform cone, out Transform used)
+        {
+            Ensure(station);
+            flat = Pivot(v, "攤平", Vector3.zero);
+            Box(flat, "濾紙", new Vector3(0f, 0.001f, 0f), new Vector3(BaristaLayout.FilterFlatWidth, 0.002f, BaristaLayout.FilterFlatDepth), _paper);
+            folded = Pivot(v, "折好的", Vector3.zero);
+            Box(folded, "濾紙", new Vector3(0f, 0.001f, 0f), new Vector3(BaristaLayout.FilterFlatWidth, 0.002f, BaristaLayout.FilterFlatDepth), _paper);
+            Box(folded, "折痕", new Vector3(0f, 0.003f, -BaristaLayout.FilterFlatDepth * 0.35f), new Vector3(BaristaLayout.FilterFlatWidth * 0.8f, 0.003f, 0.012f), _paper);
+            cone = Pivot(v, "錐形", Vector3.zero);
+            float depth = BaristaLayout.DripperRimY - BaristaLayout.DripperBedY + 0.02f;
+            Cyl(cone, "濾紙", new Vector3(0f, BaristaLayout.FilterAboveRim - (depth + BaristaLayout.FilterAboveRim) / 2f, 0f), BaristaLayout.DripperRimRadius - 0.004f, depth + BaristaLayout.FilterAboveRim, _paper);
+            used = Pivot(v, "濕粉", Vector3.zero);
+            Cyl(used, "粉", new Vector3(0f, -0.035f, 0f), BaristaLayout.DripperBedRadius, 0.02f, _coffee);
+        }
+
+        public void FilterStand(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Vector3 s = BaristaLayout.FilterStackBase;
+            Box(v, "一疊濾紙", new Vector3(s.x, BaristaLayout.FilterStackHeight / 2f, s.z), new Vector3(BaristaLayout.FilterFlatWidth, BaristaLayout.FilterStackHeight, BaristaLayout.FilterFlatDepth), _paper);
+            Vector3 b = BaristaLayout.FilterBin;
+            Cyl(v, "濾紙桶", new Vector3(b.x, BaristaLayout.FilterBinHeight / 2f, b.z), BaristaLayout.FilterBinRadius, BaristaLayout.FilterBinHeight, _dark);
+            Notebook(v, BaristaLayout.GuideStandRight);
+        }
+
+        public void Ek43Clamp(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Box(v, "夾片", new Vector3(0.0075f, -0.043f, 0f), new Vector3(0.015f, 0.086f, 0.004f), _dark);
         }
 
         // ---- 小零件 ----

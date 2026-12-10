@@ -11,12 +11,20 @@ title: Callback_first_cafe
 title: Callback_first_park
 ---
 她: 公園那張長椅，我上次一個人經過，還是覺得它是我們的。
+<<if has_keepsake("her_leaf")>>
+    <<face Happy>>
+    她: 那片葉子，你夾在哪一本書裡？……我的那一片，在手帳裡。
+<<endif>>
 ===
 
 title: Callback_first_aquarium
 ---
 她: 上次的水族館，我後來一直想起來。
 她: 那片藍色，閉上眼睛就看得到。……下次累的時候，再去換氣吧。
+<<if has_keepsake("duo_aquarium")>>
+    <<face Happy>>
+    她: 大水槽前面那張，我們兩個都是藍色的。……像真的沉到水底。
+<<endif>>
 ===
 
 title: Callback_first_restaurant
@@ -47,18 +55,30 @@ title: Callback_first_beach
 ---
 她: 海的聲音，我到現在還記得。
 她: 晚上睡不著的時候，就想那一層一層的浪。……很有用喔。
+<<if has_keepsake("her_shell")>>
+    <<face Happy>>
+    她: 我窗台上的貝殼，現在是四個。……另一個，在你的窗邊。
+<<endif>>
 ===
 
 title: Callback_first_hill_trail
 ---
 她: 上次爬山，我的腿痠了三天。
 她: 第三天的時候，我已經在想下一次要去哪裡了。
+<<if has_keepsake("hill_stamp")>>
+    <<face Happy>>
+    她: 手帳上的那個章，我蓋歪了。……你的呢？比較正嗎？
+<<endif>>
 ===
 
 title: Callback_first_amusement_park
 ---
 她: 遊樂園那天，我回家還在想，下次要玩哪一個。
 她: ……當然不是雲霄飛車。
+<<if has_keepsake("her_prize")>>
+    <<face Happy>>
+    她: 那個摩天輪的鑰匙圈，你掛在哪裡？……我的鯊魚會吃醋。
+<<endif>>
 ===
 
 title: Callback_unforgettable_aquarium
@@ -81,6 +101,9 @@ title: Callback_unforgettable_amusement_park
 
 title: Callback_badge_returned
 ---
+<<if keepsake_covered("badge_returned")>>
+    <<return>>
+<<endif>>
 她: 你還記得嗎？我掉了員工證，你撿起來拿給我。
 她: 那時候我連謝謝，都說得好小聲。
 ===
@@ -110,18 +133,32 @@ title: Callback_shared_umbrella
 
 title: Callback_stuck_elevator
 ---
+<<if keepsake_covered("stuck_elevator")>>
+    <<return>>
+<<endif>>
 她: 困在電梯裡的那天，我數到哪裡，已經忘了。
 她: 只記得你一直在跟我說話。……所以後來就不用數了。
+<<if has_keepsake("her_jacket_cocoa")>>
+    <<face Happy>>
+    她: 口袋裡的那包，泡了嗎？……不要捨不得，那是利息。
+<<endif>>
 ===
 
 title: Callback_depot_night
 ---
 她: 那天在機廠醒來，我第一個念頭是：完蛋了。
 她: 第二個念頭是：還好你也在。
+<<if has_keepsake("her_cocoa_can")>>
+    <<face Neutral>>
+    她: 那一罐熱可可，是我請過最值得的一罐。
+<<endif>>
 ===
 
 title: Callback_she_visited
 ---
+<<if keepsake_covered("she_visited")>>
+    <<return>>
+<<endif>>
 她: 上次去你家，我回家之後也站在窗邊看了一下。
 她: ……我家看不到電車。只看得到屋頂。好可惜。
 ===
@@ -130,6 +167,10 @@ title: Callback_bar_shift
 ---
 她: 店長，下次什麼時候營業？
 她: ……我是常客喔。要給我留位子。
+<<if has_keepsake("cafe_nametag")>>
+    <<face Happy>>
+    她: 那個名牌還在嗎？……店長要隨身攜帶喔。
+<<endif>>
 ===
 
 title: Callback_confession
@@ -147,10 +188,18 @@ title: Callback_jelly_exhibit
 ---
 她: 水母特展的那天晚上，我真的睡得很好。
 她: ……大概是水母的關係。大概。
+<<if has_keepsake("jelly_postcard")>>
+    <<face Happy>>
+    她: 那張明信片，我貼在冰箱上了。……你的呢？不會夾在哪本書裡忘記了吧。
+<<endif>>
 ===
 
 title: Callback_film_premiere
 ---
 她: 那部傍晚的電影，我現在下班看到夕陽，都會想起來。
 她: ……還有一起看的人。
+<<if has_keepsake("duo_premiere")>>
+    <<face Happy>>
+    她: 海報前面那張，我們兩個的臉，剛好是傍晚的顏色。
+<<endif>>
 ===

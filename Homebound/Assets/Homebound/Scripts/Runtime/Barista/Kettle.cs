@@ -1,4 +1,5 @@
 using UnityEngine;
+using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Interactables;
 
@@ -18,6 +19,7 @@ namespace Homebound.Runtime.Barista
         Transform _spout;
         Transform _stream;
         float _desktopFlow = 5f;
+        bool _wasPouring;
 
         /// <summary>現在的水量（每秒公克）。</summary>
         public float FlowGPerSecond { get; private set; }
@@ -49,7 +51,29 @@ namespace Homebound.Runtime.Barista
             FlowGPerSecond = 0f;
             OnTarget = false;
             ShowStream(false, Vector3.zero, 0f);
+            Sound(false, SpoutTip, 0f);
             base.OnReleased(hand);
+        }
+
+        /// <summary>
+        /// 聲音的時刻（第八批 bar1）：開始出水、停水；出水的時候每一幀交出水量、落差（壺嘴到粉床）、是不是悶蒸
+        /// （這一壺注的水還不到粉的 2.5 倍、還沒悶蒸過）。水落在哪裡都有聲音，所以沒對到濾杯也照樣交出來。
+        /// </summary>
+        void Sound(bool pouring, Vector3 landing, float drop)
+        {
+            if (_station == null) return;
+            BarSoundEvents sound = _station.Sound;
+            if (pouring && !_wasPouring) sound.Raise(BarCue.PourStart, landing, "細口壺", FlowGPerSecond);
+            if (!pouring && _wasPouring) sound.Raise(BarCue.PourStop, landing, "細口壺");
+            float bloom = 0f;
+            PourOverStation station = _station.PourOver;
+            if (station != null && station.GroundsG > 0.5f)
+            {
+                PourOverBrew brew = station.Brew;
+                bloom = brew == null || (!brew.Bloomed && brew.PouredG < 2.5f * station.GroundsG) ? 1f : 0f;
+            }
+            sound.Level(BarLoop.KettlePour, "細口壺", landing, pouring, FlowGPerSecond, drop, bloom);
+            _wasPouring = pouring;
         }
 
         public void DriveByHand(HandSide hand, Vector3 position, Quaternion rotation, float deltaTime)
@@ -75,6 +99,7 @@ namespace Homebound.Runtime.Barista
                 if (FlowGPerSecond > 0f) WastedG += FlowGPerSecond * pointer.DeltaTime;
                 OnTarget = false;
                 ShowStream(false, Vector3.zero, 0f);
+                Sound(FlowGPerSecond > 0f, SpoutTip, DesktopStreamHeight);
                 return;
             }
             Deliver(pointer.AimPoint, pointer.DeltaTime, straightDown: false);
@@ -88,6 +113,7 @@ namespace Homebound.Runtime.Barista
             {
                 OnTarget = false;
                 ShowStream(false, Vector3.zero, 0f);
+                Sound(false, from, 0f);
                 return;
             }
             PourOverStation station = _station.PourOver;
@@ -115,12 +141,15 @@ namespace Homebound.Runtime.Barista
             if (straightDown)
             {
                 // VR：水柱從壺嘴直直落下；沒落在濾杯裡就畫 25 公分
-                ShowStream(true, SpoutTip, hit ? Mathf.Max(0.02f, SpoutTip.y - landing.y) : 0.25f);
+                float drop = hit ? Mathf.Max(0.02f, SpoutTip.y - landing.y) : 0.25f;
+                ShowStream(true, SpoutTip, drop);
+                Sound(true, hit ? landing : SpoutTip + Vector3.down * drop, drop);
             }
             else
             {
                 // 桌面：壺拿在畫面右下角，水柱畫在準心對到的地方的上方（看得到水落在哪裡）
                 ShowStream(true, landing + Vector3.up * DesktopStreamHeight, DesktopStreamHeight);
+                Sound(true, landing, DesktopStreamHeight);
             }
         }
 

@@ -33,6 +33,13 @@ namespace Homebound.Runtime.Barista
         public object Owner { get; set; }
         /// <summary>器材自己的條件：回傳不能放的原因，null 代表可以（例如把手裡還有舊的粉餅，磨豆機不收）。</summary>
         public Func<CarryItem, string> Gate { get; set; }
+        /// <summary>
+        /// 拿著「這裡不收」的東西對準它時要說的話（第八批 bar1：例如拿著接粉杯對準還沒放濾紙的濾杯，說「濾杯裡還沒有濾紙」，
+        /// 而不是「這個東西不能放在這裡」）。回傳 null 就用原本那一句。
+        /// </summary>
+        public Func<CarryItem, string> OtherItemReason { get; set; }
+        /// <summary>這是哪一種地方（聲音挑放下的聲音用；第八批 bar1）。</summary>
+        public BarSurface Surface { get; set; } = BarSurface.Counter;
 
         public event Action<CarryItem> Placed;
         public event Action<CarryItem> Taken;
@@ -68,7 +75,7 @@ namespace Homebound.Runtime.Barista
         {
             if (!(item is CarryItem carried) || !Accepts(carried.Kind))
             {
-                reason = "這個東西不能放在這裡";
+                reason = (item is CarryItem other ? OtherItemReason?.Invoke(other) : null) ?? "這個東西不能放在這裡";
                 return false;
             }
             if (Occupant != null && Occupant != carried)

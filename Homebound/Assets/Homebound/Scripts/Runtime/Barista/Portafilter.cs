@@ -19,6 +19,7 @@ namespace Homebound.Runtime.Barista
     public sealed class Portafilter : CarryItem, IHandDriven, IGrabGate
     {
         const float KnockCooldown = 0.6f;
+        const float WipeCooldown = 0.5f;
 
         BarStation _station;
         Transform _grounds;
@@ -34,6 +35,7 @@ namespace Homebound.Runtime.Barista
         bool _wasHovering;
         bool _clicked;
         float _lastKnock = -10f;
+        float _lastWipe = -10f;
         Vector3 _gripLocalPosition;
         Quaternion _gripLocalRotation = Quaternion.identity;
 
@@ -46,6 +48,13 @@ namespace Homebound.Runtime.Barista
         /// <summary>萃取過了（粉餅是濕的，不能再用）。</summary>
         public bool Spent { get; private set; }
         public bool HasGrounds => DoseG > 0.05f;
+        /// <summary>
+        /// 粉碗是濕的、沾著殘粉（敲掉一個用過的粉餅之後；第八批 bar1）。用毛巾擦過（<see cref="WipeBasket"/>）才乾淨。
+        /// 一開始、重新開店時是乾淨的。
+        /// </summary>
+        public bool BasketDirty { get; private set; }
+        /// <summary>現在這一份粉是接在沒擦過的粉碗裡（萃取時交給 <see cref="Homebound.Core.EspressoShot"/>，多一個小小的扣分）。</summary>
+        public bool GroundsOnDirtyBasket { get; private set; }
         /// <summary>現在裝在哪個沖煮頭上（放在它的插槽裡）；沒有就是 null。</summary>
         public EspressoGroup SeatedIn => Socket != null ? Socket.Owner as EspressoGroup : null;
         /// <summary>VR：拿在手上、被哪個沖煮頭吸住；沒有就是 null。</summary>
@@ -76,6 +85,7 @@ namespace Homebound.Runtime.Barista
         public void AddGrounds(float grams)
         {
             if (grams <= 0f || Spent) return;
+            if (!HasGrounds) GroundsOnDirtyBasket = BasketDirty;
             DoseG += grams;
             Tamped = false;
             Tamp = 0f;
@@ -87,9 +97,11 @@ namespace Homebound.Runtime.Barista
         {
             if (!HasGrounds || Spent) return;
             // 壓過再壓：力道取大的、歪的角度取新的那一次壓得比較重時的
+            bool first = !Tamped;
             if (!Tamped || pressure >= Tamp) TiltDegrees = Mathf.Abs(tiltDegrees);
             Tamp = Mathf.Max(Tamp, Mathf.Clamp01(pressure));
             Tamped = true;
+            if (first && _station != null) _station.Sound.Raise(BarCue.Tamp, transform.position, string.Empty, Tamp);
             Changed();
         }
 
@@ -100,14 +112,32 @@ namespace Homebound.Runtime.Barista
             Changed();
         }
 
-        /// <summary>敲掉粉餅：濾杯清空。</summary>
+        /// <summary>敲掉粉餅：濾杯清空。敲掉的是用過的（濕的）粉餅時，粉碗變成濕的、沾著殘粉（要用毛巾擦）。</summary>
         public void Knock()
         {
+            if (HasGrounds && Spent) BasketDirty = true;
+            GroundsOnDirtyBasket = false;
             DoseG = 0f;
             Tamp = 0f;
             TiltDegrees = 0f;
             Tamped = false;
             Spent = false;
+            Changed();
+        }
+
+        /// <summary>用毛巾擦乾淨粉碗（<see cref="BarTowel"/>）。</summary>
+        public void WipeBasket()
+        {
+            if (HasGrounds) return;
+            BasketDirty = false;
+            Changed();
+        }
+
+        /// <summary>重新開店：粉餅清掉、粉碗是乾淨的。</summary>
+        public void ResetClean()
+        {
+            Knock();
+            BasketDirty = false;
             Changed();
         }
 
@@ -235,6 +265,15 @@ namespace Homebound.Runtime.Barista
                 _lastKnock = Time.time;
                 _station.Submit(Intent.Use(hand, box));
                 _station.Pulse(hand, feel.hapticLimit);
+            }
+
+            // 擦粉碗：空的濾杯在毛巾上抹一下（毛巾在檯面上、或拿在另一隻手上都可以）
+            BarTowel towel = _station.Towel;
+            if (_hoverGroup == null && towel != null && !HasGrounds && Time.time - _lastWipe > WipeCooldown
+                && Vector3.Distance(freeBasket, towel.WipePoint) < feel.towelWipeRadius && Velocity.magnitude > feel.towelWipeSpeed)
+            {
+                _lastWipe = Time.time;
+                if (_station.Submit(Intent.Use(hand, towel)).Accepted) _station.Pulse(hand, feel.hapticClick);
             }
         }
 

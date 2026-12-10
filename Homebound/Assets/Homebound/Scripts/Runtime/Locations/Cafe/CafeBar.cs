@@ -3,6 +3,7 @@ using UnityEngine;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime.Barista;
+using Homebound.Runtime.Events;
 using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.Locations
@@ -45,6 +46,12 @@ namespace Homebound.Runtime.Locations
             CoffeeSettings coffee = game != null && game.Content != null ? game.Content.CoffeeSettings() : new CoffeeSettings();
             BaristaFeel feel = game != null && game.Content != null ? game.Content.BaristaFeel() : new BaristaFeel();
             Station = BarBench.Build(interior, CafeSpec.BarOrigin, CafeSpec.BarRotation, router, coffee, feel, CreateVisuals());
+            // 順序指引（第八批 bar1）：照點單選做法；步驟卡只在你站在吧台裡面時出現
+            if (Station.Guide != null)
+            {
+                Station.Guide.OrderProvider = CurrentOrder;
+                Station.Guide.ShowCard = () => IsOpen && PlayerInside(game);
+            }
             SeatSpot[] seats = root.GetComponentsInChildren<SeatSpot>();
             HeroineSeat = seats.FirstOrDefault(s => s.name == CafeSpec.HeroineBarSeatName);
             PlayerSeat = seats.FirstOrDefault(s => s.name == CafeSpec.PlayerBarSeatName);
@@ -83,6 +90,27 @@ namespace Homebound.Runtime.Locations
             if (_gate != null) _gate.localRotation = Quaternion.Euler(0f, open ? GateOpenYaw : 0f, 0f);
             if (_gateSolid != null) _gateSolid.enabled = !open;
             if (_root != null) _root.SetWalkable(CafeSpec.CreateWalkable(open));
+        }
+
+        /// <summary>
+        /// 現在的點單想要什麼（給順序指引）：一日店長進行中是她下一杯想喝的；否則是點單夾上最早的那一張（打工、參觀模式的吧台開放）；沒有就是空字串。
+        /// 只讀，不改 E14 和點單的程式。
+        /// </summary>
+        static string CurrentOrder()
+        {
+            if (E14BarShift.InProgress && !string.IsNullOrEmpty(DrinkTasting.Next)) return DrinkTasting.Next;
+            CafeOrders orders = CafeOrders.Current;
+            if (orders == null || !orders.IsActive) return string.Empty;
+            CafeOrders.Order first = null;
+            foreach (CafeOrders.Order o in orders.Orders)
+                if (o != null && !o.Done && (first == null || o.CreatedAt < first.CreatedAt)) first = o;
+            return first != null ? first.Wanted ?? string.Empty : string.Empty;
+        }
+
+        static bool PlayerInside(GameRoot game)
+        {
+            if (game == null || game.Rig == null || game.Rig.Body == null) return true;
+            return InsideBar(game.Rig.Body.position);
         }
 
         /// <summary>這個位置是不是在吧台裡面（工作走道，或進吧台的通道靠裡面的那一半）。</summary>

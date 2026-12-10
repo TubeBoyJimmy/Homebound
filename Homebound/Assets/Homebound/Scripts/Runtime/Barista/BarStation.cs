@@ -36,6 +36,20 @@ namespace Homebound.Runtime.Barista
         public CatchCup CatchCup { get; internal set; }
         public Kettle Kettle { get; internal set; }
         public Server Server { get; internal set; }
+        // 第八批 bar1
+        /// <summary>濾紙（吧台上只有一張拿得起來的：平常在那一疊上面）。</summary>
+        public FilterPaper Filter { get; internal set; }
+        /// <summary>濾紙桶。</summary>
+        public FilterBin FilterBin { get; internal set; }
+        /// <summary>擦粉碗的乾毛巾。</summary>
+        public BarTowel Towel { get; internal set; }
+        /// <summary>順序指引（店長的筆記）。</summary>
+        public BarGuide Guide { get; internal set; }
+        /// <summary>「這裡該出聲」的時刻（接聲音的人訂閱這裡；這一段不播任何聲音）。</summary>
+        public BarSoundEvents Sound { get; } = new BarSoundEvents();
+
+        /// <summary>一張濾紙丟進了濾紙桶（used：是不是用過的）。</summary>
+        public event Action<bool> FilterDiscarded;
 
         /// <summary>VR 的震動（手、強度 0–1、秒）。桌面和測試是 null。</summary>
         public Action<HandSide, float, float> Haptics { get; set; }
@@ -68,6 +82,11 @@ namespace Homebound.Runtime.Barista
         internal void NotifyServed(ServingSpot spot, Cup cup)
         {
             Served?.Invoke(spot, cup);
+        }
+
+        internal void NotifyFilterDiscarded(bool used)
+        {
+            FilterDiscarded?.Invoke(used);
         }
 
         /// <summary>basket 附近（seatRadius 內）、而且收得下這支把手的沖煮頭；沒有就是 null。</summary>
@@ -115,20 +134,23 @@ namespace Homebound.Runtime.Barista
         }
 
         /// <summary>
-        /// 重新開店：工具回原位、杯子和下壺倒空、把手清掉粉、豆杯重新裝豆、濾杯換新的濾紙（事件開始前、每天第一次進吧台時）。
+        /// 重新開店：工具回原位、杯子和下壺倒空、把手清掉粉（粉碗是乾淨的）、豆杯重新裝豆、濾杯清空（事件開始前、每天第一次進吧台時）。
+        /// 第八批 bar1：以前會直接換好新的濾紙；現在濾杯是空的，濾紙回到那一疊上面，要自己折、自己放（使用者第 7 點）。
         /// 拿在手上的東西不動。
         /// </summary>
         public void Reopen()
         {
             TidyUp();
             foreach (Portafilter p in Portafilters)
-                if (p != null && !p.IsHeld) p.Knock();
+                if (p != null && !p.IsHeld) p.ResetClean();
             foreach (Cup c in Cups)
                 if (c != null && !c.IsHeld) c.Empty();
             if (Server != null && !Server.IsHeld) Server.Empty();
             if (CatchCup != null && !CatchCup.IsHeld) CatchCup.Empty();
             if (BeanCup != null && !BeanCup.IsHeld) BeanCup.Refill();
             if (PourOver != null) PourOver.ChangeFilter();
+            if (Filter != null) Filter.ResetToStack();
+            if (Guide != null) Guide.ResetRuns();
         }
 
         void OnDestroy()

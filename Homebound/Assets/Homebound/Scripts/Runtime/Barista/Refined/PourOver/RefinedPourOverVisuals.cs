@@ -147,6 +147,46 @@ namespace Homebound.Runtime.Barista
             return stream;
         }
 
+        // ---- 第八批 bar1 ----
+
+        public void FilterPaper(Transform visual, BarStation station, out Transform flat, out Transform folded, out Transform cone, out Transform used)
+        {
+            RefinedPourOverMaterials m = Ensure(station);
+            flat = Pivot(visual, "攤平", Vector3.zero);
+            var mesh = new RefinedPourOverMesh();
+            RefinedPourOverFilter.Flat(mesh, m);
+            mesh.Flush(flat, station, "濾紙");
+            folded = Pivot(visual, "折好的", Vector3.zero);
+            RefinedPourOverFilter.Flat(mesh, m);
+            RefinedPourOverFilter.Crease(mesh, m);
+            mesh.Flush(folded, station, "折好的濾紙");
+            cone = Pivot(visual, "錐形", Vector3.zero);
+            RefinedPourOverFilter.Cone(mesh, m);
+            mesh.Flush(cone, station, "濾紙");
+            used = Pivot(visual, "濕粉", Vector3.zero);
+            RefinedPourOverFilter.UsedGrounds(mesh, m);
+            mesh.Flush(used, station, "粉");
+        }
+
+        /// <summary>
+        /// 一疊濾紙、濾紙桶、兩本店長的筆記本：全部用拼貼貼圖（一個材質、一個 renderer；咖啡廳的繪製數量有上限）。吧台座標。
+        /// </summary>
+        public void FilterStand(Transform visual, BarStation station)
+        {
+            RefinedPourOverMaterials m = Ensure(station);
+            var mesh = new RefinedPourOverMesh();
+            RefinedPourOverFilter.Stand(mesh, m);
+            mesh.Flush(visual, station, "濾紙架、濾紙桶、筆記本");
+        }
+
+        public void Ek43Clamp(Transform visual, BarStation station)
+        {
+            RefinedPourOverMaterials m = Ensure(station);
+            var mesh = new RefinedPourOverMesh();
+            RefinedPourOverEk43.Clamp(mesh, m);
+            mesh.Flush(visual, station, "EK43 的夾片");
+        }
+
         public Transform DripperBed(Transform visual, BarStation station)
         {
             RefinedPourOverMaterials m = Ensure(station);

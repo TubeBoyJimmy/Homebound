@@ -36,6 +36,11 @@ namespace Homebound.Core
         public float preinfusionSecondsMax = 12f;
         /// <summary>評分時，預浸的秒數只算這個比例（有做預浸的那一杯，碼表上久一點是正常的）。</summary>
         public float preinfusionDiscount = 0.4f;
+        /// <summary>
+        /// 敲掉粉餅之後沒用毛巾擦粉碗就接粉（第八批 bar1，使用者 2026-12-10 的第 8 點）：這一杯最多是哪一級
+        /// （0 可惜、1 不錯、2 很棒＝不扣分）。預設 1：只是「很棒」變「不錯」、多一句說明，不會變成懲罰。
+        /// </summary>
+        public int wetBasketMaxGrade = 1;
 
         // ---- 義式：模擬 ----
 
@@ -137,6 +142,7 @@ namespace Homebound.Core
             if (bloomWaterMinG < 0f || bloomWaterMaxG < bloomWaterMinG || bloomSeconds <= 0f) problems.Add("悶蒸的範圍不對");
             if (tampEnough <= 0f || tampEnough > 1f) problems.Add("填壓夠不夠的門檻要在 0–1 之間");
             if (preinfusionDiscount < 0f || preinfusionDiscount > 1f) problems.Add("預浸的折扣要在 0–1 之間");
+            if (wetBasketMaxGrade < 0 || wetBasketMaxGrade > 2) problems.Add("沒擦粉碗的上限等級要在 0–2 之間（0 可惜、1 不錯、2 不扣分）");
             return problems;
         }
     }

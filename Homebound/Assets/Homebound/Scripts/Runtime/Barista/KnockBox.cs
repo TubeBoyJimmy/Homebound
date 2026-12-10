@@ -12,6 +12,7 @@ namespace Homebound.Runtime.Barista
     {
         [SerializeField] string displayName = "敲渣桶";
         Transform _bar;
+        BarStation _station;
 
         public string InteractableName => displayName;
         /// <summary>橫桿的位置（VR 的敲渣看濾杯離這裡多近）。</summary>
@@ -20,9 +21,10 @@ namespace Homebound.Runtime.Barista
 
         public event Action<Portafilter> Knocked;
 
-        public void Setup(Transform bar)
+        public void Setup(Transform bar, BarStation station = null)
         {
             _bar = bar;
+            _station = station;
         }
 
         public bool CanUse(IGrabbable tool, out string reason)
@@ -44,7 +46,9 @@ namespace Homebound.Runtime.Barista
         public void Use(IGrabbable tool, HandSide hand)
         {
             var p = (Portafilter)tool;
+            bool spent = p.Spent;
             p.Knock();
+            if (_station != null) _station.Sound.Raise(BarCue.Knock, BarPoint, string.Empty, spent ? 1f : 0f);
             KnockCount++;
             Knocked?.Invoke(p);
         }

@@ -141,6 +141,7 @@ title: E6_Sit
 （電梯裡越來越涼。她把包包抱得更緊了一點。）
 -> （把外套脫下來，遞給她）披著吧。這裡很涼。
     <<set $e6_warm to true>>
+    <<flag "ks_e6_jacket">>
     <<face Surprised>>
     她: ……那你呢？
     -> 我不冷。

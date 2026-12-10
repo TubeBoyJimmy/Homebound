@@ -52,6 +52,9 @@ title: Topic_ask_work
     她: 其實大部分的時間，都在寫一份「為什麼這個東西該存在」的文件，然後被退回來。
     -> 你們公司的東西，我說不定用過。
         她: 說不定喔。下次在店裡看到，我偷偷指給你看。
+        <<if has_keepsake("her_note_thanks")>>
+            她: ……其實你已經有一樣了。那張便條紙，是我們公司的。
+        <<endif>>
     -> 聽起來很辛苦。
         她: 還好啦。……做出來的東西被人放進包包裡，那種感覺還是很好。
 <<endif>>
@@ -668,6 +671,7 @@ title: Topic_ask_new_proposal
     她: 按下去的時候，手有一點抖。
 -> 恭喜你。
     她: 謝謝。……第一本樣品出來，我要送你。
+    <<flag "ks_promised_sample">>
 <<learn "homebound_notebook">>
 ===
 

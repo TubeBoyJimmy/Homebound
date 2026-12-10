@@ -58,6 +58,14 @@ namespace Homebound.Runtime.Characters
         /// <summary>目前表情的強度（0–1；一般是 1）。</summary>
         public float CurrentWeight { get; private set; } = 1f;
 
+        // 「先做這個表情、過幾秒自己換成那個」（SetExpressionThen）：還在等的那一次
+        bool _thenPending;
+        FaceExpression _thenFrom;
+        FaceExpression _thenTo;
+        float _thenAt;
+        /// <summary>有一個「等一下自己換表情」正在等（測試、除錯看）。</summary>
+        public bool HasPendingChange => _thenPending;
+
         public void Init(Vrm10Instance instance)
         {
             _expression = instance.Runtime.Expression;
@@ -81,9 +89,40 @@ namespace Homebound.Runtime.Characters
                 Debug.LogWarning($"[表情] {name} 的模型沒有「{expression}」表情，維持「{Current}」");
                 return false;
             }
+            _thenPending = false; // 別人換了表情：之前排的「等一下換成…」就不算了
             Current = expression;
             CurrentWeight = Mathf.Clamp01(weight);
             return true;
+        }
+
+        /// <summary>
+        /// 先換成 first，seconds 秒之後自己換成 then；這段時間裡表情被別的地方換掉（下一句台詞、事件結束回到平常、她不舒服的反應）就不換。
+        /// 用在對話裡的「笑」：這個模型的 Happy 是完全閉著眼睛的笑，一直閉著眼說話很怪——先閉眼笑一下，再換成睜著眼的微笑（Relaxed）。
+        /// 模型沒有 then 這個表情時，就只是換成 first。
+        /// </summary>
+        public bool SetExpressionThen(FaceExpression first, float seconds, FaceExpression then)
+        {
+            if (!SetExpression(first)) return false;
+            if (!Supports(then) || then == first) return true;
+            _thenPending = true;
+            _thenFrom = first;
+            _thenTo = then;
+            _thenAt = Time.time + Mathf.Max(0f, seconds);
+            return true;
+        }
+
+        /// <summary>對話裡的「笑」閉眼笑多久之後換成睜著眼的微笑（秒）。</summary>
+        public const float DialogueLaughSeconds = 1.3f;
+
+        /// <summary>
+        /// 對話換表情用的入口（腳本裡的 face 指令）：「笑」先閉眼笑一下，再換成睜著眼的微笑停著；其他表情照舊。
+        /// 拍照的姿勢、除錯的 F2 直接呼叫 <see cref="SetExpression"/>，不受影響。
+        /// </summary>
+        public bool SetDialogueExpression(FaceExpression expression)
+        {
+            return expression == FaceExpression.Happy
+                ? SetExpressionThen(FaceExpression.Happy, DialogueLaughSeconds, FaceExpression.Relaxed)
+                : SetExpression(expression);
         }
 
         /// <summary>「稍微困擾」：難過的表情用 <see cref="SlightlyTroubledWeight"/> 的強度；模型沒有難過的表情時用生氣的表情。</summary>
@@ -102,6 +141,7 @@ namespace Homebound.Runtime.Characters
                 FaceExpression next = CycleOrder[(start + step) % CycleOrder.Length];
                 if (Supports(next))
                 {
+                    _thenPending = false;
                     Current = next;
                     CurrentWeight = 1f;
                     break;
@@ -132,6 +172,13 @@ namespace Homebound.Runtime.Characters
 
         void Update()
         {
+            if (_thenPending && Time.time >= _thenAt)
+            {
+                FaceExpression to = _thenTo;
+                bool still = Current == _thenFrom && CurrentWeight >= 0.99f;
+                _thenPending = false;
+                if (still) SetExpression(to);
+            }
             if (_expression == null) return;
             float step = Time.deltaTime / BlendSeconds;
             for (int i = 0; i < Weighted.Length; i++)

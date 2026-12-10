@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "entries": [
+    { "id": "badge_returned", "eventIds": ["E1_dropped_badge"], "memory": "badge_returned", "flag": "", "group": "chapter", "title": "撿到她的員工證", "line": "她掉了員工證，你撿起來還她。她說謝謝的聲音，好小。", "lineWithoutFlag": "", "hint": "某一天的車上", "talkNode": "", "once": true, "order": 10 },
+    { "id": "first_talk", "eventIds": ["E10_platform_meet", "E4_overtime_meet"], "memory": "first_talk", "flag": "", "group": "chapter", "title": "第一次聊開", "line": "等車的時候，第一次好好說了話。", "lineWithoutFlag": "", "hint": "等車的時候", "talkNode": "", "once": false, "order": 20 },
+    { "id": "exchanged_contacts", "eventIds": ["E8_exchange_contacts"], "memory": "exchanged_contacts", "flag": "", "group": "chapter", "title": "交換了聯絡方式", "line": "她的大頭貼是巷口的橘貓。", "lineWithoutFlag": "", "hint": "回家的車上", "talkNode": "", "once": false, "order": 30 },
+    { "id": "first_date", "eventIds": ["E12_cafe_date"], "memory": "first_date", "flag": "", "group": "chapter", "title": "第一次約會", "line": "站前那家咖啡廳。她說一個人的時候，一直不好意思進去。", "lineWithoutFlag": "", "hint": "下車之後", "talkNode": "", "once": false, "order": 40 },
+    { "id": "confession", "eventIds": ["E9_farewell"], "memory": "confession", "flag": "", "group": "chapter", "title": "告白", "line": "路口。她說：每天上車之前，都會先找你在哪裡。", "lineWithoutFlag": "", "hint": "路口", "talkNode": "", "once": false, "order": 50 },
+
+    { "id": "shared_umbrella", "eventIds": ["E30_daily_umbrella_walk"], "memory": "shared_umbrella", "flag": "", "group": "daily", "title": "共撐一把傘", "line": "出站的時候下雨。一把傘，兩個人各濕了一邊的肩膀。", "lineWithoutFlag": "", "hint": "下雨的日子", "talkNode": "", "once": false, "order": 60 },
+    { "id": "doze", "eventIds": ["E25_daily_doze"], "memory": "", "flag": "eb_doze_woke", "group": "daily", "title": "她在車上睡著了", "line": "她在回家的車上睡著了。到站的時候，你輕聲叫醒她。", "lineWithoutFlag": "她在回家的車上睡著了。提示音響的時候，她自己醒了。", "hint": "她很累的那一天", "talkNode": "KeepsakeTalk_doze", "once": false, "order": 70 },
+
+    { "id": "bar_shift", "eventIds": ["E14_bar_shift"], "memory": "bar_shift", "flag": "", "group": "place", "title": "一日店長", "line": "你站進吧台，沖了一杯給她。她叫你「店長」。", "lineWithoutFlag": "", "hint": "咖啡廳", "talkNode": "", "once": false, "order": 80 },
+    { "id": "she_visited", "eventIds": ["E13_visit"], "memory": "she_visited", "flag": "", "group": "place", "title": "她來家裡", "line": "她從陽台看見每天搭的那條線。", "lineWithoutFlag": "", "hint": "你住的地方", "talkNode": "", "once": false, "order": 90 },
+
+    { "id": "stuck_elevator", "eventIds": ["E6_stuck_elevator"], "memory": "stuck_elevator", "flag": "ks_e6_jacket", "group": "night", "title": "困在電梯裡", "line": "電梯停住的四十分鐘。你把外套遞給她。她說，那件外套很暖。", "lineWithoutFlag": "電梯停住的四十分鐘。她小聲數著數字，你一直陪她說話。", "hint": "很晚的那一天", "talkNode": "", "once": true, "order": 100 },
+    { "id": "depot_night", "eventIds": ["E5_depot_night"], "memory": "depot_night", "flag": "", "group": "night", "title": "在機廠醒來", "line": "末班車睡過頭，醒來在機廠。", "lineWithoutFlag": "", "hint": "很晚很晚的夜裡", "talkNode": "", "once": true, "order": 110 },
+
+    { "id": "her_birthday", "eventIds": [], "memory": "her_birthday", "flag": "", "group": "day", "title": "她的生日", "line": "秋天快結束的星期三。她說：普通的一天，原來也可以過得這麼好。", "lineWithoutFlag": "", "hint": "秋天快結束的時候", "talkNode": "", "once": false, "order": 120 },
+    { "id": "jelly_exhibit", "eventIds": [], "memory": "jelly_exhibit", "flag": "", "group": "day", "title": "水母特展", "line": "很暗的展廳裡，水母一收一放。她說，像在看一個很慢很慢的呼吸。", "lineWithoutFlag": "", "hint": "水族館的特展", "talkNode": "", "once": false, "order": 130 },
+    { "id": "film_premiere", "eventIds": [], "memory": "film_premiere", "flag": "", "group": "day", "title": "那部傍晚顏色的電影", "line": "上映的第一天。散場後她說：原來下班的顏色，是這個樣子。", "lineWithoutFlag": "", "hint": "電影院", "talkNode": "", "once": false, "order": 140 }
+  ]
+}

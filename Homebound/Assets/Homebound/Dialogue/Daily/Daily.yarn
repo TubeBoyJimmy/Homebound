@@ -167,6 +167,7 @@ title: Daily_Doze
 -> （輕聲叫她）……到了喔。
     <<event she_wakes>>
     <<daily_bonus "wake">>
+    <<flag "eb_doze_woke">>
     （她抬起頭，眨了兩下眼睛，看了一眼窗外的站名。）
     <<if stage() <= 1>>
         <<face Surprised>>

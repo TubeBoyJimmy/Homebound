@@ -58,6 +58,8 @@ namespace Homebound.Runtime.Commute
             public string FollowupKind = string.Empty;
             /// <summary>今天拿出來問她的那一樣東西（id；她收下或說今天先不要之後，台詞照這個寫）。</summary>
             public string OfferedItem = string.Empty;
+            /// <summary>collect1：今天說過（或問過）的那一次是哪一個事件（同一次開場，收藏的那一段就不演）。</summary>
+            public string FollowupInstance = string.Empty;
         }
 
         /// <summary>測試、除錯用（見 <see cref="EarlyForcing"/>）。</summary>
@@ -330,7 +332,12 @@ namespace Homebound.Runtime.Commute
         public void EarlyLater()
         {
             if (Early != null) Early.FollowupDone = true;
+            if (Early != null && DialogueBridge.Current != null) Early.FollowupInstance = DialogueBridge.Current.Session.InstanceId; // collect1
         }
+
+        /// <summary>collect1：這一次（這個事件）的開場，一個人的回家路已經演了一段（說起那件事、問她要不要東西、或你說等一下再說）。</summary>
+        public bool EarlyFollowupPlayedIn(string instanceId) =>
+            Early != null && Early.FollowupDone && !string.IsNullOrEmpty(instanceId) && Early.FollowupInstance == instanceId;
 
         void MarkFollowup(string kind, string note)
         {
@@ -338,6 +345,7 @@ namespace Homebound.Runtime.Commute
             {
                 Early.FollowupDone = true;
                 Early.FollowupKind = kind;
+                if (DialogueBridge.Current != null) Early.FollowupInstance = DialogueBridge.Current.Session.InstanceId; // collect1
             }
             if (Daily != null && note.Length > 0) Daily.Notes.Add(note);
         }

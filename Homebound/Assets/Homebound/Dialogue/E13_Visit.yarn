@@ -114,6 +114,11 @@ title: E13_Again
     她: ……啊，是我們那一班的線。
     她: 從這裡看了幾次，還是會想：現在坐在裡面的人，知不知道有人在看。
 <<endif>>
+<<if has_keepsake("her_tea") and not stuck_tonight()>>
+    <<face Happy>>
+    她: ……今天泡的，是我家的茶吧。爸爸的茶，被你泡得比我好喝。
+    她: ……不准告訴他。
+<<endif>>
 <<relate 2 3 2 "她又來家裡坐了一下">>
 <<if is_saturday()>>
     她: ……又待到這麼晚。我該回去了。明天要洗衣服，很重要的工作喔。

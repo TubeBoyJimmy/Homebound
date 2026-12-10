@@ -38,6 +38,8 @@ namespace Homebound.Runtime.Barista
             BuildPourOver(station, visuals, display, root.transform);
             BuildServing(station, visuals, root.transform);
             BuildTools(station, visuals, root.transform);
+            BuildRound2(station, visuals, root.transform);
+            station.Guide = BarGuide.Create(station, root.transform);
             return station;
         }
 
@@ -122,8 +124,10 @@ namespace Homebound.Runtime.Barista
         {
             ItemSocket seat = Socket(station, machine, name + "（裝把手）", new Vector3(gx, BaristaLayout.GroupSeatY, groupZ),
                 new Vector3(0.09f, 0.05f, 0.09f), new Vector3(0f, -0.02f, 0f), station.Feel.groupSeatRadius, ItemKind.Portafilter);
+            seat.Surface = BarSurface.GroupHead;
             ItemSocket tray = Socket(station, machine, name + " 的杯位", new Vector3(gx, BaristaLayout.TrayY, groupZ),
                 new Vector3(0.10f, 0.02f, 0.10f), new Vector3(0f, 0.01f, 0f), station.Feel.socketCaptureRadius, ItemKind.Cup);
+            tray.Surface = BarSurface.DripTray;
             tray.Gate = item => item is Cup cup && cup.Height > BaristaLayout.GroupCupClearance ? "這個杯子太高，放不進沖煮頭下面" : null;
 
             Transform stream = Child(machine, name + " 的水柱", new Vector3(gx, BaristaLayout.SpoutY, groupZ));
@@ -147,6 +151,7 @@ namespace Homebound.Runtime.Barista
             Vector3 mat = BaristaLayout.TampMat;
             station.TampMat = Socket(station, tamp, "填壓墊", new Vector3(mat.x, mat.y + BaristaLayout.PortafilterRestHeight, mat.z),
                 new Vector3(0.12f, 0.03f, 0.12f), new Vector3(0f, -BaristaLayout.PortafilterRestHeight + 0.015f, 0f), station.Feel.socketCaptureRadius, ItemKind.Portafilter);
+            station.TampMat.Surface = BarSurface.TampMat;
 
             Transform box = Child(root, "敲渣桶");
             visuals.KnockBox(Visual(box), station);
@@ -157,7 +162,7 @@ namespace Homebound.Runtime.Barista
             collider.size = new Vector3(size.x, size.y + 0.024f, size.z);
             Transform bar = Child(box, "橫桿", BaristaLayout.KnockBar);
             var knock = box.gameObject.AddComponent<KnockBox>();
-            knock.Setup(bar);
+            knock.Setup(bar, station);
             station.KnockBox = knock;
         }
 
@@ -174,6 +179,7 @@ namespace Homebound.Runtime.Barista
                 new Vector3(BaristaLayout.GrinderWidth - 0.01f, BaristaLayout.GrinderHeight, bodyDepth));
             ItemSocket fork = Socket(station, machine, "磨豆機的把手架", BaristaLayout.GrinderFork, new Vector3(0.10f, 0.05f, 0.10f), new Vector3(0f, -0.02f, 0f),
                 station.Feel.socketCaptureRadius, ItemKind.Portafilter);
+            fork.Surface = BarSurface.GrinderFork;
             SegmentDisplay grams = Display(display, machine, "磨豆機的克數", BaristaLayout.GrinderDisplay, 0.026f, Quaternion.identity);
             var grinder = machine.gameObject.AddComponent<GrinderByWeight>();
             grinder.Setup(station, fork, grams);
@@ -226,13 +232,19 @@ namespace Homebound.Runtime.Barista
             var button = switchObject.gameObject.AddComponent<PressButton>();
             button.SetDisplayName("EK43 的開關");
 
-            ItemSocket catchSpot = Socket(station, machine, "出粉口下面", BaristaLayout.CatchCupSpot, new Vector3(0.09f, 0.02f, 0.09f), new Vector3(0f, 0.01f, 0f),
+            // 接粉杯夾在出粉口（第八批 bar1）：空著的時候，準心對著出粉口下面那一段（杯子會掛的地方）就是這個放置點
+            ItemSocket catchSpot = Socket(station, machine, "出粉口（夾上接粉杯）", BaristaLayout.CatchCupSpot,
+                new Vector3(0.09f, BaristaLayout.CatchCupHeight, 0.09f), new Vector3(0f, BaristaLayout.CatchCupHeight / 2f, 0f),
                 station.Feel.socketCaptureRadius, ItemKind.CatchCup);
+            catchSpot.Surface = BarSurface.Ek43Clamp;
+            // 夾片：會動的零件（夾上、拿下時動一下）
+            Transform clamp = Child(machine, "夾片", BaristaLayout.Ek43ClampPivot);
+            visuals.Ek43Clamp(Visual(clamp), station);
             // 刻度的數字（實機沒有這個顯示）：在立柱正面的中段，字高 2.2 公分（立柱正面約 6 公分寬，「16.0」放得下）
             SegmentDisplay grindDisplay = Display(display, machine, "刻度", BaristaLayout.Ek43Display, 0.022f, Quaternion.identity);
 
             var grinder = machine.gameObject.AddComponent<Ek43Grinder>();
-            grinder.Setup(station, dial, button, catchSpot, hopper, hopperMouth, grindDisplay);
+            grinder.Setup(station, dial, button, catchSpot, hopper, hopperMouth, grindDisplay, clamp);
             // 一開始的刻度偏細：要自己轉到想要的粗細
             grinder.SetGrind(station.Feel.ek43StartGrind);
             station.Ek43 = grinder;
@@ -249,6 +261,7 @@ namespace Homebound.Runtime.Barista
             Solid(area, "電子秤", new Vector3(scale.x, scale.y - size.y / 2f, scale.z), size);
             ItemSocket scaleSpot = Socket(station, area, "電子秤", scale, new Vector3(0.11f, 0.02f, 0.11f), new Vector3(0f, 0.01f, 0f),
                 station.Feel.socketCaptureRadius, ItemKind.Server);
+            scaleSpot.Surface = BarSurface.Scale;
 
             // 濾杯：拿著接粉杯對它按 E（倒粉）、空手按 E（換濾紙）；桌面注水時準心對到的就是它的頂面
             Vector3 centre = BaristaLayout.DripperCentre;
@@ -266,9 +279,20 @@ namespace Homebound.Runtime.Barista
             SegmentDisplay grams = Display(display, area, "秤的克數", BaristaLayout.ScaleGramsDisplay, 0.016f, tilted);
             SegmentDisplay time = Display(display, area, "秤的碼表", BaristaLayout.ScaleTimeDisplay, 0.016f, tilted);
 
+            // 濾杯上收濾紙的放置點（第八批 bar1）：沒放濾紙時準心對著濾杯的上面就是它；拿著接粉杯對它時說「還沒有濾紙」
+            ItemSocket filterSpot = Socket(station, area, "濾杯（放濾紙）", BaristaLayout.DripperFilterSpot,
+                new Vector3(2f * BaristaLayout.DripperRimRadius, 0.02f, 2f * BaristaLayout.DripperRimRadius), new Vector3(0f, 0f, 0f),
+                station.Feel.socketCaptureRadius, ItemKind.Filter);
+            filterSpot.Surface = BarSurface.Dripper;
+
             var pourOver = area.gameObject.AddComponent<PourOverStation>();
-            pourOver.Setup(station, scaleSpot, dripper, dripperObject, bed, grams, time);
+            pourOver.Setup(station, scaleSpot, dripper, dripperObject, bed, grams, time, filterSpot);
             station.PourOver = pourOver;
+            filterSpot.OtherItemReason = item =>
+            {
+                if (item is CatchCup && !pourOver.CanTakeGrounds(out string why)) return why;
+                return item is CatchCup ? null : "濾杯上只放得下濾紙";
+            };
         }
 
         // ---- 出杯 ----
@@ -279,6 +303,7 @@ namespace Homebound.Runtime.Barista
             visuals.ServingMat(Visual(area), station);
             ItemSocket socket = Socket(station, area, "出杯的位置", BaristaLayout.ServingSpot + Vector3.up * 0.004f, new Vector3(0.12f, 0.02f, 0.12f),
                 new Vector3(0f, 0.01f, 0f), station.Feel.socketCaptureRadius, ItemKind.Cup);
+            socket.Surface = BarSurface.Serving;
             var spot = socket.gameObject.AddComponent<ServingSpot>();
             spot.Setup(station);
             station.ServingSpots.Add(spot);
@@ -331,6 +356,7 @@ namespace Homebound.Runtime.Barista
             for (int i = 0; i < BaristaLayout.CupCount; i++)
             {
                 ItemSocket rest = Socket(station, tools, "溫杯區", BaristaLayout.CupHome(i), new Vector3(0.09f, 0.02f, 0.09f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
+                rest.Surface = BarSurface.CupWarmer;
                 Cup cup = BuildCup(station, tools, $"濃縮杯 {i + 1}", visuals.EspressoCup, BaristaLayout.CupRadius, BaristaLayout.CupHeight, BaristaLayout.CupCapacityG,
                     new Vector3(0f, -0.03f, 0.07f));
                 Place(rest, cup);
@@ -408,6 +434,94 @@ namespace Homebound.Runtime.Barista
             }
         }
 
+        // ---- 第八批 bar1：Leva 溫杯格柵上的杯子、濾紙、濾紙桶、毛巾、擺設 ----
+
+        static void BuildRound2(BarStation station, IBarVisuals visuals, Transform root)
+        {
+            float back = station.Feel.itemReturnSeconds;
+            float capture = station.Feel.socketCaptureRadius;
+            Transform tools = root.Find("工具");
+
+            // Leva 頂上的溫杯格柵：Leva 用的濃縮杯、卡布奇諾杯（連杯碟）、拿鐵杯——都是真的拿得起來、放得進沖煮頭下面的杯子。
+            // 加在 station.Cups 的最後面（前面的索引照舊：濃縮杯 0–3、馬克杯 4–5）。
+            for (int i = 0; i < BaristaLayout.LevaCupCount; i++)
+            {
+                ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.LevaCupHome(i), new Vector3(0.09f, 0.02f, 0.09f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
+                rest.Surface = BarSurface.CupWarmer;
+                Cup cup = BuildCup(station, tools, $"濃縮杯 {BaristaLayout.CupCount + i + 1}", visuals.EspressoCup, BaristaLayout.CupRadius, BaristaLayout.CupHeight,
+                    BaristaLayout.CupCapacityG, new Vector3(0f, -0.03f, 0.07f));
+                Place(rest, cup);
+                station.Cups.Add(cup);
+            }
+            for (int i = 0; i < BaristaLayout.CappuccinoCupCount; i++)
+            {
+                ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.CappuccinoCupHome(i), new Vector3(0.14f, 0.02f, 0.14f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
+                rest.Surface = BarSurface.CupWarmer;
+                Cup cup = BuildCup(station, tools, $"卡布奇諾杯 {i + 1}", visuals.CappuccinoCup, BaristaLayout.CappuccinoSaucerRadius, BaristaLayout.CappuccinoCupHeight,
+                    BaristaLayout.CappuccinoCupCapacityG, new Vector3(0f, -0.035f, 0.085f));
+                Place(rest, cup);
+                station.Cups.Add(cup);
+            }
+            for (int i = 0; i < BaristaLayout.LatteCupCount; i++)
+            {
+                ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.LatteCupHome(i), new Vector3(0.11f, 0.02f, 0.11f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
+                rest.Surface = BarSurface.CupWarmer;
+                Cup cup = BuildCup(station, tools, $"拿鐵杯 {i + 1}", visuals.LatteCup, BaristaLayout.LatteCupRadius, BaristaLayout.LatteCupHeight,
+                    BaristaLayout.LatteCupCapacityG, new Vector3(0f, -0.035f, 0.08f));
+                Place(rest, cup);
+                station.Cups.Add(cup);
+            }
+
+            // 一疊濾紙、濾紙桶（外觀）
+            Transform stand = Child(root, "濾紙架");
+            visuals.FilterStand(Visual(stand), station);
+            Vector3 b = BaristaLayout.FilterBin;
+            Solid(stand, "濾紙桶", new Vector3(b.x, (BaristaLayout.FilterBinHeight - 0.02f) / 2f, b.z),
+                new Vector3(2f * BaristaLayout.FilterBinRadius, BaristaLayout.FilterBinHeight - 0.02f, 2f * BaristaLayout.FilterBinRadius));
+            ItemSocket binMouth = Socket(station, stand, "濾紙桶", new Vector3(b.x, BaristaLayout.FilterBinHeight, b.z),
+                new Vector3(2f * BaristaLayout.FilterBinRadius, 0.02f, 2f * BaristaLayout.FilterBinRadius), new Vector3(0f, -0.01f, 0f), capture, ItemKind.Filter);
+            binMouth.Surface = BarSurface.Bin;
+            var bin = binMouth.gameObject.AddComponent<FilterBin>();
+            bin.Setup(station);
+            station.FilterBin = bin;
+
+            // 濾紙：平常在那一疊的最上面
+            {
+                ItemSocket stack = Socket(station, stand, "一疊濾紙", BaristaLayout.FilterStackTop,
+                    new Vector3(BaristaLayout.FilterFlatWidth, 0.012f, BaristaLayout.FilterFlatDepth), new Vector3(0f, 0.002f, 0f), capture, ItemKind.Filter);
+                Transform item = Child(tools, "濾紙");
+                visuals.FilterPaper(Visual(item), station, out Transform flat, out Transform folded, out Transform cone, out Transform used);
+                ItemCollider(item, new Vector3(0f, 0.004f, 0f), new Vector3(BaristaLayout.FilterFlatWidth, 0.012f, BaristaLayout.FilterFlatDepth));
+                var paper = item.gameObject.AddComponent<FilterPaper>();
+                paper.Setup("濾紙", ItemKind.Filter, back);
+                paper.SetGrip(new Vector3(0f, -0.02f, 0.07f), Quaternion.identity);
+                stack.Placed += placed => (placed as FilterPaper)?.OnBackOnStack();
+                Place(stack, paper);
+                // VR：另一隻手捏的接縫（扇形左邊的直邊中間）。放在 Place 之後：不算在濾紙自己的碰撞體裡，只有拿在 VR 的手上時才打開
+                Transform seamObject = Child(item, "接縫", new Vector3(-0.029f, 0.004f, -0.0105f));
+                seamObject.gameObject.AddComponent<SphereCollider>().radius = 0.03f;
+                var seam = seamObject.gameObject.AddComponent<FilterSeam>();
+                paper.SetupFilter(station, stack, flat, folded, cone, used, seam);
+                station.Filter = paper;
+            }
+
+            // 擦粉碗的乾毛巾：填壓墊和敲渣桶之間（固定在檯面上；拿著把手對它按 E，VR 把濾杯在上面抹一下）
+            {
+                Vector3 home = BaristaLayout.TowelHome;
+                Vector3 size = BaristaLayout.TowelSize;
+                Transform item = Child(tools, "吧台毛巾（乾）", home);
+                visuals.Towel(Visual(item), station);
+                ItemCollider(item, new Vector3(0f, size.y / 2f + 0.002f, 0f), new Vector3(size.x, size.y + 0.004f, size.z));
+                var towel = item.gameObject.AddComponent<BarTowel>();
+                towel.SetupTowel(station);
+                station.Towel = towel;
+            }
+
+            // 擺設：溫杯區的擺設杯、奶缸和橡膠墊、擦蒸氣管的濕毛巾（第二段才會用）
+            Transform extras = Child(root, "擺設");
+            visuals.Extras(Visual(extras), station);
+        }
+
         delegate Transform CupVisual(Transform visual, BarStation station);
 
         static Cup BuildCup(BarStation station, Transform parent, string name, CupVisual draw, float radius, float height, float capacityG, Vector3 grip)
@@ -477,6 +591,8 @@ namespace Homebound.Runtime.Barista
             var socket = t.gameObject.AddComponent<ItemSocket>();
             socket.Setup(name, captureRadius, accepts);
             station.Sockets.Add(socket);
+            // 聲音的時刻（第八批 bar1）：東西放到這裡（Key 是東西的種類、Value 是哪一種地方）
+            socket.Placed += item => station.Sound.Raise(BarCue.ItemPlaced, socket.transform.position, item.Kind.ToString(), (float)socket.Surface);
             return socket;
         }
 

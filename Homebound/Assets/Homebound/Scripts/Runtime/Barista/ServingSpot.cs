@@ -22,7 +22,9 @@ namespace Homebound.Runtime.Barista
             Socket.Owner = this;
             Socket.Placed += item =>
             {
-                if (item is Cup cup) _station.NotifyServed(this, cup);
+                if (!(item is Cup cup)) return;
+                _station.Sound.Raise(BarCue.Served, transform.position, string.Empty, cup.HasDrink && cup.Result != null ? 1f : 0f);
+                _station.NotifyServed(this, cup);
             };
         }
     }

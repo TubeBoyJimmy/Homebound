@@ -14,6 +14,7 @@ title: Early_Followup
 <<elseif early_followup() == "seed" and early_seed_node() != "">>
     <<detour {early_seed_node()}>>
 <<endif>>
+<<detour Keepsake_Moments>>
 ===
 
 // ---- 問她要不要你帶的小東西 ----
@@ -38,6 +39,7 @@ title: Early_Offer
     <<ask "offer_snack">>
     <<if consent() == "accepted">>
         <<early_give>>
+        <<keepsake "gave_{early_given()}">>
         <<detour Early_OfferYes>>
     <<else>>
         <<early_keep>>

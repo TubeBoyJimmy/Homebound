@@ -386,7 +386,7 @@ namespace Homebound.Runtime.Commute
             sb.AppendLine($"第 {day + 1} 天（星期六）結束");
             sb.AppendLine(FlowTexts.SaturdayDoneLine(_saturday.Summary));
             RelationshipState r = _root.State.Relationships.Get(CharacterIds.Heroine);
-            sb.AppendLine($"她：{StageName(r.stage)}　熟悉度 {r.familiarity}　好感 {r.affection}　信任 {r.trust}");
+            sb.AppendLine(RelationshipSummary.Line(_root.State, Homebound.Runtime.Collection.CollectionTracker.DayStart(_root.State, day))); // collect1：和平日同一個函式
             AppendStorySummary(sb);
             int events = 0;
             foreach (EventFireRecord record in _root.State.Events.History)

@@ -36,6 +36,8 @@ namespace Homebound.Runtime.Barista
         Transform _stream;
         SegmentDisplay _secondsDisplay;
         SegmentDisplay _gramsDisplay;
+        bool _wasPressurised;
+        bool _wasLocked;
 
         public string GroupName { get; private set; } = "沖煮頭";
         public ItemSocket Seat { get; private set; }
@@ -49,6 +51,8 @@ namespace Homebound.Runtime.Barista
         /// <summary>最近做完的那一次萃取的結果（照杯子接到的量算；沒放杯子是 0 公克的那種結果）。</summary>
         public DrinkResult LastResult { get; private set; }
         public float PressureBar => _source != null ? _source.PressureBar : 0f;
+        /// <summary>壓力從哪裡來（Strada 的撥桿或 Leva 的拉霸）。</summary>
+        public IPressureSource Source => _source;
         /// <summary>正在加壓或還在滴：這時把手拿不下來。</summary>
         public bool Brewing => Shot != null || (Loaded != null && PressureBar > EspressoShot.NoPressure);
         /// <summary>壓力來了但不算一杯（沒有把手、沒有粉、粉餅用過了）：只是出水。</summary>
@@ -133,13 +137,15 @@ namespace Homebound.Runtime.Barista
             bool canBrew = loaded != null && Locked && loaded.HasGrounds && !loaded.Spent;
             if (Shot == null && pressurised && canBrew)
             {
-                Shot = new EspressoShot(_station.Coffee, loaded.DoseG, loaded.Tamp, loaded.TiltDegrees, _flowScale);
+                Shot = new EspressoShot(_station.Coffee, loaded.DoseG, loaded.Tamp, loaded.TiltDegrees, _flowScale, loaded.GroundsOnDirtyBasket);
                 _cupFinal = false;
+                _station.Sound.Raise(BarCue.ShotStart, SeatPoint, GroupName);
                 ShotStarted?.Invoke(this);
             }
             Rinsing = pressurised && Shot == null;
 
             float moved = 0f;
+            float intoCup = 0f;
             if (Shot != null)
             {
                 float before = Shot.YieldG;
@@ -147,7 +153,11 @@ namespace Homebound.Runtime.Barista
                 float outG = Shot.YieldG - before;
                 moved = Shot.LastMovedG;
                 Cup cup = CupOnTray;
-                if (cup != null && !_cupFinal && outG > 0f) cup.AddLiquid(outG, DrinkKind.Espresso);
+                if (cup != null && !_cupFinal && outG > 0f)
+                {
+                    cup.AddLiquid(outG, DrinkKind.Espresso);
+                    intoCup = outG;
+                }
                 ShowNumbers(Shot.Seconds, cup != null ? cup.LiquidG : 0f);
                 if (Shot.Started && !pressurised && !Shot.Dripping) FinishShot(loaded);
             }
@@ -162,6 +172,29 @@ namespace Homebound.Runtime.Barista
                 bool flowing = (Shot != null && Shot.Dripping) || Rinsing;
                 if (_stream.gameObject.activeSelf != flowing) _stream.gameObject.SetActive(flowing);
             }
+            UpdateSound(pressure, pressurised, dt, intoCup);
+        }
+
+        /// <summary>
+        /// 聲音的時刻（第八批 bar1）：閥開、閥關（壓力 0 ↔ 有壓力）、把手鎖上、卸下；每一幀交出壓力和流速、流進杯子的流量和杯子的滿度。
+        /// </summary>
+        void UpdateSound(float pressure, bool pressurised, float dt, float intoCup)
+        {
+            BarSoundEvents sound = _station.Sound;
+            Vector3 at = SeatPoint;
+            if (pressurised && !_wasPressurised) sound.Raise(BarCue.ValveOpen, at, GroupName, pressure);
+            if (!pressurised && _wasPressurised) sound.Raise(BarCue.ValveClose, at, GroupName);
+            bool locked = Locked;
+            if (locked && !_wasLocked) sound.Raise(BarCue.PortafilterLock, at, GroupName);
+            if (!locked && _wasLocked) sound.Raise(BarCue.PortafilterUnlock, at, GroupName);
+            float flow = Shot != null ? Shot.FlowGPerSecond : Rinsing ? 12f : 0f;
+            sound.Level(BarLoop.GroupPressure, GroupName, at, pressurised || (Shot != null && Shot.Dripping), pressure, flow, Rinsing ? 1f : 0f);
+            Cup cup = CupOnTray;
+            Vector3 cupAt = cup != null ? cup.transform.position : Tray.transform.position;
+            sound.Level(BarLoop.CupStream, GroupName, cupAt, intoCup > 0f && dt > 0f, dt > 0f ? intoCup / dt : 0f,
+                cup != null ? cup.LiquidG / Mathf.Max(1f, cup.CapacityG) : 0f);
+            _wasPressurised = pressurised;
+            _wasLocked = locked;
         }
 
         void FinishShot(Portafilter loaded)
@@ -175,6 +208,7 @@ namespace Homebound.Runtime.Barista
             }
             if (loaded != null) loaded.MarkSpent();
             Shot = null;
+            _station.Sound.Raise(BarCue.ShotFinished, cup != null ? cup.transform.position : SeatPoint, GroupName, cup != null ? cup.LiquidG : 0f);
             ShotFinished?.Invoke(this, LastResult);
         }
 

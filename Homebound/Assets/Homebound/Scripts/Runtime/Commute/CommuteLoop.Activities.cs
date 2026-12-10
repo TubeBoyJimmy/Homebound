@@ -505,6 +505,13 @@ namespace Homebound.Runtime.Commute
                     labels.Add(FlowTexts.MoreItems(page + 1, pages));
                     enabled.Add(true);
                 }
+                // collect1：給自己的那一樣（知道她第一年做的筆記本之後才有；買了收進收藏，不是禮物、不改她的數值）
+                KeepsakeData self = Homebound.Runtime.Collection.KeepsakeShop.ForCounter(_root.State, ShopCounters.DepartmentStore, counterId);
+                if (self != null)
+                {
+                    labels.Add(Homebound.Runtime.Collection.KeepsakeShop.Label(_root.State, self));
+                    enabled.Add(story.CanAfford(self.price));
+                }
                 labels.Add(FlowTexts.NotBuying);
                 enabled.Add(true);
                 int choice;
@@ -526,6 +533,12 @@ namespace Homebound.Runtime.Commute
                 {
                     page = (page + 1) % pages;
                     continue;
+                }
+                if (self != null && choice == count + (paged ? 1 : 0))
+                {
+                    string bought = Homebound.Runtime.Collection.KeepsakeShop.Buy(_root.State, self, Today >= 0 ? Today : _root.State.Clock.Day, ShopCounters.DepartmentStore);
+                    if (bought != null) Say(bought, FlowSpec.LongHintSeconds);
+                    return;
                 }
                 return; // 不買了
             }
