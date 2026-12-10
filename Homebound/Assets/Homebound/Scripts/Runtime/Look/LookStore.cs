@@ -35,6 +35,9 @@ namespace Homebound.Runtime.Look
         /// <summary>最近一次讀檔遇到的問題（沒有是空字串）。</summary>
         public static string LastProblem { get; private set; } = string.Empty;
 
+        /// <summary>真的寫了幾次檔（測試用：測試模式沒換存檔路徑時，衣櫃、造型怎麼改都不能增加）。</summary>
+        public static int FileWrites { get; private set; }
+
         /// <summary>讀小檔；沒有檔、測試模式、讀不懂時回傳空的造型（原因在 <see cref="LastProblem"/>）。</summary>
         public static LookBook Load()
         {
@@ -70,6 +73,7 @@ namespace Homebound.Runtime.Look
                 File.WriteAllText(temp, book.ToJson(), new UTF8Encoding(false));
                 if (File.Exists(path)) File.Delete(path);
                 File.Move(temp, path);
+                FileWrites++;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)

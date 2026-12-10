@@ -904,7 +904,12 @@ namespace Homebound.Runtime.Commute
             foreach (string id in score.NewMemories)
             {
                 MemoryInfo memory = story.Catalog.Memory(id);
-                notes.Add("相簿多了一張：" + (memory != null && memory.Title.Length > 0 ? memory.Title : id));
+                string title = memory != null && memory.Title.Length > 0 ? memory.Title : null;
+                // 程式產生的回憶（照片、送了她想要的東西）不在資料表裡：標題記在那一筆回憶上（2026-12-10：原本印出代號）
+                if (title == null)
+                    foreach (MemoryRecord record in story.Memories)
+                        if (record != null && record.id == id && !string.IsNullOrEmpty(record.title)) title = record.title;
+                notes.Add("相簿多了一張：" + (title ?? id));
             }
             if (score.Revealed.Count > 0) notes.Add($"筆記本多了 {score.Revealed.Count} 件她的事");
             return notes.Count == 0 ? line : line + "（" + string.Join("；", notes) + "）";

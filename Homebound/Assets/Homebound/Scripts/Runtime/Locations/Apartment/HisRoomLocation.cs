@@ -27,16 +27,22 @@ namespace Homebound.Runtime.Locations
         const float HW = S.HalfWidth;
 
         /// <summary>開燈時的環境光（室內沒有烘焙的間接光，靠它補白牆互相反射的光，偏暖）。</summary>
-        static readonly RoomLightSwitch.AmbientColors AmbientOn = new RoomLightSwitch.AmbientColors(
+        internal static readonly RoomLightSwitch.AmbientColors AmbientOn = new RoomLightSwitch.AmbientColors(
             new Color(0.34f, 0.32f, 0.29f), new Color(0.29f, 0.27f, 0.24f), new Color(0.24f, 0.22f, 0.19f));
         /// <summary>關燈時：只剩走廊透過來的光和窗外的夜色（偏藍、很暗）。</summary>
-        static readonly RoomLightSwitch.AmbientColors AmbientOff = new RoomLightSwitch.AmbientColors(
+        internal static readonly RoomLightSwitch.AmbientColors AmbientOff = new RoomLightSwitch.AmbientColors(
             new Color(0.075f, 0.08f, 0.10f), new Color(0.065f, 0.068f, 0.082f), new Color(0.04f, 0.04f, 0.045f));
         /// <summary>地平線附近的夜霧：城市的光害（比夜空亮一點、偏紫）。</summary>
-        static readonly Color CityHaze = new Color(0.032f, 0.029f, 0.045f);
+        internal static readonly Color CityHaze = new Color(0.032f, 0.029f, 0.045f);
+        /// <summary>夜霧的起點、終點（公尺）。</summary>
+        internal const float NightFogStart = 80f;
+        internal const float NightFogEnd = 1100f;
 
         public override void Build(LocationRoot root)
         {
+            // 第八批 W4-F：現在是一天裡的哪一段（沒有時鐘時是晚上）；白天的樣子由 HisRoomDaylight 換，晚上照原本的做法建
+            DayPhase phase = SceneTime.Current;
+            bool night = HisRoomDaylight.LookFor(phase) == HisRoomDaylight.Look.Night;
             var owned = new GameObject("OwnedAssets").AddComponent<ApartmentOwnedAssets>();
             owned.transform.SetParent(root.transform, false);
             var random = new System.Random(Seed);
@@ -71,15 +77,16 @@ namespace Homebound.Runtime.Locations
             var outside = new ApartmentParts(owned);
             BuildBalcony(outside, m);
             outside.Flush(exterior, "Balcony");
-            ApartmentNightView.Build(exterior, owned, Seed);
+            // 白天建的住處不建夜景（換回晚上時才建）；窗外白天的樣子在 HisRoomDaylight 建
+            Transform nightView = night ? ApartmentNightView.Build(exterior, owned, Seed) : null;
 
             Transform lighting = ApartmentParts.Group(interior, "Lighting");
             // 主房間的吸頂燈（溫白色，約 3500 K）：只有這盞有陰影；走廊一盞補光
             Light roomLight = ApartmentLighting.Point(lighting, RoomLightName, S.RoomLightPosition - Vector3.up * 0.17f,
                 new Color(1f, 0.93f, 0.84f), 1.7f, 6.5f, LightShadows.Soft);
-            ApartmentLighting.Point(lighting, CorridorLightName, S.CorridorLightPosition, new Color(1f, 0.92f, 0.82f), 0.9f, 3.8f, LightShadows.None);
+            Light corridorLight = ApartmentLighting.Point(lighting, CorridorLightName, S.CorridorLightPosition, new Color(1f, 0.92f, 0.82f), 0.9f, 3.8f, LightShadows.None);
             ApartmentLighting.Ambient(AmbientOn.Sky, AmbientOn.Equator, AmbientOn.Ground);
-            ApartmentLighting.Fog(true, CityHaze, 80f, 1100f);
+            ApartmentLighting.Fog(true, CityHaze, NightFogStart, NightFogEnd);
             ApartmentLighting.PostProcess(lighting, owned, "HisRoomPost", 0.35f, 0f);
             float roomMidZ = (S.RoomNearZ + S.RoomFarZ) / 2f;
             ReflectionProbe roomProbe = ApartmentLighting.Probe(lighting, "RoomProbe", new Vector3(0f, H / 2f, roomMidZ),
@@ -92,6 +99,9 @@ namespace Homebound.Runtime.Locations
             root.CameraBackground = CarLighting.NightSky;
             root.AddSpawn(LocationRoot.DefaultSpawnId, S.StartSpot, S.StartYaw);
             root.AddSpawn(HeroineVisitSpawnId, S.HeroineVisitSpot, S.HeroineVisitYaw);
+            // 第八批 W4-F：白天換成白天的樣子；之後時鐘變了（星期五睡覺後跳到星期六早上，住處不會重建）也在原地跟著換
+            root.gameObject.AddComponent<HisRoomDaylight>().Init(root, owned, Seed, exterior, lighting, nightView, roomLight, corridorLight, lightSwitch,
+                new[] { roomProbe, corridorProbe }, new[] { m.LampAlways, m.UnderCabinet }, phase);
             roomProbe.RenderProbe();
             corridorProbe.RenderProbe();
         }

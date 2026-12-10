@@ -55,16 +55,7 @@ namespace Homebound.Runtime.Locations
             // 月光：很暗、偏藍，從西南方高處照下來（不投影：會投影子的燈只留給兩盞公園燈）
             c.Directional(MoonName, Quaternion.Euler(48f, 35f, 0f), 0.07f, new Color(0.62f, 0.70f, 0.95f));
 
-            RenderSettings.skybox = null;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = HomeStreetLighting.NightFog;
-            RenderSettings.fogStartDistance = 22f;
-            RenderSettings.fogEndDistance = 210f;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.060f, 0.070f, 0.110f);
-            RenderSettings.ambientEquatorColor = new Color(0.040f, 0.042f, 0.055f);
-            RenderSettings.ambientGroundColor = new Color(0.020f, 0.020f, 0.022f);
+            ApplyNightEnvironment();
 
             var probeGo = new GameObject(ProbeName);
             probeGo.transform.SetParent(c.Lights, false);
@@ -100,6 +91,23 @@ namespace Homebound.Runtime.Locations
             volume.isGlobal = true;
             volume.priority = 10f;
             volume.sharedProfile = profile;
+        }
+
+        /// <summary>
+        /// 晚上的全域設定：夜霧、夜空（沒有天空盒）、三色環境光。建地點時設定；白天的公園換回晚上時（<see cref="ParkDaylight"/>）也用這一份。
+        /// </summary>
+        public static void ApplyNightEnvironment()
+        {
+            RenderSettings.skybox = null;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = HomeStreetLighting.NightFog;
+            RenderSettings.fogStartDistance = 22f;
+            RenderSettings.fogEndDistance = 210f;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.060f, 0.070f, 0.110f);
+            RenderSettings.ambientEquatorColor = new Color(0.040f, 0.042f, 0.055f);
+            RenderSettings.ambientGroundColor = new Color(0.020f, 0.020f, 0.022f);
         }
 
         /// <summary>所有東西都建好之後，叫反射探針拍一次。</summary>

@@ -12,7 +12,7 @@ namespace Homebound.Runtime.Locations
     public sealed class RoomLightSwitch : MonoBehaviour
     {
         /// <summary>三色環境光的一組設定（天花板方向、水平、地板方向）。</summary>
-        public readonly struct AmbientColors
+        public readonly struct AmbientColors : System.IEquatable<AmbientColors>
         {
             public readonly Color Sky;
             public readonly Color Equator;
@@ -31,7 +31,15 @@ namespace Homebound.Runtime.Locations
                 RenderSettings.ambientEquatorColor = Equator;
                 RenderSettings.ambientGroundColor = Ground;
             }
+
+            public bool Equals(AmbientColors other) => Sky == other.Sky && Equator == other.Equator && Ground == other.Ground;
+            public override bool Equals(object obj) => obj is AmbientColors other && Equals(other);
+            public override int GetHashCode() => Sky.GetHashCode() ^ (Equator.GetHashCode() * 397) ^ (Ground.GetHashCode() * 7919);
         }
+
+        /// <summary>現在用的環境光（開燈、關燈各一組；白天、晚上不同，測試用）。</summary>
+        public AmbientColors AmbientWhenOn => _ambientOn;
+        public AmbientColors AmbientWhenOff => _ambientOff;
 
         PressButton _button;
         Light _light;
@@ -71,6 +79,17 @@ namespace Homebound.Runtime.Locations
         public void SetOn(bool on)
         {
             Apply(on, renderProbe: true);
+        }
+
+        /// <summary>
+        /// 換一組環境光（第八批 W4-F：白天和晚上各一組，見 <see cref="HisRoomDaylight"/>），燈照 on 開或關。
+        /// renderProbe = false 時不重拍反射探針（換的人自己會拍）。之後按開關照樣在這一組的開、關之間切換。
+        /// </summary>
+        public void Reconfigure(AmbientColors ambientOn, AmbientColors ambientOff, bool on, bool renderProbe)
+        {
+            _ambientOn = ambientOn;
+            _ambientOff = ambientOff;
+            Apply(on, renderProbe);
         }
 
         void Apply(bool on, bool renderProbe)

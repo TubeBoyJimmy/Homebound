@@ -40,7 +40,22 @@ namespace Homebound.Runtime.DevMode
             if (root.State != null && root.State.ActiveEvent != null) return "事件進行中（事件拿著她的參照，換掉會讓事件壞掉）";
             if (root.Events != null && root.Events.ActiveScript != null) return "事件進行中";
             if (DevModeGate.InDialogue(root)) return "對話進行中";
+            // 第八批 W4-G：別的系統正在換她（衣櫃在背景準備明天的那一套，一兩秒）
+            string other = ExtraWhyNot != null ? ExtraWhyNot() : null;
+            if (!string.IsNullOrEmpty(other)) return other;
             return null;
+        }
+
+        /// <summary>
+        /// 第八批 W4-G 加的掛勾：別的系統正在換她時回傳原因（衣櫃 LookWardrobe 在背景載入下一套的那一兩秒），沒有時回傳 null。
+        /// 兩邊同時換會各自刪掉、生成她，所以這時候先不讓試穿。每次進 Play Mode 清掉。
+        /// </summary>
+        public static System.Func<string> ExtraWhyNot { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            ExtraWhyNot = null;
         }
 
         /// <summary>
@@ -117,13 +132,16 @@ namespace Homebound.Runtime.DevMode
                     }
                 }
                 LastActor = actor;
-                string name = fullPath != null ? Path.GetFileName(fullPath) : "原本的模型";
+                // 第八批 W4-G：「換回原本的」是回到衣櫃今天選的那一套（沒有設定衣櫃時就是定義檔的模型）
+                string back = CharacterLoader.ModelPathOf(actor);
+                bool wardrobe = fullPath == null && back != null && !SamePath(back, Path.Combine(Application.streamingAssetsPath, root.HeroineDefinition.vrmFile));
+                string name = fullPath != null ? Path.GetFileName(fullPath) : wardrobe ? $"衣櫃選的那一套（{Path.GetFileName(back)}）" : "原本的模型";
                 if (actor.IsPlaceholder)
-                    LastMessage = fullPath != null ? $"{name} 讀不起來，她現在是膠囊（見 Console）" : "換回原本的了（這台電腦沒有她的模型檔，所以是膠囊）";
+                    LastMessage = fullPath != null || wardrobe ? $"{(fullPath != null ? name : Path.GetFileName(back))} 讀不起來，她現在是膠囊（見 Console）" : "換回原本的了（這台電腦沒有她的模型檔，所以是膠囊）";
                 else if (!actor.gameObject.activeSelf)
                     LastMessage = $"換好了（{name}）。她現在不在這個地點；換到有她的地點就看得到";
                 else
-                    LastMessage = fullPath != null ? $"換好了：{name}。關掉視窗（{DevModeSpec.HotkeyText}）就可以走過去看她" : "換回原本的模型了";
+                    LastMessage = fullPath != null ? $"換好了：{name}。關掉視窗（{DevModeSpec.HotkeyText}）就可以走過去看她" : wardrobe ? $"換回{name}了" : "換回原本的模型了";
             }
             finally
             {
@@ -131,10 +149,22 @@ namespace Homebound.Runtime.DevMode
             }
         }
 
-        /// <summary>換場景、重開遊戲時：試穿的覆寫清掉（回到定義檔的模型）。</summary>
+        /// <summary>換場景、重開遊戲時：試穿的覆寫清掉（回到定義檔的模型；有設定衣櫃時是衣櫃今天選的那一套）。</summary>
         public static void Forget()
         {
             CharacterLoader.ClearModelOverride(CharacterIds.Heroine);
+        }
+
+        static bool SamePath(string a, string b)
+        {
+            try
+            {
+                return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), System.StringComparison.OrdinalIgnoreCase);
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
         }
     }
 }

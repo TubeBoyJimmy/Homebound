@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using UnityEngine;
 using Homebound.Core;
@@ -60,10 +61,13 @@ namespace Homebound.Runtime.Characters
             return characterId != null && ModelOverrides.TryGetValue(characterId, out string path) ? path : null;
         }
 
-        /// <summary>這個定義檔現在要載入的模型檔（完整路徑）：有試穿的覆寫時用覆寫，否則是 StreamingAssets 底下的 vrmFile。</summary>
+        /// <summary>
+        /// 這個定義檔現在要載入的模型檔（完整路徑）：有試穿的覆寫時用覆寫；沒有時問 <see cref="ModelPathProvider"/>（衣櫃：今天穿的那一套）；
+        /// 都沒有時是 StreamingAssets 底下的 vrmFile。
+        /// </summary>
         public static string ModelPathFor(CharacterDefinition definition)
         {
-            return ModelOverrideFor(definition.characterId) ?? Path.Combine(Application.streamingAssetsPath, definition.vrmFile);
+            return ModelOverrideFor(definition.characterId) ?? ProvidedPathFor(definition) ?? Path.Combine(Application.streamingAssetsPath, definition.vrmFile);
         }
 
         /// <summary>
@@ -89,7 +93,7 @@ namespace Homebound.Runtime.Characters
             if (!File.Exists(path))
             {
                 Debug.Log($"[角色] 找不到模型檔 {path}，改用膠囊佔位。");
-                return SpawnPlaceholder(definition, localPosition, yawDegrees);
+                return RememberPath(SpawnPlaceholder(definition, localPosition, yawDegrees), path);
             }
 
             ModelLicense license = null;
@@ -102,7 +106,7 @@ namespace Homebound.Runtime.Characters
             catch (Exception e)
             {
                 Debug.LogWarning($"[角色] 模型 {path} 載入失敗：{e.Message}，改用膠囊佔位。");
-                return this == null ? null : SpawnPlaceholder(definition, localPosition, yawDegrees);
+                return this == null ? null : RememberPath(SpawnPlaceholder(definition, localPosition, yawDegrees), path);
             }
             if (this == null)
             {
@@ -112,7 +116,7 @@ namespace Homebound.Runtime.Characters
             }
             try
             {
-                return SetUp(instance, definition, license, Path.GetFileName(path), localPosition, yawDegrees);
+                return SetUp(instance, definition, license, path, localPosition, yawDegrees);
             }
             catch (Exception e)
             {
@@ -120,12 +124,13 @@ namespace Homebound.Runtime.Characters
                 Debug.LogException(e);
                 Debug.LogWarning($"[角色] 模型 {path} 載入後設定失敗，改用膠囊佔位。");
                 if (instance != null) Destroy(instance.gameObject);
-                return SpawnPlaceholder(definition, localPosition, yawDegrees);
+                return RememberPath(SpawnPlaceholder(definition, localPosition, yawDegrees), path);
             }
         }
 
-        CharacterActor SetUp(Vrm10Instance instance, CharacterDefinition definition, ModelLicense license, string modelFileName, Vector3 localPosition, float yawDegrees)
+        CharacterActor SetUp(Vrm10Instance instance, CharacterDefinition definition, ModelLicense license, string modelPath, Vector3 localPosition, float yawDegrees)
         {
+            string modelFileName = Path.GetFileName(modelPath);
             // 一定要在移動或旋轉之前建立 Runtime：UniVRM 的控制骨架會記下這時每根骨頭的世界旋轉。
             // 如果等 Vrm10Instance.Start() 才建立（那時已經轉了 180 度），所有動畫都會變成鏡像（2026-12-06 實測）。
             _ = instance.Runtime;
@@ -169,7 +174,7 @@ namespace Homebound.Runtime.Characters
             List<string> warnings = ModelLicenseReader.Report(license, modelFileName);
             var actor = go.AddComponent<CharacterActor>();
             actor.InitModel(definition, instance, license, warnings, body, face, gaze, blink);
-            return NotifyModelLoaded(actor);
+            return NotifyModelLoaded(RememberPath(actor, modelPath));
         }
 
         CharacterActor SpawnPlaceholder(CharacterDefinition definition, Vector3 localPosition, float yawDegrees)
@@ -225,6 +230,58 @@ namespace Homebound.Runtime.Characters
                     Debug.LogException(e);
                 }
             }
+            return actor;
+        }
+
+        // ---- 第八批 W4-G（她的衣櫃 Scripts/Runtime/Look/LookWardrobe）：「生成之前問一下該用哪個檔」和「這個角色是從哪個檔生成的」。
+        // 只加了這一段、ModelPathFor 裡的一個「?? ProvidedPathFor」、SpawnAsync 回傳膠囊的三處包上 RememberPath、SetUp 改收完整路徑並在通知之前 RememberPath ----
+
+        /// <summary>
+        /// 沒有試穿的覆寫時，生成之前問一下「這次該用哪個檔」（完整路徑；回傳 null 或空字串＝定義檔的 vrmFile）。
+        /// 衣櫃用它讓她穿今天的那一套（開機、換場景、讀檔、開發者模式按「換回原本的」都走這裡）；開發者模式的試穿（<see cref="SetModelOverride"/>）優先。
+        /// 丟例外時當作沒有（只記在 Console）。沒有設定時，載入的行為和原本一模一樣。每次進 Play Mode 清掉。
+        /// </summary>
+        public static Func<CharacterDefinition, string> ModelPathProvider { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetModelPathProvider()
+        {
+            ModelPathProvider = null;
+        }
+
+        static string ProvidedPathFor(CharacterDefinition definition)
+        {
+            Func<CharacterDefinition, string> provider = ModelPathProvider;
+            if (provider == null || definition == null) return null;
+            try
+            {
+                string path = provider(definition);
+                return string.IsNullOrEmpty(path) ? null : Path.GetFullPath(path);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return null;
+            }
+        }
+
+        /// <summary>每個角色生成時用的模型檔（弱參照：角色刪掉就跟著不見）。</summary>
+        static readonly ConditionalWeakTable<CharacterActor, string> SpawnedPaths = new ConditionalWeakTable<CharacterActor, string>();
+
+        /// <summary>
+        /// 這個角色生成時用的模型檔（完整路徑；膠囊佔位時是原本想載入的那個檔）。不是這裡生成的角色是 null。
+        /// 衣櫃、造型用它認「她現在身上的是哪個檔」（<see cref="ModelPathFor"/> 是「下一次生成要用的檔」，換衣服之前兩個會不一樣）。
+        /// </summary>
+        public static string ModelPathOf(CharacterActor actor)
+        {
+            return actor != null && SpawnedPaths.TryGetValue(actor, out string path) ? path : null;
+        }
+
+        static CharacterActor RememberPath(CharacterActor actor, string path)
+        {
+            if (actor == null || string.IsNullOrEmpty(path)) return actor;
+            SpawnedPaths.Remove(actor);
+            SpawnedPaths.Add(actor, Path.GetFullPath(path));
             return actor;
         }
     }

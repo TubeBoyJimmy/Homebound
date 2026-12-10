@@ -39,7 +39,9 @@ namespace Homebound.Runtime.Look
             float top = header.yMax + 6f;
             float bottom = area.yMax - 34f;
             float height = bottom - top;
-            float leftWidth = Mathf.Min(LookSpec.LeftColumnWidth, area.width * 0.26f);
+            float leftWidth = CurrentTab == Tab.Outfits
+                ? Mathf.Min(LookSpec.OutfitColumnWidth, area.width * 0.33f)
+                : Mathf.Min(LookSpec.LeftColumnWidth, area.width * 0.26f);
             float rightWidth = Mathf.Min(LookSpec.RightColumnWidth, area.width * 0.34f);
             var left = new Rect(area.x + 14f, top, leftWidth, height);
             var right = new Rect(area.xMax - 14f - rightWidth, top, rightWidth, height);
@@ -174,13 +176,23 @@ namespace Homebound.Runtime.Look
             }
         }
 
+        /// <summary>
+        /// 服裝頁＝她的衣櫃（第八批 W4-G）：上面一行是今天（第幾天、平日或假日、她今天穿哪一套）；每一套一格：名稱（點了在展示台上看）、
+        /// 「★ 今天穿的是這一套」、用途、「平日穿」「假日穿」兩個勾選框、「今天改穿這一套」；穿不了的寫原因。
+        /// </summary>
         void DrawOutfits()
         {
-            GUILayout.Label(LookText.OutfitsHeader, DevModeStyles.Header);
-            GUILayout.Label(LookText.OutfitNote, DevModeStyles.SmallWrap);
+            GUILayout.Label(LookText.WardrobeHeader, DevModeStyles.Header);
+            GUILayout.Label(LookText.WardrobeNote, DevModeStyles.SmallWrap);
+            if (_todayAtOpen != null)
+            {
+                GUILayout.Space(2f);
+                GUILayout.Label(LookText.TodayLine(_todayAtOpen.Day, _todayAtOpen.Occasion, LookWardrobe.NameOf(_todayDraft, _catalog)), DevModeStyles.Wrap);
+            }
+            if (HeroineTryOn.IsActive && !Previewing) GUILayout.Label(LookText.TryOnActiveNote, DevModeStyles.Caution);
             if (_catalog != null && !string.IsNullOrEmpty(_catalog.Problem)) GUILayout.Label(_catalog.Problem, DevModeStyles.Conflict);
-            bool original = string.IsNullOrEmpty(_draftOutfit);
-            if (GUILayout.Button(LookText.OutfitOriginal, original ? DevModeStyles.RowSelected : DevModeStyles.Row)) Later(() => ChooseOutfit(string.Empty));
+            GUILayout.Space(4f);
+            DrawOutfitRow(WardrobeData.Original, LookText.OriginalOutfitName, null);
             if (_catalog == null || _catalog.Entries.Count == 0)
             {
                 GUILayout.Space(6f);
@@ -190,20 +202,51 @@ namespace Homebound.Runtime.Look
             }
             else
                 foreach (OutfitEntry entry in _catalog.Entries)
-                {
-                    OutfitEntry e = entry;
-                    bool exists = File.Exists(_catalog.FullPathOf(e));
-                    bool selected = _draftOutfit == e.id;
-                    GUILayout.BeginVertical(selected ? DevModeStyles.CautionBox : DevModeStyles.Section);
-                    GUI.enabled = exists && !Busy;
-                    if (GUILayout.Button(e.displayName, selected ? DevModeStyles.RowSelected : DevModeStyles.Row)) Later(() => ChooseOutfit(e.id));
-                    GUI.enabled = true;
-                    GUILayout.Label("用途：" + UsesText(e.checklist), DevModeStyles.SmallWrap);
-                    if (!exists) GUILayout.Label(LookText.OutfitMissing, DevModeStyles.Caution);
-                    GUILayout.EndVertical();
-                }
+                    if (entry != null && !string.IsNullOrEmpty(entry.id)) DrawOutfitRow(entry.id, string.IsNullOrEmpty(entry.displayName) ? entry.id : entry.displayName, entry);
             GUILayout.Space(8f);
-            GUILayout.Label(LookText.OutfitTemporary, DevModeStyles.SmallWrap);
+            GUILayout.Label(LookText.OutfitNote, DevModeStyles.SmallWrap);
+            GUILayout.Label(LookText.WardrobeFooter, DevModeStyles.SmallWrap);
+        }
+
+        static GUIStyle s_todayMark;
+
+        void DrawOutfitRow(string id, string name, OutfitEntry entry)
+        {
+            if (s_todayMark == null)
+            {
+                s_todayMark = new GUIStyle(DevModeStyles.Small) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold };
+                s_todayMark.normal.textColor = DevModeStyles.Amber;
+            }
+            bool viewed = _draftOutfit == id;
+            bool today = _todayDraft == id;
+            string problem = OutfitProblem(id);
+            GUILayout.BeginVertical(viewed ? DevModeStyles.CautionBox : DevModeStyles.Section);
+            GUILayout.BeginHorizontal();
+            GUI.enabled = problem == null && !Busy;
+            if (GUILayout.Button(name, viewed ? DevModeStyles.RowSelected : DevModeStyles.Row)) Later(() => ViewOutfit(id));
+            GUI.enabled = true;
+            if (today) GUILayout.Label(LookText.TodayMark, s_todayMark, GUILayout.ExpandWidth(false));
+            GUILayout.EndHorizontal();
+            if (entry != null) GUILayout.Label("用途：" + UsesText(entry.checklist), DevModeStyles.SmallWrap);
+            GUILayout.BeginHorizontal();
+            bool weekday = _draftWardrobe.Wears(id, WardrobeOccasion.Weekday);
+            bool holiday = _draftWardrobe.Wears(id, WardrobeOccasion.Holiday);
+            GUI.enabled = !Busy;
+            bool newWeekday = GUILayout.Toggle(weekday, LookText.WearsWeekday, DevModeStyles.Toggle, GUILayout.ExpandWidth(false));
+            GUILayout.Space(12f);
+            bool newHoliday = GUILayout.Toggle(holiday, LookText.WearsHoliday, DevModeStyles.Toggle, GUILayout.ExpandWidth(false));
+            if (newWeekday != weekday) Later(() => SetOccasion(id, WardrobeOccasion.Weekday, newWeekday));
+            if (newHoliday != holiday) Later(() => SetOccasion(id, WardrobeOccasion.Holiday, newHoliday));
+            GUILayout.FlexibleSpace();
+            if (!today)
+            {
+                GUI.enabled = problem == null && !Busy;
+                if (GUILayout.Button(LookText.WearToday, DevModeStyles.SmallButton, GUILayout.ExpandWidth(false))) Later(() => WearToday(id));
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            if (problem != null) GUILayout.Label(problem, DevModeStyles.Caution);
+            GUILayout.EndVertical();
         }
 
         static string UsesText(OutfitChecklist c)

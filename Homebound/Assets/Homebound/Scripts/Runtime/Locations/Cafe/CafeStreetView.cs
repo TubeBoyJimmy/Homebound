@@ -47,11 +47,15 @@ namespace Homebound.Runtime.Locations
         /// <summary>巷子裡電線桿上的防犯燈：燈頭的位置（在西牆第三、四格窗之間的柱子外面）。</summary>
         static readonly Vector3 LaneLampHead = new Vector3(LaneNearX - 1.0f, 4.4f, 6.25f);
 
-        public static void Build(Transform exterior, ApartmentOwnedAssets owned, CafeMaterials m, System.Random random)
+        /// <summary>
+        /// 建窗外的街。daytime（第八批 W4-F：白天建的咖啡廳）：拉下鐵捲門的店有一半開門了（鐵捲門拉起來、看得到店裡）；
+        /// 其他都一樣，亂數的用法也一樣（街的樣子和晚上同一條）。晚上照原本的做法建（daytime = false）。
+        /// </summary>
+        public static void Build(Transform exterior, ApartmentOwnedAssets owned, CafeMaterials m, System.Random random, bool daytime = false)
         {
             var parts = new ApartmentParts(owned);
             BuildGround(parts, m);
-            BuildFrontStreet(parts, m, random);
+            BuildFrontStreet(parts, m, random, daytime);
             BuildLane(parts, m);
             Transform group = parts.Flush(exterior, "Street");
             // 窗外的東西不投射陰影（省效能）；照樣接受陰影，室內的燈才不會穿過牆照到街上
@@ -96,7 +100,7 @@ namespace Homebound.Runtime.Locations
 
         // ---- 店面那條街：對街的樓、路燈 ----
 
-        static void BuildFrontStreet(ApartmentParts parts, CafeMaterials m, System.Random random)
+        static void BuildFrontStreet(ApartmentParts parts, CafeMaterials m, System.Random random, bool daytime)
         {
             // 對街的一排樓（3–5 層；窗戶用立面貼圖，一格 3 公尺）：左右延伸到看不到的地方
             const float uv = 1f / (CafeMaterials.FacadeCellSize * CafeMaterials.FacadeCells);
@@ -116,9 +120,11 @@ namespace Homebound.Runtime.Locations
                 float shopWidth = Mathf.Min(width - 1.6f, 4.2f);
                 var shop = new Vector3(center.x, SidewalkY + 1.35f, front + 0.03f);
                 parts.Box(m.Dark, shop + new Vector3(0f, 0.05f, -0.01f), new Vector3(shopWidth + 0.2f, 2.8f, 0.04f));
-                if (index % 2 == 0)
+                // 白天：晚上拉下鐵捲門的店，一半開門了（照樣沒有招牌、沒有字）
+                bool open = index % 2 == 0 || (daytime && index % 4 == 1);
+                if (open)
                 {
-                    parts.Box(index % 4 == 0 ? m.WindowWarm : m.WindowCool, shop + Vector3.up * 0.25f, new Vector3(shopWidth, 1.7f, 0.05f));
+                    parts.Box(index % 4 == 0 || index % 2 == 1 ? m.WindowWarm : m.WindowCool, shop + Vector3.up * 0.25f, new Vector3(shopWidth, 1.7f, 0.05f));
                     for (int k = 0; k <= 3; k++)
                         parts.Box(m.Dark, shop + new Vector3(Mathf.Lerp(-shopWidth / 2f, shopWidth / 2f, k / 3f), 0.25f, 0.03f), new Vector3(0.06f, 1.7f, 0.02f));
                 }

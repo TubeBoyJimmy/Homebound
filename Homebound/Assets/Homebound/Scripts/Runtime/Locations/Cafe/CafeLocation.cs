@@ -55,6 +55,8 @@ namespace Homebound.Runtime.Locations
 
         public override void Build(LocationRoot root)
         {
+            // 第八批 W4-F：現在是一天裡的哪一段（沒有時鐘時是晚上）；白天的樣子由 CafeDaylight 換，晚上照原本的做法建
+            DayPhase phase = SceneTime.Current;
             var owned = new GameObject("OwnedAssets").AddComponent<ApartmentOwnedAssets>();
             owned.transform.SetParent(root.transform, false);
             var random = new System.Random(Seed);
@@ -85,7 +87,7 @@ namespace Homebound.Runtime.Locations
             parts.Flush(interior, "Merged");
             lathe.Flush(interior, "Turned");
 
-            CafeStreetView.Build(exterior, owned, m, random);
+            CafeStreetView.Build(exterior, owned, m, random, daytime: CafeDaylight.LookFor(phase) == CafeDaylight.Look.Day);
 
             Transform lighting = ApartmentParts.Group(interior, "Lighting");
             // 會投影子的只有這兩盞：客席中央、吧台上方。都是貼著天花板往下照的廣角聚光燈
@@ -102,8 +104,7 @@ namespace Homebound.Runtime.Locations
             S.Footprint showcase = S.Showcase;
             ApartmentLighting.Point(lighting, ShowcaseLightName, new Vector3(showcase.XMin + 0.16f, showcase.Height - 0.12f, (showcase.ZMin + showcase.ZMax) / 2f),
                 new Color(1f, 0.93f, 0.80f), 0.55f, 1.2f, LightShadows.None);
-            ApartmentLighting.Ambient(AmbientSky, AmbientEquator, AmbientGround);
-            ApartmentLighting.Fog(true, CityHaze, 30f, 220f);
+            ApplyNightEnvironment();
             ApartmentLighting.PostProcess(lighting, owned, "CafePost", 0.40f, 0.16f);
             ReflectionProbe probe = ApartmentLighting.Probe(lighting, "CafeProbe", new Vector3(0f, H / 2f, D / 2f), new Vector3(S.Width, H, D), CarLighting.NightSky);
 
@@ -121,7 +122,16 @@ namespace Homebound.Runtime.Locations
             tables.Setup(root, interior, owned, m);
             root.gameObject.AddComponent<CafeOrders>().Setup(bar, tables, owned, m);
             foreach (Vector3 spot in S.WaitingSpots) root.AddPassengerSpot(PassengerPose.Stand, spot, S.WaitingYaw);
+            // 第八批 W4-F：白天換成白天的樣子（窗外的街、太陽、窗光、店裡的燈暗一點）；之後時鐘變了也在原地跟著換
+            root.gameObject.AddComponent<CafeDaylight>().Init(root, m, exterior, lighting, probe, phase);
             probe.RenderProbe();
+        }
+
+        /// <summary>晚上的環境光和夜霧（建地點時設定；白天的咖啡廳換回晚上時，<see cref="CafeDaylight"/> 也用這一份）。</summary>
+        public static void ApplyNightEnvironment()
+        {
+            ApartmentLighting.Ambient(AmbientSky, AmbientEquator, AmbientGround);
+            ApartmentLighting.Fog(true, CityHaze, 30f, 220f);
         }
 
         /// <summary>往下照的聚光燈（主燈、吧台燈、吊燈）。angle 是光錐的角度（度）。</summary>

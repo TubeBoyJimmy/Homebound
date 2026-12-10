@@ -123,10 +123,31 @@ namespace Homebound.Runtime.Audio
 
         static string HillZone(LocationRoot location, Vector3 world)
         {
+            // 真的山上的步道（2026-12-10 地點合併進來之後接上）：觀景台的木造平台、涼亭的屋頂下照它的 Spec 的長方形算
+            // （地點的本地座標）。原本是「離活動點幾公尺的圓」：平台 8 × 5.5 公尺，活動點在欄杆邊，平台的另一頭會落在圓外。
+            if (IsBuiltHill(location))
+            {
+                Vector3 p = location.transform.InverseTransformPoint(world);
+                if (Mathf.Abs(p.x) <= HillTrailSpec.DeckHalfWidth && p.z >= HillTrailSpec.DeckZMin && p.z <= HillTrailSpec.DeckZMax) return Lookout;
+                if (p.x >= HillTrailSpec.PavilionXMin && p.x <= HillTrailSpec.PavilionXMax && p.z >= HillTrailSpec.PavilionZMin && p.z <= HillTrailSpec.PavilionZMax) return Pavilion;
+                return null;
+            }
             (Transform lookout, Transform pavilion) = HillSpots(location);
             if (lookout != null && Flat(world - lookout.position) < HillTrailAudio.LookoutRadius) return Lookout;
             if (pavilion != null && Flat(world - pavilion.position) < HillTrailAudio.PavilionRadius) return Pavilion;
             return null;
+        }
+
+        static readonly Dictionary<LocationRoot, bool> _builtHill = new Dictionary<LocationRoot, bool>();
+
+        /// <summary>這個地點是不是真的山上的步道（有它的建造元件）；測試用的假地點不是，照活動點找。</summary>
+        static bool IsBuiltHill(LocationRoot location)
+        {
+            if (_builtHill.TryGetValue(location, out bool built)) return built;
+            if (_builtHill.Count > 8) _builtHill.Clear();
+            built = location.GetComponentInChildren<HillTrailLocation>(true) != null;
+            _builtHill[location] = built;
+            return built;
         }
 
         static float Flat(Vector3 d) => new Vector2(d.x, d.z).magnitude;

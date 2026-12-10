@@ -84,29 +84,38 @@ namespace Homebound.Runtime.Look
     }
 
     /// <summary>
-    /// 她的造型的全部資料（存成存檔旁邊的小檔，見 <see cref="LookStore"/>；之後交辦的人會併進存檔）。第 1 版：
+    /// 她的造型的全部資料（存成存檔旁邊的小檔，見 <see cref="LookStore"/>；之後交辦的人會併進存檔）。第 2 版：
     /// <code>
-    /// { "format": "homebound-look", "version": 1,
+    /// { "format": "homebound-look", "version": 2,
     ///   "hair": { "part": "Hair", "color": "chestnut", "tone": 0, "vivid": 0 },
     ///   "eyes": { "part": "Eyes", "color": "", "tone": 0, "vivid": 0 },
     ///   "models": [ { "sha256": "…", "fileName": "Heroine.vrm", "parts": [ { "part": "Outer", "color": "camel", … } ] } ],
-    ///   "outfitId": "" }
+    ///   "outfitId": "",
+    ///   "wardrobe": { "slots": [ { "outfitId": "", "weekday": true, "holiday": false }, { "outfitId": "outfit_002", "weekday": false, "holiday": true } ],
+    ///                 "today": { "day": 12, "seed": 20261205, "outfitId": "outfit_002", "chosen": false } } }
     /// </code>
     /// 髮色、瞳色跟著「她」走（換了別套服裝模型也延續）；衣服的配色照模型檔的指紋記（每套服裝自己一份；沒記過就是原本的顏色）。
+    /// 第 2 版（第八批 W4-G，衣櫃）多了 <see cref="wardrobe"/>；第 1 版的檔照樣讀（衣櫃用預設：只有原本的套裝，平日、假日都穿）。
     /// </summary>
     [Serializable]
     public sealed class LookBook
     {
         public const string FormatName = "homebound-look";
-        public const int CurrentVersion = 1;
+        /// <summary>第 1 版：顏色。第 2 版：加了衣櫃（<see cref="wardrobe"/>）。</summary>
+        public const int CurrentVersion = 2;
 
         public string format = FormatName;
         public int version = CurrentVersion;
         public LookChoice hair = new LookChoice(LookPart.Hair);
         public LookChoice eyes = new LookChoice(LookPart.Eyes);
         public List<LookModelEntry> models = new List<LookModelEntry>();
-        /// <summary>最後一次在造型畫面選的採用服裝（approved.json 的 id，例如 outfit_003；空字串＝原本的服裝）。這一輪換場景、重開遊戲時還不會自動換上，見 <see cref="LookService"/>。</summary>
+        /// <summary>
+        /// 最後一次在造型畫面按「今天改穿這一套」再「套用」的服裝（approved.json 的 id，例如 outfit_003；空字串＝原本的服裝）。
+        /// 只是紀錄：她今天穿哪一套看 <see cref="wardrobe"/> 的 today（第 1 版的時候換場景就會回到原本的服裝，現在由衣櫃記住）。
+        /// </summary>
         public string outfitId = "";
+        /// <summary>她的衣櫃：每一套服裝平日、假日穿不穿，和今天固定下來的那一套（<see cref="LookWardrobe"/>）。</summary>
+        public WardrobeData wardrobe = new WardrobeData();
 
         public LookBook Clone() => FromJson(ToJson());
 
@@ -137,6 +146,9 @@ namespace Homebound.Runtime.Look
                 m.parts.RemoveAll(c => c.IsOriginal);
             }
             if (book.outfitId == null) book.outfitId = "";
+            // 第 1 版的檔沒有衣櫃：用預設（只有原本的套裝，平日、假日都穿）
+            if (book.wardrobe == null) book.wardrobe = new WardrobeData();
+            book.wardrobe.Sanitize();
             return book;
         }
 
@@ -179,7 +191,7 @@ namespace Homebound.Runtime.Look
             if (entry.parts.Count == 0) models.Remove(entry);
         }
 
-        /// <summary>什麼都沒選（每個部位都是原本的樣子）。</summary>
+        /// <summary>顏色什麼都沒選（每個部位都是原本的樣子）。只看顏色：衣櫃的勾選另外看 <see cref="wardrobe"/>。</summary>
         public bool IsEmpty => hair.IsOriginal && eyes.IsOriginal && models.TrueForAll(m => m.parts.Count == 0);
     }
 

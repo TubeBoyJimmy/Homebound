@@ -20,6 +20,7 @@ namespace Homebound.Runtime.Look
     /// <item><b>照模型檔認</b>：衣服的配色記在模型檔的指紋（SHA-256，和 approved.json 同一種）底下；換了別的模型檔就用那個檔自己的配色（沒有就是原本的）；
     /// 髮色、瞳色跟著她走（換了服裝也延續，換到另一個模型時照那個模型的頭髮重新烘）。</item>
     /// <item><b>存檔</b>：存成存檔旁邊的小檔（<see cref="LookStore"/>，跟著 SaveSlot 的路徑走；測試模式不碰真正的檔）。</item>
+    /// <item><b>衣櫃</b>（第八批 W4-G）：平日、假日穿哪幾套、今天穿哪一套、什麼時候換，見 <see cref="LookWardrobe"/>（同一個常駐的小物件上）。</item>
     /// <item><b>入口</b>：桌面按 <see cref="LookSpec.HotkeyText"/>（不是對話、不是事件進行中、沒有暫停、不在換地點、不是 VR 的時候）。之後交辦的人會接到開新遊戲和手機：呼叫 <see cref="OpenScreen"/>。</item>
     /// </list>
     /// <para><b>給之後接存檔、手機、開新遊戲、拍照的人（公開介面）</b>：<see cref="Book"/>（全部的資料）、<see cref="ToJson"/>／<see cref="FromJson"/>、
@@ -68,6 +69,8 @@ namespace Homebound.Runtime.Look
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
             EnsureInstance();
+            // 第八批 W4-G：她的衣櫃（生成她之前問「今天穿哪一套」、一天變了在她不在畫面上時換）
+            LookWardrobe.Register();
             PrewarmHeroineFingerprint();
         }
 
@@ -89,6 +92,7 @@ namespace Homebound.Runtime.Look
             Instance = go.AddComponent<LookService>();
             LookScreen screen = go.AddComponent<LookScreen>();
             screen.enabled = false;
+            go.AddComponent<LookWardrobe>();
             return Instance;
         }
 
@@ -172,13 +176,16 @@ namespace Homebound.Runtime.Look
             return ok;
         }
 
-        /// <summary>記下最後一次選的採用服裝（approved.json 的 id；空字串＝原本的服裝）並存檔。</summary>
+        /// <summary>記下最後一次「今天改穿」的採用服裝（approved.json 的 id；空字串＝原本的服裝）並存檔。今天穿哪一套由衣櫃記（<see cref="LookWardrobe"/>）。</summary>
         public static void RememberOutfit(string outfitId)
         {
             Book.outfitId = outfitId ?? "";
             LookStore.Save(Book, out _);
             Changed?.Invoke();
         }
+
+        /// <summary>只存檔（不通知、不套用）：衣櫃記下勾選、今天固定的那一套時用。測試模式沒換存檔路徑時不寫檔。</summary>
+        public static bool SaveBook(out string why) => LookStore.Save(Book, out why);
 
         // ================================================================ 她
 
@@ -192,10 +199,15 @@ namespace Homebound.Runtime.Look
             }
         }
 
-        /// <summary>她現在用的模型檔（完整路徑；開發者模式的試穿、換服裝時是那個檔）。沒有遊戲時是 null。</summary>
+        /// <summary>
+        /// 她現在用的模型檔（完整路徑；開發者模式的試穿、衣櫃換的服裝時是那個檔）。她已經生成時是她身上的那個檔（<see cref="CharacterLoader.ModelPathOf"/>），
+        /// 還沒生成時是下一次生成要用的檔。沒有遊戲時是 null。
+        /// </summary>
         public static string HeroineModelPath()
         {
             CharacterActor actor = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
+            string spawned = CharacterLoader.ModelPathOf(actor);
+            if (spawned != null) return spawned;
             CharacterDefinition def = actor != null ? actor.Definition : null;
             if (def == null)
             {
@@ -213,11 +225,16 @@ namespace Homebound.Runtime.Look
         }
 
         /// <summary>把記下的造型（或指定的選擇）套用到場景裡的她（真的模型才會換）。她不在時回傳 null。</summary>
-        public static LookApplyReport? ApplyToHeroine(LookSelection selection = null)
+        public static LookApplyReport? ApplyToHeroine(LookSelection selection = null) => ApplyTo(Heroine, selection);
+
+        /// <summary>
+        /// 把記下的造型（或指定的選擇）套用到這個模型（她、或衣櫃在背景準備好的那一套）。照那個模型生成時用的檔認衣服的配色。
+        /// 膠囊、沒有模型時回傳 null；什麼都沒選而且沒有換過色時不動它（連元件都不加）。
+        /// </summary>
+        public static LookApplyReport? ApplyTo(CharacterActor actor, LookSelection selection = null)
         {
-            CharacterActor actor = Heroine;
-            if (actor == null) return null;
-            string path = CharacterLoader.ModelPathFor(actor.Definition);
+            if (actor == null || actor.IsPlaceholder || actor.Definition == null) return null;
+            string path = CharacterLoader.ModelPathOf(actor) ?? CharacterLoader.ModelPathFor(actor.Definition);
             string sha = Fingerprint(path);
             selection = selection ?? Book.SelectionFor(sha);
             LookApplier applier = actor.GetComponent<LookApplier>();
@@ -234,7 +251,8 @@ namespace Homebound.Runtime.Look
             if (actor == null || actor.IsPlaceholder || actor.CharacterId != CharacterIds.Heroine || actor.Definition == null) return;
             LookBook book = Book;
             if (book.IsEmpty) return; // 什麼都沒選過：完全不動（不算指紋、不加元件）
-            string path = CharacterLoader.ModelPathFor(actor.Definition);
+            // 照她生成時用的檔認（衣櫃換的服裝、開發者模式的試穿都是那個檔）
+            string path = CharacterLoader.ModelPathOf(actor) ?? CharacterLoader.ModelPathFor(actor.Definition);
             string sha = Fingerprint(path);
             LookSelection selection = book.SelectionFor(sha);
             if (selection.IsAllOriginal) return;
@@ -297,9 +315,22 @@ namespace Homebound.Runtime.Look
             if (Book.IsEmpty) return;
             GameRoot root = FindAnyObjectByType<GameRoot>();
             if (root == null || root.HeroineDefinition == null) return;
-            string path = CharacterLoader.ModelPathFor(root.HeroineDefinition);
+            PrewarmFingerprint(CharacterLoader.ModelPathFor(root.HeroineDefinition));
+        }
+
+        /// <summary>在背景先算這個檔的指紋（已經算過、正在算、檔案不在時什麼都不做）。衣櫃決定了今天穿哪一套時呼叫。</summary>
+        public static void PrewarmFingerprint(string path)
+        {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-            string key = Path.GetFullPath(path).ToLowerInvariant();
+            string key;
+            try
+            {
+                key = Path.GetFullPath(path).ToLowerInvariant();
+            }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException)
+            {
+                return;
+            }
             if (s_hashes.ContainsKey(key) || s_pending.ContainsKey(key)) return;
             s_pending[key] = Task.Run(() => OutfitCatalog.Sha256Of(path));
         }
@@ -332,7 +363,18 @@ namespace Homebound.Runtime.Look
             LastBlockedReason = OpenScreen();
         }
 
-        /// <summary>打開造型畫面（開新遊戲的流程、手機的頁面也呼叫這裡）。不能打開時回傳原因，可以打開時回傳 null。</summary>
+        // 第八批 W4-G：暫停選單的入口（Menu/ 不是造型能動的檔，交辦的人加）。Scripts/Runtime/Menu/MenuScreens.cs 的 PauseMain，
+        // 在「settings」那一項後面加：
+        //     if (!ctx.InVr) items.Add(MenuItem.Button("look", () => S("pause.look"), () => OpenLook(ctx), detail: () => S("pause.look.detail")));
+        // 同一個類別加：
+        //     static void OpenLook(MenuContext ctx)
+        //     {
+        //         ctx.Resume?.Invoke(); // 先關暫停選單：暫停選單開著時 LookGate 不讓造型畫面打開（造型畫面自己會再暫停遊戲）
+        //         string why = Homebound.Runtime.Look.LookService.OpenScreen();
+        //         if (why != null && ctx.Root != null) ctx.Root.ShowHint(Homebound.Runtime.Look.LookText.CantOpenNow + why);
+        //     }
+        // 兩份字串表各加 pause.look（她的造型／Her look）、pause.look.detail（髮色、瞳色、衣服的配色，和她的衣櫃（平日、假日穿哪幾套）。）。
+        /// <summary>打開造型畫面（開新遊戲的流程、手機的頁面、暫停選單也呼叫這裡）。不能打開時回傳原因，可以打開時回傳 null。</summary>
         public static string OpenScreen()
         {
             EnsureInstance();

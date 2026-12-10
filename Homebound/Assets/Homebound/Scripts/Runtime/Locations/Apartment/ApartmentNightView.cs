@@ -9,14 +9,16 @@ namespace Homebound.Runtime.Locations
     /// 中距離的大樓、遠方的高樓（樓頂紅色航空障礙燈）、路燈、遠處高架道路的一排燈。遠處漸漸融進夜霧（城市的光害）。
     /// 建築的窗戶用「一格 3 公尺」的立面貼圖（UV 用世界座標，所以每棟樓的亮燈位置都不同，樓層也都對齊地面）。
     /// 全部合併成少數幾個網格；沒有碰撞體、不投射陰影。外牆的底色很暗：室內的環境光是全域的，也會照到這裡。
+    /// 白天的版本（<see cref="ApartmentDayView"/>）用同一組配置的工具（<see cref="AddFacingApartment"/>、<see cref="AddRows"/>、
+    /// <see cref="AddStreetLamps"/>、<see cref="AddHighway"/>）和同一個亂數種子：同樣的建築、同樣的位置，玩家認得出是同一扇窗。
     /// </summary>
     public static class ApartmentNightView
     {
         /// <summary>地面比他家地板低多少：5 樓（1 樓地板高出地面約 0.3 m，樓高約 2.9 m，推估）。</summary>
         public const float GroundY = -12f;
         /// <summary>一格窗（一層樓）的大小（公尺）和立面貼圖一邊有幾格。</summary>
-        const float CellSize = 3f;
-        const int CellsPerSide = 8;
+        internal const float CellSize = 3f;
+        internal const int CellsPerSide = 8;
 
         public static Transform Build(Transform parent, ApartmentOwnedAssets owned, int seed)
         {
@@ -45,27 +47,16 @@ namespace Homebound.Runtime.Locations
 
             // 對面的公寓：窗戶左前方，4 層樓（屋頂大約和他家的地板一樣高），面向這邊的是共用走廊
             // （每層一排白色的走廊燈和水泥扶手牆）。他住 5 樓，附近的建築大多比他矮，看得到遠方的街景和夜空
-            AddFacingApartment(buildings, roofs, slabs, white, -24f, 3f, 30f, 4);
+            AddFacingApartment(buildings, roofs, slabs, white, FacingApartmentFromX, FacingApartmentToX, FacingApartmentFront, FacingApartmentFloors);
 
             // 附近、中距離、遠方三排建築（左右越遠越寬，填滿從窗戶看得到的扇形範圍）
-            AddRow(random, buildings, roofs, red, 26f, 48f, 110f, 10f, 22f, 6f, 13f, skipFrom: -26f, skipTo: 5f);
-            AddRow(random, buildings, roofs, red, 70f, 180f, 260f, 12f, 34f, 9f, 27f);
-            AddRow(random, buildings, roofs, red, 200f, 650f, 800f, 20f, 50f, 24f, 132f);
+            AddRows(random, _ => buildings, roofs, red);
 
             // 路燈：和窗戶平行的路（z 固定）、垂直的路（x 固定）
-            foreach (float z in new[] { 52f, 182f, 430f })
-                for (float x = -320f; x <= 320f; x += 22f)
-                    warm.AddBox(new Vector3(x, GroundY + 6.5f, z), Quaternion.identity, new Vector3(0.6f, 0.16f, 0.3f));
-            foreach (float x in new[] { -48f, 58f })
-                for (float z = 52f; z <= 420f; z += 22f)
-                    warm.AddBox(new Vector3(x, GroundY + 6.5f, z), Quaternion.identity, new Vector3(0.3f, 0.16f, 0.6f));
+            AddStreetLamps(warm);
 
             // 遠處的高架道路：一排橘色的燈和暗色的橋面
-            const float highwayZ = 520f;
-            const float highwayY = GroundY + 14f;
-            slabs.AddBox(new Vector3(0f, highwayY - 1.2f, highwayZ), Quaternion.identity, new Vector3(1800f, 1.6f, 14f));
-            for (float x = -900f; x <= 900f; x += 30f)
-                warm.AddBox(new Vector3(x, highwayY + 1.5f, highwayZ - 6f), Quaternion.identity, new Vector3(1.2f, 0.4f, 0.6f));
+            AddHighway(slabs, warm);
 
             AddMesh(group, owned, "Ground", Box(new Vector3(0f, GroundY - 0.05f, 760f), new Vector3(3000f, 0.1f, 1500f)), ground);
             AddMesh(group, owned, "Buildings", buildings.Build("CityBuildings"), facade);
@@ -77,11 +68,49 @@ namespace Homebound.Runtime.Locations
             return group;
         }
 
+        /// <summary>對面的公寓：x 範圍、正面（共用走廊那一面）離窗戶多遠、幾層樓。</summary>
+        internal const float FacingApartmentFromX = -24f;
+        internal const float FacingApartmentToX = 3f;
+        internal const float FacingApartmentFront = 30f;
+        internal const int FacingApartmentFloors = 4;
+
+        /// <summary>
+        /// 附近、中距離、遠方三排建築（順序和亂數的用法不能改：白天的版本照同一個種子排出同樣的建築）。
+        /// buildingsAt：這棟樓（中心）的外牆要加進哪一個網格（晚上全部是同一個；白天照顏色分組）。
+        /// </summary>
+        internal static void AddRows(System.Random random, System.Func<Vector3, ApartmentMeshBuilder> buildingsAt, ApartmentMeshBuilder roofs, ApartmentMeshBuilder red)
+        {
+            AddRow(random, buildingsAt, roofs, red, 26f, 48f, 110f, 10f, 22f, 6f, 13f, skipFrom: -26f, skipTo: 5f);
+            AddRow(random, buildingsAt, roofs, red, 70f, 180f, 260f, 12f, 34f, 9f, 27f);
+            AddRow(random, buildingsAt, roofs, red, 200f, 650f, 800f, 20f, 50f, 24f, 132f);
+        }
+
+        /// <summary>路燈的燈頭：和窗戶平行的路（z 固定）、垂直的路（x 固定）。</summary>
+        internal static void AddStreetLamps(ApartmentMeshBuilder lamps)
+        {
+            foreach (float z in new[] { 52f, 182f, 430f })
+                for (float x = -320f; x <= 320f; x += 22f)
+                    lamps.AddBox(new Vector3(x, GroundY + 6.5f, z), Quaternion.identity, new Vector3(0.6f, 0.16f, 0.3f));
+            foreach (float x in new[] { -48f, 58f })
+                for (float z = 52f; z <= 420f; z += 22f)
+                    lamps.AddBox(new Vector3(x, GroundY + 6.5f, z), Quaternion.identity, new Vector3(0.3f, 0.16f, 0.6f));
+        }
+
+        /// <summary>遠處的高架道路：橋面（slabs）和一排燈（lamps）。</summary>
+        internal static void AddHighway(ApartmentMeshBuilder slabs, ApartmentMeshBuilder lamps)
+        {
+            const float highwayZ = 520f;
+            const float highwayY = GroundY + 14f;
+            slabs.AddBox(new Vector3(0f, highwayY - 1.2f, highwayZ), Quaternion.identity, new Vector3(1800f, 1.6f, 14f));
+            for (float x = -900f; x <= 900f; x += 30f)
+                lamps.AddBox(new Vector3(x, highwayY + 1.5f, highwayZ - 6f), Quaternion.identity, new Vector3(1.2f, 0.4f, 0.6f));
+        }
+
         /// <summary>
         /// 一排建築：正面離窗戶 near–far 公尺、左右延伸到 ±halfSpan、寬 minW–maxW、高 minH–maxH（取 3 公尺的整數倍）。
         /// skipFrom–skipTo 的範圍留給對面的公寓。60 公尺以上的高樓，樓頂兩角各有一個航空障礙燈。
         /// </summary>
-        static void AddRow(System.Random random, ApartmentMeshBuilder buildings, ApartmentMeshBuilder roofs, ApartmentMeshBuilder red,
+        static void AddRow(System.Random random, System.Func<Vector3, ApartmentMeshBuilder> buildingsAt, ApartmentMeshBuilder roofs, ApartmentMeshBuilder red,
             float near, float far, float halfSpan, float minW, float maxW, float minH, float maxH, float skipFrom = 0f, float skipTo = 0f)
         {
             float x = -halfSpan + (float)random.NextDouble() * 8f;
@@ -98,7 +127,7 @@ namespace Homebound.Runtime.Locations
                 float front = Range(random, near, far);
                 var center = new Vector3(x + width / 2f, GroundY + height / 2f, front + depth / 2f);
                 // UV 每 CellSize × CellsPerSide 公尺一張貼圖：一格窗剛好 3 公尺
-                buildings.AddBox(center, Quaternion.identity, new Vector3(width, height, depth), 1f / (CellSize * CellsPerSide));
+                buildingsAt(center).AddBox(center, Quaternion.identity, new Vector3(width, height, depth), 1f / (CellSize * CellsPerSide));
                 roofs.AddBox(center + Vector3.up * (height / 2f + 0.15f), Quaternion.identity, new Vector3(width + 0.4f, 0.3f, depth + 0.4f));
                 if (height >= 60f)
                 {
@@ -114,7 +143,7 @@ namespace Homebound.Runtime.Locations
         /// 對面的公寓（x 從 xFrom 到 xTo，正面在 z = front）：每一層的共用走廊在正面，
         /// 有一道水泥扶手牆（比較暗）和一排白色的走廊燈（天花板上，每 3.2 公尺一盞）。
         /// </summary>
-        static void AddFacingApartment(ApartmentMeshBuilder buildings, ApartmentMeshBuilder roofs, ApartmentMeshBuilder slabs,
+        internal static void AddFacingApartment(ApartmentMeshBuilder buildings, ApartmentMeshBuilder roofs, ApartmentMeshBuilder slabs,
             ApartmentMeshBuilder lights, float xFrom, float xTo, float front, int floors)
         {
             float width = xTo - xFrom;
@@ -145,14 +174,14 @@ namespace Homebound.Runtime.Locations
             return min + (float)random.NextDouble() * (max - min);
         }
 
-        static Mesh Box(Vector3 center, Vector3 size)
+        internal static Mesh Box(Vector3 center, Vector3 size)
         {
             var b = new ApartmentMeshBuilder();
             b.AddBox(center, Quaternion.identity, size, 0.25f);
             return b.Build("CityGround");
         }
 
-        static void AddMesh(Transform parent, ApartmentOwnedAssets owned, string name, Mesh mesh, Material material)
+        internal static MeshRenderer AddMesh(Transform parent, ApartmentOwnedAssets owned, string name, Mesh mesh, Material material)
         {
             owned.Add(mesh);
             var go = new GameObject(name);
@@ -162,6 +191,7 @@ namespace Homebound.Runtime.Locations
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            return renderer;
         }
     }
 }

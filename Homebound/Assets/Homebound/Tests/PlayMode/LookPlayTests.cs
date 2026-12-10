@@ -665,8 +665,14 @@ namespace Homebound.Tests.PlayMode
             deadline = Time.realtimeSinceStartup + LoadTimeout;
             while (screen.Busy && Time.realtimeSinceStartup < deadline) yield return null;
             yield return Frames(3);
-            Assert.IsTrue(string.Equals(Path.GetFullPath(HeroineTryOn.ActivePath), Path.GetFullPath(ritsu), StringComparison.OrdinalIgnoreCase), "她換成那一套（開發者模式試穿的同一條路）");
             CharacterActor her = CharacterActor.FindIncludingInactive(CharacterIds.Heroine);
+            // 第八批 W4-G：換服裝不再是暫時的試穿覆寫，而是衣櫃記住「今天穿這一套」（換場景、重開遊戲都還在），
+            // 換的時候照樣用開發者模式試穿的同一條路重新生成她。所以檢查「她身上的檔」和衣櫃的紀錄，而且試穿的覆寫沒有留著。
+            Assert.IsTrue(string.Equals(Path.GetFullPath(CharacterLoader.ModelPathOf(her)), Path.GetFullPath(ritsu), StringComparison.OrdinalIgnoreCase), "她換成那一套（開發者模式試穿的同一條路重新生成）");
+            Assert.IsFalse(HeroineTryOn.IsActive, "不是暫時的試穿：衣櫃記住的");
+            Assert.AreEqual("outfit_002", LookService.Book.wardrobe.today.outfitId, "衣櫃記下今天穿這一套");
+            Assert.IsTrue(LookService.Book.wardrobe.today.chosen);
+            Assert.IsFalse(screen.IsOpen, "在畫面後面換好才關");
             LookApplier a = her.GetComponent<LookApplier>();
             Assert.IsNotNull(a, "換好之後自動換上那一套的配色");
             Assert.AreEqual("olive", a.Current.Get(LookPart.Outer).color, "那一套有它自己的配色");

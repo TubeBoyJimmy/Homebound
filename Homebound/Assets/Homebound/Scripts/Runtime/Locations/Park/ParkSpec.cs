@@ -609,6 +609,20 @@ namespace Homebound.Runtime.Locations
             (new Vector3(-5.5f, 0f, 32.3f), 180f, "對岸的路燈下"),
         };
 
+        /// <summary>
+        /// 白天多出來的、站著的人（第八批 W4-F：星期六下午的公園，人比晚上多一點；晚上不放）：池子兩側的園路、廣場東側、對岸園路的東段。
+        /// 都在可走範圍裡、彼此和原本的位置隔 1.0 公尺以上、離 heroine_bench 和散步的活動點 2 公尺以上，
+        /// 不在約會的長椅和水池之間、不在從長椅看「離開」的視線上、不在從 start 走到長椅的路上（PlayMode 的 DaytimePlayTests 檢查）。
+        /// 實際有幾個人站著照流程給的人數（DateSpots 的密度）決定，這裡只多給幾個位置。
+        /// </summary>
+        public static readonly (Vector3 position, float yaw, string what)[] DaytimePassengerSpots =
+        {
+            (new Vector3(11.6f, 0f, 25.0f), 270f, "東側園路（看著水池）"),
+            (new Vector3(-11.6f, 0f, 23.5f), 90f, "西側園路（看著水池）"),
+            (new Vector3(2.9f, 0f, 5.8f), 330f, "廣場的東側"),
+            (new Vector3(6.8f, 0f, 32.0f), 180f, "對岸園路的東段（看著水池）"),
+        };
+
         // ---- 可走範圍 ----
 
         /// <summary>玩家中心和園路邊緣（緣石、草地）保持的距離。</summary>

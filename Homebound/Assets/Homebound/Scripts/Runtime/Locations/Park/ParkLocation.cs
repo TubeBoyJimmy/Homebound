@@ -48,6 +48,8 @@ namespace Homebound.Runtime.Locations
         public override void Build(LocationRoot root)
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
+            // 第八批 W4-F：現在是一天裡的哪一段（沒有時鐘時是晚上）；白天的樣子由 ParkDaylight 換，晚上照原本的做法建
+            DayPhase phase = SceneTime.Current;
             Transform park = ParkContext.Group(root.transform, ParkGroupName);
             var c = new ParkContext(park, ParkMaterials.Create(seed, _generated), seed, _generated);
 
@@ -70,8 +72,14 @@ namespace Homebound.Runtime.Locations
             root.AddSpawn(S.HeroineBenchSpawnId, S.HeroineBenchSpot, S.HeroineBenchYaw);
             foreach ((Vector3 position, float yaw, string _) in S.PassengerSpots)
                 root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
+            // 第八批 W4-F：白天的公園人多一點（多幾個站著的位置；晚上照舊三個）
+            if (ParkDaylight.LookFor(phase) == ParkDaylight.Look.Day)
+                foreach ((Vector3 position, float yaw, string _) in S.DaytimePassengerSpots)
+                    root.AddPassengerSpot(PassengerPose.Stand, position, yaw);
             // 第八批第三波：約會的第二件事（沿著池子散步）的活動點
             ParkActivitySpots.Build(root.transform);
+            // 第八批 W4-F：白天換成白天的樣子（太陽、天空、燈關掉）；之後時鐘變了也在原地跟著換
+            root.gameObject.AddComponent<ParkDaylight>().Init(root, c, phase);
 
             // 反射探針最後才拍（要等所有東西都建好）
             ParkLighting.RenderProbe(c);

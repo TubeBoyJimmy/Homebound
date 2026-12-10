@@ -267,6 +267,16 @@ namespace Homebound.Runtime.Look
         /// <summary>造型畫面的左欄（部位）、右欄（顏色）的寬度（介面座標）。</summary>
         public const float LeftColumnWidth = 300f;
         public const float RightColumnWidth = 420f;
+        /// <summary>服裝頁（衣櫃）的左欄寬一點：每一套有兩個勾選框和「今天改穿這一套」。</summary>
+        public const float OutfitColumnWidth = 410f;
+
+        // ---------------------------------------------------------------- 她的衣櫃（第八批 W4-G）
+
+        /// <summary>每隔幾秒看一次採用清單（approved.json）有沒有改過（只看檔案的修改時間）。</summary>
+        public const float CatalogCheckSeconds = 2f;
+
+        /// <summary>背景生成她意外沒有成功（不是讀壞）時，過幾秒再試。</summary>
+        public const float RetrySeconds = 5f;
         /// <summary>顏色方塊的大小。</summary>
         public const float SwatchSize = 58f;
         /// <summary>造型畫面的字級。</summary>
