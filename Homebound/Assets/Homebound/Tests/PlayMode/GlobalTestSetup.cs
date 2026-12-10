@@ -41,6 +41,8 @@ public sealed class GlobalTestSetup
     [OneTimeTearDown]
     public void AfterAllTests()
     {
+        // 測試模式關掉之後、離開 Play Mode 之前還有幾幀：約會如果還開著，男主角的身體不要在這時候才開始載（載到一半離開會報一串錯）
+        Homebound.Runtime.Protagonist.ProtagonistBody.SuppressPreload = true;
         AudioListener.volume = _listenerVolume;
         GameSettings.PathOverride = null;
         GameSettings.TestMode = false;

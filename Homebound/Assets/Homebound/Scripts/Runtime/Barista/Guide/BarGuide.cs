@@ -10,6 +10,7 @@ namespace Homebound.Runtime.Barista
     public sealed class BarGuideRun
     {
         readonly Dictionary<Cup, DrinkResult> _startResults = new Dictionary<Cup, DrinkResult>();
+        readonly Dictionary<Cup, float> _startVolumes = new Dictionary<Cup, float>();
 
         public BarRecipe Recipe { get; }
         public BarStation Station { get; }
@@ -25,6 +26,19 @@ namespace Homebound.Runtime.Barista
         public Portafilter Working { get; internal set; }
         public bool ServedFlag { get; internal set; }
         public bool DiscardedFlag { get; internal set; }
+        /// <summary>
+        /// 第一次輪到它的時候就已經成立的步驟（吧台第二輪：卡上標「（已經好了）」，不要讓人以為漏看了——例如接粉杯本來就夾著、下壺本來就在秤上、
+        /// 第一杯的把手本來就是乾淨的）。
+        /// </summary>
+        public bool[] Already { get; }
+        /// <summary>算過幾次（第一次算的時候成立的步驟都是「已經好了」）。</summary>
+        public int Evaluations { get; internal set; }
+        /// <summary>吧台第二輪：這一杯的杯子（拿鐵杯、卡布杯、馬克杯：這一杯開始之後放了東西進去、或拿在手上的那一個）。</summary>
+        public Cup WorkingCup { get; internal set; }
+        /// <summary>這一杯的牛奶是在哪一支蒸氣管打的（還沒打是 null）。</summary>
+        public SteamWand MilkWand { get; internal set; }
+        /// <summary>這一杯的牛奶打完之後有沒有搖過、敲過。</summary>
+        public bool Swirled { get; internal set; }
 
         public BarGuideRun(BarRecipe recipe, BarStation station)
         {
@@ -33,8 +47,21 @@ namespace Homebound.Runtime.Barista
             int n = recipe.steps != null ? recipe.steps.Length : 0;
             Done = new bool[n];
             Skipped = new bool[n];
+            Already = new bool[n];
             foreach (Cup cup in station.Cups)
-                if (cup != null) _startResults[cup] = cup.Result;
+            {
+                if (cup == null) continue;
+                _startResults[cup] = cup.Result;
+                _startVolumes[cup] = cup.Ingredients.VolumeMl(station.Milk) + cup.Ingredients.CocoaG;
+            }
+        }
+
+        /// <summary>這個杯子在這一杯開始之後放了東西進去（濃縮、熱水、可可粉、牛奶…）。</summary>
+        public bool ChangedSinceStart(Cup cup)
+        {
+            if (cup == null) return false;
+            float now = cup.Ingredients.VolumeMl(Station.Milk) + cup.Ingredients.CocoaG;
+            return !_startVolumes.TryGetValue(cup, out float before) || now > before + 0.5f;
         }
 
         public BarStep CurrentStep => Recipe.steps != null && Current < Recipe.steps.Length ? Recipe.steps[Current] : null;
@@ -256,17 +283,37 @@ namespace Homebound.Runtime.Barista
             string held = RecipeForHeld(right) ?? RecipeForHeld(left);
             if (order.Length > 0)
             {
-                string fromOrder = order == DrinkTasting.WantPourOver ? "pour_over"
-                    : order == DrinkSources.Strada || order == DrinkSources.Leva ? order
-                    : order == DrinkTasting.WantEspresso ? (held == "strada" || held == "leva" ? held : Recipe?.machine == DrinkSources.Leva ? "leva" : "strada")
-                    : null;
+                string fromOrder = RecipeForOrder(order, held);
                 if (fromOrder != null && Data.Find(fromOrder) != null)
                 {
+                    // 吧台第二輪：手上這一杯做到一半（已經動手做了），新的點單來了先不換，做完再換（你自己換也可以）
+                    if (fromOrder != _recipeId && BarGuideConditions.CupUnderway(Run))
+                    {
+                        Select(_recipeId, manual: false, reason: $"先做完這一杯；下一張點單是{DrinkMenu.ShortName(order)}");
+                        return;
+                    }
                     Select(fromOrder, manual: false, reason: "照點單");
                     return;
                 }
             }
-            if (held != null && newGrab) Select(held, manual: false, reason: "照你手上的東西");
+            if (held != null && newGrab)
+            {
+                if (held != _recipeId && BarGuideConditions.CupUnderway(Run)) return;
+                Select(held, manual: false, reason: "照你手上的東西");
+            }
+        }
+
+        /// <summary>點單 → 做法：手沖、指定機器的義式照舊；「一杯義式」看你手上拿的是哪一台的；拿鐵、卡布、美式、熱可可找做這一種的做法。</summary>
+        string RecipeForOrder(string order, string held)
+        {
+            if (order == DrinkTasting.WantPourOver) return "pour_over";
+            if (order == DrinkSources.Strada || order == DrinkSources.Leva) return order;
+            if (order == DrinkTasting.WantEspresso) return held == "strada" || held == "leva" ? held : Recipe?.machine == DrinkSources.Leva ? "leva" : "strada";
+            if (Data?.recipes == null) return null;
+            string baseId = DrinkMenu.Get(order)?.BaseId ?? order;
+            foreach (BarRecipe r in Data.recipes)
+                if (r != null && (r.drink == order || r.drink == baseId)) return r.id;
+            return null;
         }
 
         /// <summary>手上拿的東西是哪一種做法用的（不知道就是 null）。</summary>
@@ -285,10 +332,21 @@ namespace Homebound.Runtime.Barista
                 }
                 case Cup cup:
                 {
+                    // 吧台第二輪：拿鐵杯、卡布杯、放了可可粉的馬克杯
+                    if (cup.CupType == CupKind.LatteCup && Data?.Find("latte") != null) return "latte";
+                    if (cup.CupType == CupKind.CappuccinoCup && Data?.Find("cappuccino") != null) return "cappuccino";
+                    if (cup.CupType == CupKind.Mug && cup.Ingredients.CocoaG > 0.5f && Data?.Find("hot_cocoa") != null) return "hot_cocoa";
                     if (cup.Height > BaristaLayout.GroupCupClearance) return "pour_over";
                     string home = cup.HomeSocket != null ? cup.HomeSocket.InteractableName : string.Empty;
                     return home == "Leva 的溫杯格柵" ? "leva" : home == "溫杯區" ? "strada" : null;
                 }
+                case CocoaScoop _:
+                case StirSpoon _:
+                    return Data?.Find("hot_cocoa") != null ? "hot_cocoa" : null;
+                case MilkPitcher _:
+                case MilkBottle _:
+                    // 牛奶：現在的做法本來就要牛奶就照舊，不然先當拿鐵
+                    return Recipe != null && DrinkMenu.UsesSteamedMilk(Recipe.drink) ? Recipe.id : Data?.Find("latte") != null ? "latte" : null;
                 case HingeControl hinge:
                 {
                     if (hinge.GetComponent<LevaLever>() != null) return "leva";
@@ -332,14 +390,19 @@ namespace Homebound.Runtime.Barista
                 return;
             }
 
+            TrackMilkWork(run);
             BarStep[] steps = run.Recipe.steps;
             int n = steps.Length;
             bool moved = false;
+            bool first = run.Evaluations == 0;
+            run.Evaluations++;
             for (int guard = 0; guard <= n && run.Current < n; guard++)
             {
                 BarStep step = steps[run.Current];
                 if (BarGuideConditions.Evaluate(step.done, run))
                 {
+                    // 一輪到它就已經成立（第一次算、或前一步剛做完的這一刻）：卡上標「（已經好了）」
+                    if (first || moved) run.Already[run.Current] = true;
                     run.Done[run.Current] = true;
                     run.Current++;
                     moved = true;
@@ -375,6 +438,31 @@ namespace Homebound.Runtime.Barista
             if (moved && run == Run) Changed?.Invoke();
         }
 
+        /// <summary>吧台第二輪：這一杯的杯子、打牛奶的那一支蒸氣管、搖過了沒（條件要看這一杯的，不是吧台上任何一個）。</summary>
+        void TrackMilkWork(BarGuideRun run)
+        {
+            if (run.WorkingCup != null && !run.WorkingCup.HasDrink && run.WorkingCup.Ingredients.CocoaG < 0.5f && !run.WorkingCup.IsHeld
+                && run.WorkingCup.Socket != null && run.WorkingCup.Socket == run.WorkingCup.HomeSocket && !run.ChangedSinceStart(run.WorkingCup))
+                run.WorkingCup = null;
+            if (run.WorkingCup == null && !string.IsNullOrEmpty(run.Recipe.drink) && run.Recipe.drink != DrinkTasting.WantEspresso && run.Recipe.drink != DrinkTasting.WantPourOver)
+            {
+                CupKind want = DrinkMenu.CupFor(run.Recipe.drink);
+                InteractionRouter router = _station.Router;
+                Cup held = router.HeldIn(HandSide.Right) as Cup ?? router.HeldIn(HandSide.Left) as Cup;
+                if (held != null && held.CupType == want) run.WorkingCup = held;
+                else
+                    foreach (Cup cup in _station.Cups)
+                        if (cup != null && cup.CupType == want && run.ChangedSinceStart(cup))
+                        {
+                            run.WorkingCup = cup;
+                            break;
+                        }
+            }
+            MilkPitcher p = _station.Pitcher;
+            if (p != null && p.Steaming && p.Under != null) run.MilkWand = p.Under;
+            if (p != null && p.Steam != null && run.MilkWand != null && (p.Steam.SwirlSeconds > 0f || p.Steam.Taps > 0)) run.Swirled = true;
+        }
+
         static int NextRequired(BarStep[] steps, int from)
         {
             for (int i = from; i < steps.Length; i++)
@@ -387,10 +475,13 @@ namespace Homebound.Runtime.Barista
             if (cup == null || cup.Result == null) return;
             foreach (BarGuideRun run in _runs.Values)
             {
-                if (!run.IsNewResult(cup)) continue;
+                if (!run.IsNewResult(cup) && !run.ChangedSinceStart(cup)) continue;
                 bool pourOver = run.Recipe.drink == DrinkTasting.WantPourOver;
+                bool espresso = run.Recipe.drink == DrinkTasting.WantEspresso;
                 if (pourOver && cup.Result.Kind == DrinkKind.PourOver) run.ServedFlag = true;
-                if (!pourOver && cup.Result.Kind == DrinkKind.Espresso && (string.IsNullOrEmpty(run.Recipe.machine) || cup.Source == run.Recipe.machine)) run.ServedFlag = true;
+                else if (espresso && cup.Result.Kind == DrinkKind.Espresso && (string.IsNullOrEmpty(run.Recipe.machine) || cup.Source == run.Recipe.machine)) run.ServedFlag = true;
+                // 吧台第二輪：拿鐵、卡布、美式、熱可可——端上來的就是這一種
+                else if (!pourOver && !espresso && DrinkMenu.IdForKind(cup.Result.Kind) == (DrinkMenu.Get(run.Recipe.drink)?.BaseId ?? run.Recipe.drink)) run.ServedFlag = true;
             }
         }
 
@@ -410,12 +501,15 @@ namespace Homebound.Runtime.Barista
         static GameRoot s_Game;
         static float s_NextLookup;
 
-        /// <summary>現在是不是 VR（看場景裡的遊戲；沒有遊戲時是桌面）。一秒找一次 GameRoot。</summary>
+        /// <summary>
+        /// 現在是不是 VR（看場景裡的遊戲；沒有遊戲時是桌面）。沒有遊戲時一秒找一次 GameRoot；
+        /// 找過的那一個被刪掉了（換了場景）就馬上重找（吧台第二輪：不然換場景後的一秒內會當成桌面，VR 握熱水旋鈕會被當成桌面的「按住全開」）。
+        /// </summary>
         public static bool IsVr
         {
             get
             {
-                if (s_Game == null && Time.unscaledTime >= s_NextLookup)
+                if (s_Game == null && (!ReferenceEquals(s_Game, null) || Time.unscaledTime >= s_NextLookup))
                 {
                     s_NextLookup = Time.unscaledTime + 1f;
                     s_Game = FindAnyObjectByType<GameRoot>();

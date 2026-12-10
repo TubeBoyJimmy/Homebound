@@ -1,0 +1,2577 @@
+{
+  "formatVersion": 1,
+  "model": "HB_M_Protagonist_Base.vrm",
+  "unit": "滑桿 −2、−1、0、+1、+2 對應單側權重 100、50、0、50、100；另一側固定為 0。",
+  "sliders": [
+    {
+      "id": "HB_Face_Maturity",
+      "label": "臉部成熟度",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_Maturity_Minus",
+        "description": "輪廓柔和、下顎圓潤",
+        "maxDisplacementMm": {
+          "Face.baked": 3.96
+        }
+      },
+      "plus": {
+        "name": "HB_Face_Maturity_Plus",
+        "description": "顴骨、下顎與鼻唇溝的起伏較明顯",
+        "maxDisplacementMm": {
+          "Face.baked": 3.96
+        }
+      }
+    },
+    {
+      "id": "HB_Face_EyeSize",
+      "label": "眼睛大小",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_EyeSize_Minus",
+        "description": "眼部輪廓較小",
+        "maxDisplacementMm": {
+          "Face.baked": 6.467
+        }
+      },
+      "plus": {
+        "name": "HB_Face_EyeSize_Plus",
+        "description": "眼部輪廓較大",
+        "maxDisplacementMm": {
+          "Face.baked": 6.467
+        }
+      }
+    },
+    {
+      "id": "HB_Face_EyeShape",
+      "label": "眼型",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_EyeShape_Minus",
+        "description": "細長",
+        "maxDisplacementMm": {
+          "Face.baked": 5.79
+        }
+      },
+      "plus": {
+        "name": "HB_Face_EyeShape_Plus",
+        "description": "圓潤",
+        "maxDisplacementMm": {
+          "Face.baked": 5.79
+        }
+      }
+    },
+    {
+      "id": "HB_Face_EyeTilt",
+      "label": "眼尾角度",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_EyeTilt_Minus",
+        "description": "眼尾下垂",
+        "maxDisplacementMm": {
+          "Face.baked": 6.006
+        }
+      },
+      "plus": {
+        "name": "HB_Face_EyeTilt_Plus",
+        "description": "眼尾上揚",
+        "maxDisplacementMm": {
+          "Face.baked": 6.006
+        }
+      }
+    },
+    {
+      "id": "HB_Face_EyeSpacing",
+      "label": "眼距",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_EyeSpacing_Minus",
+        "description": "雙眼靠近",
+        "maxDisplacementMm": {
+          "Face.baked": 5.3
+        }
+      },
+      "plus": {
+        "name": "HB_Face_EyeSpacing_Plus",
+        "description": "雙眼分開",
+        "maxDisplacementMm": {
+          "Face.baked": 5.3
+        }
+      }
+    },
+    {
+      "id": "HB_Face_BrowHeight",
+      "label": "眉毛高度",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_BrowHeight_Minus",
+        "description": "眉毛較低",
+        "maxDisplacementMm": {
+          "Face.baked": 5.3
+        }
+      },
+      "plus": {
+        "name": "HB_Face_BrowHeight_Plus",
+        "description": "眉毛較高",
+        "maxDisplacementMm": {
+          "Face.baked": 5.3
+        }
+      }
+    },
+    {
+      "id": "HB_Face_BrowAngle",
+      "label": "眉尾角度",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_BrowAngle_Minus",
+        "description": "眉尾向下",
+        "maxDisplacementMm": {
+          "Face.baked": 6.986
+        }
+      },
+      "plus": {
+        "name": "HB_Face_BrowAngle_Plus",
+        "description": "眉尾向上",
+        "maxDisplacementMm": {
+          "Face.baked": 6.986
+        }
+      }
+    },
+    {
+      "id": "HB_Face_NoseLength",
+      "label": "鼻長",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_NoseLength_Minus",
+        "description": "鼻尖較高、鼻長較短",
+        "maxDisplacementMm": {
+          "Face.baked": 5.404
+        }
+      },
+      "plus": {
+        "name": "HB_Face_NoseLength_Plus",
+        "description": "鼻尖較低、鼻長較長",
+        "maxDisplacementMm": {
+          "Face.baked": 5.404
+        }
+      }
+    },
+    {
+      "id": "HB_Face_NoseWidth",
+      "label": "鼻寬",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_NoseWidth_Minus",
+        "description": "鼻翼較窄",
+        "maxDisplacementMm": {
+          "Face.baked": 2.082
+        }
+      },
+      "plus": {
+        "name": "HB_Face_NoseWidth_Plus",
+        "description": "鼻翼較寬",
+        "maxDisplacementMm": {
+          "Face.baked": 2.082
+        }
+      }
+    },
+    {
+      "id": "HB_Face_MouthWidth",
+      "label": "嘴寬",
+      "meshes": [
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_MouthWidth_Minus",
+        "description": "嘴較窄",
+        "maxDisplacementMm": {
+          "Face.baked": 5.597
+        }
+      },
+      "plus": {
+        "name": "HB_Face_MouthWidth_Plus",
+        "description": "嘴較寬",
+        "maxDisplacementMm": {
+          "Face.baked": 5.597
+        }
+      }
+    },
+    {
+      "id": "HB_Face_JawWidth",
+      "label": "下顎寬度",
+      "meshes": [
+        "Face.baked",
+        "Body.baked",
+        "Hair001.baked"
+      ],
+      "minus": {
+        "name": "HB_Face_JawWidth_Minus",
+        "description": "下臉較尖、下顎窄",
+        "maxDisplacementMm": {
+          "Face.baked": 6.897,
+          "Body.baked": 6.523,
+          "Hair001.baked": 6.471
+        }
+      },
+      "plus": {
+        "name": "HB_Face_JawWidth_Plus",
+        "description": "下臉較方、下顎寬",
+        "maxDisplacementMm": {
+          "Face.baked": 6.897,
+          "Body.baked": 6.523,
+          "Hair001.baked": 6.471
+        }
+      }
+    },
+    {
+      "id": "HB_Head_Size",
+      "label": "頭部大小",
+      "meshes": [
+        "Face.baked",
+        "Body.baked",
+        "Hair001.baked"
+      ],
+      "minus": {
+        "name": "HB_Head_Size_Minus",
+        "description": "頭較小",
+        "maxDisplacementMm": {
+          "Face.baked": 38.326,
+          "Body.baked": 40.239,
+          "Hair001.baked": 46.145
+        }
+      },
+      "plus": {
+        "name": "HB_Head_Size_Plus",
+        "description": "頭較大",
+        "maxDisplacementMm": {
+          "Face.baked": 59.523,
+          "Body.baked": 62.495,
+          "Hair001.baked": 71.667
+        }
+      }
+    },
+    {
+      "id": "HB_Body_LegRatio",
+      "label": "腿長比例",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_LegRatio_Minus",
+        "description": "腿短、軀幹長",
+        "maxDisplacementMm": {
+          "Body.baked": 77.953
+        }
+      },
+      "plus": {
+        "name": "HB_Body_LegRatio_Plus",
+        "description": "腿長、軀幹短",
+        "maxDisplacementMm": {
+          "Body.baked": 77.953
+        }
+      }
+    },
+    {
+      "id": "HB_Body_NeckLength",
+      "label": "脖子長度",
+      "meshes": [
+        "Face.baked",
+        "Body.baked",
+        "Hair001.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_NeckLength_Minus",
+        "description": "頸部較短",
+        "maxDisplacementMm": {
+          "Face.baked": 23.0,
+          "Body.baked": 23.0,
+          "Hair001.baked": 23.0
+        }
+      },
+      "plus": {
+        "name": "HB_Body_NeckLength_Plus",
+        "description": "頸部較長",
+        "maxDisplacementMm": {
+          "Face.baked": 23.0,
+          "Body.baked": 23.0,
+          "Hair001.baked": 23.0
+        }
+      }
+    },
+    {
+      "id": "HB_Body_Shoulder",
+      "label": "肩寬",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_Shoulder_Minus",
+        "description": "肩窄",
+        "maxDisplacementMm": {
+          "Body.baked": 32.0
+        }
+      },
+      "plus": {
+        "name": "HB_Body_Shoulder_Plus",
+        "description": "肩寬",
+        "maxDisplacementMm": {
+          "Body.baked": 32.0
+        }
+      }
+    },
+    {
+      "id": "HB_Body_Chest",
+      "label": "胸厚",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_Chest_Minus",
+        "description": "胸廓薄",
+        "maxDisplacementMm": {
+          "Body.baked": 35.164
+        }
+      },
+      "plus": {
+        "name": "HB_Body_Chest_Plus",
+        "description": "胸廓厚",
+        "maxDisplacementMm": {
+          "Body.baked": 35.164
+        }
+      }
+    },
+    {
+      "id": "HB_Body_Belly",
+      "label": "腹部",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_Belly_Minus",
+        "description": "腹部平坦",
+        "maxDisplacementMm": {
+          "Body.baked": 23.858
+        }
+      },
+      "plus": {
+        "name": "HB_Body_Belly_Plus",
+        "description": "腹部隆起",
+        "maxDisplacementMm": {
+          "Body.baked": 50.337
+        }
+      }
+    },
+    {
+      "id": "HB_Body_Waist",
+      "label": "腰圍",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_Waist_Minus",
+        "description": "腰細",
+        "maxDisplacementMm": {
+          "Body.baked": 26.488
+        }
+      },
+      "plus": {
+        "name": "HB_Body_Waist_Plus",
+        "description": "腰粗",
+        "maxDisplacementMm": {
+          "Body.baked": 26.488
+        }
+      }
+    },
+    {
+      "id": "HB_Body_ArmThick",
+      "label": "手臂粗細",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_ArmThick_Minus",
+        "description": "手臂細",
+        "maxDisplacementMm": {
+          "Body.baked": 14.297
+        }
+      },
+      "plus": {
+        "name": "HB_Body_ArmThick_Plus",
+        "description": "手臂粗",
+        "maxDisplacementMm": {
+          "Body.baked": 14.297
+        }
+      }
+    },
+    {
+      "id": "HB_Body_LegThick",
+      "label": "腿部粗細",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_LegThick_Minus",
+        "description": "腿細",
+        "maxDisplacementMm": {
+          "Body.baked": 20.412
+        }
+      },
+      "plus": {
+        "name": "HB_Body_LegThick_Plus",
+        "description": "腿粗",
+        "maxDisplacementMm": {
+          "Body.baked": 20.412
+        }
+      }
+    },
+    {
+      "id": "HB_Body_Muscle",
+      "label": "肌肉輪廓",
+      "meshes": [
+        "Body.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_Muscle_Minus",
+        "description": "肩胸與手臂線條較平",
+        "maxDisplacementMm": {
+          "Body.baked": 14.0
+        }
+      },
+      "plus": {
+        "name": "HB_Body_Muscle_Plus",
+        "description": "三角肌、胸部和上臂的輪廓更明顯",
+        "maxDisplacementMm": {
+          "Body.baked": 14.0
+        }
+      }
+    },
+    {
+      "id": "HB_Body_Weight",
+      "label": "整體胖瘦",
+      "meshes": [
+        "Body.baked",
+        "Face.baked"
+      ],
+      "minus": {
+        "name": "HB_Body_Weight_Minus",
+        "description": "腰腹、腿臂與臉頰較瘦",
+        "maxDisplacementMm": {
+          "Face.baked": 7.264,
+          "Body.baked": 31.876
+        }
+      },
+      "plus": {
+        "name": "HB_Body_Weight_Plus",
+        "description": "腰腹、腿臂與臉頰較豐滿",
+        "maxDisplacementMm": {
+          "Face.baked": 7.264,
+          "Body.baked": 31.876
+        }
+      }
+    }
+  ],
+  "correctives": [
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "a",
+      "maxDisplacementMm": 1.414
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "i",
+      "maxDisplacementMm": 1.377
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "u",
+      "maxDisplacementMm": 1.08
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "e",
+      "maxDisplacementMm": 1.798
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "o",
+      "maxDisplacementMm": 2.26
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 2.957
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 2.957
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 2.957
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.986
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.336
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.174
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 1.647
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.283
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "a",
+      "maxDisplacementMm": 1.414
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "i",
+      "maxDisplacementMm": 1.377
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "u",
+      "maxDisplacementMm": 1.08
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "e",
+      "maxDisplacementMm": 1.798
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "o",
+      "maxDisplacementMm": 2.26
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 2.957
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 2.957
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 2.957
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.986
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.336
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.174
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 1.647
+    },
+    {
+      "name": "HB_Fix_Face_Maturity_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_Maturity",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.283
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 4.771
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 4.771
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 4.771
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.6
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.746
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.184
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 4.095
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 3.499
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 4.771
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 4.771
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 4.771
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.6
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.746
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.184
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 4.095
+    },
+    {
+      "name": "HB_Fix_Face_EyeSize_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSize",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 3.499
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 5.901
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 5.901
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 5.901
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.976
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.765
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.701
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.905
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 4.26
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 5.901
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 5.901
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 5.901
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.976
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.765
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.701
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.905
+    },
+    {
+      "name": "HB_Fix_Face_EyeShape_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeShape",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 4.26
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 1.897
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 1.897
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 1.897
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.112
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 1.078
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.432
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.057
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 1.897
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 1.897
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 1.897
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.112
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 1.078
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.432
+    },
+    {
+      "name": "HB_Fix_Face_EyeTilt_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeTilt",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.057
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 0.936
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 0.936
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 0.936
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.092
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.126
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.654
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.357
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 4.283
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 0.936
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 0.936
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 0.936
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.092
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.126
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.654
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.357
+    },
+    {
+      "name": "HB_Fix_Face_EyeSpacing_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_EyeSpacing",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 4.283
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Minus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "minus",
+      "expression": "a",
+      "maxDisplacementMm": 1.629
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Minus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "minus",
+      "expression": "o",
+      "maxDisplacementMm": 1.176
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.192
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 1.379
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.173
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Plus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "plus",
+      "expression": "a",
+      "maxDisplacementMm": 1.629
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Plus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "plus",
+      "expression": "o",
+      "maxDisplacementMm": 1.176
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 1.192
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 1.379
+    },
+    {
+      "name": "HB_Fix_Face_NoseLength_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseLength",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.173
+    },
+    {
+      "name": "HB_Fix_Face_NoseWidth_Minus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseWidth",
+      "side": "minus",
+      "expression": "a",
+      "maxDisplacementMm": 1.035
+    },
+    {
+      "name": "HB_Fix_Face_NoseWidth_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseWidth",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 1.087
+    },
+    {
+      "name": "HB_Fix_Face_NoseWidth_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseWidth",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 1.095
+    },
+    {
+      "name": "HB_Fix_Face_NoseWidth_Plus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseWidth",
+      "side": "plus",
+      "expression": "a",
+      "maxDisplacementMm": 1.035
+    },
+    {
+      "name": "HB_Fix_Face_NoseWidth_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseWidth",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 1.087
+    },
+    {
+      "name": "HB_Fix_Face_NoseWidth_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_NoseWidth",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 1.095
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "a",
+      "maxDisplacementMm": 2.097
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "i",
+      "maxDisplacementMm": 1.597
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "u",
+      "maxDisplacementMm": 3.78
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "e",
+      "maxDisplacementMm": 1.974
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "o",
+      "maxDisplacementMm": 3.145
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.012
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.781
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.487
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 1.751
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.937
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "a",
+      "maxDisplacementMm": 2.097
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "i",
+      "maxDisplacementMm": 1.597
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "u",
+      "maxDisplacementMm": 3.78
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "e",
+      "maxDisplacementMm": 1.974
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "o",
+      "maxDisplacementMm": 3.145
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.012
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.781
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.487
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 1.751
+    },
+    {
+      "name": "HB_Fix_Face_MouthWidth_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_MouthWidth",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.937
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "i",
+      "maxDisplacementMm": 1.86
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "u",
+      "maxDisplacementMm": 3.437
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "e",
+      "maxDisplacementMm": 2.218
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "o",
+      "maxDisplacementMm": 2.721
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 1.167
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 1.167
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 1.167
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.209
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.705
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.601
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 1.02
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.215
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "i",
+      "maxDisplacementMm": 1.86
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "u",
+      "maxDisplacementMm": 3.437
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "e",
+      "maxDisplacementMm": 2.218
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "o",
+      "maxDisplacementMm": 2.721
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 1.167
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 1.167
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 1.167
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.209
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.705
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.601
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 1.02
+    },
+    {
+      "name": "HB_Fix_Face_JawWidth_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Face_JawWidth",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 2.215
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "a",
+      "maxDisplacementMm": 2.827
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "i",
+      "maxDisplacementMm": 1.607
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "u",
+      "maxDisplacementMm": 3.098
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "e",
+      "maxDisplacementMm": 2.103
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "o",
+      "maxDisplacementMm": 4.137
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 4.553
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 4.553
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 4.553
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.021
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.818
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.601
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 2.071
+    },
+    {
+      "name": "HB_Fix_Head_Size_Minus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "minus",
+      "expression": "surprised",
+      "maxDisplacementMm": 4.709
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_a",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "a",
+      "maxDisplacementMm": 4.39
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "i",
+      "maxDisplacementMm": 2.497
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_u",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "u",
+      "maxDisplacementMm": 4.812
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "e",
+      "maxDisplacementMm": 3.265
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "o",
+      "maxDisplacementMm": 6.425
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 7.071
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 7.071
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 7.071
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 3.138
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 2.824
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 4.039
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_sorrow",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "sorrow",
+      "maxDisplacementMm": 3.216
+    },
+    {
+      "name": "HB_Fix_Head_Size_Plus_surprised",
+      "mesh": "Face.baked",
+      "slider": "HB_Head_Size",
+      "side": "plus",
+      "expression": "surprised",
+      "maxDisplacementMm": 7.313
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "i",
+      "maxDisplacementMm": 1.63
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "e",
+      "maxDisplacementMm": 2.158
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "o",
+      "maxDisplacementMm": 1.093
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "blink",
+      "maxDisplacementMm": 0.862
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 0.862
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 0.862
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.177
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.559
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Minus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "minus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.079
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_i",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "i",
+      "maxDisplacementMm": 1.63
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_e",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "e",
+      "maxDisplacementMm": 2.158
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_o",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "o",
+      "maxDisplacementMm": 1.093
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_blink",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "blink",
+      "maxDisplacementMm": 0.862
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_blink_l",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "blink_l",
+      "maxDisplacementMm": 0.862
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_blink_r",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "blink_r",
+      "maxDisplacementMm": 0.862
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_angry",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "angry",
+      "maxDisplacementMm": 2.177
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_fun",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "fun",
+      "maxDisplacementMm": 1.559
+    },
+    {
+      "name": "HB_Fix_Body_Weight_Plus_joy",
+      "mesh": "Face.baked",
+      "slider": "HB_Body_Weight",
+      "side": "plus",
+      "expression": "joy",
+      "maxDisplacementMm": 2.079
+    }
+  ],
+  "correctiveFormula": "修正鍵百分比 = 同方向滑桿百分比 × 對應表情百分比 ÷ 100。配合原 VRM 表情使用，所有修正鍵初始為 0。",
+  "pivotConvention": "jointPivotOffsets 為調整骨架旋轉中心時可用的根空間總位移（公尺，VRM 0.x 檔案軸）。親子總位移不可重複累加。若重設休息骨架，須同步重設 bind pose 以免 T 姿網格重複位移。只有網格位移已烘入 VRM。",
+  "jointPivotOffsets": {
+    "HB_Body_LegRatio": {
+      "minus": {
+        "hips": [
+          -0.0,
+          -0.066372,
+          -0.0
+        ],
+        "spine": [
+          -0.0,
+          -0.041515,
+          -0.0
+        ],
+        "chest": [
+          -0.0,
+          -0.022645,
+          -0.0
+        ],
+        "upperChest": [
+          -0.0,
+          -0.007276,
+          -0.0
+        ],
+        "leftUpperLeg": [
+          -0.0,
+          -0.067995,
+          -0.0
+        ],
+        "rightUpperLeg": [
+          -0.0,
+          -0.067995,
+          -0.0
+        ],
+        "leftLowerLeg": [
+          -0.0,
+          -0.031592,
+          -0.0
+        ],
+        "rightLowerLeg": [
+          -0.0,
+          -0.031592,
+          -0.0
+        ]
+      },
+      "plus": {
+        "hips": [
+          0.0,
+          0.066372,
+          0.0
+        ],
+        "spine": [
+          0.0,
+          0.041515,
+          0.0
+        ],
+        "chest": [
+          0.0,
+          0.022645,
+          0.0
+        ],
+        "upperChest": [
+          0.0,
+          0.007276,
+          0.0
+        ],
+        "leftUpperLeg": [
+          0.0,
+          0.067995,
+          0.0
+        ],
+        "rightUpperLeg": [
+          0.0,
+          0.067995,
+          0.0
+        ],
+        "leftLowerLeg": [
+          0.0,
+          0.031592,
+          0.0
+        ],
+        "rightLowerLeg": [
+          0.0,
+          0.031592,
+          0.0
+        ]
+      }
+    },
+    "HB_Body_NeckLength": {
+      "minus": {
+        "head": [
+          -0.0,
+          -0.023,
+          -0.0
+        ],
+        "leftEye": [
+          -0.0,
+          -0.023,
+          -0.0
+        ],
+        "rightEye": [
+          -0.0,
+          -0.023,
+          -0.0
+        ]
+      },
+      "plus": {
+        "head": [
+          0.0,
+          0.023,
+          0.0
+        ],
+        "leftEye": [
+          0.0,
+          0.023,
+          0.0
+        ],
+        "rightEye": [
+          0.0,
+          0.023,
+          0.0
+        ]
+      }
+    },
+    "HB_Head_Size": {
+      "minus": {
+        "head": [
+          0.0,
+          -0.006643,
+          2.9e-05
+        ],
+        "leftEye": [
+          0.003444,
+          -0.016546,
+          0.004973
+        ],
+        "rightEye": [
+          -0.003443,
+          -0.016546,
+          0.004973
+        ]
+      },
+      "plus": {
+        "head": [
+          -0.0,
+          0.010318,
+          -4.6e-05
+        ],
+        "leftEye": [
+          -0.005348,
+          0.025698,
+          -0.007723
+        ],
+        "rightEye": [
+          0.005348,
+          0.025698,
+          -0.007723
+        ]
+      }
+    },
+    "HB_Body_Shoulder": {
+      "minus": {
+        "leftShoulder": [
+          0.006111,
+          -0.0,
+          -0.0
+        ],
+        "rightShoulder": [
+          -0.006111,
+          -0.0,
+          -0.0
+        ],
+        "leftUpperArm": [
+          0.026276,
+          -0.0,
+          -0.0
+        ],
+        "rightUpperArm": [
+          -0.026276,
+          -0.0,
+          -0.0
+        ],
+        "leftLowerArm": [
+          0.031801,
+          -0.0,
+          -0.0
+        ],
+        "rightLowerArm": [
+          -0.031801,
+          -0.0,
+          -0.0
+        ],
+        "leftHand": [
+          0.031996,
+          -0.0,
+          -0.0
+        ],
+        "rightHand": [
+          -0.031996,
+          -0.0,
+          -0.0
+        ],
+        "leftThumbProximal": [
+          0.031996,
+          -0.0,
+          -0.0
+        ],
+        "leftThumbIntermediate": [
+          0.031998,
+          -0.0,
+          -0.0
+        ],
+        "leftThumbDistal": [
+          0.031998,
+          -0.0,
+          -0.0
+        ],
+        "leftIndexProximal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftIndexIntermediate": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftIndexDistal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftMiddleProximal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftMiddleIntermediate": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftMiddleDistal": [
+          0.032,
+          -0.0,
+          -0.0
+        ],
+        "leftRingProximal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftRingIntermediate": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftRingDistal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftLittleProximal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftLittleIntermediate": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "leftLittleDistal": [
+          0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightThumbProximal": [
+          -0.031996,
+          -0.0,
+          -0.0
+        ],
+        "rightThumbIntermediate": [
+          -0.031998,
+          -0.0,
+          -0.0
+        ],
+        "rightThumbDistal": [
+          -0.031998,
+          -0.0,
+          -0.0
+        ],
+        "rightIndexProximal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightIndexIntermediate": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightIndexDistal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightMiddleProximal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightMiddleIntermediate": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightMiddleDistal": [
+          -0.032,
+          -0.0,
+          -0.0
+        ],
+        "rightRingProximal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightRingIntermediate": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightRingDistal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightLittleProximal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightLittleIntermediate": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ],
+        "rightLittleDistal": [
+          -0.031999,
+          -0.0,
+          -0.0
+        ]
+      },
+      "plus": {
+        "leftShoulder": [
+          -0.006111,
+          0.0,
+          0.0
+        ],
+        "rightShoulder": [
+          0.006111,
+          0.0,
+          0.0
+        ],
+        "leftUpperArm": [
+          -0.026276,
+          0.0,
+          0.0
+        ],
+        "rightUpperArm": [
+          0.026276,
+          0.0,
+          0.0
+        ],
+        "leftLowerArm": [
+          -0.031801,
+          0.0,
+          0.0
+        ],
+        "rightLowerArm": [
+          0.031801,
+          0.0,
+          0.0
+        ],
+        "leftHand": [
+          -0.031996,
+          0.0,
+          0.0
+        ],
+        "rightHand": [
+          0.031996,
+          0.0,
+          0.0
+        ],
+        "leftThumbProximal": [
+          -0.031996,
+          0.0,
+          0.0
+        ],
+        "leftThumbIntermediate": [
+          -0.031998,
+          0.0,
+          0.0
+        ],
+        "leftThumbDistal": [
+          -0.031998,
+          0.0,
+          0.0
+        ],
+        "leftIndexProximal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftIndexIntermediate": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftIndexDistal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftMiddleProximal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftMiddleIntermediate": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftMiddleDistal": [
+          -0.032,
+          0.0,
+          0.0
+        ],
+        "leftRingProximal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftRingIntermediate": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftRingDistal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftLittleProximal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftLittleIntermediate": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "leftLittleDistal": [
+          -0.031999,
+          0.0,
+          0.0
+        ],
+        "rightThumbProximal": [
+          0.031996,
+          0.0,
+          0.0
+        ],
+        "rightThumbIntermediate": [
+          0.031998,
+          0.0,
+          0.0
+        ],
+        "rightThumbDistal": [
+          0.031998,
+          0.0,
+          0.0
+        ],
+        "rightIndexProximal": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightIndexIntermediate": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightIndexDistal": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightMiddleProximal": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightMiddleIntermediate": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightMiddleDistal": [
+          0.032,
+          0.0,
+          0.0
+        ],
+        "rightRingProximal": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightRingIntermediate": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightRingDistal": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightLittleProximal": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightLittleIntermediate": [
+          0.031999,
+          0.0,
+          0.0
+        ],
+        "rightLittleDistal": [
+          0.031999,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "faceAlignmentScale": 1.028374638864502
+}

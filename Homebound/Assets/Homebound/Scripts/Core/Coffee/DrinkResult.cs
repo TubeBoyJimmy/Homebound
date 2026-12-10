@@ -2,7 +2,11 @@ using System;
 
 namespace Homebound.Core
 {
-    public enum DrinkKind { Espresso, PourOver }
+    /// <summary>
+    /// 飲料的種類。現有的數值不變，只往後加（吧台第二輪 B 段：名稱和 <see cref="DrinkMenu"/> 每一列的 KindName 一字不差，
+    /// <c>drink_kind()</c> 回傳的就是這個名稱）。
+    /// </summary>
+    public enum DrinkKind { Espresso, PourOver, Americano, Latte, Cappuccino, HotCocoa, IcedLatte, IcedAmericano, Other }
 
     /// <summary>一杯的等級：有點可惜、不錯、很棒。</summary>
     public enum DrinkGrade { Poor = 0, Good = 1, Great = 2 }
@@ -46,6 +50,29 @@ namespace Homebound.Core
         /// 一個小瑕疵：照 <see cref="CoffeeSettings.wetBasketMaxGrade"/> 限制這一杯最多是哪一級。之後新加的旗標排在它後面。
         /// </summary>
         WetBasket = 1 << 13,
+
+        // ---- 吧台第二輪 B 段：牛奶、可可、杯子那一半（從 MilkNotes 來，對照見 DrinkBuild.ToDrinkNotes） ----
+
+        /// <summary>太燙、奶味變了。</summary>
+        TooHot = 1 << 14,
+        /// <summary>不夠熱。</summary>
+        NotHot = 1 << 15,
+        /// <summary>泡太粗。</summary>
+        CoarseFoam = 1 << 16,
+        /// <summary>泡太少（像牛奶咖啡）。</summary>
+        ThinFoam = 1 << 17,
+        /// <summary>泡太多（像乾卡布）。</summary>
+        ThickFoam = 1 << 18,
+        /// <summary>可可沒攪開。</summary>
+        Lumpy = 1 << 19,
+        /// <summary>太水：冰飲的冰化掉了，或熱可可太淡。</summary>
+        Watery = 1 << 20,
+        /// <summary>稱讚：奶泡綿密（不影響等級）。</summary>
+        SilkyFoam = 1 << 21,
+        /// <summary>泡和牛奶分層了（打完放太久沒搖）。</summary>
+        Separated = 1 << 22,
+        /// <summary>熱可可的粉太多（太甜）。</summary>
+        TooSweet = 1 << 23,
     }
 
     /// <summary>做好的一杯：等級、味道、特別的地方，和幾個數字。</summary>

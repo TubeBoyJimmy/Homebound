@@ -26,8 +26,20 @@ namespace Homebound.Runtime.Barista
 
         public string InteractableName => displayName;
         public CarryItem Occupant { get; private set; }
-        /// <summary>地點的共通檢查用：放了東西時，準心對到的是上面那個東西。</summary>
-        public Component AuditAimTarget => Occupant;
+        /// <summary>
+        /// 地點的共通檢查用：放了東西時，準心對到的是上面那個東西。
+        /// 吧台第二輪 B 段：<see cref="AuditAimOverride"/> 可以改成別的（關著的牛奶冰箱裡的門架：要先對準冰箱的門打開）。
+        /// </summary>
+        public Component AuditAimTarget
+        {
+            get
+            {
+                Component instead = AuditAimOverride?.Invoke();
+                return instead != null ? instead : Occupant;
+            }
+        }
+        /// <summary>共通檢查「準心對得到」時改檢查誰（null 照舊）。</summary>
+        public Func<Component> AuditAimOverride { get; set; }
         public float CaptureRadius => _captureRadius;
         /// <summary>這個放置點是哪一台器材的（例如沖煮頭）；沒有就是 null。</summary>
         public object Owner { get; set; }
@@ -40,6 +52,13 @@ namespace Homebound.Runtime.Barista
         public Func<CarryItem, string> OtherItemReason { get; set; }
         /// <summary>這是哪一種地方（聲音挑放下的聲音用；第八批 bar1）。</summary>
         public BarSurface Surface { get; set; } = BarSurface.Counter;
+        /// <summary>
+        /// 空的東西放上來時倒扣（吧台第二輪，使用者 2026-12-10 18:55：「咖啡機上的杯子應該要反著蓋住」）：兩台溫杯區上的杯子、橡膠墊上的奶缸。
+        /// 裝著東西的照樣正放（不會倒掉）；東西變空了會再擺一次（<see cref="Repose"/>）。
+        /// </summary>
+        public bool InvertsEmpty { get; set; }
+        /// <summary>放上來時往上墊高多少（公尺；吧台第二輪：卡布杯放到出杯的位置時墊一個杯碟）。照東西決定，回傳 0 就是不墊。</summary>
+        public Func<CarryItem, float> Lift { get; set; }
 
         public event Action<CarryItem> Placed;
         public event Action<CarryItem> Taken;
@@ -100,12 +119,44 @@ namespace Homebound.Runtime.Barista
             Occupant = item;
             item.Socket = this;
             item.transform.SetParent(transform, false);
-            item.transform.localPosition = Vector3.zero;
-            item.transform.localRotation = Quaternion.identity;
+            PoseFor(item, out Vector3 position, out Quaternion rotation);
+            item.transform.localPosition = position;
+            item.transform.localRotation = rotation;
             item.SetColliders(true);
             if (_collider == null) _collider = GetComponent<Collider>();
             if (_collider != null) _collider.enabled = false;
+            item.OnPlaced(this);
             Placed?.Invoke(item);
+        }
+
+        /// <summary>
+        /// 東西放在這裡時的位置和方向（放置點的座標）：平常原點對到放置點、方向一樣；倒扣的放置點上空的東西翻過來（杯口朝下，原點＝底在上面）；
+        /// 要墊高的東西往上墊（<see cref="Lift"/>）。
+        /// </summary>
+        public void PoseFor(CarryItem item, out Vector3 localPosition, out Quaternion localRotation)
+        {
+            localPosition = Vector3.zero;
+            localRotation = Quaternion.identity;
+            if (item == null) return;
+            if (InvertsEmpty && item is IRestsInverted inverted && inverted.RestsInverted)
+            {
+                // 繞 X 轉半圈：杯口朝下、耳朵還在右邊（+X）
+                localRotation = Quaternion.Euler(180f, 0f, 0f);
+                localPosition = Vector3.up * inverted.InvertedHeight;
+                return;
+            }
+            float lift = Lift != null ? Lift(item) : 0f;
+            if (lift > 0f) localPosition = Vector3.up * lift;
+        }
+
+        /// <summary>東西還在這裡，但狀態變了（例如杯子倒空了）：照 <see cref="PoseFor"/> 重新擺一次。</summary>
+        public void Repose(CarryItem item)
+        {
+            if (item == null || Occupant != item || item.IsHeld) return;
+            PoseFor(item, out Vector3 position, out Quaternion rotation);
+            if (item.transform.localPosition == position && item.transform.localRotation == rotation) return;
+            item.transform.localPosition = position;
+            item.transform.localRotation = rotation;
         }
 
         /// <summary>上面的東西被拿走了（CarryItem 被抓起來時呼叫）。</summary>

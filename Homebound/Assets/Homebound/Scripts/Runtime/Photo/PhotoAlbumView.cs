@@ -49,6 +49,18 @@ namespace Homebound.Runtime.Photo
         GUIStyle _cellText;
 
         public bool IsOpen { get; private set; }
+
+        /// <summary>合照那一組在縮圖牆上的種類（不是回憶的種類，只是畫面用）。</summary>
+        public const string DuoGroupKind = "Duo";
+
+        /// <summary>縮圖牆上每一組的標題（新的在上面；讀本、測試用）。</summary>
+        public IEnumerable<string> GroupTitles
+        {
+            get
+            {
+                foreach (var g in _groups) yield return string.Format(PhotoTexts.AlbumGroup, g.memory.day + 1, g.memory.title.Length > 0 ? g.memory.title : g.memory.id);
+            }
+        }
         public IReadOnlyList<Cell> Cells => _cells;
         public int Selected => _selected;
         public bool Enlarged => _enlarged;
@@ -111,13 +123,18 @@ namespace Homebound.Runtime.Photo
             }
         }
 
-        /// <summary>照這份存檔的照片回憶重新排縮圖牆（最新的一組在上面）。</summary>
+        /// <summary>
+        /// 照這份存檔的照片回憶重新排縮圖牆（最新的一組在上面）。合照（第八批 collect2）多一組一組：一次約會的合照一組，
+        /// 標題是「合照：在（去處）」，排在同一天的照片回憶後面（它們不是回憶，只是放在一起看）。
+        /// </summary>
         void Rebuild()
         {
             _dirty = false;
             _cells.Clear();
             _groups.Clear();
             List<MemoryRecord> memories = PhotoAlbum.PhotoMemories(_root != null && _root.State != null ? _root.State.Story : null);
+            memories.AddRange(PhotoAlbum.DuoGroups(_root != null ? _root.State : null));
+            memories.Sort((a, b) => a.day != b.day ? a.day.CompareTo(b.day) : (a.kind == DuoGroupKind ? 1 : 0).CompareTo(b.kind == DuoGroupKind ? 1 : 0));
             for (int g = memories.Count - 1; g >= 0; g--)
             {
                 MemoryRecord m = memories[g];

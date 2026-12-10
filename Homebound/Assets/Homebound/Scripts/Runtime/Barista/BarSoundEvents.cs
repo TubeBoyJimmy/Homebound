@@ -89,6 +89,30 @@ namespace Homebound.Runtime.Barista
         ItemPlaced,
         /// <summary>一杯放到出杯的位置（出杯的鈴可以接這裡）。Value＝1 是有做好的結果、0 是空杯或還沒好。</summary>
         Served,
+
+        // ---- 吧台第二輪 B 段：蒸氣、牛奶、熱水、可可、冰箱（設計 §2.5、§5） ----
+        /// <summary>蒸氣閥打開（蒸氣從 0 變成大於 0）。Key＝蒸氣管，Value＝蒸氣（0–1）。</summary>
+        SteamOpen,
+        /// <summary>蒸氣閥關上（洩壓的那一聲）。Key＝蒸氣管。</summary>
+        SteamClose,
+        /// <summary>奶缸在檯面上敲一下。Value＝奶缸裡的牛奶（g）。</summary>
+        PitcherTap,
+        /// <summary>濕毛巾擦蒸氣管。Key＝蒸氣管。</summary>
+        WandWipe,
+        /// <summary>牛奶從瓶子開始倒進奶缸（一次倒的開頭）。Value＝流量（g/s）。</summary>
+        MilkIntoPitcherStart,
+        /// <summary>牛奶從奶缸開始倒進杯子（一次倒的開頭）。Key＝杯子，Value＝流量（g/s）。</summary>
+        MilkIntoCupStart,
+        /// <summary>熱水出水管開始出水、停水。Key＝出水管，Value＝流量（g/s）。</summary>
+        HotWaterOpen,
+        HotWaterClose,
+        /// <summary>可可粉舀一匙（量匙舀起來、或杯子對著罐子加一匙）。Value＝公克。</summary>
+        CocoaScoop,
+        /// <summary>牛奶冰箱的門打開、關上。</summary>
+        FridgeOpen,
+        FridgeClose,
+        /// <summary>濃縮從濃縮杯倒進另一個杯子（美式、冰飲）。Key＝杯子，Value＝公克。</summary>
+        EspressoIntoCup,
     }
 
     /// <summary>放置點是哪一種地方（<see cref="BarCue.ItemPlaced"/> 帶的數字；聲音照這個挑：瓷杯碰滴水盤、碰檯面、碰溫杯區不一樣）。</summary>
@@ -105,6 +129,11 @@ namespace Homebound.Runtime.Barista
         Dripper = 8,
         Bin = 9,
         Scale = 10,
+        /// <summary>吧台第二輪：奶缸的小橡膠墊、熱水出水管下面的滴水盤、牛奶冰箱的門架、後櫃的檯面。</summary>
+        RubberMat = 11,
+        HotWaterTray = 12,
+        FridgeShelf = 13,
+        BackCounter = 14,
     }
 
     /// <summary>
@@ -127,6 +156,27 @@ namespace Homebound.Runtime.Barista
         CupStream,
         /// <summary>Leva 的拉霸：A＝角度的比例（0 頂、1 底）、B＝壓力（bar）、C＝狀態（0 停著、1 拉到底在預浸、2 彈簧在帶回去）。Key＝沖煮頭。</summary>
         LevaLever,
+
+        // ---- 吧台第二輪 B 段（設計 §2.5 的表） ----
+        /// <summary>放蒸氣（管口下面沒有牛奶）：A＝蒸氣（0–1）。Key＝蒸氣管。</summary>
+        SteamPurge,
+        /// <summary>
+        /// 蒸氣打進牛奶裡：A＝蒸氣（0–1）、B＝管口在哪一段（<see cref="Homebound.Core.SteamZone"/>：2 噴濺、3 進氣的嘶嘶、4 捲入的轟、5 太深的悶聲）、
+        /// C＝那一段的強度（進氣：這一幀打進去的空氣 ml/s；捲入：旋轉 0–1；其他：蒸氣）。段落切換時請交叉淡入淡出 0.15 秒。Key＝奶缸。
+        /// </summary>
+        MilkSteam,
+        /// <summary>牛奶的溫度（捲入聲的音高）：A＝0–1（冰牛奶到 <see cref="Homebound.Core.MilkSettings.soundPitchTopC"/>）、B＝溫度（°C）。和 MilkSteam 一起開、一起停。</summary>
+        MilkHeat,
+        /// <summary>搖奶缸：A＝力道（0–1）、B＝奶缸裡的牛奶（g）。</summary>
+        PitcherSwirl,
+        /// <summary>牛奶從瓶子倒進奶缸：A＝流量（g/s）、B＝奶缸的滿度（0–1）。Key＝牛奶瓶。</summary>
+        MilkIntoPitcher,
+        /// <summary>牛奶從奶缸倒進杯子：A＝流量（g/s）、B＝杯子的滿度（0–1，越滿音越高）。Key＝奶缸。</summary>
+        MilkIntoCup,
+        /// <summary>熱水出水管出水：A＝流量（g/s）、B＝杯子的滿度（0–1；下面沒有杯子是 0）。Key＝出水管。</summary>
+        HotWater,
+        /// <summary>攪拌匙在杯子裡攪：A＝每秒幾圈。Key＝攪拌匙。</summary>
+        Stir,
     }
 
     /// <summary>一次單次的時刻。</summary>

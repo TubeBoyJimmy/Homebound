@@ -652,6 +652,33 @@ title: Act_arcade_photo_booth
     她: 會開始數數字。……簾子留一點縫，好嗎？看得到外面，就不怕了。
     <<learn "afraid_of_small_spaces">>
 <<endif>>
+// 合照（collect2）：倒數之前她要先答應一起進去拍。她說不要、這次約會拒絕過拍照：這一次不拍、不印，那件事照樣算做過
+<<if photo_refused_today()>>
+    她: 剛才說了今天不拍……這台，看看就好。
+    <<booth_skip>>
+    <<stop>>
+<<endif>>
+-> 一起進去拍？
+    <<ask "photo_together">>
+-> 兩個人，擠得下嗎？……一起拍吧。
+    <<ask "photo_together">>
+<<if consent() != "accepted">>
+    <<face Neutral>>
+    <<if consent() == "not_yet">>
+        她: ……兩個人一起被印出來，我還有一點不好意思。今天看看就好，好嗎？
+    <<else>>
+        她: ……今天的臉，不想被印出來。
+    <<endif>>
+    -> 好，那今天就不拍。
+        <<respect_refusal>>
+    -> （點點頭，把簾子拉回原本的樣子）
+        <<respect_refusal>>
+    <<booth_skip>>
+    <<stop>>
+<<endif>>
+<<if stage() >= 5>>
+    <<detour Photo_TogetherCloseOffer>>
+<<endif>>
 （螢幕開始倒數。）
 -> 比個手勢？
     她: 手勢……我只會比 YA。……好啦，比 YA。
@@ -671,6 +698,11 @@ title: Act_arcade_photo_booth_print
 <<else>>
     她: 這次眼睛有睜開。……進步了。
     她: 貼在上一張旁邊。手機背面，快要貼滿了。
+<<endif>>
+<<if duo_today("booth")>>
+    （貼紙是一整張四格。她沿著虛線，小心地撕成兩半。）
+    她: 分你一半。……不准貼在奇怪的地方。
+    <<keepsake "duo_booth">>
 <<endif>>
 ===
 

@@ -17,8 +17,8 @@ namespace Homebound.Runtime.Dialogue
     /// <item><c>has_keepsake("id")</c>、<c>keepsake_count("kind")</c>（<c>""</c> 是全部）、<c>keepsake_item("id")</c>（你送她的那一樣是哪一個 items.json 的 id）。</item>
     /// <item><c>keepsake_moment()</c>：這次聊天的開場要演哪一段（她送你、她提起）；<c>&lt;&lt;keepsake_decline "id"&gt;&gt;</c>：她給、你婉拒（不會再來）。</item>
     /// </list>
-    /// 後面幾段要用的名稱先保留，這一段沒有用、也不要被別的東西佔走：<c>duo_today</c>、<c>photo_refused_today</c>、<c>booth_skip</c>（合照）、
-    /// <c>you_age</c>、<c>you_vs_her</c>、<c>you_height_vs_her</c>（你的造型）。
+    /// 合照用的 <c>duo_today</c>、<c>photo_refused_today</c>、<c>booth_skip</c>（和 <c>duo_…</c> 那幾個）在 <see cref="Homebound.Runtime.Photo.DuoYarnActions"/>（collect2）。
+    /// 後面幾段要用的名稱先保留，不要被別的東西佔走：<c>you_age</c>、<c>you_vs_her</c>、<c>you_height_vs_her</c>（你的造型）。
     /// </summary>
     public static class CollectionYarnActions
     {

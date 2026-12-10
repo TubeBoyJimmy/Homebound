@@ -75,7 +75,10 @@ namespace Homebound.Runtime.DebugTools
             bool ctrl = kb.ctrlKey.isPressed;
             if (kb.f5Key.wasPressedThisFrame && _state != null)
             {
-                if (ctrl && shift) LastFlowMessage = SetHeroineDating(_state);
+                if (ctrl && shift)
+                    LastFlowMessage = _state.Relationships.StageOf(CharacterIds.Heroine) >= RelationshipStage.Dating
+                        ? SetHeroineLovers(_state)
+                        : SetHeroineDating(_state);
                 else if (ctrl) GiveDebugMoney(_state);
                 else if (shift) BoostHeroineValues(_state);
                 else CycleHeroineMood(_state);
@@ -130,6 +133,29 @@ namespace Homebound.Runtime.DebugTools
             state.Relationships.Restore(states);
             return $"（Ctrl+Shift+F5）她現在是「曖昧」：熟 {her.familiarity}、好 {her.affection}、信 {her.trust}";
         }
+
+        /// <summary>
+        /// Ctrl+Shift+F5 再按一次（已經是曖昧）：她直接變成「戀人」（驗收用的捷徑）。讓人不用玩到告白就能看戀人才有的東西
+        /// （合照時她問可不可以靠著你拍、之後戀人的日常）。不演告白、不寫回憶、不發階段改變的訊號（和讀檔還原階段是同一條路）；
+        /// 好結局的倒數從路線下一次看到「戀人」的那一天開始算（<c>RouteDirector</c> 本來就這樣）。已經是戀人時只補數值。
+        /// </summary>
+        public static string SetHeroineLovers(GameState state)
+        {
+            List<RelationshipState> states = state.Relationships.Capture();
+            RelationshipState her = states.FirstOrDefault(s => s.characterId == CharacterIds.Heroine);
+            if (her == null) states.Add(her = new RelationshipState { characterId = CharacterIds.Heroine });
+            if (her.stage < RelationshipStage.Lovers) her.stage = RelationshipStage.Lovers;
+            her.familiarity = Mathf.Max(her.familiarity, DebugLoversFamiliarity);
+            her.affection = Mathf.Max(her.affection, DebugLoversAffection);
+            her.trust = Mathf.Max(her.trust, DebugLoversTrust);
+            state.Relationships.Restore(states);
+            return $"（Ctrl+Shift+F5 第二次）她現在是「戀人」：熟 {her.familiarity}、好 {her.affection}、信 {her.trust}";
+        }
+
+        /// <summary>Ctrl+Shift+F5 第二次補到的數字。</summary>
+        public const int DebugLoversFamiliarity = 70;
+        public const int DebugLoversAffection = 70;
+        public const int DebugLoversTrust = 30;
 
         /// <summary>Ctrl+Shift+F5 補到的數字（照流程那一批試玩腳本用的：熟 50、好 45、信 18）。</summary>
         public const int DebugDatingFamiliarity = 50;

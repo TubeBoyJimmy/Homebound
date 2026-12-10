@@ -79,7 +79,7 @@ namespace Homebound.Runtime.Barista
             foreach (float side in new[] { -1f, 1f })
             {
                 SteamWand(b, m, side);
-                Wing(b, m, side);
+                // 翼形的蒸氣撥片會轉（吧台第二輪 B 段）：拿出來自己一個零件（RefinedMilkParts.StradaWing），不併在機身裡
                 Knob(b, m, side);
             }
             HotWater(b, m);
@@ -317,7 +317,8 @@ namespace Homebound.Runtime.Barista
             const float top = BaristaLayout.StradaHeight - 0.0055f;
             Vector3[] corners =
             {
-                L(side * 0.308f, TopY + 0.015f, 0.292f), L(side * 0.308f, top, 0.292f), L(side * 0.309f, top, 0.168f), L(side * 0.312f, 0.270f, 0.075f),
+                L(side * 0.308f, TopY + 0.015f, 0.292f), L(side * 0.308f, top, 0.292f), L(side * 0.309f, top, 0.168f),
+                L(side * BaristaLayout.StradaWandOffsetX, BaristaLayout.SteamTipY + 0.036f, BaristaLayout.StradaWandTipZ - Z0),
             };
             List<Vector3> path = RefinedEspressoMesh.Rounded(corners, 0.034f, 7);
             b.Tube(path, 0.0055f, 12, false, false);

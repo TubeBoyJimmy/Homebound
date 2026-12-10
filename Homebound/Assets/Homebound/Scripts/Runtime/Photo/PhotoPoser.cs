@@ -76,6 +76,11 @@ namespace Homebound.Runtime.Photo
         bool _hasLapBag;
         Vector3 _lapTopL;
 
+        // 合照的自拍：拿手機的那隻手的手腕放哪裡、鏡頭朝哪裡（世界座標）
+        bool _hasPhone;
+        Vector3 _phoneWrist;
+        Vector3 _phoneForward = Vector3.forward;
+
         // 量測（測試、工具用）：上一幀要的手的方向、位置，和實際做到的差多少
         readonly Quaternion[] _wantedFrame = new Quaternion[2];
         readonly Vector3[] _wantedPosition = new Vector3[2];
@@ -155,6 +160,17 @@ namespace Homebound.Runtime.Photo
             _exprFrom = _exprT >= 0.5f ? _exprTo : _exprFrom;
             _exprTo = expression;
             _exprT = 0f;
+        }
+
+        /// <summary>
+        /// 合照的自拍：拿手機的那隻手的手腕要到哪裡（<see cref="DuoPhotoSession"/> 算：往鏡頭伸、但整隻手停在畫面外），鏡頭朝哪裡。
+        /// 「拿著手機」（<see cref="HandPlacement.HoldPhone"/>）的手指順著手臂、手掌朝著要拍的人（手機的背面貼著手掌）。
+        /// </summary>
+        public void SetPhone(Vector3 wrist, Vector3 lensForward)
+        {
+            _hasPhone = true;
+            _phoneWrist = wrist;
+            _phoneForward = lensForward.sqrMagnitude > 1e-8f ? lensForward.normalized : Vector3.forward;
         }
 
         /// <summary>整個姿勢淡出（離開拍照模式）；instant 時馬上回到原本的動畫。</summary>
@@ -310,6 +326,34 @@ namespace Homebound.Runtime.Photo
                     palm = -outward;
                     position = contact - fingers * (0.075f * s) + outward * 0.012f;
                     hint = shoulder + outward * (0.22f * s) + forward * (0.17f * s) - up * (0.02f * s);
+                    break;
+                }
+                case HandPlacement.ChestFront:
+                {
+                    // 自己的胸前、靠中線（對方就站在這隻手的那一邊，舉到臉旁會擋住對方的臉）：手指朝上、稍微往外張，手掌朝前（鏡頭）
+                    Vector3 chest = root.TransformPoint(_chestL);
+                    position = chest + forward * (0.19f * s) + outward * (0.035f * s) + up * (0.03f * s);
+                    fingers = (up * 0.94f + outward * 0.22f + forward * 0.1f).normalized;
+                    palm = forward;
+                    hint = shoulder - up * (0.27f * s) + outward * (0.10f * s) + forward * (0.03f * s);
+                    break;
+                }
+                case HandPlacement.HoldPhone:
+                {
+                    if (!_hasPhone)
+                    {
+                        position = default;
+                        frame = Quaternion.identity;
+                        hint = default;
+                        return false;
+                    }
+                    // 手臂往手機伸（手停在畫面外）：手指順著手臂，手掌朝著要拍的人
+                    position = _phoneWrist;
+                    Vector3 armDir = _phoneWrist - shoulder;
+                    fingers = armDir.sqrMagnitude > 1e-6f ? armDir.normalized : forward;
+                    palm = Vector3.ProjectOnPlane(_phoneForward, fingers);
+                    if (palm.sqrMagnitude < 1e-6f) palm = -up;
+                    hint = shoulder + outward * (0.30f * s) - up * (0.25f * s) - forward * (0.04f * s);
                     break;
                 }
                 case HandPlacement.LapRest:
@@ -527,9 +571,10 @@ namespace Homebound.Runtime.Photo
             float tilt = Mathf.Lerp(_from.HeadTiltDegrees, _to.HeadTiltDegrees, s) + Mathf.Lerp(ExprTilt(_exprFrom), ExprTilt(_exprTo), e);
             float nod = Mathf.Lerp(_from.HeadNodDegrees, _to.HeadNodDegrees, s) + Mathf.Lerp(ExprNod(_exprFrom), ExprNod(_exprTo), e);
             float twist = Mathf.Lerp(_from.ChestTwistDegrees, _to.ChestTwistDegrees, s);
+            float lean = Mathf.Lerp(_from.BodyLeanDegrees, _to.BodyLeanDegrees, s);
             bool fingersChange = _from.LeftFingers != FingerShape.Animated || _to.LeftFingers != FingerShape.Animated
                 || _from.RightFingers != FingerShape.Animated || _to.RightFingers != FingerShape.Animated;
-            if (!fingersChange && Mathf.Abs(tilt) < 0.01f && Mathf.Abs(nod) < 0.01f && Mathf.Abs(twist) < 0.01f) return;
+            if (!fingersChange && Mathf.Abs(tilt) < 0.01f && Mathf.Abs(nod) < 0.01f && Mathf.Abs(twist) < 0.01f && Mathf.Abs(lean) < 0.01f) return;
 
             _handler.GetHumanPose(ref _humanPose);
             float[] m = _humanPose.muscles;
@@ -548,6 +593,10 @@ namespace Homebound.Runtime.Photo
             // 上半身往鏡頭扭（側身回頭）
             AddDegrees(m, PhotoMuscles.ChestTwist, twist * 0.5f * _weight);
             AddDegrees(m, PhotoMuscles.UpperChestTwist, twist * 0.5f * _weight);
+            // 上半身往旁邊靠（合照的依偎）：腰、胸、上胸各分一點，方向和歪頭一樣（往她右邊是正的）
+            AddDegrees(m, PhotoMuscles.SpineLean, lean * 0.4f * _weight);
+            AddDegrees(m, PhotoMuscles.ChestLean, lean * 0.35f * _weight);
+            AddDegrees(m, PhotoMuscles.UpperChestLean, lean * 0.25f * _weight);
             // 身體（髖關節）的位置和方向不動：GetHumanPose 給的身體位置是世界座標、SetHumanPose 卻當成根節點底下的座標，
             // 直接寫回去整個人會被移到別的地方（2026-12-10 用乘客模型實測：髖關節跑到 7 公尺外）。只改肌肉，髖關節照動畫原本的樣子還原
             Transform hips = Bone(HumanBodyBones.Hips);
@@ -622,6 +671,9 @@ namespace Homebound.Runtime.Photo
         public static readonly int NeckTilt = Find("Neck Tilt Left-Right");
         public static readonly int ChestTwist = Find("Chest Twist Left-Right");
         public static readonly int UpperChestTwist = Find("UpperChest Twist Left-Right");
+        public static readonly int SpineLean = Find("Spine Left-Right");
+        public static readonly int ChestLean = Find("Chest Left-Right");
+        public static readonly int UpperChestLean = Find("UpperChest Left-Right");
 
         static readonly string[] FingerNames = { "Thumb", "Index", "Middle", "Ring", "Little" };
         static readonly string[] FingerParts = { "1 Stretched", "Spread", "2 Stretched", "3 Stretched" };

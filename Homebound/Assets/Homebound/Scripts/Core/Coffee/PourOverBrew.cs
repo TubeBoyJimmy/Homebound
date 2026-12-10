@@ -55,6 +55,12 @@ namespace Homebound.Core
         public bool Started => PouredG > 0f;
         /// <summary>最近一次注水之後，濾杯已經滴完（悶蒸等待時也可能是 true；再注水就變回 false）。</summary>
         public bool Drained => BrewSeconds >= 0f;
+        /// <summary>
+        /// 悶蒸的等待（吧台第二輪 B 段，指引的倒數用）：還沒算悶蒸過、注了一點水停下來之後，已經停了幾秒（碼表的秒；沒有在等是 0）。
+        /// 停下來時注了多少水在 <see cref="BloomPauseAtG"/>（沒有在等是 -1）。
+        /// </summary>
+        public float BloomPauseSeconds => !Bloomed && _pauseStartedAtG >= 0f ? _pauseSeconds : 0f;
+        public float BloomPauseAtG => !Bloomed ? _pauseStartedAtG : -1f;
 
         /// <summary>濾杯裡的水每過這麼多秒（碼表的秒）剩下約三分之一。</summary>
         public float DrainSeconds => _settings.drainSecondsAtTarget * (float)Math.Pow(_settings.grindTarget / Grind, _settings.drainGrindExponent);

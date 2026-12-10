@@ -1585,7 +1585,17 @@ M0 ✅ → M3 ✅ → M1a 桌面互動骨架 ✅ → M2 角色工作鏈 ✅ → 
     - 先後：① 收藏第一段 → ② 合照＋預設的男主角 → ③ 你的造型第一層 → ④ 你的房間擺出來、她來時的反應 → ⑤ 第二層。Codex 的模型可以現在就開始，不擋前四段。
     - 等你決定的四件事（STATUS.md §9）：男主角預設的樣子和第一層的範圍、第二層要不要現在交給 Codex、數字變動的當下要不要跳提示、第一人稱的眼睛高度要不要跟著身高。
   - **第一段做好了（2026-12-10 17:47 合併）**：`Scripts/Core/Collection/`（資料、狀態、她什麼時候送的規則、事件簿、當天總結那一行）、`Scripts/Runtime/Collection/`（收藏頁、提示、她送你東西的時機）、`Scripts/Runtime/Dialogue/CollectionYarnActions.cs`、`Content/Collection/Resources/Collection/keepsakes.json`／`eventbook.json`、`Dialogue/Collection/Keepsakes.yarn`；存檔多 `collection`、`protagonist` 兩欄（不升版本）。38 樣裡 31 樣現在拿得到。和設計不同的 13 處：`E:/Dev/hb/tools-collect1/results/notes.md`。我對設計的三個調整：「她送你的」也顯示「N／8」和空格；數值變動的提示三種可切換（`CollectionSpec.StatNotice`，預設一段對話結束時出一行）；同一次開場不擠兩段（先演一個人的回家路的那一段，收藏的留到下一次）。
-  - **第二段在做**（合照＋預設的男主角，副本 `collect2`）。
+  - **第二段做好了（2026-12-10 20:15 合併）**：男主角的身體 `Scripts/Runtime/Protagonist/ProtagonistBody.cs`（定義檔 `Characters/Resources/Player.asset`；平常不在場景裡，合照時才擺出來）、合照 `Scripts/Runtime/Photo/Duo*.cs`（站位和鏡頭的數學 `DuoFraming`、流程 `DuoPhotoSession`、收藏 `DuoCollection`）、同意請求 `photo_together`、對話 `Dialogue/Photo/PhotoTogether.yarn`、拍貼機先問再拍、背景乘客拿掉和你同一張臉同一個髮型的牌。筆記：`E:/Dev/hb/tools-collect2/results/notes.md`。
+  - **合照的站位（2026-12-10 晚上你看過照片之後重訂；原話在 STATUS.md §9 第 109 項：「情侶拍照應該是合理的會依偎彼此」「一般朋友拍照都不至於離這麼遠」）**：
+    - 站多近照兩個人**量到的肩寬**算（肩膀外側之間留多少），不是固定的距離。三種站法都是資料（`DuoStance`、數字在 `DuoSpec`）：
+      - **肩並肩**（曖昧）：肩膀之間 3 公分；頭往對方歪一點。
+      - **貼著並排**（戀人，沒有靠在一起的時候）：肩膀之間 1 公分。
+      - **依偎**（戀人，有「靠著拍」的同意）：肩膀重疊 11 公分、她站在你前面 13 公分、她的頭往你歪 14 度、上半身靠過來 5 度，你的頭往她歪 8 度。
+    - **靠著拍的同意**：請求 `photo_close`（`Content/ConsentRequests/PhotoClose.asset`；戀人才會、她累或壓力大時不會提）。她答應一起拍之後接著問「可以靠著你拍嗎？」（`Photo_TogetherCloseOffer`：她提議、你回答，R5）；你答應 → 這次約會、這個地點的合照用依偎；你說並排就好 → 貼著並排，沒有任何代價（R6）。拍貼機在倒數之前問。不加數值、不寫回憶；公共地點到「靠肩」的程度（R16）。
+    - 姿勢：`PhotoPoseDef` 多一個「上半身往旁邊靠」（`BodyLeanDegrees`）；`DuoPoses.WithStance` 把歪頭、轉身、靠過去加到她和你的姿勢上。自拍時你空著的手比 YA 改比在自己胸前（`HandPlacement.ChestFront`）：站近之後舉到臉旁會擋住她的臉。
+    - 他的臉不接影子（`CharacterFade.SetShadowless`、著色器的 `_HbShadowless`）：他的頭髮比較蓬，影子落在臉上會變成一條一條的亮帶。合照的微笑用閉嘴的那一種（VRM 的 fun）。
+    - 還沒做的：她挽著你的手臂、你的手搭在她肩上（新的姿勢，做之前先問你）；兩個人比同一個手勢；坐著的合照。
+  - **Codex 的新模型到了（2026-12-10 20:51；STATUS.md §9 第 111 項）**：`StreamingAssets/Characters/Player/HB_M_Protagonist_Base.vrm`（不進版本控制）＋滑桿的清單 `HB_M_Protagonist_Base.blendshapes.json`（22 條滑桿、每條正負兩個形狀鍵；192 個表情修正鍵＝同方向滑桿的百分比 × 表情的百分比 ÷ 100；腿長、脖子、頭的大小、肩寬四條附了骨頭位置的位移）。在主專案載入、表情、形狀鍵、合照都驗過。原本規劃的「第一層（三個乘客母版換部件）」和「第二層（新模型的滑桿）」因此合成一段做：直接用新模型做「你的造型」。
 
 **十四、主線的串聯：章（2026-12-10 做完、已合併）**
 

@@ -23,6 +23,10 @@ namespace Homebound.Runtime.Photo
         public int Pose;
         /// <summary>換表情：+1 下一個、-1 上一個、0 不換。</summary>
         public int ExpressionStep;
+        /// <summary>合照：換你那一隻空著的手（自然 ↔ 比 YA）。0 是不換。</summary>
+        public int HisPoseStep;
+        /// <summary>換成另一種拍照（你拍她 ↔ 一起拍）：離開這一次、再照同意的規則開始另一種。</summary>
+        public bool SwitchKind;
         public bool ToggleGaze;
         public bool ToggleGrid;
         public bool ResetFraming;

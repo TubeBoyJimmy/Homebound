@@ -10,6 +10,7 @@ using Homebound.Runtime.Dialogue;
 using Homebound.Runtime.Events;
 using Homebound.Runtime.Locations;
 using Homebound.Runtime.Menu;
+using Homebound.Runtime.Protagonist;
 
 namespace Homebound.Runtime.Photo
 {
@@ -39,6 +40,25 @@ namespace Homebound.Runtime.Photo
             requiredPrivacy = PrivacyRequirement.PublicOnly,
             requiresCharacterPresent = true,
         };
+
+        // ---- 合照（第八批 collect2）----
+
+        /// <summary>她提議「一起拍一張？」的那一小段事件。你問的時候用同一個 photo_ask 事件（Photo_Ask 選了「一起拍一張？」之後接著跑 <see cref="TogetherNode"/>）。</summary>
+        public const string TogetherOfferEventId = "photo_together_offer";
+        /// <summary>你問她一起拍（Dialogue/Photo/PhotoTogether.yarn）。</summary>
+        public const string TogetherNode = "Photo_Together";
+        /// <summary>她提議一起拍（同一個檔）。</summary>
+        public const string TogetherOfferNode = "Photo_TogetherOffer";
+        /// <summary>Photo_Ask 的「一起拍一張？」設的變數：對話跑完讀它，是 true 就在同一個事件裡接著跑 <see cref="TogetherNode"/>。</summary>
+        public const string TogetherAskedVariable = "$photo_duo";
+
+        public static EventDefinition TogetherOffer => new EventDefinition
+        {
+            id = TogetherOfferEventId,
+            characterId = CharacterIds.Heroine,
+            requiredPrivacy = PrivacyRequirement.PublicOnly,
+            requiresCharacterPresent = true,
+        };
     }
 
     /// <summary>
@@ -59,6 +79,12 @@ namespace Homebound.Runtime.Photo
     /// <b>不是約會、對話進行中、換地點中、相簿開著</b>按了什麼都不做（對話中連提示都不出，免得蓋掉台詞）。VR 先提示「VR 的拍照還沒做好」。
     /// </para>
     /// 流程（另一位幫手）可以設定 <see cref="ActivitySpotProvider"/> 告訴這裡「現在在哪個活動點」；沒有設定時找三公尺內最近的活動點。
+    /// <para>
+    /// <b>合照（第八批 collect2）</b>：問她的選單多一個「一起拍一張？」（同意請求 <c>photo_together</c>，同一個事件裡接著問）；她答應之後選自拍或請人幫忙拍，
+    /// 進合照（<see cref="DuoPhotoSession"/>：男主角 <see cref="ProtagonistBody"/> 擺出來、兩個人並排）。拍貼機的大頭貼也是合照（<see cref="TryTakeDuoBoothPhoto"/>）。
+    /// 拒絕算同一家：她這次約會拒絕過「你拍她」或合照，兩種都不能再問（R7；拍貼機裡的拒絕也算，照同意閘門的通知記）。她提議時，這個地方還沒有合照的話一半的機會提的是一起拍。
+    /// 合照不是回憶、不改任何數值。
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PhotoMode : MonoBehaviour
@@ -100,9 +126,22 @@ namespace Homebound.Runtime.Photo
         int _albumClosedFrame = -1;
         bool _autoShot;
         int _sessions;
+        DuoPhotoSession _duo;
+        ProtagonistBody _body;
+        DuoKind _lastDuoKind = DuoKind.Selfie;
+        Signals _signals;
+
+        /// <summary>對話裡選了哪一種合照（<c>&lt;&lt;duo_photo "selfie"&gt;&gt;</c>）；每次問她之前清掉。</summary>
+        internal static string RequestedDuoKind;
+        /// <summary>拍貼機這一次不拍（<c>&lt;&lt;booth_skip&gt;&gt;</c>）：通勤流程讀了就清掉。</summary>
+        public static bool BoothSkipRequested;
 
         public ModeState State => _state;
         public PhotoSession Session => _session;
+        /// <summary>合照進行中的那一次（不是合照時是 null）。</summary>
+        public DuoPhotoSession Duo => _duo;
+        /// <summary>男主角的身體（約會時在背景載入、合照時擺出來）。</summary>
+        public ProtagonistBody Body => _body;
         public PhotoPermission Permission => _permission;
         public bool AlbumOpen => _album != null && _album.IsOpen;
         public PhotoAlbumView Album => _album;
@@ -118,6 +157,8 @@ namespace Homebound.Runtime.Photo
             Current = null;
             ActivitySpotProvider = null;
             s_prompt = null;
+            RequestedDuoKind = null;
+            BoothSkipRequested = false;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -162,6 +203,8 @@ namespace Homebound.Runtime.Photo
         void OnDestroy()
         {
             EndNow("拍照模式的物件被刪掉了");
+            if (_signals != null) _signals.ConsentResolved -= OnConsentResolved;
+            _signals = null;
             _keys?.Dispose();
             _keys = null;
             if (Current == this) Current = null;
@@ -177,6 +220,7 @@ namespace Homebound.Runtime.Photo
             _keys = new PhotoKeys();
             _album = gameObject.AddComponent<PhotoAlbumView>();
             _album.Init(_root, _keys);
+            _body = ProtagonistBody.Attach(_root);
             _ready = true;
             return true;
         }
@@ -187,6 +231,8 @@ namespace Homebound.Runtime.Photo
         {
             if (!TryInit()) return;
             PhotoCapture.Pump();
+            WatchConsent();
+            DuoCollection.Tick(_root);
             switch (_state)
             {
                 case ModeState.Idle:
@@ -198,7 +244,7 @@ namespace Homebound.Runtime.Photo
                 case ModeState.Entering:
                 case ModeState.Exiting:
                     // 淡出淡入的途中出事了（暫停、換地點…）：直接結束
-                    if (_session != null && MustLeave(out string why)) EndNow(why);
+                    if ((_session != null || _duo != null) && MustLeave(out string why)) EndNow(why);
                     break;
             }
         }
@@ -223,7 +269,7 @@ namespace Homebound.Runtime.Photo
 
         void UpdateActive()
         {
-            if (_session == null)
+            if (_session == null && _duo == null)
             {
                 _state = ModeState.Idle;
                 return;
@@ -231,6 +277,24 @@ namespace Homebound.Runtime.Photo
             if (MustLeave(out string why))
             {
                 EndNow(why);
+                return;
+            }
+            if (_duo != null)
+            {
+                if (_autoShot)
+                {
+                    _duo.Tick(PhotoCommand.None, Time.unscaledDeltaTime);
+                    return;
+                }
+                bool duoMouse = _root.Desktop != null && _root.Desktop.IsCursorLocked;
+                PhotoCommand duoCommand = GamePause.BlocksGameplayInput ? PhotoCommand.None
+                    : DesktopPhotoInput.Read(_keys, Time.unscaledDeltaTime, duoMouse, DuoPoses.HerPoseIds.Length);
+                if (duoCommand.SwitchKind && !_duo.ShotPending)
+                {
+                    RequestSwitch();
+                    return;
+                }
+                if (_duo.Tick(duoCommand, Time.unscaledDeltaTime)) BeginExit();
                 return;
             }
             if (_autoShot)
@@ -242,6 +306,11 @@ namespace Homebound.Runtime.Photo
             bool mouse = _root.Desktop != null && _root.Desktop.IsCursorLocked;
             PhotoCommand command = GamePause.BlocksGameplayInput ? PhotoCommand.None
                 : DesktopPhotoInput.Read(_keys, Time.unscaledDeltaTime, mouse, _session.Poses.Count);
+            if (command.SwitchKind && !_session.ShotPending)
+            {
+                RequestSwitch();
+                return;
+            }
             if (_session.Tick(command, Time.unscaledDeltaTime)) BeginExit();
         }
 
@@ -300,6 +369,11 @@ namespace Homebound.Runtime.Photo
                 StartCoroutine(EnterRoutine(date, location, auto: false, boothCamera: null, done: null));
                 return true;
             }
+            if (_permission.IsTogetherGranted(date, location))
+            {
+                StartCoroutine(EnterDuoRoutine(date, location, _lastDuoKind, auto: false, lens: null, done: null));
+                return true;
+            }
             if (_permission.WasRefused(date))
             {
                 why = PhotoTexts.AlreadyRefused;
@@ -321,19 +395,33 @@ namespace Homebound.Runtime.Photo
             _state = ModeState.Asking;
             EventSession session = null;
             bool granted = false;
+            bool together = false;
+            DuoKind kind = DuoKind.Selfie;
+            RequestedDuoKind = null;
+            SetDialogueFlag(PhotoDialogue.TogetherAskedVariable, false);
             try
             {
                 session = _root.State.BeginEvent(definition, _root.Events.Today);
                 CharacterActor her = CharacterActor.Find(CharacterIds.Heroine);
                 await _root.Dialogue.RunAsync(session, her, node, _ => false);
+                // 合照：Photo_Ask 選了「一起拍一張？」→ 同一個事件裡接著問（同意只在事件裡有效，R11）
+                if (!offer && GetDialogueFlag(PhotoDialogue.TogetherAskedVariable) && !session.IsEnded)
+                {
+                    SetDialogueFlag(PhotoDialogue.TogetherAskedVariable, false);
+                    await _root.Dialogue.RunAsync(session, her, PhotoDialogue.TogetherNode, _ => false);
+                }
                 if (offer) _permission.MarkOffered(date);
                 ConsentResolution result = session.LastResolution;
-                if (result != null && result.RequestId == PhotoPermission.RequestId)
+                if (result != null && (result.RequestId == PhotoPermission.RequestId || result.RequestId == PhotoPermission.TogetherRequestId))
                 {
-                    // 答應：事件裡真的有這個同意才算（R4、R11）；拒絕：這次約會不能再問（R7）
-                    if (!result.IsAccepted || session.HasConsent(PhotoPermission.RequestId)) _permission.Record(date, location, result);
+                    // 答應：事件裡真的有這個同意才算（R4、R11）；拒絕：這次約會不能再問（R7，兩種算同一家）
+                    if (!result.IsAccepted || session.HasConsent(result.RequestId)) _permission.Record(date, location, result);
                 }
-                granted = _permission.IsGranted(date, location);
+                // 靠著拍（photo_close）是她答應一起拍之後接著問的：這時最後一個結果是它，合照的同意已經在 OnConsentResolved 記下來了
+                bool duoAsked = result != null
+                    && (result.RequestId == PhotoPermission.TogetherRequestId || result.RequestId == PhotoPermission.CloseRequestId);
+                if (duoAsked) together = _permission.IsTogetherGranted(date, location) && DuoSpec.TryParseKind(RequestedDuoKind, out kind);
+                else granted = _permission.IsGranted(date, location);
             }
             catch (Exception e)
             {
@@ -344,9 +432,65 @@ namespace Homebound.Runtime.Photo
                 session?.End();
                 if (this != null && _state == ModeState.Asking) _state = ModeState.Idle;
             }
-            if (this == null || !granted) return;
+            RequestedDuoKind = null;
+            if (this == null || (!granted && !together)) return;
             if (WhyNot(out _) == null && _root.State.Story.CurrentDate == date && LocationRoot.Current != null && LocationRoot.Current.Id == location)
-                StartCoroutine(EnterRoutine(date, location, auto: false, boothCamera: null, done: null));
+            {
+                if (together) StartCoroutine(EnterDuoRoutine(date, location, kind, auto: false, lens: null, done: null));
+                else StartCoroutine(EnterRoutine(date, location, auto: false, boothCamera: null, done: null));
+            }
+        }
+
+        /// <summary>對話的變數（Yarn 的變數儲存）：Photo_Ask 的「一起拍一張？」用。</summary>
+        void SetDialogueFlag(string name, bool value)
+        {
+            HbVariableStorage storage = _root != null && _root.Dialogue != null ? _root.Dialogue.GetComponent<HbVariableStorage>() : null;
+            if (storage != null) storage.SetValue(name, value);
+        }
+
+        bool GetDialogueFlag(string name)
+        {
+            HbVariableStorage storage = _root != null && _root.Dialogue != null ? _root.Dialogue.GetComponent<HbVariableStorage>() : null;
+            return storage != null && storage.TryGetValue(name, out bool value) && value;
+        }
+
+        // ---- 同意閘門的通知：拍貼機（別的事件）裡的答應、拒絕也記下來 ----
+
+        void WatchConsent()
+        {
+            Signals signals = _root != null && _root.State != null ? _root.State.Signals : null;
+            if (signals == _signals) return;
+            if (_signals != null) _signals.ConsentResolved -= OnConsentResolved;
+            _signals = signals;
+            if (_signals != null) _signals.ConsentResolved += OnConsentResolved;
+        }
+
+        /// <summary>
+        /// 拍照的兩個同意請求，不管是在哪一段對話問的（拍貼機的活動也會問一起拍）：她拒絕了 → 這次約會兩種都不能再問（R7）；
+        /// 她答應一起拍、事件裡真的有這個同意 → 這次約會、這個地點有效（R11；拍貼機倒數完拍的就是這一張）。
+        /// </summary>
+        void OnConsentResolved(ConsentResolution r)
+        {
+            if (r == null) return;
+            bool close = r.RequestId == PhotoPermission.CloseRequestId;
+            if (!close && r.RequestId != PhotoPermission.RequestId && r.RequestId != PhotoPermission.TogetherRequestId) return;
+            GameState state = _root != null ? _root.State : null;
+            DateSession date = state != null ? state.Story.CurrentDate : null;
+            LocationRoot here = LocationRoot.Current;
+            if (date == null || here == null) return;
+            if (close)
+            {
+                // 靠著拍：事件裡真的有這個同意才算答應（R4、R11）；你說並排就好也記下來（這次不靠）
+                if (!r.IsAccepted || (state.ActiveEvent != null && state.ActiveEvent.HasConsent(r.RequestId))) _permission.Record(date, here.Id, r);
+                return;
+            }
+            if (r.IsRefusalByCharacter)
+            {
+                _permission.Record(date, here.Id, r);
+                return;
+            }
+            if (r.IsAccepted && r.RequestId == PhotoPermission.TogetherRequestId && state.ActiveEvent != null && state.ActiveEvent.HasConsent(r.RequestId))
+                _permission.Record(date, here.Id, r);
         }
 
         // ---- 她提議 ----
@@ -370,8 +514,58 @@ namespace Homebound.Runtime.Photo
             _offerDueAt = -1f;
             DateSession date = _offerFor;
             _offerFor = null;
-            if (!ShouldOffer(date, out _)) return;
-            _ = ConsentDialogueAsync(PhotoDialogue.Offer, PhotoDialogue.OfferNode, date, LocationRoot.Current.Id, offer: true);
+            bool single = ShouldOffer(date, out _);
+            bool together = ShouldOfferTogether(date, out _);
+            if (!single && !together) return;
+            // 這個地方還沒有合照：一半的機會她提的是「一起拍一張？」（同一份存檔、同一天、同一個地方結果一樣）
+            if (together && (!single || OfferRoll(date) < DuoSpec.OfferTogetherChance))
+                _ = ConsentDialogueAsync(PhotoDialogue.TogetherOffer, PhotoDialogue.TogetherOfferNode, date, LocationRoot.Current.Id, offer: true);
+            else
+                _ = ConsentDialogueAsync(PhotoDialogue.Offer, PhotoDialogue.OfferNode, date, LocationRoot.Current.Id, offer: true);
+        }
+
+        double OfferRoll(DateSession date)
+        {
+            int seed = unchecked(_root.State.Seed * 7919 + date.Day * 131 + (date.VenueId ?? string.Empty).Length * 17 + 5);
+            return new System.Random(seed).NextDouble();
+        }
+
+        /// <summary>
+        /// 她會不會提議「一起拍一張？」：條件和她提議拍照一樣（心情好、曖昧以上、這次約會還沒問過／提議過、同意閘門也會讓她提），
+        /// 再加上：這個地方可以自拍、這個地方還沒有合照、她站著。不行時回傳原因（測試用）。
+        /// </summary>
+        public bool ShouldOfferTogether(DateSession date, out string why)
+        {
+            why = null;
+            GameState state = _root != null ? _root.State : null;
+            if (state == null || date == null || state.Story.CurrentDate != date) why = "不在這次約會";
+            else if (WhyNot(out _) is string reason) why = reason;
+            else if (E14BarShift.InProgress) why = "一日店長進行中";
+            else if (_permission.IsGranted(date, LocationRoot.Current.Id) || _permission.IsTogetherGranted(date, LocationRoot.Current.Id)
+                     || _permission.WasRefused(date) || _permission.WasOffered(date)) why = "這次約會已經問過";
+            else
+            {
+                RelationshipState her = state.Relationships.Get(CharacterIds.Heroine);
+                CharacterActor actor = CharacterActor.Find(CharacterIds.Heroine);
+                if (her.mood != Mood.Happy) why = "她今天心情不是很好";
+                else if (her.stage < RelationshipStage.Dating) why = "還不到曖昧";
+                else if (!DuoSpec.Allows(date.VenueId, DuoKind.Selfie)) why = "這裡不能自拍";
+                else if (DuoCollection.TookAt(state, date.VenueId)) why = "這個地方拍過合照了";
+                else if (actor != null && actor.Body != null && actor.Body.IsSeated) why = "她坐著";
+                else if (ProtagonistBody.LoadDefinition() == null) why = "沒有男主角的角色定義檔";
+                else if (!state.ConsentRequests.TryGet(PhotoPermission.TogetherRequestId, out ConsentRequestDefinition request)) why = "內容清單沒有合照的同意請求";
+                else if (!ConsentDecision.WouldOffer(request, her)) why = "她不會提議";
+            }
+            return why == null;
+        }
+
+        /// <summary>她現在提議一起拍（測試用：不等約會的事件結束；條件照 <see cref="ShouldOfferTogether"/>）。</summary>
+        public bool TryOfferTogetherNow(out string why)
+        {
+            DateSession date = _root != null && _root.State != null ? _root.State.Story.CurrentDate : null;
+            if (!ShouldOfferTogether(date, out why)) return false;
+            _ = ConsentDialogueAsync(PhotoDialogue.TogetherOffer, PhotoDialogue.TogetherOfferNode, date, LocationRoot.Current.Id, offer: true);
+            return true;
         }
 
         /// <summary>
@@ -385,7 +579,8 @@ namespace Homebound.Runtime.Photo
             if (state == null || date == null || state.Story.CurrentDate != date) why = "不在這次約會";
             else if (WhyNot(out _) is string reason) why = reason;
             else if (E14BarShift.InProgress) why = "一日店長進行中";
-            else if (_permission.IsGranted(date, LocationRoot.Current.Id) || _permission.WasRefused(date) || _permission.WasOffered(date)) why = "這次約會已經問過";
+            else if (_permission.IsGranted(date, LocationRoot.Current.Id) || _permission.IsTogetherGranted(date, LocationRoot.Current.Id)
+                     || _permission.WasRefused(date) || _permission.WasOffered(date)) why = "這次約會已經問過";
             else
             {
                 RelationshipState her = state.Relationships.Get(CharacterIds.Heroine);
@@ -468,6 +663,114 @@ namespace Homebound.Runtime.Photo
             while (Time.unscaledTime < until && _session != null) yield return null;
             if (_session != null) BeginExit();
             done?.Invoke(ok);
+        }
+
+        /// <summary>
+        /// 進合照：淡出 → 男主角還沒載好就等（畫面黑著，最多 <see cref="DuoSpec.BodyLoadWaitSeconds"/> 秒）→ 他先擺到她旁邊、等兩幀（姿勢、骨頭更新）→
+        /// 建 <see cref="DuoPhotoSession"/>（找站位、量骨頭、算鏡頭）→ 淡入。大頭貼（auto）：擺好、停一下、自己拍一張、存好再回去。
+        /// 她坐著、約會結束了、換地點了、等不到男主角：不拍，回到平常。
+        /// </summary>
+        IEnumerator EnterDuoRoutine(DateSession date, string location, DuoKind kind, bool auto, Transform lens, Action<bool> done)
+        {
+            _state = ModeState.Entering;
+            _autoShot = auto;
+            yield return Fade(0f, 1f);
+            CharacterActor her = CharacterActor.Find(CharacterIds.Heroine);
+            bool seated = her != null && her.Body != null && her.Body.IsSeated;
+            if (her == null || seated || _root.State.Story.CurrentDate != date || LocationRoot.Current == null || LocationRoot.Current.Id != location
+                || GamePause.IsPaused || _body == null)
+            {
+                LastMessage = seated ? PhotoTexts.DuoSheIsSeated : "不能拍合照";
+                if (seated) _root.ShowHint(PhotoTexts.DuoSheIsSeated);
+                yield return CancelEnter(done);
+                yield break;
+            }
+            if (!_body.IsLoaded) yield return _body.WaitLoaded(DuoSpec.BodyLoadWaitSeconds);
+            if (!_body.IsLoaded || _root.State.Story.CurrentDate != date || LocationRoot.Current == null || LocationRoot.Current.Id != location || GamePause.IsPaused)
+            {
+                LastMessage = _body.IsLoaded ? "等男主角的時候換了地方" : "男主角的模型沒有準備好：" + _body.LastMessage;
+                Debug.LogWarning("[合照] " + LastMessage);
+                yield return CancelEnter(done);
+                yield break;
+            }
+            // 他先站到她旁邊（畫面黑著），讓姿勢、骨頭更新兩幀再量
+            Vector3 toYou = _root.Rig != null && _root.Rig.Camera != null ? _root.Rig.Camera.transform.position - her.transform.position : her.transform.forward;
+            toYou.y = 0f;
+            Vector3 facing = toYou.sqrMagnitude > 1e-4f ? toYou.normalized : her.transform.forward;
+            _body.Show(her.transform.position + Vector3.Cross(Vector3.up, facing) * DuoSpec.MeasureDistance, facing);
+            yield return null;
+            yield return null;
+            bool built = false;
+            try
+            {
+                Vector3? lensPosition = lens != null ? lens.position : (Vector3?)null;
+                _duo = new DuoPhotoSession(_root, transform, her, _body, date, location, kind, lensPosition, null, unchecked(_root.State.Seed + 977 * ++_sessions),
+                    closeAgreed: _permission.IsCloseGranted(date, location));
+                if (auto) _duo.PrepareBooth(unchecked(_root.State.Seed * 31 + _root.State.Clock.Day + _sessions));
+                built = true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                EndSession();
+            }
+            if (!built)
+            {
+                _state = ModeState.Idle;
+                _autoShot = false;
+                _fade = 0f;
+                done?.Invoke(false);
+                yield break;
+            }
+            if (kind != DuoKind.Booth) _lastDuoKind = kind;
+            yield return null;
+            _state = ModeState.Active;
+            yield return Fade(1f, 0f);
+            if (!auto) yield break;
+
+            // 大頭貼：擺好、停一下、自己拍一張、存好再回去
+            float until = Time.unscaledTime + 0.9f;
+            while (Time.unscaledTime < until && _duo != null) yield return null;
+            bool ok = _duo != null && _duo.TryShoot(out _);
+            int guard = 0;
+            while (ok && _duo != null && _duo.ShotPending && guard++ < 120) yield return null;
+            until = Time.unscaledTime + 0.8f;
+            while (Time.unscaledTime < until && _duo != null) yield return null;
+            if (_duo != null) BeginExit();
+            done?.Invoke(ok);
+        }
+
+        IEnumerator CancelEnter(Action<bool> done)
+        {
+            _state = ModeState.Idle;
+            _autoShot = false;
+            if (_body != null && !(_duo != null)) _body.Hide();
+            yield return Fade(1f, 0f);
+            done?.Invoke(false);
+        }
+
+        /// <summary>
+        /// 她答應過合照（這次約會、這個地點）時直接進合照的某一種（工具、測試用；玩家是按 C）。沒有答應過、不能拍時回傳 false。
+        /// lens：大頭貼的機台鏡頭（null 找 photo_booth 活動點的）。
+        /// </summary>
+        public bool TryStartDuo(DuoKind kind, out string why, Transform lens = null)
+        {
+            why = WhyNot(out _);
+            if (why != null) return false;
+            DateSession date = _root.State.Story.CurrentDate;
+            string location = LocationRoot.Current.Id;
+            if (!_permission.IsTogetherGranted(date, location))
+            {
+                why = "她還沒答應一起拍";
+                return false;
+            }
+            if (kind == DuoKind.Booth && lens == null)
+            {
+                ActivitySpot booth = ActivitySpot.Find(LocationRoot.Current.transform, "photo_booth");
+                lens = booth != null ? booth.PhotoCamera : null;
+            }
+            StartCoroutine(EnterDuoRoutine(date, location, kind, auto: false, lens: lens, done: null));
+            return true;
         }
 
         void PrepareBooth()
@@ -556,6 +859,64 @@ namespace Homebound.Runtime.Photo
             _state = ModeState.Idle;
             _autoShot = false;
             yield return Fade(1f, 0f);
+            if (_switchTo.HasValue)
+            {
+                bool toDuo = _switchTo.Value;
+                _switchTo = null;
+                StartOtherKind(toDuo);
+            }
+        }
+
+        /// <summary>按了 U 之後要換成哪一種（true：一起拍；false：你拍她）；沒有是 null。</summary>
+        bool? _switchTo;
+
+        /// <summary>
+        /// 拍照模式裡換成另一種（U；測試也直接呼叫）：離開這一次（淡出），再照同意的規則開始另一種——她答應過那一種（這次約會、這個地點）就直接進去；
+        /// 還沒問過就問她（換成一起拍：直接問「一起拍一張？」；換成你拍她：問她的選單）；她這次約會拒絕過就只提示（R7）。
+        /// 大頭貼（機台自己拍）不能換。回傳有沒有開始換。
+        /// </summary>
+        public bool RequestSwitch()
+        {
+            if (_state != ModeState.Active || _autoShot || (_session == null && _duo == null)) return false;
+            _switchTo = _duo == null;
+            BeginExit();
+            return true;
+        }
+
+        void StartOtherKind(bool toDuo)
+        {
+            string why = WhyNot(out bool silent);
+            if (why != null)
+            {
+                LastMessage = why;
+                if (!silent) _root.ShowHint(why);
+                return;
+            }
+            DateSession date = _root.State.Story.CurrentDate;
+            string location = LocationRoot.Current.Id;
+            if (toDuo && !DuoSpec.Allows(date.VenueId, DuoKind.Selfie) && !DuoSpec.Allows(date.VenueId, DuoKind.Helper))
+            {
+                LastMessage = PhotoTexts.DuoNotHere;
+                _root.ShowHint(PhotoTexts.DuoNotHere);
+                return;
+            }
+            if (toDuo && _permission.IsTogetherGranted(date, location))
+            {
+                StartCoroutine(EnterDuoRoutine(date, location, _lastDuoKind, auto: false, lens: null, done: null));
+                return;
+            }
+            if (!toDuo && _permission.IsGranted(date, location))
+            {
+                StartCoroutine(EnterRoutine(date, location, auto: false, boothCamera: null, done: null));
+                return;
+            }
+            if (_permission.WasRefused(date))
+            {
+                LastMessage = PhotoTexts.AlreadyRefused;
+                _root.ShowHint(PhotoTexts.AlreadyRefused);
+                return;
+            }
+            _ = ConsentDialogueAsync(PhotoDialogue.Ask, toDuo ? PhotoDialogue.TogetherNode : PhotoDialogue.AskNode, date, location, offer: false);
         }
 
         IEnumerator Fade(float from, float to)
@@ -572,12 +933,15 @@ namespace Homebound.Runtime.Photo
         bool MustLeave(out string why)
         {
             why = null;
-            if (_session == null) return false;
+            if (_session == null && _duo == null) return false;
+            string locationId = _session != null ? _session.LocationId : _duo.LocationId;
+            DateSession sessionDate = _session != null ? _session.Date : _duo.Date;
+            bool alive = _session != null ? _session.Subject.Alive : _duo.Her.Alive;
             if (GamePause.IsPaused) why = "暫停選單打開了";
             else if (_root == null || _root.Rig == null || _root.Rig.Camera == null || _root.IsVr) why = "玩家換了";
-            else if (LocationRoot.Current == null || LocationRoot.Current.Id != _session.LocationId || _root.Locations.IsTransitioning) why = "換地點了";
-            else if (!_session.Subject.Alive) why = "她不在了";
-            else if (_root.State.Story.CurrentDate != _session.Date) why = "約會結束了";
+            else if (LocationRoot.Current == null || LocationRoot.Current.Id != locationId || _root.Locations.IsTransitioning) why = "換地點了";
+            else if (!alive) why = "她不在了";
+            else if (_root.State.Story.CurrentDate != sessionDate) why = "約會結束了";
             else if (_root.State.ActiveEvent != null || DialogueBridge.Current != null) why = "有別的事件開始了";
             return why != null;
         }
@@ -585,7 +949,8 @@ namespace Homebound.Runtime.Photo
         /// <summary>馬上結束（不淡出）：還原你的鏡頭、平常的操作、她。</summary>
         public void EndNow(string why)
         {
-            if (_session == null && _state == ModeState.Idle) return;
+            _switchTo = null;
+            if (_session == null && _duo == null && _state == ModeState.Idle) return;
             StopAllCoroutines();
             EndSession();
             _state = ModeState.Idle;
@@ -596,6 +961,13 @@ namespace Homebound.Runtime.Photo
 
         void EndSession()
         {
+            if (_duo != null)
+            {
+                DuoPhotoSession duo = _duo;
+                _duo = null;
+                duo.Dispose();
+            }
+            else if (_body != null && _body.IsShown) _body.Hide();
             if (_session == null) return;
             PhotoSession session = _session;
             _session = null;
@@ -645,6 +1017,38 @@ namespace Homebound.Runtime.Photo
             return true;
         }
 
+        /// <summary>
+        /// 拍貼機的大頭貼（合照；電玩場所的活動 <c>photo_booth</c>，流程在第一段對話說完、她答應一起進去拍之後呼叫）：
+        /// 機台的鏡頭（lens；null 時用 <c>photo_booth</c> 活動點建議的拍照位置）、兩個人並排、從四種組合裡挑一種、自己按快門、
+        /// 照舊存進這次約會的照片回憶，合照的紀錄記 booth。她沒有答應一起拍（這次約會、這個地點）時不拍。done 在存好（或失敗）之後呼叫。
+        /// </summary>
+        public bool TryTakeDuoBoothPhoto(Transform lens, Action<bool> done, out string why)
+        {
+            why = WhyNot(out _);
+            if (why != null) return false;
+            DateSession date = _root.State.Story.CurrentDate;
+            string location = LocationRoot.Current.Id;
+            if (!_permission.IsTogetherGranted(date, location))
+            {
+                why = "她沒有答應一起進去拍";
+                return false;
+            }
+            if (lens == null)
+            {
+                ActivitySpot booth = ActivitySpot.Find(LocationRoot.Current.transform, "photo_booth");
+                lens = booth != null ? booth.PhotoCamera : null;
+            }
+            StartCoroutine(EnterDuoRoutine(date, location, DuoKind.Booth, auto: true, lens: lens, done: done));
+            return true;
+        }
+
+        /// <summary>這次約會、這個地點她答應過一起拍（拍貼機用）。</summary>
+        public bool TogetherGrantedHere()
+        {
+            if (!_ready || _root.State.Story.CurrentDate == null || LocationRoot.Current == null) return false;
+            return _permission.IsTogetherGranted(_root.State.Story.CurrentDate, LocationRoot.Current.Id);
+        }
+
         // ---- 畫面 ----
 
         void OnGUI()
@@ -652,9 +1056,13 @@ namespace Homebound.Runtime.Photo
             if (!_ready) return;
             Vector2 screen = UiScale.Apply();
             GUI.depth = -50;
-            if (_session != null && (_state == ModeState.Active || _state == ModeState.Exiting || (_state == ModeState.Entering && _fade >= 0.999f)))
+            if ((_session != null || _duo != null) && (_state == ModeState.Active || _state == ModeState.Exiting || (_state == ModeState.Entering && _fade >= 0.999f)))
             {
-                if (!GamePause.IsPaused) _session.Draw(screen);
+                if (!GamePause.IsPaused)
+                {
+                    if (_duo != null) _duo.Draw(screen);
+                    else _session.Draw(screen);
+                }
             }
             else if (_state == ModeState.Idle && ShowPrompt())
             {

@@ -212,6 +212,17 @@ namespace Homebound.Runtime.Barista
             ShotFinished?.Invoke(this, LastResult);
         }
 
+        /// <summary>
+        /// 旁邊的熱水出水管在出水（吧台第二輪 B 段）：克數那一行顯示出水管下面那一杯的熱水（和萃取同一個螢幕，設計 §2.4）；秒數那一行空著。
+        /// 這個沖煮頭正在萃取的時候不蓋掉萃取的數字。
+        /// </summary>
+        public void ShowHotWater(float grams)
+        {
+            if (Shot != null) return;
+            if (_secondsDisplay != null) _secondsDisplay.Show(string.Empty);
+            if (_gramsDisplay != null) _gramsDisplay.Show(grams, 1);
+        }
+
         void ShowNumbers(float seconds, float grams)
         {
             if (_secondsDisplay != null) _secondsDisplay.Show(Mathf.FloorToInt(seconds).ToString());

@@ -27,6 +27,10 @@ namespace Homebound.Runtime.Photo
         /// <summary>按快門時她說的那一句（沒有就是空字串）。</summary>
         public string line = string.Empty;
         public string takenUtc = string.Empty;
+        /// <summary>合照（兩個人都入鏡；第八批 collect2）。</summary>
+        public bool duo;
+        /// <summary>合照的種類：selfie、booth、helper（不是合照是空字串）。</summary>
+        public string kind = string.Empty;
         /// <summary>寫在哪個照片資料夾（不存進索引檔；背景寫的途中存檔的路徑換掉時用來分辨）。</summary>
         [NonSerialized] public string folder;
     }
@@ -58,8 +62,10 @@ namespace Homebound.Runtime.Photo
         public const string ThumbFolderName = "thumbs";
         public const string IndexFileName = "photos.json";
         public const string MemoryPrefix = "photo_";
+        /// <summary>合照那一組的開頭（duo_d第幾天_去處；不是回憶，紀錄在 SaveData.collection.duo）。</summary>
+        public const string DuoPrefix = "duo_";
 
-        static readonly Regex FileNamePattern = new Regex(@"^(photo_d(\d+)_([a-z0-9_]+?))_(\d{2,3})\.png$");
+        static readonly Regex FileNamePattern = new Regex(@"^((photo|duo)_d(\d+)_([a-z0-9_]+?))_(\d{2,3})\.png$");
 
         static string s_loadedFolder;
         static PhotoIndex s_index;
@@ -106,6 +112,9 @@ namespace Homebound.Runtime.Photo
         public static string MemoryIdFor(int day, string venue) => $"{MemoryPrefix}d{day}_{(string.IsNullOrEmpty(venue) ? "somewhere" : venue)}";
 
         public static string FileNameFor(string memoryId, int seq) => $"{memoryId}_{seq:00}.png";
+
+        /// <summary>一次約會的合照那一組的 id（duo_d第幾天_去處）：檔名 duo_d12_park_01.png。</summary>
+        public static string DuoGroupFor(int day, string venue) => $"{DuoPrefix}d{day}_{(string.IsNullOrEmpty(venue) ? "somewhere" : venue)}";
 
         public static string FullPath(string fileName) => Path.Combine(Folder, fileName ?? string.Empty);
         public static string ThumbPath(string thumbName) => Path.Combine(ThumbFolder, thumbName ?? string.Empty);
@@ -154,7 +163,9 @@ namespace Homebound.Runtime.Photo
                 {
                     var known = new HashSet<string>();
                     foreach (PhotoEntry p in index.photos) known.Add(p.file);
-                    foreach (string file in Directory.GetFiles(folder, "photo_*.png"))
+                    var files = new List<string>(Directory.GetFiles(folder, "photo_*.png"));
+                    files.AddRange(Directory.GetFiles(folder, DuoPrefix + "*.png"));
+                    foreach (string file in files)
                     {
                         string name = Path.GetFileName(file);
                         if (known.Contains(name)) continue;
@@ -165,9 +176,10 @@ namespace Homebound.Runtime.Photo
                             memoryId = m.Groups[1].Value,
                             file = name,
                             thumb = name,
-                            seq = int.Parse(m.Groups[4].Value),
-                            day = int.Parse(m.Groups[2].Value),
-                            venue = m.Groups[3].Value,
+                            seq = int.Parse(m.Groups[5].Value),
+                            day = int.Parse(m.Groups[3].Value),
+                            venue = m.Groups[4].Value,
+                            duo = m.Groups[2].Value == "duo",
                         });
                     }
                 }

@@ -379,7 +379,8 @@ namespace Homebound.Tests.PlayMode
                 (int renderers, int triangles) = Geometry(root);
                 int casters = root.GetComponentsInChildren<MeshRenderer>().Count(r => r.shadowCastingMode != ShadowCastingMode.Off);
                 report.Add($"{phase}：MeshRenderer {renderers}（投影子 {casters}）、三角形 {triangles}、開著的即時燈 {enabled}（投影子 {shadowed}）、燈的元件 {lights.Length}");
-                Assert.LessOrEqual(renderers, id == "cafe" ? 170 : 160, $"{phase}：繪製的物件太多");
+                // 吧台第二輪 B 段：咖啡廳多了拿得起來、會動的牛奶器材（說明書第 3 節：上限 170 → 190）
+                Assert.LessOrEqual(renderers, id == "cafe" ? 190 : 160, $"{phase}：繪製的物件太多");
                 Assert.LessOrEqual(triangles, 150000, $"{phase}：三角形太多");
                 Assert.LessOrEqual(enabled, id == "cafe" ? 14 : 12, $"{phase}：即時燈太多");
                 Assert.LessOrEqual(shadowed, 2, $"{phase}：會投影子的燈最多兩盞");

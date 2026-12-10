@@ -9,6 +9,10 @@
 //   那一段只在約會有「她的事」的資料時才有（date_activity_node() 不是空字串；和 DateActivity 一樣，沒有資料時什麼都不做）。
 //   喝到偏酸、順口的那一杯時她說出喜歡清爽的咖啡（likes_bright_coffee）；收工時留下回憶 bar_shift；
 //   「下次換你煮給我喝？」時她說想學（wants_pour_over）；你已經知道的話，多一個「記得」的選項。
+// 吧台第二輪 B 段（barmilk）：吧台做得出拿鐵、卡布奇諾、美式、熱可可了。第二杯喝完、吧台有牛奶（bar_has_milk()）時，
+//   最後一杯她問你推薦什麼；你知道她最喜歡熱可可就可以提（<<order_next "hot_cocoa">> 改下一杯）。喝到熱可可、拿鐵、卡布時有自己的一段；
+//   收工時她告訴你星期六可以來幫忙（只說一次，旗標 told_shift）。drink_kind() 多了 Americano／Latte／Cappuccino／HotCocoa／Other，
+//   drink_has() 多了 TooHot、NotHot、CoarseFoam、ThinFoam、ThickFoam、Lumpy、Watery、SilkyFoam、Separated、TooSweet；drink_milk() 是牛奶那一半的等級。
 
 title: E14_Start
 ---
@@ -47,59 +51,163 @@ title: E14_Taste
             她: 咦，我點的是手沖……不過這杯我也想喝。
         <<elseif drink_wanted() == "espresso">>
             她: 咦，我點的是義式……不過這杯我也想喝。
+        <<elseif drink_wanted() == "hot_cocoa">>
+            她: 咦，我點的是熱可可……不過這杯我也想喝。
+        <<elseif drink_wanted() == "latte">>
+            她: 咦，我點的是拿鐵……不過這杯我也想喝。
         <<else>>
             她: 這杯是另一台做的吧？沒關係，我也想喝喝看。
         <<endif>>
     <<endif>>
-    <<if drink_grade() == "Great">>
-        <<face Happy>>
-        <<if drink_kind() == "Espresso">>
-            她: ……好喝。一點都不刺，最後還有一點甜甜的。
+    <<if drink_kind() == "HotCocoa">>
+        （她兩隻手捧著杯子，把冰冰的手貼在上面，又喝了一口。）
+        <<if drink_grade() == "Great">>
+            <<face Happy>>
+            她: ……好喝。不會太甜。
+            <<if knows("cocoa_first_winter")>>
+                -> 那一晚的熱可可，也是這樣捧著喝的吧。 <<if knows("cocoa_first_winter")>>
+                    <<use "cocoa_first_winter">>
+                    她: ……嗯。站在販賣機的燈下面。
+                    她: 那一罐，太甜了。……這一杯，剛剛好。
+                -> （等她慢慢喝）
+                    她: ……嗯。
+                -> 不會太甜就好。
+                    她: 嗯。……剛剛好。
+            <<endif>>
+        <<elseif drink_grade() == "Good">>
+            <<face Happy>>
+            <<if drink_has("TooHot")>>
+                她: 燙……（她吹了兩下。）……不過，熱可可就是要這樣。
+            <<elseif drink_has("NotHot")>>
+                她: 溫溫的。……我的手比較冰，剛剛好。
+            <<else>>
+                她: 嗯，好喝。很濃。
+            <<endif>>
         <<else>>
-            她: ……好乾淨的味道。香氣一直留在嘴裡。
+            <<face Surprised>>
+            <<if drink_has("Lumpy")>>
+                她: 底下有一點粉沒有化開。……我自己泡的時候也會這樣。
+            <<elseif drink_has("TooHot")>>
+                她: 好燙……！舌頭……
+            <<elseif drink_has("TooSweet")>>
+                她: 好甜……！粉是不是放太多了？
+            <<else>>
+                她: 有點淡……不過是熱的。熱的就好。
+            <<endif>>
+            <<face Happy>>
+            她: 下次一定更好。
         <<endif>>
-        <<if drink_has("GoodPreinfusion")>>
-            她: 剛剛你是先讓粉慢慢濕透，才開始加壓的對吧？我有偷看。那叫預浸。
+    <<elseif drink_kind() == "Latte" or drink_kind() == "Cappuccino">>
+        <<if drink_has("SilkyFoam")>>
+            她: ……奶泡好綿。像在喝雲。這句不要記。
+        <<elseif drink_has("CoarseFoam")>>
+            她: 泡泡有點大顆。……不過，第一次打奶泡吧？
         <<endif>>
-        她: 這杯拿出去賣也沒問題吧，店長。
-    <<elseif drink_grade() == "Good">>
-        <<face Happy>>
-        <<if drink_taste() == "Sour">>
-            她: 嗯，好喝。稍微偏酸一點點……不過我喜歡這種清爽的。第一口酸，後面會甜。
-            <<learn "likes_bright_coffee">>
-        <<elseif drink_taste() == "Bitter">>
-            她: 嗯，好喝。尾巴有一點苦，配蛋糕應該剛好。
+        <<if drink_grade() == "Great">>
+            <<face Happy>>
+            她: ……好喝。咖啡和牛奶融在一起了，一點都不苦。
+            她: 這杯拿出去賣也沒問題吧，店長。
+        <<elseif drink_grade() == "Good">>
+            <<face Happy>>
+            <<if drink_has("TooHot")>>
+                她: 燙燙的。……我喜歡燙一點的。
+            <<elseif drink_has("NotHot")>>
+                她: 溫溫的，一口就喝得下去。
+            <<else>>
+                她: 嗯，好喝。牛奶的味道很溫柔。
+            <<endif>>
         <<else>>
-            她: 嗯，好喝。很順口。
+            <<face Surprised>>
+            <<if drink_has("Spilled")>>
+                她: 剛剛牛奶灑出來了對不對？我看到了。
+            <<elseif drink_has("TooHot")>>
+                她: 好燙……！牛奶的甜味不見了。
+            <<elseif drink_has("NotHot")>>
+                她: 有點涼了……牛奶要熱一點才好喝。
+            <<elseif drink_has("ThinFoam")>>
+                她: 奶泡好少……這樣是牛奶咖啡吧？
+            <<elseif drink_has("ThickFoam")>>
+                她: 喝到的都是泡泡……
+            <<else>>
+                她: 嗯……這杯有點微妙。
+            <<endif>>
+            <<face Happy>>
+            她: 不過是你做的，我會喝完。下一杯一定更好。
         <<endif>>
     <<else>>
-        <<face Surprised>>
-        <<if drink_has("Spilled")>>
-            她: 剛剛水灑到外面了對不對？我看到了。……味道有點淡。
-        <<elseif drink_has("NoBloom")>>
-            她: 嗯……有點澀。是不是一開始沒有先讓粉悶一下？
-        <<elseif drink_has("TooFast") or drink_has("TooCoarse")>>
-            她: 嗯……好酸。流得很快對吧，像水一樣。
-        <<elseif drink_has("TooSlow") or drink_has("TooFine")>>
-            她: 嗚，好苦。……滴了好久才滴完對不對。
-        <<elseif drink_has("UnderDosed")>>
-            她: 味道有點薄……粉是不是放得不太夠？
-        <<elseif drink_has("LightTamp") or drink_has("UnevenTamp")>>
-            她: 嗯……有點水水的。粉餅是不是沒有壓平？
-        <<elseif drink_has("TooLittle")>>
-            她: 只有一點點耶。……好濃。
-        <<elseif drink_has("TooMuch")>>
-            她: 好大一杯。……味道被水沖淡了。
-        <<elseif drink_has("UnevenPour")>>
-            她: 嗯……味道有點散。水是不是都澆在同一個地方？
+        <<if drink_grade() == "Great">>
+            <<face Happy>>
+            <<if drink_kind() == "Espresso">>
+                她: ……好喝。一點都不刺，最後還有一點甜甜的。
+            <<else>>
+                她: ……好乾淨的味道。香氣一直留在嘴裡。
+            <<endif>>
+            <<if drink_has("GoodPreinfusion")>>
+                她: 剛剛你是先讓粉慢慢濕透，才開始加壓的對吧？我有偷看。那叫預浸。
+            <<endif>>
+            她: 這杯拿出去賣也沒問題吧，店長。
+        <<elseif drink_grade() == "Good">>
+            <<face Happy>>
+            <<if drink_taste() == "Sour">>
+                她: 嗯，好喝。稍微偏酸一點點……不過我喜歡這種清爽的。第一口酸，後面會甜。
+                <<learn "likes_bright_coffee">>
+            <<elseif drink_taste() == "Bitter">>
+                她: 嗯，好喝。尾巴有一點苦，配蛋糕應該剛好。
+            <<else>>
+                她: 嗯，好喝。很順口。
+            <<endif>>
         <<else>>
-            她: 嗯……這杯有點微妙。
+            <<face Surprised>>
+            <<if drink_has("Spilled")>>
+                她: 剛剛水灑到外面了對不對？我看到了。……味道有點淡。
+            <<elseif drink_has("NoBloom")>>
+                她: 嗯……有點澀。是不是一開始沒有先讓粉悶一下？
+            <<elseif drink_has("TooFast") or drink_has("TooCoarse")>>
+                她: 嗯……好酸。流得很快對吧，像水一樣。
+            <<elseif drink_has("TooSlow") or drink_has("TooFine")>>
+                她: 嗚，好苦。……滴了好久才滴完對不對。
+            <<elseif drink_has("UnderDosed")>>
+                她: 味道有點薄……粉是不是放得不太夠？
+            <<elseif drink_has("LightTamp") or drink_has("UnevenTamp")>>
+                她: 嗯……有點水水的。粉餅是不是沒有壓平？
+            <<elseif drink_has("TooLittle")>>
+                她: 只有一點點耶。……好濃。
+            <<elseif drink_has("TooMuch")>>
+                她: 好大一杯。……味道被水沖淡了。
+            <<elseif drink_has("UnevenPour")>>
+                她: 嗯……味道有點散。水是不是都澆在同一個地方？
+            <<else>>
+                她: 嗯……這杯有點微妙。
+            <<endif>>
+            <<face Happy>>
+            她: 不過是你煮的，我會喝完。下一杯一定更好。
         <<endif>>
-        <<face Happy>>
-        她: 不過是你煮的，我會喝完。下一杯一定更好。
     <<endif>>
 <<endif>>
 （她把杯子裡剩下的喝完，把空杯推了回來。）
+<<if cups_served() == 2 and bar_has_milk()>>
+    她: 最後一杯……店長，有推薦的嗎？
+    -> 熱可可，對吧？ <<if knows("likes_hot_cocoa")>>
+        <<use "likes_hot_cocoa">>
+        <<order_next "hot_cocoa">>
+        <<face Surprised>>
+        她: ……吧台也做得出來？
+        <<face Happy>>
+        她: 那，最後一杯是熱可可。……好奢侈。
+    -> 你想喝什麼？
+        <<if knows("likes_hot_cocoa")>>
+            她: 你明明知道的。……熱可可。
+        <<else>>
+            她: 嗯……熱可可。我是不是很好猜？
+            <<learn "likes_hot_cocoa">>
+        <<endif>>
+        <<order_next "hot_cocoa">>
+    -> 我幫你做一杯拿鐵。
+        <<order_next "latte">>
+        她: 拿鐵。……奶泡要很綿的那種喔。我看過很多影片，標準很高。
+    -> 換另一台機器，再一杯義式。
+        （你看了一眼另一台機器。她跟著看過去。）
+<<endif>>
 <<if drink_next() == "pour_over">>
     她: 下一杯，我想喝手沖。可以嗎？
 <<elseif drink_next() == "leva">>
@@ -124,6 +232,10 @@ title: E14_End
     <<else>>
         她: 謝謝招待，店長。
     <<endif>>
+    <<if drink_kind() == "HotCocoa">>
+        她: 今天的最後一杯，是熱可可。
+        她: ……這樣的話，今天就真的結束了。
+    <<endif>>
     <<memory "bar_shift">>
     （老闆把寫著「一日店長」的名牌拆下來，塞進你的口袋。）
     <<keepsake "cafe_nametag">>
@@ -143,6 +255,11 @@ title: E14_End
         <<learn "wants_pour_over">>
     <<relate 1 2 1 "當了一日店長，煮咖啡給她喝">>
     <<flag "bar_unlocked">>
+<<endif>>
+<<if not has_flag("told_shift")>>
+    她: 對了，老闆說——你星期六也可以來幫忙喔。他說你很認真。
+    她: ……我也這樣覺得。
+    <<flag "told_shift">>
 <<endif>>
 （你把器材放回原位，從吧台裡走出來。）
 ===

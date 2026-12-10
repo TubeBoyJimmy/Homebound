@@ -27,6 +27,8 @@ namespace Homebound.Runtime.Characters
         /// <summary>Resources 裡的範本材質（用淡出版的 shader）。放在 Resources 是為了讓發佈的版本一定帶著這個 shader。</summary>
         public const string TemplateResource = "HB_Mat_CharacterFade";
         public static readonly int FadeId = Shader.PropertyToID("_HbFade");
+        /// <summary>淡出版的 shader 多的另一個開關：1 = 這個材質不接別人投過來的影子（見 <see cref="SetShadowless"/>）。</summary>
+        public static readonly int ShadowlessId = Shader.PropertyToID("_HbShadowless");
         const string RenderTypeTag = "RenderType";
         /// <summary>淡出版的材質給陰影的顏色：本來的顏色乘上這個數。</summary>
         const float ExtraShadeFactor = 0.7f;
@@ -114,6 +116,24 @@ namespace Homebound.Runtime.Characters
             _supportsPartial = all && _modelMaterials.Count > 0;
             if (!_supportsPartial && _modelMaterials.Count > 0 && fadeShader != null)
                 Debug.Log($"[角色] {name} 有材質不是 MToon10，虛化只會「完全看不到」，不做部分淡出。");
+        }
+
+        /// <summary>
+        /// 這個網格的材質不接別人投過來的影子（明暗照樣跟著光的方向；只有淡出版的 shader 有這個開關，其他材質不動）。回傳改了幾個材質。
+        /// 男主角的臉用：他的頭髮比較蓬，影子落在幾乎和光平行的臉上會變成一條一條的亮帶（2026-12-10 在公園的合照看到）；
+        /// 動漫風的臉不接影子是常見的做法。她的臉沒有這個問題，不動。
+        /// </summary>
+        public static int SetShadowless(Renderer renderer, bool shadowless)
+        {
+            if (renderer == null) return 0;
+            int changed = 0;
+            foreach (Material m in renderer.sharedMaterials)
+            {
+                if (m == null || !m.HasProperty(ShadowlessId)) continue;
+                m.SetFloat(ShadowlessId, shadowless ? 1f : 0f);
+                changed++;
+            }
+            return changed;
         }
 
         /// <summary>

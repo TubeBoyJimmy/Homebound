@@ -73,6 +73,9 @@ Homebound/Assets/StreamingAssets/Characters/*.vrm.meta
 # 乘客母版（Codex 產生，成品在 E:\Dev\hb\passenger-hq-assets）：一樣不進版本控制；沒有這些檔時乘客用人偶
 Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm
 Homebound/Assets/StreamingAssets/Characters/Passengers/*.vrm.meta
+# 男主角的公版模型（另一台電腦做的；和乘客模型一樣不進版本控制）
+Homebound/Assets/StreamingAssets/Characters/Player/*.vrm
+Homebound/Assets/StreamingAssets/Characters/Player/*.vrm.meta
 # 開發者模式「採用」的服裝模型（使用者自己選的 VRM）：不進版本控制（approved.json 不在這裡）
 Homebound/Assets/StreamingAssets/Characters/Outfits/*.vrm
 Homebound/Assets/StreamingAssets/Characters/Outfits/*.vrm.meta

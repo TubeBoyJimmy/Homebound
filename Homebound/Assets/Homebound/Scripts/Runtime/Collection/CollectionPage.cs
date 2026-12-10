@@ -42,7 +42,7 @@ namespace Homebound.Runtime.Collection
             if (story.Inventory.Count > 0) sb.AppendLine($"包包裡還有 {story.Inventory.Count} 樣準備好的東西（在「包包」那一頁）");
             if (sb.Length > 0) sb.AppendLine();
 
-            AppendOwned(sb, state, name, catalog, KeepsakeKind.Duo, "合照", "（兩個人一起拍的照片，之後會收在這裡）");
+            AppendOwned(sb, state, name, catalog, KeepsakeKind.Duo, "合照", DuoEmptyNote);
             sb.AppendLine();
             AppendFromHer(sb, state, catalog);
             sb.AppendLine();
@@ -58,6 +58,12 @@ namespace Homebound.Runtime.Collection
 
         static string DayText(int day) => $"第 {day + 1} 天";
 
+        /// <summary>還沒有合照時那一行。</summary>
+        public const string DuoEmptyNote = "（兩個人一起拍的照片，會收在這裡。約會的時候按 C，問她要不要一起拍）";
+
+        /// <summary>這份存檔一共有幾張合照（大頭貼也算；畫面上「【合照】」那一行後面寫，下面畫縮圖）。</summary>
+        public static int DuoPhotoCount(GameState state) => DuoCollection.Entries(state).Count;
+
         static string VenueName(System.Func<string, string> name, string venueId) => string.IsNullOrEmpty(venueId) ? string.Empty : name(venueId);
 
         /// <summary>合照、紀念品：拿到的（照拿到的日子）、還沒拿到的寫「？？？」加去處（一起去過那裡才寫地方，不然只寫？？？）。</summary>
@@ -71,8 +77,9 @@ namespace Homebound.Runtime.Collection
                 if (r != null) owned.Add((r, k));
             }
             owned.Sort((a, b) => a.r.day.CompareTo(b.r.day));
-            sb.AppendLine($"【{title}】{owned.Count}／{all.Count}");
-            if (owned.Count == 0 && emptyNote != null) sb.AppendLine(emptyNote);
+            int duoPhotos = kind == KeepsakeKind.Duo ? DuoPhotoCount(state) : 0;
+            sb.AppendLine($"【{title}】{owned.Count}／{all.Count}" + (duoPhotos > 0 ? $"　一起拍了 {duoPhotos} 張（按 [V] 看大圖）" : string.Empty));
+            if (owned.Count == 0 && duoPhotos == 0 && emptyNote != null) sb.AppendLine(emptyNote);
             foreach ((KeepsakeRecord r, KeepsakeData k) in owned)
             {
                 string where = VenueName(name, r.venue);

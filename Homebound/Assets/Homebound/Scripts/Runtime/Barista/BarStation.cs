@@ -47,6 +47,33 @@ namespace Homebound.Runtime.Barista
         public BarGuide Guide { get; internal set; }
         /// <summary>「這裡該出聲」的時刻（接聲音的人訂閱這裡；這一段不播任何聲音）。</summary>
         public BarSoundEvents Sound { get; } = new BarSoundEvents();
+        // 吧台第二輪 B 段：牛奶、熱水、可可
+        /// <summary>奶缸（平常倒扣在 Strada 右邊的小橡膠墊上）。</summary>
+        public MilkPitcher Pitcher { get; internal set; }
+        /// <summary>四支蒸氣管（0 Strada 左、1 Strada 右、2 Leva 左、3 Leva 右）。</summary>
+        public readonly List<SteamWand> SteamWands = new List<SteamWand>();
+        /// <summary>兩支熱水出水管（0 Strada、1 Leva）。</summary>
+        public readonly List<HotWaterTap> HotWaterTaps = new List<HotWaterTap>();
+        public MilkFridge Fridge { get; internal set; }
+        public SteamTowel SteamTowel { get; internal set; }
+        public CocoaCanister Cocoa { get; internal set; }
+        public CocoaScoop CocoaScoop { get; internal set; }
+        public StirSpoon StirSpoon { get; internal set; }
+        /// <summary>打奶泡、熱可可、這些操作的手感的數字（<see cref="CoffeeSettings.milk"/>；舊的設定沒有這一欄時用預設值）。</summary>
+        public MilkSettings Milk => Coffee != null && Coffee.milk != null ? Coffee.milk : (_fallbackMilk ??= new MilkSettings());
+        MilkSettings _fallbackMilk;
+
+        /// <summary>吧台給你的一句提醒（例如「蒸氣管上次打完沒擦」）：步驟卡、筆記本上顯示幾秒。</summary>
+        public string Hint { get; private set; } = string.Empty;
+        public float HintAt { get; private set; } = -100f;
+        public event Action<string> Hinted;
+
+        public void ShowHint(string text)
+        {
+            Hint = text ?? string.Empty;
+            HintAt = Time.time;
+            Hinted?.Invoke(Hint);
+        }
 
         /// <summary>一張濾紙丟進了濾紙桶（used：是不是用過的）。</summary>
         public event Action<bool> FilterDiscarded;
@@ -129,8 +156,16 @@ namespace Homebound.Runtime.Barista
                 if (p != null && !p.IsHeld) p.ReturnHomeNow();
             foreach (Cup c in Cups)
                 if (c != null && !c.IsHeld) c.ReturnHomeNow();
-            foreach (CarryItem item in new CarryItem[] { Tamper, BeanCup, CatchCup, Kettle, Server })
+            foreach (CarryItem item in new CarryItem[] { Tamper, BeanCup, CatchCup, Kettle, Server, Pitcher, SteamTowel, CocoaScoop, StirSpoon })
                 if (item != null && !item.IsHeld) item.ReturnHomeNow();
+            if (Fridge != null)
+            {
+                foreach (MilkBottle bottle in Fridge.Bottles)
+                    if (bottle != null && !bottle.IsHeld) bottle.ReturnHomeNow();
+                Fridge.CloseNow();
+            }
+            foreach (HotWaterTap tap in HotWaterTaps)
+                if (tap != null) tap.Close();
         }
 
         /// <summary>
@@ -150,6 +185,13 @@ namespace Homebound.Runtime.Barista
             if (BeanCup != null && !BeanCup.IsHeld) BeanCup.Refill();
             if (PourOver != null) PourOver.ChangeFilter();
             if (Filter != null) Filter.ResetToStack();
+            // 吧台第二輪：奶缸洗好倒扣、新的牛奶、蒸氣管擦乾淨
+            if (Pitcher != null && !Pitcher.IsHeld) Pitcher.Empty();
+            if (Fridge != null)
+                foreach (MilkBottle bottle in Fridge.Bottles)
+                    if (bottle != null) bottle.Refill();
+            foreach (SteamWand wand in SteamWands)
+                if (wand != null) wand.ResetClean();
             if (Guide != null) Guide.ResetRuns();
         }
 

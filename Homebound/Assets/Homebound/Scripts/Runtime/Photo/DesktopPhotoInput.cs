@@ -35,6 +35,8 @@ namespace Homebound.Runtime.Photo
             c.Pan = pan * (PhotoSpec.KeyPanMetersPerSecond * dt);
             c.Pose = keys.PressedPose(poseCount);
             if (keys.NextExpression.WasPressedThisFrame()) c.ExpressionStep = 1;
+            if (keys.HisPose != null && keys.HisPose.WasPressedThisFrame()) c.HisPoseStep = 1;
+            c.SwitchKind = keys.SwitchKind != null && keys.SwitchKind.WasPressedThisFrame();
             c.ToggleGaze = keys.ToggleGaze.WasPressedThisFrame();
             c.ToggleGrid = keys.ToggleGrid.WasPressedThisFrame();
             c.ResetFraming = keys.ResetFraming.WasPressedThisFrame();

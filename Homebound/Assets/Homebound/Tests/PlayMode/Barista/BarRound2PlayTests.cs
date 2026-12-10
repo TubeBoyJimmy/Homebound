@@ -128,7 +128,9 @@ namespace Homebound.Tests.PlayMode
             foreach (Cup c in leva.Concat(cappa).Concat(latte))
             {
                 Assert.IsNotNull(c.Socket, c.InteractableName + " 在溫杯格柵上");
-                Assert.AreEqual(warmerY, c.transform.position.y, 0.001f, c.InteractableName + " 放在格柵的頂面");
+                // 吧台第二輪（使用者 2026-12-10 18:55：「咖啡機上的杯子應該要反著蓋住」）：空杯倒扣，杯口貼著格柵的頂面、杯底（原點）在上面
+                Assert.Less(Vector3.Dot(c.transform.up, Vector3.up), -0.99f, c.InteractableName + " 倒扣著");
+                Assert.AreEqual(warmerY, c.transform.position.y - c.Height, 0.001f, c.InteractableName + " 杯口放在格柵的頂面");
                 Assert.LessOrEqual(c.Height, BaristaLayout.GroupCupClearance, c.InteractableName + " 放得進沖煮頭下面");
             }
             Assert.AreEqual(BaristaLayout.CappuccinoCupCapacityG, cappa[0].CapacityG);

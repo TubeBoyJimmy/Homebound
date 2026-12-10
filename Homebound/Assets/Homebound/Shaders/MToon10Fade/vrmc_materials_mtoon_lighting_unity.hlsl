@@ -17,7 +17,9 @@ struct UnityLighting
 
 UnityLighting GetUnityLighting(const Varyings input, const half3 normalWS)
 {
-    MTOON_LIGHT_DESCRIPTION(input, atten, lightDir, lightColor);
+    MTOON_LIGHT_DESCRIPTION(input, attenRaw, lightDir, lightColor);
+    // 《Homebound》：_HbShadowless = 1 的材質不接別人投過來的影子（明暗照樣跟著光的方向）
+    const float atten = lerp(attenRaw, 1.0, _HbShadowless);
 
     if (MToon_IsForwardBasePass())
     {
@@ -58,7 +60,8 @@ UnityLighting GetAdditionalUnityLighting(const Varyings input, const half3 norma
     output.indirectLightEqualized = 0;
     output.directLightColor = light.color;
     output.directLightDirection = light.direction;
-    output.directLightAttenuation = light.shadowAttenuation * light.distanceAttenuation;
+    // 《Homebound》：_HbShadowless = 1 的材質不接影子（距離的衰減照舊）
+    output.directLightAttenuation = lerp(light.shadowAttenuation, 1.0, _HbShadowless) * light.distanceAttenuation;
     return output;
 }
 #endif

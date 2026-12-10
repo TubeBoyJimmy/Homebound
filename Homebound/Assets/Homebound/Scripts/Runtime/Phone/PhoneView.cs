@@ -165,27 +165,69 @@ namespace Homebound.Runtime.Phone
             _keepsakesShown = true;
             string plain = BuildKeepsakesText();
             string[] lines = plain.Split('\n');
+            // 兩組縮圖：「【合照】」那一行下面是最近的合照（collect2），「【她的照片】」那一行下面是最近三次的照片回憶（collect1）
+            int duoLine = System.Array.FindIndex(lines, l => l.StartsWith("【合照】", System.StringComparison.Ordinal));
             int photoLine = System.Array.FindIndex(lines, l => l.StartsWith("【她的照片】", System.StringComparison.Ordinal));
+            List<Photo.PhotoEntry> duo = duoLine >= 0 ? RecentDuoPhotos(KeepsakeDuoThumbs) : new List<Photo.PhotoEntry>();
             List<MemoryRecord> photos = photoLine >= 0 ? RecentPhotoMemories(3) : new List<MemoryRecord>();
-            string top = Faint(lines, 0, photoLine >= 0 && photos.Count > 0 ? photoLine + 1 : lines.Length);
-            string bottom = photoLine >= 0 && photos.Count > 0 ? Faint(lines, photoLine + 1, lines.Length) : string.Empty;
+            var cuts = new List<(int after, int kind)>();
+            if (duo.Count > 0) cuts.Add((duoLine, 0));
+            if (photos.Count > 0) cuts.Add((photoLine, 1));
+            cuts.Sort((a, b) => a.after.CompareTo(b.after));
             float width = view.width - 16f;
-            float h1 = _richStyle.CalcHeight(new GUIContent(top), width);
-            float row = photos.Count > 0 ? AlbumThumbHeight + AlbumRowGap : 0f;
-            float h2 = bottom.Length > 0 ? _richStyle.CalcHeight(new GUIContent(bottom), width) : 0f;
-            _scroll = GUI.BeginScrollView(view, _scroll, new Rect(0f, 0f, width, h1 + row + h2));
-            GUI.Label(new Rect(0f, 0f, width, h1), top, _richStyle);
-            if (photos.Count > 0 && Event.current.type == EventType.Repaint && h1 + row >= _scroll.y && h1 <= _scroll.y + view.height)
-                for (int i = 0; i < photos.Count; i++)
-                {
-                    var box = new Rect(i * (AlbumThumbWidth + AlbumThumbGap), h1, AlbumThumbWidth, AlbumThumbHeight);
-                    Texture2D thumb = Photo.PhotoAlbum.Thumbnail(photos[i].id);
-                    if (thumb != null) GUI.DrawTexture(box, thumb, ScaleMode.ScaleToFit);
-                    else GUI.Box(box, "照片不見了", _cellStyle);
-                }
-            if (bottom.Length > 0) GUI.Label(new Rect(0f, h1 + row, width, h2), bottom, _richStyle);
+            int perRow = Mathf.Max(1, Mathf.FloorToInt((width + AlbumThumbGap) / (AlbumThumbWidth + AlbumThumbGap)));
+            var blocks = new List<(string text, float height, int kind, float rowHeight)>();
+            int from = 0;
+            foreach ((int after, int kind) in cuts)
+            {
+                string text = Faint(lines, from, after + 1);
+                int count = kind == 0 ? duo.Count : photos.Count;
+                int rows = Mathf.CeilToInt(count / (float)perRow);
+                blocks.Add((text, _richStyle.CalcHeight(new GUIContent(text), width), kind, rows * (AlbumThumbHeight + AlbumRowGap)));
+                from = after + 1;
+            }
+            string rest = from < lines.Length ? Faint(lines, from, lines.Length) : string.Empty;
+            float restHeight = rest.Length > 0 ? _richStyle.CalcHeight(new GUIContent(rest), width) : 0f;
+            float total = restHeight;
+            foreach (var b in blocks) total += b.height + b.rowHeight;
+            _scroll = GUI.BeginScrollView(view, _scroll, new Rect(0f, 0f, width, total));
+            float y = 0f;
+            bool repaint = Event.current.type == EventType.Repaint;
+            foreach (var b in blocks)
+            {
+                GUI.Label(new Rect(0f, y, width, b.height), b.text, _richStyle);
+                y += b.height;
+                bool visible = y + b.rowHeight >= _scroll.y && y <= _scroll.y + view.height;
+                int count = b.kind == 0 ? duo.Count : photos.Count;
+                if (repaint && visible)
+                    for (int i = 0; i < count; i++)
+                    {
+                        var box = new Rect((i % perRow) * (AlbumThumbWidth + AlbumThumbGap), y + (i / perRow) * (AlbumThumbHeight + AlbumRowGap), AlbumThumbWidth, AlbumThumbHeight);
+                        Texture2D thumb = b.kind == 0 ? Photo.PhotoThumbnails.Get(duo[i], loadNow: true) : Photo.PhotoAlbum.Thumbnail(photos[i].id);
+                        if (thumb != null) GUI.DrawTexture(box, thumb, ScaleMode.ScaleToFit);
+                        else GUI.Box(box, "照片不見了", _cellStyle);
+                    }
+                y += b.rowHeight;
+            }
+            if (rest.Length > 0) GUI.Label(new Rect(0f, y, width, restHeight), rest, _richStyle);
             GUI.EndScrollView();
         }
+
+        /// <summary>收藏頁「合照」那一組最多畫幾張縮圖（最新的在前面；全部在 V 的相簿）。</summary>
+        const int KeepsakeDuoThumbs = 6;
+
+        /// <summary>最近幾張合照（新的在前面；collect2）。</summary>
+        List<Photo.PhotoEntry> RecentDuoPhotos(int count)
+        {
+            List<Photo.PhotoEntry> all = Photo.DuoCollection.Entries(_root.State);
+            var list = new List<Photo.PhotoEntry>();
+            for (int i = all.Count - 1; i >= 0 && list.Count < count; i--)
+                if (Photo.PhotoStore.PhotoExists(all[i])) list.Add(all[i]);
+            return list;
+        }
+
+        /// <summary>收藏頁上「合照」那一組現在畫了幾張縮圖（測試、讀本用）。</summary>
+        public int KeepsakeDuoThumbnailCount() => _root != null && _root.State != null ? RecentDuoPhotos(KeepsakeDuoThumbs).Count : 0;
 
         /// <summary>lines[from, to) 接成一段，「？？？」開頭的那幾行包上很淡的顏色。</summary>
         static string Faint(string[] lines, int from, int to)

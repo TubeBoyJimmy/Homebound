@@ -36,6 +36,10 @@ namespace Homebound.Runtime.Photo
         public readonly InputAction ToggleGaze;
         public readonly InputAction ToggleGrid;
         public readonly InputAction ResetFraming;
+        /// <summary>合照：你的手（自然 ↔ 比 YA）。</summary>
+        public readonly InputAction HisPose;
+        /// <summary>換成另一種拍照（你拍她 ↔ 一起拍）。</summary>
+        public readonly InputAction SwitchKind;
         public readonly InputAction[] Poses;
 
         public readonly InputAction AlbumClose;
@@ -73,6 +77,8 @@ namespace Homebound.Runtime.Photo
             ToggleGaze = Button("拍照：看鏡頭／看風景", "<Keyboard>/g");
             ToggleGrid = Button("拍照：三分線", "<Keyboard>/h");
             ResetFraming = Button("拍照：重設構圖", "<Keyboard>/r");
+            HisPose = Button("合照：你的手", "<Keyboard>/y");
+            SwitchKind = Button("拍照：換成另一種", "<Keyboard>/u");
             Poses = new InputAction[9];
             for (int i = 0; i < Poses.Length; i++)
                 Poses[i] = Button($"拍照：姿勢 {i + 1}", $"<Keyboard>/{i + 1}", $"<Keyboard>/numpad{i + 1}");
@@ -87,7 +93,7 @@ namespace Homebound.Runtime.Photo
 
             var list = new System.Collections.Generic.List<InputAction>
             {
-                TakePhoto, OpenAlbum, Look, Move, Rise, Zoom, Scroll, Pan, Shutter, Exit, NextExpression, ToggleGaze, ToggleGrid, ResetFraming,
+                TakePhoto, OpenAlbum, Look, Move, Rise, Zoom, Scroll, Pan, Shutter, Exit, NextExpression, ToggleGaze, ToggleGrid, ResetFraming, HisPose, SwitchKind,
                 AlbumClose, AlbumLeft, AlbumRight, AlbumUp, AlbumDown, AlbumOpenItem, AlbumDelete,
             };
             list.AddRange(Poses);

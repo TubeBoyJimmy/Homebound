@@ -73,6 +73,25 @@ namespace Homebound.Core
             if (PourOver == null || result.Grade < PourOver.Grade) PourOver = result;
         }
 
+        /// <summary>
+        /// 這一杯又拿去接一份新的濃縮（吧台第二輪 B 段，<c>Cup.AddLiquid</c> 的舊規則：做好的那一杯又拿去接，結果作廢，等這一次做完重新算）。
+        /// 克數留著，結果清掉；接著的 <see cref="SetEspresso"/> 就是新的那一份。
+        /// </summary>
+        public void ClearEspressoResult()
+        {
+            Espresso = null;
+            EspressoSource = string.Empty;
+        }
+
+        /// <summary>同上，手沖。</summary>
+        public void ClearPourOverResult()
+        {
+            PourOver = null;
+        }
+
+        /// <summary>杯子裡液體的總公克數（濃縮、手沖、熱水、冷水、牛奶；可可粉、冰塊不算）。</summary>
+        public float LiquidG => EspressoG + PourOverG + HotWaterG + ColdWaterG + MilkG;
+
         public void AddHotWater(float grams)
         {
             if (grams > 0f) HotWaterG += grams;
@@ -389,5 +408,52 @@ namespace Homebound.Core
         }
 
         static DrinkGrade Min(DrinkGrade a, DrinkGrade b) => a < b ? a : b;
+
+        // ---- 吧台第二輪 B 段：併進 DrinkResult（台詞、點單、指引照舊讀 DrinkResult） ----
+
+        /// <summary><see cref="DrinkMenu"/> 的 id → <see cref="DrinkKind"/>（不認得的是 Other）。</summary>
+        public static DrinkKind KindOf(string id)
+        {
+            return Enum.TryParse(DrinkMenu.KindNameOf(id), out DrinkKind kind) ? kind : DrinkKind.Other;
+        }
+
+        /// <summary>牛奶那一半的一句話 → <see cref="DrinkNotes"/>（merge.md 第 2.1 節的對照：噴出去、滿出來 → Spilled；倒太少 → TooLittle）。</summary>
+        public static DrinkNotes ToDrinkNotes(MilkNotes notes)
+        {
+            DrinkNotes d = DrinkNotes.None;
+            if ((notes & MilkNotes.TooHot) != 0) d |= DrinkNotes.TooHot;
+            if ((notes & MilkNotes.NotHot) != 0) d |= DrinkNotes.NotHot;
+            if ((notes & MilkNotes.CoarseFoam) != 0) d |= DrinkNotes.CoarseFoam;
+            if ((notes & MilkNotes.ThinFoam) != 0) d |= DrinkNotes.ThinFoam;
+            if ((notes & MilkNotes.ThickFoam) != 0) d |= DrinkNotes.ThickFoam;
+            if ((notes & MilkNotes.Lumpy) != 0) d |= DrinkNotes.Lumpy;
+            if ((notes & MilkNotes.Watery) != 0) d |= DrinkNotes.Watery;
+            if ((notes & MilkNotes.SilkyFoam) != 0) d |= DrinkNotes.SilkyFoam;
+            if ((notes & MilkNotes.Separated) != 0) d |= DrinkNotes.Separated;
+            if ((notes & MilkNotes.TooSweet) != 0) d |= DrinkNotes.TooSweet;
+            if ((notes & (MilkNotes.MilkSpilled | MilkNotes.CupOverflow)) != 0) d |= DrinkNotes.Spilled;
+            if ((notes & MilkNotes.CupShort) != 0) d |= DrinkNotes.TooLittle;
+            return d;
+        }
+
+        /// <summary>
+        /// 算出來的一杯 → 給台詞、點單、指引讀的 <see cref="DrinkResult"/>：
+        /// <list type="bullet">
+        /// <item>只有濃縮、只有手沖：就是那一份原本的結果（同一個物件，現有的「這一杯是新的結果」照舊）。</item>
+        /// <item>要用濃縮的飲品，濃縮還在接（克數有了、結果還沒有）：null（「還沒煮好」）。</item>
+        /// <item>其他：種類、等級、味道照算出來的；旗標是咖啡那一半加上牛奶那一半（<see cref="ToDrinkNotes"/>）；粉量、秒數照濃縮。</item>
+        /// </list>
+        /// </summary>
+        public static DrinkResult AsResult(BuiltDrink d, CupContents c, MilkSettings s)
+        {
+            if (d == null || d.IsEmpty || c == null || s == null) return null;
+            if (d.Id == DrinkMenu.Espresso) return c.Espresso;
+            if (d.Id == DrinkMenu.PourOver) return c.PourOver;
+            if (c.EspressoG >= s.traceG && c.Espresso == null) return null;
+            DrinkResult coffee = d.Coffee;
+            DrinkNotes notes = d.CoffeeNotes | ToDrinkNotes(d.Notes);
+            return new DrinkResult(KindOf(d.Id), d.Grade, d.Taste, notes,
+                coffee?.DoseG ?? 0f, coffee?.WaterG ?? c.LiquidG, coffee?.Seconds ?? 0f, coffee?.Extraction ?? 1f);
+        }
     }
 }

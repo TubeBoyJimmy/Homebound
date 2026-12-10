@@ -291,12 +291,11 @@ namespace Homebound.Runtime.Barista
 
         // ---- 第八批 bar1 ----
 
+        /// <summary>卡布杯（吧台第二輪：不連杯碟——杯碟不放在咖啡機上，放到出杯的位置時才墊，見 <see cref="Saucer"/>）。</summary>
         public Transform CappuccinoCup(Transform v, BarStation station)
         {
             Ensure(station);
-            Cyl(v, "杯碟", new Vector3(0f, BaristaLayout.CappuccinoSaucerHeight / 2f, 0f), BaristaLayout.CappuccinoSaucerRadius, BaristaLayout.CappuccinoSaucerHeight, _ceramic);
-            Transform cup = Pivot(v, "杯子", new Vector3(0f, BaristaLayout.CappuccinoSaucerHeight, 0f));
-            return CupLike(cup, BaristaLayout.CappuccinoCupRadius, BaristaLayout.CappuccinoCupOnlyHeight, _ceramic, _coffee);
+            return CupLike(v, BaristaLayout.CappuccinoCupRadius, BaristaLayout.CappuccinoCupOnlyHeight, _ceramic, _coffee);
         }
 
         public Transform LatteCup(Transform v, BarStation station)
@@ -315,12 +314,118 @@ namespace Homebound.Runtime.Barista
         public void Extras(Transform v, BarStation station)
         {
             Ensure(station);
+            // 奶缸和濕毛巾是拿得起來的工具（吧台第二輪），這裡只剩橡膠墊
             Vector3 p = BaristaLayout.PitcherHome;
             Box(v, "奶缸的橡膠墊", new Vector3(p.x, p.y / 2f, p.z), new Vector3(0.10f, p.y, 0.10f), _mat);
-            Cyl(v, "奶缸", new Vector3(p.x, p.y + BaristaLayout.PitcherHeight / 2f, p.z), BaristaLayout.PitcherRadius, BaristaLayout.PitcherHeight, _steel);
-            Vector3 t = BaristaLayout.SteamTowelHome;
-            Box(v, "濕毛巾", new Vector3(t.x, 0.01f, t.z), new Vector3(0.07f, 0.02f, 0.11f), _cloth);
             Notebook(v, BaristaLayout.GuideStandStrada);
+        }
+
+        // ---- 吧台第二輪 B 段 ----
+
+        public void Pitcher(Transform v, BarStation station, out Transform milk, out Transform needle, out Transform puff, out Transform stream)
+        {
+            Ensure(station);
+            float r = BaristaLayout.PitcherRadius, h = BaristaLayout.PitcherHeight;
+            // 方塊版的奶缸不是空心的：牛奶畫成從壺身頂端往上長的一片（和方塊版的杯子一樣）
+            Cyl(v, "壺身", new Vector3(0f, h / 2f, 0f), r, h, _steel);
+            Box(v, "壺嘴", new Vector3(0f, h - 0.01f, r + 0.008f), new Vector3(0.02f, 0.012f, 0.02f), _steel);
+            Box(v, "握把", new Vector3(0f, h * 0.55f, -r - 0.012f), new Vector3(0.012f, 0.06f, 0.02f), _steel);
+            Cyl(v, "溫度計", new Vector3(r + 0.004f, h - 0.012f, -0.012f), 0.016f, 0.004f, _ceramic).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            needle = Pivot(v, "指針", new Vector3(r + 0.004f, h - 0.012f, -0.016f));
+            Box(needle, "外觀", new Vector3(0f, 0.006f, 0f), new Vector3(0.002f, 0.012f, 0.001f), _accent);
+            milk = Pivot(v, "牛奶", new Vector3(0f, BaristaLayout.PitcherFloorY, 0f));
+            Cyl(milk, "外觀", new Vector3(0f, 1f, 0f), r - 0.004f, 0.02f, _paper);
+            puff = Pivot(v, "熱氣", new Vector3(0f, h + 0.03f, 0f));
+            Box(puff, "外觀", Vector3.zero, new Vector3(0.03f, 0.03f, 0.03f), _water);
+            stream = Pivot(v, "牛奶柱", Vector3.zero);
+            Cyl(stream, "外觀", new Vector3(0f, -0.5f, 0f), 0.004f, 1f, _paper);
+        }
+
+        public void StradaSteamWing(Transform v, BarStation station, float side)
+        {
+            Ensure(station);
+            Vector3 handle = BaristaLayout.StradaSteamWingHandle(side);
+            Box(v, "撥片", handle, new Vector3(0.09f, 0.01f, 0.05f), _steel);
+        }
+
+        public void LevaSteamLever(Transform v, BarStation station, float side)
+        {
+            Ensure(station);
+            Vector3 handle = BaristaLayout.LevaSteamLeverHandle(side);
+            Box(v, "支架", handle / 2f, new Vector3(0.008f, handle.y, 0.008f), _steel);
+            Box(v, "握把", handle, new Vector3(0.09f, 0.03f, 0.03f), _dark);
+        }
+
+        public void SteamPlume(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Box(v, "白煙", new Vector3(0f, -0.03f, 0f), new Vector3(0.03f, 0.04f, 0.03f), _water);
+        }
+
+        public void HotWaterStream(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Cyl(v, "水柱", new Vector3(0f, -0.5f, 0f), 0.004f, 1f, _water);
+        }
+
+        public void FridgeDoor(Transform v, BarStation station)
+        {
+            Ensure(station);
+            float w = BaristaLayout.FridgeDoorWidth, h = BaristaLayout.FridgeDoorHeight, t = BaristaLayout.FridgeDoorThickness;
+            Box(v, "門板", new Vector3(-w / 2f, 0f, 0f), new Vector3(w, h, t), _steel);
+            Box(v, "把手", new Vector3(-w / 2f, h / 2f - 0.07f, t / 2f + 0.03f), new Vector3(w - 0.12f, 0.016f, 0.016f), _steel);
+            Box(v, "門架", new Vector3(-w / 2f, 0.01f, -t / 2f - 0.055f), new Vector3(w - 0.06f, 0.01f, 0.11f), _steel);
+        }
+
+        public void FridgeInside(Transform v, BarStation station)
+        {
+            Ensure(station);
+        }
+
+        public Transform MilkBottle(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Cyl(v, "牛奶的外形", new Vector3(0f, BaristaLayout.MilkBottleHeight / 2f, 0f), BaristaLayout.MilkBottleRadius, BaristaLayout.MilkBottleHeight, _paper);
+            Transform stream = Pivot(v, "牛奶柱", Vector3.zero);
+            Cyl(stream, "外觀", new Vector3(0f, -0.5f, 0f), 0.005f, 1f, _paper);
+            return stream;
+        }
+
+        public void SteamTowel(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Vector3 size = BaristaLayout.SteamTowelSize;
+            Box(v, "濕毛巾", new Vector3(0f, size.y / 2f, 0f), size, _cloth);
+        }
+
+        public Transform CocoaScoop(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Cyl(v, "碗", Vector3.zero, 0.018f, 0.012f, _steel);
+            Box(v, "握柄", new Vector3(0f, 0f, -0.06f), new Vector3(0.008f, 0.004f, 0.09f), _steel);
+            Transform powder = Pivot(v, "可可粉", new Vector3(0f, 0.006f, 0f));
+            Cyl(powder, "外觀", Vector3.zero, 0.016f, 0.006f, _coffee);
+            return powder;
+        }
+
+        public void StirSpoon(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Box(v, "攪拌匙", new Vector3(0f, 0.065f, 0f), new Vector3(0.006f, 0.13f, 0.004f), _steel);
+        }
+
+        public void Saucer(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Cyl(v, "杯碟", new Vector3(0f, BaristaLayout.CappuccinoSaucerHeight / 2f, 0f), BaristaLayout.CappuccinoSaucerRadius, BaristaLayout.CappuccinoSaucerHeight, _ceramic);
+        }
+
+        public void SaucerStack(Transform v, BarStation station)
+        {
+            Ensure(station);
+            Vector3 s = BaristaLayout.SaucerStack;
+            float h = BaristaLayout.CappuccinoSaucerHeight * BaristaLayout.SaucerStackCount;
+            Cyl(v, "一疊杯碟", new Vector3(s.x, h / 2f, s.z), BaristaLayout.CappuccinoSaucerRadius, h, _ceramic);
         }
 
         void Notebook(Transform v, Vector3 slot)

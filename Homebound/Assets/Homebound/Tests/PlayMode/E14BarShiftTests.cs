@@ -36,6 +36,8 @@ namespace Homebound.Tests.PlayMode
         const string AcceptShift = "好啊，試試看。";
         const string DeclineShift = "今天先不要，下次吧。";
         const string CookAgain = "下次再煮給你喝。";
+        const string AnotherMachine = "換另一台機器，再一杯義式。";
+        const string WhatWouldYouLike = "你想喝什麼？";
 
         GameRoot Root => Object.FindAnyObjectByType<GameRoot>();
         CommuteLoop Loop => Root.Commute;
@@ -260,8 +262,14 @@ namespace Homebound.Tests.PlayMode
             // 第二杯：不錯、偏酸的手沖
             Cup mug = bar.Station.Cups[bar.Station.Cups.Count - 1];
             yield return Serve(mug, Drink(DrinkKind.PourOver, DrinkGrade.Good, DrinkTaste.Sour, DrinkNotes.None), DrinkSources.PourOver,
-                seen, () => shift.WaitingForDrink);
+                seen, () => View.IsChoosing);
             StringAssert.Contains("偏酸", _said);
+            // 吧台第二輪 B 段：吧台有牛奶，最後一杯她先問你推薦什麼；這一次選「另一台義式」（和以前一樣的第三杯）
+            StringAssert.Contains("有推薦的嗎", _said, "吧台有牛奶：最後一杯她問你推薦什麼");
+            int asked = seen.Count;
+            yield return Choose(AnotherMachine, seen);
+            yield return ContinueUntil(() => shift.WaitingForDrink, seen, "選了另一台義式之後，她等第三杯");
+            _said = string.Join("／", seen.Skip(asked));
             StringAssert.Contains("有拉桿的機器", _said, "第一杯是撥桿那台做的，所以最後一杯她想看拉桿那台");
             Assert.AreEqual(DrinkSources.Leva, DrinkTasting.Next);
 
@@ -292,6 +300,70 @@ namespace Homebound.Tests.PlayMode
             // 照常離開：送她到路口
             yield return Press("離開");
             Assert.AreEqual(CommutePhase.Farewell, Loop.Phase, Loop.LastMessage);
+        }
+
+        /// <summary>
+        /// 吧台第二輪 B 段（設計 §2.8）：第三杯她問「店長，有推薦的嗎？」→ 你問她想喝什麼 → 熱可可（<c>&lt;&lt;order_next "hot_cocoa"&gt;&gt;</c>）→
+        /// 端上一杯很棒的熱可可（成分照店裡的做法：兩匙可可粉、一點熱水攪成糊、蒸好的牛奶）→ 她捧著喝、說不會太甜 → 收工時「今天的最後一杯，是熱可可」、
+        /// 告訴你星期六可以來幫忙（只說一次）。戒心不變、加分和以前一樣（不加新的 relate）。
+        /// 測試用的「她的事」是空的資料（現有的 PlayMode 測試都這樣），所以「記得」的選項（熱可可，對吧？那一晚的熱可可）不會出現：那兩個在 EditMode 檢查台詞的結構。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThirdCup_SheAsksForARecommendation_HotCocoa_SheReacts_AndTellsYouAboutSaturdays()
+        {
+            var seen = new List<string>();
+            yield return DateUntilTheUsualTalk(seen);
+            yield return ContinueUntil(() => View.IsChoosing, seen, "她應該提議借吧台");
+            (int f, int a, int t, int w) before = (Her.familiarity, Her.affection, Her.trust, Her.wariness);
+            yield return OpenTheBar(seen);
+            CafeBar bar = CafeBar.Current;
+            var shift = (E14BarShift)Root.Events.ActiveScript;
+            Assert.IsTrue(BaristaYarnActions.BarHasMilk(), "咖啡廳的吧台有牛奶冰箱，裡面有牛奶");
+
+            Cup first = bar.Station.Cups[0];
+            yield return Serve(first, Drink(DrinkKind.Espresso, DrinkGrade.Good, DrinkTaste.Balanced, DrinkNotes.None), DrinkSources.Strada, seen, () => shift.WaitingForDrink);
+            Cup second = bar.Station.Cups[bar.Station.Cups.Count - 1];
+            yield return Serve(second, Drink(DrinkKind.PourOver, DrinkGrade.Good, DrinkTaste.Balanced, DrinkNotes.None), DrinkSources.PourOver, seen, () => View.IsChoosing);
+            StringAssert.Contains("最後一杯……店長，有推薦的嗎？", _said);
+            int asked = seen.Count;
+            yield return Choose(WhatWouldYouLike, seen);
+            yield return ContinueUntil(() => shift.WaitingForDrink, seen, "她說了想喝什麼之後等第三杯");
+            string answer = string.Join("／", seen.Skip(asked));
+            StringAssert.Contains("熱可可。我是不是很好猜？", answer, "不知道她喜歡熱可可：她自己說出來");
+            Assert.AreEqual(DrinkMenu.HotCocoa, DrinkTasting.Next, "<<order_next \"hot_cocoa\">>：下一杯是熱可可");
+            StringAssert.DoesNotContain("有拉桿的機器", answer, "說好熱可可之後，不再宣布另一台義式");
+
+            // 第三杯：一杯很棒的熱可可（成分照店裡的做法；評分由 DrinkBuild 算，不是測試直接給的）
+            MilkSettings milk = bar.Station.Milk;
+            Cup mug = bar.Station.Cups[BaristaLayout.CupCount];
+            mug.AddCocoa(milk.CocoaRecipeG);
+            mug.AddHotWater(milk.cocoaPasteWaterG);
+            mug.Stir(milk.cocoaStirTurns + 2f);
+            mug.AddMilk(new MilkPour(200f, 30f, 62f, 0.9f, 0.9f, 0f, true));
+            Assert.AreEqual(DrinkKind.HotCocoa, mug.Result.Kind, mug.Built?.ToString());
+            Assert.AreEqual(DrinkGrade.Great, mug.Result.Grade, mug.Built?.ToString());
+            Assert.IsTrue(Root.Router.Submit(Intent.Grab(HandSide.Right, mug)).Accepted);
+            Assert.IsTrue(Root.Router.Submit(Intent.Offer(HandSide.Right, bar.Station.ServingSpots[0].Socket)).Accepted);
+            int third = seen.Count;
+            yield return ContinueUntil(() => View.IsChoosing, seen, "喝完第三杯、收工的選項");
+            string said = string.Join("／", seen.Skip(third));
+            StringAssert.Contains("把冰冰的手貼在上面", said, "她兩隻手捧著熱可可");
+            StringAssert.Contains("……好喝。不會太甜。", said);
+            StringAssert.Contains("今天的最後一杯，是熱可可。", said);
+            StringAssert.Contains("今天就真的結束了", said);
+            Assert.IsTrue(DrinkTasting.Matches, "點的就是熱可可");
+            Assert.AreEqual("HotCocoa", BaristaYarnActions.DrinkKindName());
+            Assert.AreEqual("Great", BaristaYarnActions.DrinkMilk(), "牛奶那一半的等級");
+            yield return Choose(CookAgain, seen);
+            yield return WaitForEventToEnd(seen);
+            StringAssert.Contains("你星期六也可以來幫忙喔", string.Join("／", seen.Skip(third)), "收工時她告訴你星期六可以來打工");
+            Assert.IsTrue(State.Relationships.HasFlag(Heroine, "told_shift"), "只說一次：記下來了");
+            Assert.AreEqual(before.f + 1, Her.familiarity, "加分和以前一樣（收工時一次）");
+            Assert.AreEqual(before.a + 2, Her.affection);
+            Assert.AreEqual(before.t + 1, Her.trust);
+            Assert.AreEqual(before.w, Her.wariness, "整段沒有接觸：戒心不變");
+            // 收店做完再結束（收店的狀態是靜態的：沒等完會留給下一個測試）
+            yield return WaitUntil(() => !E14BarShift.InProgress, "收店應該在幾秒內完成");
         }
 
         [UnityTest]

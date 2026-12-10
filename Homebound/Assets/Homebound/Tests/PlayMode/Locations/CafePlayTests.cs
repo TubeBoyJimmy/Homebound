@@ -25,6 +25,14 @@ namespace Homebound.Tests.PlayMode
     /// </summary>
     public class CafePlayTests
     {
+        /// <summary>吧台第二輪 B 段：後櫃上的吧台器材（牛奶冰箱、可可粉那一區，連同放在那裡的東西）。</summary>
+        static bool OnTheBackCounter(Transform t)
+        {
+            for (; t != null; t = t.parent)
+                if (t.name == "牛奶冰箱" || t.name == "可可粉") return true;
+            return false;
+        }
+
         const string Folder = "Assets/Homebound/Content/Locations/Cafe/";
 
         LocationRoot _root;
@@ -138,6 +146,14 @@ namespace Homebound.Tests.PlayMode
             foreach (Homebound.Runtime.Barista.ItemSocket socket in station.Sockets)
             {
                 Vector3 p = socket.transform.position;
+                // 吧台第二輪 B 段：後櫃的牛奶冰箱（門架在冰箱裡）、可可粉的小盤在後櫃的範圍裡
+                if (OnTheBackCounter(socket.transform))
+                {
+                    Assert.That(p.x, Is.InRange(S.BackCounter.XMin - 0.12f, S.BackCounter.XMax), socket.InteractableName + "（後櫃）");
+                    Assert.That(p.z, Is.InRange(S.BackCounter.ZMin, S.BackCounter.ZMax), socket.InteractableName + "（後櫃）");
+                    Assert.That(p.y, Is.InRange(0.05f, S.BackCounterHeight + 0.05f), socket.InteractableName + "（後櫃）");
+                    continue;
+                }
                 Assert.That(p.x, Is.InRange(S.CounterWest.XMin, S.CounterWest.XMax + 0.02f), socket.InteractableName);
                 Assert.That(p.z, Is.InRange(S.CounterWest.ZMin, S.CounterWest.ZMax), socket.InteractableName);
                 Assert.GreaterOrEqual(p.y, S.CounterHeight - 1e-3f, socket.InteractableName);
@@ -636,7 +652,8 @@ namespace Homebound.Tests.PlayMode
             int renderers = _root.GetComponentsInChildren<MeshRenderer>().Length;
             Debug.Log($"咖啡廳：即時燈 {lights.Length} 盞（投影子 {shadowed.Length} 盞）、MeshRenderer {renderers} 個、碰撞體 {_root.GetComponentsInChildren<Collider>().Length} 個");
             // 第 2 版多了咖啡吧台：器材、工具、顯示器都是獨立的物件（要能拿、能轉）。方塊版的外觀大約 90 個；精修版合併之後要再壓低
-            Assert.LessOrEqual(renderers, 170, "繪製的物件太多（裝飾零件要依材質合併）");
+            // 吧台第二輪 B 段：奶缸、牛奶瓶、蒸氣閥、冰箱門、濕毛巾、量匙、攪拌匙是拿得起來、會動的東西（不能併進大網格）：上限 170 → 190（說明書第 3 節）
+            Assert.LessOrEqual(renderers, 190, "繪製的物件太多（裝飾零件要依材質合併）");
         }
 
         [UnityTest]
@@ -704,6 +721,13 @@ namespace Homebound.Tests.PlayMode
             foreach (Collider c in blocking)
             {
                 Assert.IsNotNull(c.GetComponentInParent<Homebound.Runtime.Barista.BarStation>(), $"吧台後面的工作走道上有東西：{c.name}");
+                // 吧台第二輪 B 段：後櫃的牛奶冰箱門（和把手）貼在後櫃的正面，一樣不能伸出超過 12 公分、不能立在地上
+                if (OnTheBackCounter(c.transform))
+                {
+                    Assert.GreaterOrEqual(c.bounds.min.x, work.xMax - 0.12f, $"{c.name}（後櫃）伸進工作走道太多");
+                    Assert.GreaterOrEqual(c.bounds.min.y, 0.05f, $"{c.name}（後櫃）立在走道上？");
+                    continue;
+                }
                 Assert.LessOrEqual(c.bounds.max.x, work.xMin + 0.12f, $"{c.name} 伸進工作走道太多");
                 Assert.GreaterOrEqual(c.bounds.min.y, S.CounterHeight - 0.05f, $"{c.name} 比檯面低（立在走道上？）");
             }

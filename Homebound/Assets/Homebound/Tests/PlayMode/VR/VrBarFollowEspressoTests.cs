@@ -234,14 +234,16 @@ namespace Homebound.Tests.VR
             yield return WaitUntil(() => !_station.Grinder.Grinding && portafilter.DoseG > 1f, 12f, "磨到設定的克數");
             Assert.AreEqual(_coffee.espressoDoseG, portafilter.DoseG, 0.05f, "磨豆機的數字停在 18.0");
 
-            // 5. 填壓：拿回來 → 放到填壓墊 → 左手拿填壓器 → 垂直往下壓到底再提起來 → 放回去
+            // 5. 放到填壓墊（吧台第二輪：「填壓」拆成兩步）：拿回來 → 放到填壓墊
             yield return null;
-            AssertGuideSays("tamp", portafilter);
+            AssertGuideSays("put_on_mat", portafilter);
             yield return PickUpPortafilter(portafilter);
             Assert.AreSame(_station.TampMat, Guide.CurrentTarget, "拿著把手：箭頭換到填壓墊");
             yield return PutPortafilterOn(_station.TampMat);
+            // 6. 填壓：左手拿填壓器 → 垂直往下壓到底再提起來 → 放回去
+            yield return null;
             Tamper tamper = _station.Tamper;
-            Assert.AreSame(tamper, Guide.CurrentTarget, "把手放在填壓墊上：箭頭換到填壓器");
+            AssertGuideSays("tamp", tamper);
             yield return Move(Right, Right.transform.position + Offset(0.15f, 0f, -0.1f), Facing, 6);
             yield return Move(Left, tamper.transform.position + Offset(0f, 0.07f, -0.02f), 10);
             Grip(Left, tamper);

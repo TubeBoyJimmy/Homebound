@@ -2,6 +2,25 @@ using UnityEngine;
 
 namespace Homebound.Runtime.Photo
 {
+    /// <summary>拍照模式的畫面要的東西（「你拍她」<see cref="PhotoSession"/>、合照 <see cref="DuoPhotoSession"/> 都是）。</summary>
+    public interface IPhotoView
+    {
+        PhotoCapture Capture { get; }
+        bool ShowGrid { get; }
+        /// <summary>左上角的標題。</summary>
+        string Title { get; }
+        /// <summary>標題下面那一行（姿勢、表情、看哪裡）。</summary>
+        string Info { get; }
+        /// <summary>右上角的張數（沒有是空字串）。</summary>
+        string CounterText { get; }
+        /// <summary>下面的操作提示（可以有換行）。</summary>
+        string Controls { get; }
+        /// <summary>她最近說的那一句（沒有是空字串）。</summary>
+        string CurrentLine { get; }
+        /// <summary>碰到限制時的那一句（沒有是空字串）。</summary>
+        string Notice { get; }
+    }
+
     /// <summary>
     /// 拍照模式的畫面（IMGUI，和對話框、手機一樣的暫時樣式；第八批 W3-C）：拍照的鏡頭算到的畫面（16:9，畫面比例不同時上下或左右留黑邊）、
     /// 取景框的四個角、可以開關的三分線、上面的姿勢／表情／看哪裡、右上角的張數、下面的操作提示、她說的話、碰到限制時的一句、
@@ -84,7 +103,7 @@ namespace Homebound.Runtime.Photo
             GUI.color = previous;
         }
 
-        public static void Draw(PhotoSession session, Vector2 screen, float flashUntil, float previewShownAt, string savedNote)
+        public static void Draw(IPhotoView session, Vector2 screen, float flashUntil, float previewShownAt, string savedNote)
         {
             if (session == null || session.Capture == null || session.Capture.Target == null) return;
             Ensure();
@@ -97,18 +116,15 @@ namespace Homebound.Runtime.Photo
 
             // 上面：模式、姿勢、表情、看哪裡；右上角：這次約會拍了幾張（都在取景框的角裡面）
             float pad = FrameInset(image) + Mathf.Max(14f, image.width * 0.012f);
-            Shadowed(new Rect(image.x + pad, image.y + pad, image.width * 0.6f, 28f), PhotoTexts.ModeTitle, s_title);
-            string info = $"{session.CurrentPose.Name}・{session.CurrentExpression.Name}・{(session.LookingAtCamera ? PhotoTexts.LookCamera : PhotoTexts.LookScenery)}";
-            Shadowed(new Rect(image.x + pad, image.y + pad + 30f, image.width * 0.7f, 24f), info, s_info);
-            Shadowed(new Rect(image.xMax - pad - 200f, image.y + pad, 200f, 28f),
-                string.Format(PhotoTexts.Counter, session.PhotoCount, PhotoSpec.MaxPhotosPerDate), s_counter);
+            Shadowed(new Rect(image.x + pad, image.y + pad, image.width * 0.6f, 28f), session.Title, s_title);
+            Shadowed(new Rect(image.x + pad, image.y + pad + 30f, image.width * 0.8f, 24f), session.Info, s_info);
+            Shadowed(new Rect(image.xMax - pad - 200f, image.y + pad, 200f, 28f), session.CounterText, s_counter);
 
             // 下面：操作提示（深色的帶子上）
             float bandHeight = 54f;
             var band = new Rect(image.x, image.yMax - bandHeight, image.width, bandHeight);
             Fill(band, new Color(0f, 0f, 0f, 0.45f));
-            string controls = PhotoTexts.ControlsLine1 + "\n" + string.Format(PhotoTexts.ControlsLine2, session.Poses.Count);
-            Shadowed(new Rect(band.x + 12f, band.y + 2f, band.width - 24f, band.height - 4f), controls, s_controls);
+            Shadowed(new Rect(band.x + 12f, band.y + 2f, band.width - 24f, band.height - 4f), session.Controls, s_controls);
 
             // 她說的話（字幕）、碰到限制的一句
             string line = session.CurrentLine;
@@ -158,7 +174,7 @@ namespace Homebound.Runtime.Photo
         }
 
         /// <summary>拍好的小預覽：從右邊滑進來、停一下、滑回去。</summary>
-        static void DrawPreview(PhotoSession session, Rect image, float shownAt, string note, float now)
+        static void DrawPreview(IPhotoView session, Rect image, float shownAt, string note, float now)
         {
             if (shownAt < 0f || session.Capture.Preview == null) return;
             float t = now - shownAt;

@@ -16,7 +16,7 @@ namespace Homebound.Runtime.Barista
     /// <item>外形照官方型錄、產品頁的照片（輪廓和特徵），尺寸、安裝點照 <see cref="BaristaLayout"/>。</item>
     /// </list>
     /// </summary>
-    public sealed class RefinedEspressoVisuals : IEspressoVisuals
+    public sealed class RefinedEspressoVisuals : IEspressoVisuals, IMilkVisuals
     {
         /// <summary>握把（撥桿的圓握把、拉霸的橫握把）的 Renderer 物件名稱：測試用它找握把的外觀、和握點比位置。</summary>
         public const string GripName = "握把";
@@ -28,6 +28,7 @@ namespace Homebound.Runtime.Barista
         RefinedEspressoMaterials _m;
         List<RefinedEspressoMesh.Part> _paddle, _lever, _portafilter, _grounds, _tamper, _cup, _liquid, _stream;
         List<RefinedEspressoMesh.Part> _cappa, _cappaLiquid, _latte, _latteLiquid;
+        List<RefinedEspressoMesh.Part> _pitcherBody, _needle, _pitcherMilk, _puff, _milkStream, _waterStream, _plume, _bottle, _saucer;
 
         public RefinedEspressoVisuals()
         {
@@ -41,6 +42,7 @@ namespace Homebound.Runtime.Barista
             _m = RefinedEspressoMaterials.Create(station);
             _paddle = _lever = _portafilter = _grounds = _tamper = _cup = _liquid = _stream = null;
             _cappa = _cappaLiquid = _latte = _latteLiquid = null;
+            _pitcherBody = _needle = _pitcherMilk = _puff = _milkStream = _waterStream = _plume = _bottle = _saucer = null;
         }
 
         delegate void Draw(RefinedEspressoMesh builder, RefinedEspressoMaterials materials);
@@ -120,7 +122,12 @@ namespace Homebound.Runtime.Barista
 
         public void ServingMat(Transform visual, BarStation station)
         {
-            Build(visual, station, "杯墊", RefinedEspressoStations.ServingMat);
+            // 吧台第二輪：出杯位置旁邊的一疊杯碟也併在這裡（杯碟不放在咖啡機上；白瓷，多一個 Renderer）
+            Build(visual, station, "杯墊", (b, m) =>
+            {
+                RefinedEspressoStations.ServingMat(b, m);
+                RefinedMilkParts.SaucerStack(b, m);
+            });
         }
 
         // ---- 會動的零件 ----
@@ -188,6 +195,87 @@ namespace Homebound.Runtime.Barista
 
         /// <summary>精修版的擺設畫在 Leva、敲渣桶的網格裡（<see cref="Leva"/>、<see cref="KnockBox"/>）。</summary>
         public void Extras(Transform visual, BarStation station)
+        {
+        }
+
+        // ---- 吧台第二輪 B 段（IMilkVisuals） ----
+
+        public void Pitcher(Transform visual, BarStation station, out Transform milk, out Transform needle, out Transform puff, out Transform stream)
+        {
+            Shared(visual, station, ref _pitcherBody, "奶缸", RefinedMilkParts.Pitcher);
+            needle = Pivot(visual, "溫度計的指針", RefinedMilkParts.ThermometerCentre);
+            Shared(needle, station, ref _needle, "指針", RefinedMilkParts.Needle);
+            milk = Pivot(visual, "牛奶", new Vector3(0f, BaristaLayout.PitcherFloorY, 0f));
+            Shared(milk, station, ref _pitcherMilk, "牛奶", RefinedMilkParts.PitcherMilk);
+            puff = Pivot(visual, "冒熱氣", new Vector3(0f, BaristaLayout.PitcherHeight + 0.01f, 0f));
+            foreach (Renderer r in Shared(puff, station, ref _puff, "熱氣", RefinedMilkParts.Puff)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            stream = Pivot(visual, "牛奶柱", Vector3.zero);
+            Shared(stream, station, ref _milkStream, "牛奶柱", RefinedMilkParts.MilkStream);
+        }
+
+        public void StradaSteamWing(Transform visual, BarStation station, float side)
+        {
+            Build(visual, station, "蒸氣撥片", (b, m) => RefinedMilkParts.StradaWing(b, m, side));
+        }
+
+        public void LevaSteamLever(Transform visual, BarStation station, float side)
+        {
+            Build(visual, station, "蒸氣撥桿", (b, m) => RefinedMilkParts.LevaLever(b, m, side));
+        }
+
+        public void SteamPlume(Transform visual, BarStation station)
+        {
+            foreach (Renderer r in Shared(visual, station, ref _plume, "白煙", RefinedMilkParts.Plume)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        public void HotWaterStream(Transform visual, BarStation station)
+        {
+            foreach (Renderer r in Shared(visual, station, ref _waterStream, "熱水", RefinedMilkParts.WaterStream)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        public void FridgeDoor(Transform visual, BarStation station)
+        {
+            Build(visual, station, "冰箱的門", RefinedMilkParts.FridgeDoor);
+        }
+
+        /// <summary>精修版的冰箱裡面畫在後櫃的網格裡（手沖那一半的 <c>RefinedPourOverFilter.BackBar</c>）。</summary>
+        public void FridgeInside(Transform visual, BarStation station)
+        {
+        }
+
+        public Transform MilkBottle(Transform visual, BarStation station)
+        {
+            Shared(visual, station, ref _bottle, "牛奶", RefinedMilkParts.Bottle);
+            Transform stream = Pivot(visual, "牛奶柱", Vector3.zero);
+            Shared(stream, station, ref _milkStream, "牛奶柱", RefinedMilkParts.MilkStream);
+            return stream;
+        }
+
+        public void SteamTowel(Transform visual, BarStation station)
+        {
+            Build(visual, station, "濕毛巾", RefinedMilkParts.Towel);
+        }
+
+        public Transform CocoaScoop(Transform visual, BarStation station)
+        {
+            Build(visual, station, "量匙", RefinedMilkParts.Scoop);
+            Transform powder = Pivot(visual, "可可粉", Vector3.zero);
+            Build(powder, station, "可可粉", RefinedMilkParts.ScoopPowder);
+            return powder;
+        }
+
+        public void StirSpoon(Transform visual, BarStation station)
+        {
+            Build(visual, station, "攪拌匙", RefinedMilkParts.Spoon);
+        }
+
+        public void Saucer(Transform visual, BarStation station)
+        {
+            Shared(visual, station, ref _saucer, "杯碟", (b, m) => RefinedMilkParts.Saucer(b, m, Vector3.zero, 28));
+        }
+
+        /// <summary>精修版的一疊杯碟畫在出杯的杯墊的網格裡（<see cref="ServingMat"/>）。</summary>
+        public void SaucerStack(Transform visual, BarStation station)
         {
         }
     }

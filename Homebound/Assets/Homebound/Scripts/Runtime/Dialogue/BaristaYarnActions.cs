@@ -21,7 +21,7 @@ namespace Homebound.Runtime.Dialogue
             return bar != null && !bar.IsOpen && bar.Station != null;
         }
 
-        /// <summary><c>drink_kind()</c>：這一杯是什麼（Espresso、PourOver；沒有結果時是空字串）。</summary>
+        /// <summary><c>drink_kind()</c>：這一杯是什麼（Espresso、PourOver、Americano、Latte、Cappuccino、HotCocoa、IcedLatte、IcedAmericano、Other；沒有結果時是空字串）。</summary>
         [YarnFunction("drink_kind")]
         public static string DrinkKindName() => DrinkTasting.Result != null ? DrinkTasting.Result.Kind.ToString() : string.Empty;
 
@@ -35,7 +35,8 @@ namespace Homebound.Runtime.Dialogue
 
         /// <summary>
         /// <c>drink_has("TooFast")</c>：這一杯有沒有這個狀況。名稱是 <see cref="DrinkNotes"/> 的成員：
-        /// UnderDosed、LightTamp、UnevenTamp、TooFast、TooSlow、TooLittle、TooMuch、GoodPreinfusion、NoBloom、UnevenPour、TooFine、TooCoarse、Spilled。
+        /// UnderDosed、LightTamp、UnevenTamp、TooFast、TooSlow、TooLittle、TooMuch、GoodPreinfusion、NoBloom、UnevenPour、TooFine、TooCoarse、Spilled、WetBasket，
+        /// 吧台第二輪的牛奶那一半：TooHot、NotHot、CoarseFoam、ThinFoam、ThickFoam、Lumpy、Watery、SilkyFoam、Separated、TooSweet。
         /// </summary>
         [YarnFunction("drink_has")]
         public static bool DrinkHas(string note)
@@ -66,5 +67,36 @@ namespace Homebound.Runtime.Dialogue
         /// <summary><c>great_cups()</c>：其中幾杯是「很棒」。</summary>
         [YarnFunction("great_cups")]
         public static int GreatCups() => DrinkTasting.GreatCups;
+
+        // ---- 吧台第二輪 B 段（設計 §2.7、§2.8） ----
+
+        /// <summary><c>bar_has_milk()</c>：這裡的吧台有牛奶可以用（冰箱裡還有牛奶）——她才會問「店長，有推薦的嗎？」。</summary>
+        [YarnFunction("bar_has_milk")]
+        public static bool BarHasMilk()
+        {
+            CafeBar bar = CafeBar.Current;
+            return bar != null && bar.Station != null && bar.Station.Fridge != null && bar.Station.Fridge.HasMilk;
+        }
+
+        /// <summary>
+        /// <c>drink_milk()</c>：這一杯牛奶那一半做得怎麼樣（Great、Good、Poor；不是奶類的飲品、沒有結果時是空字串）。
+        /// 濃縮那一半很好、奶泡打壞了的那一杯，她可以先說牛奶。
+        /// </summary>
+        [YarnFunction("drink_milk")]
+        public static string DrinkMilk()
+        {
+            BuiltDrink built = DrinkTasting.Built;
+            return built != null && built.Milk != null ? built.Milk.Grade.ToString() : string.Empty;
+        }
+
+        /// <summary>
+        /// <c>&lt;&lt;order_next "hot_cocoa"&gt;&gt;</c>：改下一杯她想喝的（飲料表上的 id：espresso、pour_over、strada、leva、americano、latte、cappuccino、hot_cocoa…）。
+        /// 不認得的 id 不改、在 Console 提醒（不認得的點單什麼都算，打錯字會看不出來）。不碰任何數值。
+        /// </summary>
+        [YarnCommand("order_next")]
+        public static void OrderNext(string drinkId)
+        {
+            if (!DrinkTasting.SetNext(drinkId)) UnityEngine.Debug.LogWarning($"order_next：飲料表上沒有「{drinkId}」（DrinkMenu）");
+        }
     }
 }

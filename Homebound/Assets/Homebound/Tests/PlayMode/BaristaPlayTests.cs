@@ -209,6 +209,9 @@ namespace Homebound.Tests.PlayMode
             }
             Assert.IsEmpty(_feel.Validate());
             // 所有零件都在檯面的範圍內（吧台座標）
+            // 吧台第二輪 B 段：後櫃的牛奶冰箱、可可粉（在你背後的另一個檯面）照後櫃的範圍檢查，一樣嚴格（把手可以伸出櫃子正面一點）
+            Homebound.Runtime.Locations.CafeSpec.Footprint back = Homebound.Runtime.Locations.CafeSpec.BackCounter;
+            Vector3 backA = BaristaLayout.FromCafe(new Vector3(back.XMin, 0f, back.ZMin)), backB = BaristaLayout.FromCafe(new Vector3(back.XMax, 0f, back.ZMax));
             foreach (Collider c in _station.GetComponentsInChildren<Collider>())
             {
                 // 換成吧台座標（吧台可能是轉過的）：用碰撞體外框的八個角
@@ -217,12 +220,29 @@ namespace Homebound.Tests.PlayMode
                 for (int corner = 0; corner < 8; corner++)
                     b.Encapsulate(_station.transform.InverseTransformPoint(world.center + Vector3.Scale(world.extents,
                         new Vector3((corner & 1) == 0 ? -1f : 1f, (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f))));
+                if (OnTheBackCounter(c.transform))
+                {
+                    Assert.That(b.min.x, Is.GreaterThan(Mathf.Min(backA.x, backB.x) - 0.01f), c.name + "（後櫃）");
+                    Assert.That(b.max.x, Is.LessThan(Mathf.Max(backA.x, backB.x) + 0.01f), c.name + "（後櫃）");
+                    Assert.That(b.min.z, Is.GreaterThan(Mathf.Min(backA.z, backB.z) - 0.01f), c.name + "（後櫃）");
+                    Assert.That(b.max.z, Is.LessThan(Mathf.Max(backA.z, backB.z) + 0.12f), c.name + "（後櫃）：把手可以伸出櫃子正面一點");
+                    Assert.That(b.min.y, Is.GreaterThan(-Homebound.Runtime.Locations.CafeSpec.CounterHeight - 0.01f), c.name + "（後櫃）：在地板上面");
+                    continue;
+                }
                 Assert.That(b.min.x, Is.GreaterThan(-0.05f), c.name);
                 Assert.That(b.max.x, Is.LessThan(BaristaLayout.Length), c.name);
                 Assert.That(b.min.z, Is.GreaterThan(-0.12f), c.name + "：握柄可以伸出檯面邊緣一點");
                 Assert.That(b.max.z, Is.LessThan(BaristaLayout.CounterDepth + 0.01f), c.name);
                 Assert.That(b.min.y, Is.GreaterThan(-0.01f), c.name);
             }
+        }
+
+        /// <summary>吧台第二輪 B 段：後櫃上的東西（牛奶冰箱、可可粉那一區，連同放在那裡的牛奶瓶、量匙、攪拌匙）。</summary>
+        static bool OnTheBackCounter(Transform t)
+        {
+            for (; t != null; t = t.parent)
+                if (t.name == "牛奶冰箱" || t.name == "可可粉") return true;
+            return false;
         }
 
         // ---- 一杯義式（Strada，桌面的操作）----

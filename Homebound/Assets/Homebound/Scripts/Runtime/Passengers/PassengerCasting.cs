@@ -20,6 +20,8 @@ namespace Homebound.Runtime.Passengers
     /// <item>同一款衣服的配色輪流用，整車的顏色盡量分散。</item>
     /// </list>
     /// 同樣的種子一定排出同樣的結果（<see cref="DeterministicRandom"/>）。
+    /// <para>男主角（你）在合照裡入鏡之後（第八批 collect2；設計第 7.4 節）：牌堆裡拿掉和男主角「同一張臉、同一個髮型」的每一張牌
+    /// （<see cref="Pool.ExcludedFaceHair"/>，不管髮色、衣服、配色），背景裡不會有一個和你一模一樣的人。衣服一樣、臉不一樣的照樣可以出現。</para>
     /// </summary>
     public static class PassengerCasting
     {
@@ -48,6 +50,17 @@ namespace Homebound.Runtime.Passengers
             public List<Part> Parts = new List<Part>();
             public List<HairColor> HairColors = new List<HairColor>();
             public float MaleShare = 0.55f;
+            /// <summary>
+            /// 男主角的臉和髮型是哪兩個母版的（<see cref="Part.Id"/>）：臉是這個、髮型是這個的牌一張都不發。兩個都是空的（預設）時不拿掉任何牌；
+            /// 拿掉之後某個性別一張牌都不剩時照原本的發（不會壞）。
+            /// </summary>
+            public (string Face, string Hair) ExcludedFaceHair;
+
+            /// <summary>這一張牌是不是男主角的臉＋髮型。</summary>
+            public bool IsExcluded(int face, int hair) =>
+                !string.IsNullOrEmpty(ExcludedFaceHair.Face) && !string.IsNullOrEmpty(ExcludedFaceHair.Hair)
+                && face >= 0 && face < Parts.Count && hair >= 0 && hair < Parts.Count
+                && Parts[face].Id == ExcludedFaceHair.Face && Parts[hair].Id == ExcludedFaceHair.Hair;
 
             public bool HasOutfit(PassengerSex sex)
             {
@@ -303,8 +316,14 @@ namespace Homebound.Runtime.Passengers
             return false;
         }
 
-        /// <summary>一個性別所有的「臉＋髮型＋髮色＋衣服」組合。</summary>
+        /// <summary>一個性別所有的「臉＋髮型＋髮色＋衣服」組合（男主角的臉＋髮型那幾張不放；放了之後一張都不剩時照原本的放）。</summary>
         static void FillDeck(Pool pool, PassengerSex sex, List<Look> deck)
+        {
+            FillDeck(pool, sex, deck, exclude: true);
+            if (deck.Count == 0) FillDeck(pool, sex, deck, exclude: false);
+        }
+
+        static void FillDeck(Pool pool, PassengerSex sex, List<Look> deck, bool exclude)
         {
             for (int outfit = 0; outfit < pool.Parts.Count; outfit++)
             {
@@ -317,6 +336,7 @@ namespace Homebound.Runtime.Passengers
                     for (int hair = 0; hair < pool.Parts.Count; hair++)
                     {
                         if (pool.Parts[hair].Sex != sex) continue;
+                        if (exclude && pool.IsExcluded(face, hair)) continue;
                         int colours = Math.Max(1, pool.HairColors.Count);
                         for (int colour = 0; colour < colours; colour++)
                         {

@@ -234,6 +234,89 @@ namespace Homebound.Core
         /// <summary>捲入的低鳴：溫度從 <see cref="fridgeTempC"/> 升到這個溫度（°C）時，音高升到最高（升幾個半音由聲音那邊決定）。設計 §2.5。</summary>
         public float soundPitchTopC = 65f;
 
+        // ---- 手感（吧台第二輪 B 段：桌面和 VR 怎麼操作）。全部是我們猜的，照你在店裡的手感改 ----
+
+        /// <summary>牛奶瓶倒進奶缸：桌面按住左鍵每秒幾公克（設計 §2.4：每秒 40 g）；VR 瓶口往下傾超過幾度開始倒、到幾度最快。</summary>
+        public float bottlePourGPerSecond = 40f;
+        public float bottlePourStartTilt = 55f;
+        public float bottlePourFullTilt = 115f;
+        /// <summary>一瓶牛奶幾公克（倒完就沒了；重新開店會換新的）。</summary>
+        public float bottleMilkG = 1000f;
+        /// <summary>奶缸倒進杯子：桌面按住左鍵的預設流量、滾輪能調的範圍（每秒公克）；VR 傾斜超過幾度開始倒、到幾度最快（流量到最大）。</summary>
+        public float pitcherPourGPerSecond = 25f;
+        public float pitcherPourMinGPerSecond = 8f;
+        public float pitcherPourMaxGPerSecond = 45f;
+        public float pitcherPourStartTilt = 40f;
+        public float pitcherPourFullTilt = 100f;
+        /// <summary>奶缸內側的半徑（公尺）：算液面多高、管口離中心幾成半徑用（350 ml 的尖嘴奶缸，我們猜的）。</summary>
+        public float pitcherInnerRadiusM = 0.036f;
+        /// <summary>蒸氣閥（Strada 頂上的翼形撥片、Leva 頂上的撥桿）：轉多少度是全開；一開始幾度是空的（還沒開）。設計 §2.3：兩台都是比例式的閥。</summary>
+        public float steamValveMaxDegrees = 70f;
+        public float steamValveDeadDegrees = 6f;
+        /// <summary>桌面：拖蒸氣開關時滑鼠每移動 1 度，開關轉幾度。</summary>
+        public float steamValvePointerGain = 2.5f;
+        /// <summary>桌面：點一下蒸氣開關（沒有拖）＝放一下蒸氣，自動開幾秒再關（設計 §2.4：0.5 秒）。按住多久以內算「點一下」。</summary>
+        public float purgeClickSeconds = 0.5f;
+        public float purgeClickMaxHoldSeconds = 0.35f;
+        /// <summary>管口下面沒有奶缸時，蒸氣至少放幾秒才算「清過管子」。</summary>
+        public float purgeMinSeconds = 0.3f;
+        /// <summary>桌面：把奶缸掛到蒸氣管下時，管口在液面下幾公釐（進氣最好的深度，設計 §2.3：2–4 mm）；掛上時管口離奶缸中心幾成半徑（設計：自動擺在最好的偏心）。</summary>
+        public float dockStartDepthMm = 3f;
+        public float dockOffCenter = 0.45f;
+        /// <summary>桌面：掛著的時候滑鼠往上 1 度，奶缸往上幾公釐（管口變深）；奶缸能讓管口到的深度範圍（公釐，負的是露出液面）。</summary>
+        public float desktopDepthMmPerDegree = 0.6f;
+        public float desktopDepthMinMm = -12f;
+        public float desktopDepthMaxMm = 45f;
+        /// <summary>桌面：蒸氣的大小，滾輪一格加減多少（預設全開；店裡打奶泡多半是全開）。</summary>
+        public float desktopSteamScrollStep = 0.1f;
+        /// <summary>
+        /// 桌面的「簡單」：滑鼠不動的時候，進氣 <see cref="easyStretchSeconds"/> 秒之後奶缸自己慢慢往上，讓管口沉到捲入的深度
+        /// （給不想同時控制兩件事的人，設計 §2.4）。預設關（設計：在設定裡選）。桌面的深度是「管口離液面多深」：牛奶發起來時奶缸自己跟著液面走。
+        /// </summary>
+        public bool desktopEasySteam = false;
+        public float easyStretchSeconds = 3f;
+        public float easySinkMmPerSecond = 6f;
+        public float easyRollDepthMm = 18f;
+        /// <summary>VR：管口要在奶缸口的這個比例（半徑）以內才算伸進奶缸裡。</summary>
+        public float wandInsideRadius01 = 0.95f;
+        /// <summary>VR：拿奶缸的那隻手，蒸氣滿開時震動的強度、震動的間隔（秒）；超過幾度多一個「燙」的雙震（設計 §2.4：吧台手是用手掌感覺奶缸底的溫度）。</summary>
+        public float hapticSteamMax = 0.3f;
+        public float hapticSteamInterval = 0.12f;
+        public float hapticHotPulse = 0.65f;
+        public float hapticHotC = 60f;
+        /// <summary>奶缸「冒熱氣」：超過幾度開始冒（桌面看溫度的提示之一，設計 §2.4）。</summary>
+        public float steamPuffAboveC = 60f;
+        /// <summary>奶缸上的溫度計：指針從最低到最高（°C）轉幾度；錶面上那一段標出來的範圍是拿鐵的「很棒」。</summary>
+        public float thermometerMinC = 0f;
+        public float thermometerMaxC = 100f;
+        public float thermometerSweepDegrees = 270f;
+        /// <summary>VR 的搖（手腕畫圈）：奶缸至少移動多快（公尺／秒）、移動的方向每秒至少轉幾度才算在搖；多快是最用力。</summary>
+        public float swirlMinSpeed = 0.06f;
+        public float swirlMinTurnDegreesPerSecond = 150f;
+        public float swirlFullSpeed = 0.3f;
+        /// <summary>桌面：拿著奶缸、沒對準杯子時按住左鍵移動滑鼠＝搖（滑鼠每秒移動幾度是最用力）；點一下（按住不到這麼久、沒怎麼動）＝在檯面上敲一下。</summary>
+        public float desktopSwirlFullDegreesPerSecond = 120f;
+        public float desktopTapClickSeconds = 0.3f;
+        /// <summary>VR 的敲：奶缸底碰到檯面時往下的速度至少多快（公尺／秒），奶缸底離檯面多近（公尺）算碰到。</summary>
+        public float tapSpeed = 0.25f;
+        public float tapHeight = 0.015f;
+        /// <summary>擦蒸氣管：VR 拿濕毛巾，離管口多近（公尺）、往下抹多快（公尺／秒）算擦了一下。</summary>
+        public float wipeRadius = 0.06f;
+        public float wipeSpeed = 0.08f;
+        /// <summary>熱水出水管：全開時每秒幾公克（我們猜的）。桌面按住旋鈕就是全開；VR 轉多少開多少。旋鈕轉幾度是全開。</summary>
+        public float hotWaterGPerSecond = 20f;
+        public float hotWaterKnobDegrees = 90f;
+        /// <summary>牛奶冰箱的門：開到幾度算開著；最多開到幾度；桌面按 E 開關時轉多快（度／秒）；開著超過幾秒會自己慢慢關上（設計 §2.4：20 秒）。</summary>
+        public float fridgeOpenDegrees = 35f;
+        public float fridgeDoorMaxDegrees = 105f;
+        public float fridgeSwingDegreesPerSecond = 220f;
+        public float fridgeAutoCloseSeconds = 20f;
+        /// <summary>攪拌：桌面按住左鍵、滑鼠每移動幾度算攪一圈；VR 攪拌匙在杯子裡繞著中心轉一圈就是一圈。</summary>
+        public float desktopStirDegreesPerTurn = 90f;
+        /// <summary>VR 的量匙：伸進可可粉罐多深（公尺）算舀到一匙；匙面翻過來多少度算倒出去。</summary>
+        public float scoopDipDepthM = 0.02f;
+        public float scoopDumpTilt = 100f;
+
         /// <summary>這一種飲品的牛奶目標（拿鐵、卡布奇諾、熱可可）；不用蒸牛奶的飲品是 null。</summary>
         public MilkTarget TargetFor(string drinkId)
         {
@@ -298,6 +381,26 @@ namespace Homebound.Core
             if (iceScoopG <= 0f || icedIceScoops < 1 || icedLatteMilkG <= 0f || icedAmericanoWaterG < 0f) problems.Add("冰飲的配方不對（冰、牛奶要大於 0）");
             if (traceG < 0f) problems.Add("「當作沒有」的量不能是負的");
             if (soundPitchTopC <= fridgeTempC) problems.Add("聲音的最高音的溫度要比冰牛奶高");
+            // 手感（吧台第二輪 B 段）
+            if (bottlePourGPerSecond <= 0f || bottleMilkG <= 0f || bottlePourStartTilt >= bottlePourFullTilt) problems.Add("牛奶瓶倒的速度、一瓶的量要大於 0，開始倒的角度要比最快的角度小");
+            if (!(0f < pitcherPourMinGPerSecond && pitcherPourMinGPerSecond <= pitcherPourGPerSecond && pitcherPourGPerSecond <= pitcherPourMaxGPerSecond))
+                problems.Add("奶缸倒進杯子的流量：要 0 < 最小 ≤ 預設 ≤ 最大");
+            if (pitcherPourStartTilt >= pitcherPourFullTilt) problems.Add("奶缸開始倒的角度要比最快的角度小");
+            if (pitcherInnerRadiusM <= 0f) problems.Add("奶缸的半徑必須大於 0");
+            if (!(0f <= steamValveDeadDegrees && steamValveDeadDegrees < steamValveMaxDegrees)) problems.Add("蒸氣閥的角度：要 0 ≤ 空的角度 < 全開的角度");
+            if (steamValvePointerGain <= 0f || purgeClickSeconds <= 0f || purgeClickMaxHoldSeconds <= 0f || purgeMinSeconds < 0f) problems.Add("蒸氣開關的手感數字不對（要大於 0）");
+            if (!(desktopDepthMinMm < dockStartDepthMm && dockStartDepthMm < desktopDepthMaxMm)) problems.Add("桌面的管口深度：要 最淺 < 掛上時的深度 < 最深");
+            if (!In01(dockOffCenter) || !In01(wandInsideRadius01)) problems.Add("偏心、伸進奶缸的範圍要在 0–1 之間");
+            if (desktopDepthMmPerDegree <= 0f || desktopSteamScrollStep <= 0f || easySinkMmPerSecond < 0f || easyStretchSeconds < 0f) problems.Add("桌面打奶泡的手感數字不對");
+            if (hapticSteamMax < 0f || hapticSteamInterval <= 0f || hapticHotPulse < 0f) problems.Add("震動的數字不對");
+            if (thermometerMaxC <= thermometerMinC || thermometerSweepDegrees <= 0f) problems.Add("溫度計的刻度不對");
+            if (swirlMinSpeed < 0f || swirlFullSpeed <= swirlMinSpeed || swirlMinTurnDegreesPerSecond < 0f || desktopSwirlFullDegreesPerSecond <= 0f) problems.Add("搖奶缸的數字不對");
+            if (desktopTapClickSeconds <= 0f || tapSpeed <= 0f || tapHeight <= 0f) problems.Add("敲奶缸的數字不對");
+            if (wipeRadius <= 0f || wipeSpeed < 0f) problems.Add("擦蒸氣管的數字不對");
+            if (hotWaterGPerSecond <= 0f || hotWaterKnobDegrees <= 0f) problems.Add("熱水出水管的數字必須大於 0");
+            if (!(0f < fridgeOpenDegrees && fridgeOpenDegrees < fridgeDoorMaxDegrees) || fridgeSwingDegreesPerSecond <= 0f || fridgeAutoCloseSeconds <= 0f)
+                problems.Add("冰箱門的數字不對（0 < 算開著的角度 < 最大的角度，速度、自動關的秒數大於 0）");
+            if (desktopStirDegreesPerTurn <= 0f || scoopDipDepthM <= 0f || scoopDumpTilt <= 0f) problems.Add("攪拌、量匙的數字必須大於 0");
             return problems;
         }
 

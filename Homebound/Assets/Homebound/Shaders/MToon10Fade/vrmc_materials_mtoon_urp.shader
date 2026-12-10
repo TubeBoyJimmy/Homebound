@@ -9,6 +9,9 @@
 //   vrmc_materials_mtoon_forward_fragment.hlsl 的亮部色、vrmc_materials_mtoon_lighting_mtoon.hlsl 的陰影色經過 HbRecolor。
 // - 移動向量（2026-12-10，render-lab）：最後面多一個 "LightMode" = "MotionVectors" 的 pass（新增 hb_motion_vectors.hlsl），
 //   時間累積的抗鋸齒、放大才知道角色怎麼動（蒙皮網格、描邊那一圈、虛化、剪下都照顧到）。只有打開那些方法時 URP 才畫它，平常的畫面不變。
+// - 不接影子（2026-12-10，男主角的臉）：多一個屬性 _HbShadowless（0 = 照常，1 = 不接別人投過來的影子；明暗照樣跟著光的方向）；
+//   vrmc_materials_mtoon_input.hlsl 多這個常數；vrmc_materials_mtoon_lighting_unity.hlsl 的主光和其他光的影子經過它。
+//   原因：頭髮的影子落在幾乎和光平行的臉上，會變成一條一條的亮帶。預設 0，其他角色的畫面不變。
 // 其他和原本一樣（屬性名稱相同，UniVRM 的表情綁定、描邊的 Renderer Feature 都照樣可以用）。
 // 套件升級時：重新複製一份，再做上面的修改（見 CharacterFade.cs 的說明）。
 Shader "Homebound/MToon10 Fade"
@@ -81,6 +84,8 @@ Shader "Homebound/MToon10 Fade"
         // 《Homebound》換色（色相位移 0–1 圈、飽和度倍率、明度倍率、程度 0–1；由 PassengerPalette 設定）
         [HideInInspector] _HbRecolor ("Homebound recolor", Vector) = (0, 1, 1, 0)
         [HideInInspector] _HbColorize ("Homebound colorize", Vector) = (0, 0, 0, 0)
+        // 《Homebound》不接影子（0 = 照常，1 = 不接別人投過來的影子；男主角的臉用，由 CharacterFade.SetShadowless 設定）
+        [HideInInspector] _HbShadowless ("Homebound shadowless", Range(0, 1)) = 0
     }
 
     // Shader Model 3.0

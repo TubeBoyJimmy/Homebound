@@ -88,7 +88,7 @@ namespace Homebound.Runtime.Events
                 if (cup == null) break; // 按鈴收工
                 if (cup.Result != null && cup.Result.Kind == DrinkKind.Espresso && _firstEspressoFrom.Length == 0)
                     _firstEspressoFrom = cup.Source ?? string.Empty;
-                DrinkTasting.Taste(cup.Result, cup.Source, DrinkTasting.Next, WantedFor(DrinkTasting.Served + 1));
+                DrinkTasting.Taste(cup.Result, cup.Built, cup.Source, DrinkTasting.Next, WantedFor(DrinkTasting.Served + 1));
                 cup.Sip(SipFraction);
                 await RunDialogueAsync(TasteNode);
                 if (this == null || IsFinished) return;

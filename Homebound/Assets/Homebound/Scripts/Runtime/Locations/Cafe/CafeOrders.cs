@@ -362,7 +362,8 @@ namespace Homebound.Runtime.Locations
             return 0;
         }
 
-        static string WantedName(string wanted) => wanted == DrinkTasting.WantPourOver ? "手沖" : "義式";
+        // 吧台第二輪 B 段：名稱從飲料表來（手沖、義式和以前一樣；拿鐵、卡布、熱可可端上來也叫得出名字）
+        static string WantedName(string wanted) => DrinkMenu.ShortName(wanted);
 
         float Range(float min, float max) => min + (float)_random.NextDouble() * (max - min);
 
@@ -490,7 +491,7 @@ namespace Homebound.Runtime.Locations
             SeatSpot seat = null;
             if (order != null && _tables != null && _tables.IsOccupied(order.Seat))
             {
-                _tables.ServeDrink(order.Seat, p.Mug ? CafeDrink.MugCoffee : CafeDrink.Espresso);
+                _tables.ServeDrink(order.Seat, TableDrinkFor(p));
                 seat = _tables.SeatSpotOf(order.Seat);
                 order.Done = true;
                 order.Result = p.Result;
@@ -511,6 +512,28 @@ namespace Homebound.Runtime.Locations
             }
             Hint("現在沒有點單。這杯就自己喝吧。");
             Served?.Invoke(p.Result, null, false);
+        }
+
+        /// <summary>
+        /// 端到客人桌上的那一杯長什麼樣子（吧台第二輪 B 段：拿鐵、卡布是拿鐵的杯子；美式、熱可可是馬克杯；其他照杯子的高度，和以前一樣）。
+        /// 卡布、熱可可、冰飲自己的桌上外觀是下一段（點單 2.0）的事。
+        /// </summary>
+        static CafeDrink TableDrinkFor(Pickup p)
+        {
+            switch (p.Result != null ? p.Result.Kind : DrinkKind.Other)
+            {
+                case DrinkKind.Latte:
+                case DrinkKind.Cappuccino:
+                    return CafeDrink.Latte;
+                case DrinkKind.Americano:
+                case DrinkKind.HotCocoa:
+                case DrinkKind.PourOver:
+                    return CafeDrink.MugCoffee;
+                case DrinkKind.Espresso:
+                    return p.Mug ? CafeDrink.MugCoffee : CafeDrink.Espresso;
+                default:
+                    return p.Mug ? CafeDrink.MugCoffee : CafeDrink.Espresso;
+            }
         }
 
         // ---- 淡出（端走） ----
@@ -592,17 +615,24 @@ namespace Homebound.Runtime.Locations
         /// </summary>
         public static string Comment(DrinkResult result, string wanted, bool matched)
         {
-            string prefix = matched ? string.Empty : $"點的是{WantedName(wanted)}，送去的是{(result != null && result.Kind == DrinkKind.PourOver ? "手沖" : "義式")}——客人還是收下了。";
+            string prefix = matched ? string.Empty : $"點的是{WantedName(wanted)}，送去的是{(result != null ? DrinkMenu.ShortName(DrinkMenu.IdForKind(result.Kind)) : "義式")}——客人還是收下了。";
             if (result == null) return prefix + "客人收下了。";
+            bool milk = result.Kind == DrinkKind.Latte || result.Kind == DrinkKind.Cappuccino || result.Kind == DrinkKind.HotCocoa;
             switch (result.Grade)
             {
                 case DrinkGrade.Great:
+                    if (milk) return prefix + (result.Kind == DrinkKind.HotCocoa ? "很棒！暖到手心裡。" : "很棒！好綿的奶泡。");
                     return prefix + (result.Kind == DrinkKind.Espresso ? "很棒！一點都不刺，最後帶一點甜。" : "很棒！味道很乾淨，香氣一直留著。");
                 case DrinkGrade.Good:
                     if (result.Taste == DrinkTaste.Sour) return prefix + "不錯，稍微偏酸。";
                     if (result.Taste == DrinkTaste.Bitter) return prefix + "不錯，尾巴有一點苦。";
                     return prefix + "不錯，很順口。";
                 default:
+                    if (result.Has(DrinkNotes.TooHot)) return prefix + "可惜，太燙了（牛奶的甜味不見了）。";
+                    if (result.Has(DrinkNotes.NotHot)) return prefix + "可惜，有點涼了。";
+                    if (result.Has(DrinkNotes.Lumpy)) return prefix + "可惜，底下有粉沒化開。";
+                    if (result.Has(DrinkNotes.ThinFoam)) return prefix + "可惜，奶泡太少了。";
+                    if (result.Has(DrinkNotes.ThickFoam)) return prefix + "可惜，喝到的都是泡。";
                     if (result.Has(DrinkNotes.Spilled)) return prefix + "可惜，味道有點淡（剛剛灑出來了）。";
                     if (result.Has(DrinkNotes.NoBloom)) return prefix + "可惜，有點澀（一開始沒有悶蒸）。";
                     if (result.Has(DrinkNotes.TooFast) || result.Has(DrinkNotes.TooCoarse)) return prefix + "偏酸了（流得太快）。";

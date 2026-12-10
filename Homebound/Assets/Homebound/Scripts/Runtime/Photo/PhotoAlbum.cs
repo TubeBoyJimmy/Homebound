@@ -42,6 +42,24 @@ namespace Homebound.Runtime.Photo
         /// <summary>相簿現在是不是開著。</summary>
         public static bool IsOpen => PhotoMode.Current != null && PhotoMode.Current.AlbumOpen;
 
+        /// <summary>
+        /// 這份存檔的合照，一次約會一組（相簿的縮圖牆用；第八批 collect2）。<b>不是回憶</b>：這裡做出來的 <see cref="MemoryRecord"/> 只是給畫面用的標題，
+        /// 不會加進她的事。大頭貼在那次約會的照片回憶裡，不另外列。
+        /// </summary>
+        public static List<MemoryRecord> DuoGroups(GameState state)
+        {
+            var list = new List<MemoryRecord>();
+            if (state == null) return list;
+            var seen = new HashSet<string>();
+            foreach (DuoRecord d in state.Collection.Duo)
+            {
+                if (d == null || string.IsNullOrEmpty(d.group) || !d.group.StartsWith(PhotoStore.DuoPrefix, StringComparison.Ordinal) || !seen.Add(d.group)) continue;
+                string venue = PhotoSession.VenueTitle(state.Story, d.venue);
+                list.Add(new MemoryRecord { id = d.group, day = d.day, kind = PhotoAlbumView.DuoGroupKind, venue = d.venue, title = string.Format(PhotoTexts.DuoAlbumGroup, venue), text = string.Empty });
+            }
+            return list;
+        }
+
         /// <summary>這份存檔裡照片的回憶（照留下的順序：舊的在前面）。</summary>
         public static List<MemoryRecord> PhotoMemories(StoryState story)
         {

@@ -41,6 +41,10 @@ namespace Homebound.Runtime.Photo
         HairSide,
         /// <summary>坐著：手放在大腿上（大腿上有通勤包時放在包包上）。</summary>
         LapRest,
+        /// <summary>合照的自拍：拿著手機，手腕在鏡頭後面一點（手剛好在畫面外；鏡頭的位置由 <see cref="PhotoPoser.SetPhone"/> 給）。</summary>
+        HoldPhone,
+        /// <summary>舉在自己的胸前（比 YA）：合照的自拍裡你空著的那隻手——對方就站在那一邊，舉到臉旁會擋住她的臉。</summary>
+        ChestFront,
     }
 
     /// <summary>手指的樣子（用人形骨架的肌肉值，任何人形骨架都一樣）。</summary>
@@ -77,6 +81,8 @@ namespace Homebound.Runtime.Photo
         public float HeadNodDegrees;
         /// <summary>上半身往鏡頭扭幾度（側身回頭時肩膀稍微轉回來）。</summary>
         public float ChestTwistDegrees;
+        /// <summary>上半身往她自己的右邊側彎幾度（負的往左）：合照依偎時往對方那邊靠。</summary>
+        public float BodyLeanDegrees;
         /// <summary>揮手：手會左右輕輕擺動。</summary>
         public bool Waves;
     }

@@ -5,8 +5,8 @@ using Homebound.Runtime.Interactables;
 
 namespace Homebound.Runtime.Barista
 {
-    /// <summary>吧台上拿得起來的東西是哪一種（放置點用這個決定收不收）。</summary>
-    public enum ItemKind { Portafilter, Tamper, Cup, CatchCup, Kettle, BeanCup, Server, Filter, Towel }
+    /// <summary>吧台上拿得起來的東西是哪一種（放置點用這個決定收不收）。只往後加（吧台第二輪：奶缸、牛奶瓶、量匙、攪拌匙；濕毛巾用 Towel）。</summary>
+    public enum ItemKind { Portafilter, Tamper, Cup, CatchCup, Kettle, BeanCup, Server, Filter, Towel, Pitcher, MilkBottle, Scoop, Spoon }
 
     /// <summary>
     /// 咖啡吧台上拿在手上的工具（DESIGN.md §5 M5 第五批）：沖煮把手、填壓器、杯子、水壺……
@@ -166,6 +166,13 @@ namespace Homebound.Runtime.Barista
             _returnT += Time.deltaTime / Mathf.Max(0.01f, _returnSeconds);
             Vector3 targetPosition = _homeParent != null ? _homeParent.TransformPoint(_homeLocalPosition) : _homeLocalPosition;
             Quaternion targetRotation = _homeParent != null ? _homeParent.rotation * _homeLocalRotation : _homeLocalRotation;
+            if (_homeSocket != null)
+            {
+                // 原位是放置點：照它現在會怎麼放（吧台第二輪：溫杯區的空杯倒扣、裝著東西的正放）
+                _homeSocket.PoseFor(this, out Vector3 localPosition, out Quaternion localRotation);
+                targetPosition = _homeSocket.transform.TransformPoint(localPosition);
+                targetRotation = _homeSocket.transform.rotation * localRotation;
+            }
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_returnT));
             transform.SetPositionAndRotation(Vector3.Lerp(_returnFrom, targetPosition, t), Quaternion.Slerp(_returnFromRotation, targetRotation, t));
             if (_returnT >= 1f) ArriveHome();
@@ -183,6 +190,11 @@ namespace Homebound.Runtime.Barista
             transform.SetParent(_homeParent, false);
             transform.localPosition = _homeLocalPosition;
             transform.localRotation = _homeLocalRotation;
+        }
+
+        /// <summary>放到一個放置點上之後（位置、方向已經擺好；吧台第二輪：卡布杯放到出杯的位置時墊杯碟）。</summary>
+        protected internal virtual void OnPlaced(ItemSocket socket)
+        {
         }
 
         internal void SetColliders(bool on)

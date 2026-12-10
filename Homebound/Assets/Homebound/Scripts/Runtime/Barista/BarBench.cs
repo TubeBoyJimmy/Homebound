@@ -14,7 +14,7 @@ namespace Homebound.Runtime.Barista
     /// 碰撞體都在功能這一邊，所以換外觀不會改變準心對得到什麼、手抓得到什麼。
     /// </para>
     /// </summary>
-    public static class BarBench
+    public static partial class BarBench
     {
         public const string VisualName = "外觀";
 
@@ -39,6 +39,7 @@ namespace Homebound.Runtime.Barista
             BuildServing(station, visuals, root.transform);
             BuildTools(station, visuals, root.transform);
             BuildRound2(station, visuals, root.transform);
+            BuildMilk(station, visuals, root.transform);
             station.Guide = BarGuide.Create(station, root.transform);
             return station;
         }
@@ -304,6 +305,9 @@ namespace Homebound.Runtime.Barista
             ItemSocket socket = Socket(station, area, "出杯的位置", BaristaLayout.ServingSpot + Vector3.up * 0.004f, new Vector3(0.12f, 0.02f, 0.12f),
                 new Vector3(0f, 0.01f, 0f), station.Feel.socketCaptureRadius, ItemKind.Cup);
             socket.Surface = BarSurface.Serving;
+            // 吧台第二輪：卡布杯放到出杯的位置時墊一個杯碟（杯碟不放在咖啡機上；使用者 2026-12-10 18:55）
+            socket.Lift = item => item is Cup c && c.CupType == CupKind.CappuccinoCup ? BaristaLayout.CappuccinoSaucerHeight : 0f;
+            visuals.SaucerStack(Visual(area), station);
             var spot = socket.gameObject.AddComponent<ServingSpot>();
             spot.Setup(station);
             station.ServingSpots.Add(spot);
@@ -357,8 +361,9 @@ namespace Homebound.Runtime.Barista
             {
                 ItemSocket rest = Socket(station, tools, "溫杯區", BaristaLayout.CupHome(i), new Vector3(0.09f, 0.02f, 0.09f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
                 rest.Surface = BarSurface.CupWarmer;
+                rest.InvertsEmpty = true;
                 Cup cup = BuildCup(station, tools, $"濃縮杯 {i + 1}", visuals.EspressoCup, BaristaLayout.CupRadius, BaristaLayout.CupHeight, BaristaLayout.CupCapacityG,
-                    new Vector3(0f, -0.03f, 0.07f));
+                    new Vector3(0f, -0.03f, 0.07f), CupKind.EspressoCup);
                 Place(rest, cup);
                 station.Cups.Add(cup);
             }
@@ -368,7 +373,7 @@ namespace Homebound.Runtime.Barista
             {
                 ItemSocket rest = Socket(station, tools, "馬克杯的位置", BaristaLayout.MugHome(i), new Vector3(0.10f, 0.02f, 0.10f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
                 Cup mug = BuildCup(station, tools, $"馬克杯 {i + 1}", visuals.Mug, BaristaLayout.MugRadius, BaristaLayout.MugHeight, BaristaLayout.MugCapacityG,
-                    new Vector3(0f, -0.04f, 0.075f));
+                    new Vector3(0f, -0.04f, 0.075f), CupKind.Mug);
                 Place(rest, mug);
                 station.Cups.Add(mug);
             }
@@ -448,17 +453,20 @@ namespace Homebound.Runtime.Barista
             {
                 ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.LevaCupHome(i), new Vector3(0.09f, 0.02f, 0.09f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
                 rest.Surface = BarSurface.CupWarmer;
+                rest.InvertsEmpty = true;
                 Cup cup = BuildCup(station, tools, $"濃縮杯 {BaristaLayout.CupCount + i + 1}", visuals.EspressoCup, BaristaLayout.CupRadius, BaristaLayout.CupHeight,
-                    BaristaLayout.CupCapacityG, new Vector3(0f, -0.03f, 0.07f));
+                    BaristaLayout.CupCapacityG, new Vector3(0f, -0.03f, 0.07f), CupKind.EspressoCup);
                 Place(rest, cup);
                 station.Cups.Add(cup);
             }
             for (int i = 0; i < BaristaLayout.CappuccinoCupCount; i++)
             {
-                ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.CappuccinoCupHome(i), new Vector3(0.14f, 0.02f, 0.14f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
+                ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.CappuccinoCupHome(i), new Vector3(0.10f, 0.02f, 0.10f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
                 rest.Surface = BarSurface.CupWarmer;
-                Cup cup = BuildCup(station, tools, $"卡布奇諾杯 {i + 1}", visuals.CappuccinoCup, BaristaLayout.CappuccinoSaucerRadius, BaristaLayout.CappuccinoCupHeight,
-                    BaristaLayout.CappuccinoCupCapacityG, new Vector3(0f, -0.035f, 0.085f));
+                rest.InvertsEmpty = true;
+                // 吧台第二輪：卡布杯不連杯碟（杯碟不放在咖啡機上，放到出杯的位置時才墊）
+                Cup cup = BuildCup(station, tools, $"卡布奇諾杯 {i + 1}", visuals.CappuccinoCup, BaristaLayout.CappuccinoCupRadius, BaristaLayout.CappuccinoCupOnlyHeight,
+                    BaristaLayout.CappuccinoCupCapacityG, new Vector3(0f, -0.035f, 0.085f), CupKind.CappuccinoCup, visuals);
                 Place(rest, cup);
                 station.Cups.Add(cup);
             }
@@ -466,8 +474,9 @@ namespace Homebound.Runtime.Barista
             {
                 ItemSocket rest = Socket(station, tools, "Leva 的溫杯格柵", BaristaLayout.LatteCupHome(i), new Vector3(0.11f, 0.02f, 0.11f), new Vector3(0f, 0.01f, 0f), capture, ItemKind.Cup);
                 rest.Surface = BarSurface.CupWarmer;
+                rest.InvertsEmpty = true;
                 Cup cup = BuildCup(station, tools, $"拿鐵杯 {i + 1}", visuals.LatteCup, BaristaLayout.LatteCupRadius, BaristaLayout.LatteCupHeight,
-                    BaristaLayout.LatteCupCapacityG, new Vector3(0f, -0.035f, 0.08f));
+                    BaristaLayout.LatteCupCapacityG, new Vector3(0f, -0.035f, 0.08f), CupKind.LatteCup);
                 Place(rest, cup);
                 station.Cups.Add(cup);
             }
@@ -524,15 +533,45 @@ namespace Homebound.Runtime.Barista
 
         delegate Transform CupVisual(Transform visual, BarStation station);
 
-        static Cup BuildCup(BarStation station, Transform parent, string name, CupVisual draw, float radius, float height, float capacityG, Vector3 grip)
+        static Cup BuildCup(BarStation station, Transform parent, string name, CupVisual draw, float radius, float height, float capacityG, Vector3 grip,
+            CupKind kind, IBarVisuals saucerVisuals = null)
         {
             Transform item = Child(parent, name);
-            Transform liquid = draw(Visual(item), station);
+            Transform visual = Visual(item);
+            Transform liquid = draw(visual, station);
             ItemCollider(item, new Vector3(0f, height / 2f, 0f), new Vector3(2f * radius + 0.01f, height, 2f * radius + 0.01f));
             var cup = item.gameObject.AddComponent<Cup>();
             cup.Setup(name, ItemKind.Cup, station.Feel.itemReturnSeconds);
             cup.SetGrip(grip, Quaternion.identity);
             cup.SetupCup(liquid, capacityG, height * 0.85f, height);
+            // 吧台第二輪：杯型、杯口；精修版的拿鐵杯、卡布杯液面只畫頂面，越滿越寬（方塊版的液面從杯身的頂端往上長，不放大）
+            bool widen = liquid != null && liquid.name == RefinedEspressoVisuals.LiquidPivotName;
+            float mouth, baseRadius = 0f, bottom = 0f, top = 0f;
+            switch (kind)
+            {
+                case CupKind.LatteCup:
+                    mouth = BaristaLayout.LatteCupRadius - 0.0044f;
+                    if (widen) (baseRadius, bottom, top) = (RefinedEspressoCups.LatteLiquidRadius, BaristaLayout.LatteSurfaceBottomRadius, BaristaLayout.LatteSurfaceTopRadius);
+                    break;
+                case CupKind.CappuccinoCup:
+                    mouth = BaristaLayout.CappuccinoCupRadius - 0.0042f;
+                    if (widen) (baseRadius, bottom, top) = (RefinedEspressoCups.CappuccinoLiquidRadius, BaristaLayout.CappuccinoSurfaceBottomRadius, BaristaLayout.CappuccinoSurfaceTopRadius);
+                    break;
+                case CupKind.Mug:
+                    mouth = BaristaLayout.MugRadius - 0.004f;
+                    break;
+                default:
+                    mouth = BaristaLayout.CupRadius - 0.0062f;
+                    break;
+            }
+            Transform saucer = null;
+            if (saucerVisuals != null)
+            {
+                // 杯碟掛在杯子底下（放到出杯的位置時才打開，杯子往上墊一個杯碟的高度）
+                saucer = Child(visual, "杯碟", new Vector3(0f, -BaristaLayout.CappuccinoSaucerHeight, 0f));
+                saucerVisuals.Saucer(saucer, station);
+            }
+            cup.SetupKind(station, kind, mouth, baseRadius, bottom, top, saucer);
             return cup;
         }
 

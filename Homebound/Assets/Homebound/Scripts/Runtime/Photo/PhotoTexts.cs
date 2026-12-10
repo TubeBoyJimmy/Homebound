@@ -26,7 +26,7 @@ namespace Homebound.Runtime.Photo
 
         public const string ModeTitle = "拍照模式";
         public const string ControlsLine1 = "滑鼠：繞著她轉、上下移動　W S：遠近　Q E：升降　滾輪／Z X：變焦　方向鍵：構圖　R：重設";
-        public const string ControlsLine2 = "1–{0}：姿勢　T：表情　G：看鏡頭／看風景　H：三分線　左鍵／空白鍵：拍照　C：離開";
+        public const string ControlsLine2 = "1–{0}：姿勢　T：表情　G：看鏡頭／看風景　H：三分線　左鍵／空白鍵：拍照　U：換成一起拍　C：離開";
         public const string Counter = "{0}／{1}";
         public const string LookCamera = "看鏡頭";
         public const string LookScenery = "看風景";
@@ -99,6 +99,63 @@ namespace Homebound.Runtime.Photo
             "……眼睛有沒有閉起來？",
             "好了嗎？一直笑，臉都僵了。",
         };
+
+        // ---- 合照（第八批 collect2）----
+
+        public const string DuoSelfieTitle = "合照・自拍";
+        public const string DuoBoothTitle = "合照・大頭貼";
+        public const string DuoHelperTitle = "合照・請人幫忙拍";
+        /// <summary>標題下面那一行：她的姿勢・表情・你・看哪裡。</summary>
+        public const string DuoInfo = "她：{0}・{1}　你：{2}　{3}";
+        public const string DuoLookEachOther = "看著對方";
+        public const string DuoSelfieControls = "滑鼠左右／A D：手機左右　Q E：上下　S：手再伸遠一點　滾輪／Z X：視角　R：重設";
+        public const string DuoHelperControls = "滑鼠左右／A D：左右　W S：遠近　滾輪／Z X：視角　R：重設　G：看鏡頭／看對方";
+        public const string DuoControls2 = "1–{0}：她的姿勢　Y：你的手（自然／比 YA）　T：表情　H：三分線　左鍵／空白鍵：拍照　U：換成你拍她　C：離開";
+        /// <summary>這個地方不能一起拍（例如電玩場所：只有拍貼機）。</summary>
+        public const string DuoNotHere = "這裡沒辦法一起拍（可以試試別的地方）。";
+        public const string DuoBoothControls = "（機台倒數中）";
+        public const string DuoLimit = "這樣拍不到兩個人（或太近了）";
+        public const string DuoTooMany = "這次的合照拍得夠多了。";
+        public const string DuoSavedHint = "存進相簿了（合照）";
+        public const string DuoSheIsSeated = "她坐著。等她站起來再一起拍吧。";
+        /// <summary>相簿裡合照那一組的標題（{0} 是去處）。</summary>
+        public const string DuoAlbumGroup = "合照：在{0}";
+
+        public static string DuoHisPoseName(DuoHisPose pose, bool holdingPhone)
+        {
+            string hand = pose == DuoHisPose.Peace ? "比 YA" : pose == DuoHisPose.Wave ? "揮手" : "自然";
+            return holdingPhone ? "拿手機、" + hand : hand;
+        }
+
+        /// <summary>自拍按下快門之後她說的一句（曖昧）：你的手機，所以要你傳給她。</summary>
+        public static readonly string[] DuoSelfieShutter =
+        {
+            "……傳給我，好嗎？",
+            "等一下，我看一下。……嗯，可以。傳給我。",
+        };
+
+        /// <summary>自拍（戀人）。第一句和「你拍她」戀人的第一句一樣。</summary>
+        public static readonly string[] DuoSelfieShutterLovers =
+        {
+            "這張要傳給我。……說好了喔。",
+            "兩個人都有笑。……這張，我要。",
+        };
+
+        /// <summary>請人幫忙拍（她的手機）。</summary>
+        public static readonly string[] DuoHelperShutter =
+        {
+            "……兩個人一起，好不習慣。",
+            "謝謝。……拍得好好。",
+        };
+
+        /// <summary>大頭貼（機台自己拍：不說話）。</summary>
+        public static readonly string[] DuoBoothShutter = { string.Empty };
+
+        /// <summary>那天晚上她回的訊息（自拍是你的手機：你傳給她，她回一句）。</summary>
+        public const string DuoSelfieReply = "照片收到了。……這次我的眼睛有睜開。";
+        public const string DuoSelfieReplyLovers = "照片收到了。設成桌布了。……不是那個意思。好吧，是。";
+        /// <summary>那天晚上她傳的訊息（請人拍是她的手機）。</summary>
+        public const string DuoHelperMessage = "［照片］今天的。……兩個人都在，好不習慣。";
 
         /// <summary>戀人之後，按下快門之後她說的一句（她會要你給她看照片）。</summary>
         public static readonly string[] ShutterLinesLovers =

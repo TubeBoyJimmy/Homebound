@@ -111,6 +111,11 @@ namespace Homebound.Core
         /// </summary>
         public float pourTimeScale = 2f;
 
+        // ---- 吧台第二輪：打奶泡、熱可可、冰飲、新杯子，和這些操作的手感 ----
+
+        /// <summary>打奶泡、熱可可、冰飲、新杯子的數字（吧台第二輪；全部在 <see cref="MilkSettings"/> 裡，使用者照自己的習慣改）。</summary>
+        public MilkSettings milk = new MilkSettings();
+
         /// <summary>義式的沖煮比（液重 ÷ 粉重）和秒數的目標中間值。</summary>
         public float EspressoRatio => espressoYieldG / espressoDoseG;
         public float EspressoSecondsTarget => (espressoSecondsGreatMin + espressoSecondsGreatMax) / 2f;
@@ -119,7 +124,10 @@ namespace Homebound.Core
 
         public CoffeeSettings Clone()
         {
-            return (CoffeeSettings)MemberwiseClone();
+            var copy = (CoffeeSettings)MemberwiseClone();
+            // MemberwiseClone 是淺的：不複製的話複本和原本共用同一份 milk
+            copy.milk = milk?.Clone();
+            return copy;
         }
 
         public List<string> Validate()
@@ -143,6 +151,8 @@ namespace Homebound.Core
             if (tampEnough <= 0f || tampEnough > 1f) problems.Add("填壓夠不夠的門檻要在 0–1 之間");
             if (preinfusionDiscount < 0f || preinfusionDiscount > 1f) problems.Add("預浸的折扣要在 0–1 之間");
             if (wetBasketMaxGrade < 0 || wetBasketMaxGrade > 2) problems.Add("沒擦粉碗的上限等級要在 0–2 之間（0 可惜、1 不錯、2 不扣分）");
+            if (milk == null) problems.Add("打奶泡的設定不能是空的");
+            else problems.AddRange(milk.Validate());
             return problems;
         }
     }

@@ -300,6 +300,62 @@ namespace Homebound.Tests.PlayMode
         }
 
         /// <summary>
+        /// 戀人的拍貼機（2026-12-10 晚上加的「靠著拍」）：她答應一起進去拍之後，倒數之前問可不可以靠著你；你答應 →
+        /// 機台拍的那一張是依偎的站法（她在你身前一點、頭靠過來），構圖的每一條規則照守；那件事照樣只算一次、只收一次錢、印出來的那一段照常。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RealContent_Saturday_Arcade_PhotoBooth_Lovers_SheAsksToLean_NestledShot()
+        {
+            if (Root.Content.FindLocation("arcade") == null) Assert.Ignore("這個專案還沒有電玩場所的地點（內容清單裡沒有 arcade）");
+            var seen = new List<string>();
+            yield return SaturdayAtTheArcade(seen);
+            SetHer(RelationshipStage.Lovers, 60, 60, 25);
+            int day = State.Story.CurrentDate.Day;
+            string memoryId = PhotoStore.MemoryIdFor(day, "arcade");
+            int money = State.Story.Money;
+            ActivityInfo booth = State.Story.Catalog.Venue("arcade").Activity(CommuteLoop.PhotoBoothActivity);
+
+            seen.Clear();
+            yield return PressMarker(CommuteLoop.PhotoBoothActivity);
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen, new[] { "嗯，過來。" });
+            Assert.IsTrue(seen.Any(l => l.Contains("靠著")), "倒數之前她問了可不可以靠著你拍：" + string.Join("／", seen));
+            Assert.IsTrue(seen.Any(l => l.Contains("三、二、一")), "然後才倒數：" + string.Join("／", seen));
+            ConsentResolution close = State.Consent.Log.LastOrDefault(r => r.RequestId == PhotoPermission.CloseRequestId);
+            Assert.IsNotNull(close, "靠著拍經過了同意閘門");
+            Assert.AreEqual(ConsentOutcome.Accepted, close.Outcome);
+            Assert.AreEqual(Heroine, close.InitiatorId, "是她提的");
+
+            // 機台拍的那一張：依偎的站法，規則照守
+            DuoStance stance = null;
+            DuoCheck check = default;
+            bool sawDuo = false;
+            float deadline = Time.realtimeSinceStartup + 20f;
+            while (Time.realtimeSinceStartup < deadline && PhotoStore.EntriesFor(memoryId).Count < 1)
+            {
+                DuoPhotoSession duo = PhotoMode.Current != null ? PhotoMode.Current.Duo : null;
+                if (duo != null)
+                {
+                    sawDuo = true;
+                    stance = duo.Stance;
+                    check = duo.Check();
+                }
+                yield return null;
+            }
+            Assert.AreEqual(1, PhotoStore.EntriesFor(memoryId).Count, "拍貼機拍了一張");
+            Assert.IsTrue(sawDuo, "拍的是兩個人的合照");
+            Assert.AreSame(DuoStances.Close, stance, "依偎");
+            Assert.IsTrue(check.Ok, check.ToString());
+
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen);
+            Assert.IsTrue(seen.Any(l => l.Contains("照片印出來了")), "第二段：照片印出來了：" + string.Join("／", seen));
+            yield return WaitUntil(() => Loop.CurrentActivitySpot == null && !Root.Locations.IsTransitioning, "那件事做完了");
+            Assert.AreEqual(1, State.Story.CurrentDate.Activities.Count(x => x == CommuteLoop.PhotoBoothActivity), "那件事只算一次");
+            Assert.AreEqual(money - booth.Cost, State.Story.Money, "只收一次錢");
+        }
+
+        /// <summary>
         /// 拍貼機拍到一半被打斷（暫停、離開時拍照模式會把自己的流程整個停掉，不會通知）：那件事照樣收得了尾——
         /// 沒有照片，但「照片印出來了」的那一段照常、之後的活動點照常按得到。
         /// </summary>

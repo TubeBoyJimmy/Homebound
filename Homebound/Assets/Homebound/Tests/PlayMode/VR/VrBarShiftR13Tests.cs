@@ -172,5 +172,109 @@ namespace Homebound.Tests.VR
             Assert.AreEqual(incidents + 1, _root.PersonalSpace.IncidentCount, "對照：手伸進她的身體會被算一次");
             VrTestUtil.AssertXrNotStarted("一日店長的 R13 檢查");
         }
+
+        /// <summary>
+        /// 吧台第二輪 B 段（設計 §2.10 的 R13）：VR 的手做三杯熱可可端給她——左手拿馬克杯放到出杯位置、右手拿奶缸在出杯位置上方傾斜把牛奶倒進去
+        /// （奶缸比杯子大，倒的時候手比較靠近她：再量一次）。手離她的身體一直有一段距離，個人空間的事件、信任、戒心都不變。
+        /// 杯子裡的可可糊是測試直接放的【自動測試】（舀、攪的手在 VrMilkTests）。需要 StreamingAssets/Characters/Heroine.vrm。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThreeHotCocoas_PouredAndServed_WithVrHands_NeverCountAsTouchingHer()
+        {
+            LocationDefinition cafe = _root.Content.FindLocation("cafe");
+            Assert.IsNotNull(cafe, "內容清單裡沒有咖啡廳");
+            Assert.IsTrue(_root.Locations.TryEnter(cafe, LocationRoot.DefaultSpawnId, out string why), why);
+            float deadline = Time.realtimeSinceStartup + 20f;
+            yield return null;
+            while (_root.Locations.IsTransitioning && Time.realtimeSinceStartup < deadline) yield return null;
+            _heroine = CharacterActor.Find(CharacterIds.Heroine);
+            CafeBar bar = CafeBar.Current;
+            Assert.IsNotNull(bar);
+            E14BarShift.OpenBar(_root);
+            yield return null;
+            Assert.AreSame(bar.HeroineSeat, _heroine.Body.Seat, "她坐在吧台椅上");
+
+            VrTestUtil.TakeOverPoses(_rig);
+            Time.captureDeltaTime = Step;
+            ServingSpot spot = bar.Station.ServingSpots[0];
+            Vector3 stand = _rig.Body.position;
+            _rig.Camera.transform.position = new Vector3(stand.x, 1.6f, stand.z);
+            Vector3 rest = new Vector3(stand.x, 1.1f, stand.z) + Vector3.left * 0.25f;
+            Left.transform.SetPositionAndRotation(rest + Vector3.forward * 0.2f, Quaternion.identity);
+            Right.transform.SetPositionAndRotation(rest + Vector3.back * 0.2f, Quaternion.identity);
+            yield return Wait(PersonalSpaceMonitor.GraceSeconds + 0.3f);
+
+            int incidents = _root.PersonalSpace.IncidentCount;
+            (int trust, int wariness) before = TrustAndWariness();
+            var volume = new CharacterBodyVolume(_heroine.transform, _heroine.Body.Animator);
+            float closest = float.MaxValue;
+            void Measure()
+            {
+                volume.Refresh();
+                closest = Mathf.Min(closest, volume.SurfaceDistance(Left.transform.position, out _), volume.SurfaceDistance(Right.transform.position, out _));
+            }
+
+            MilkSettings milk = bar.Station.Milk;
+            MilkPitcher pitcher = bar.Station.Pitcher;
+            Cup mug = bar.Station.Cups[BaristaLayout.CupCount];
+            Vector3 cupLocal = Left.AttachPoint.localPosition + new Vector3(0f, -0.04f, 0.075f);
+            for (int i = 0; i < 3; i++)
+            {
+                // 奶缸裡一缸蒸好的牛奶【自動測試】
+                if (!pitcher.HasMilk) pitcher.AddMilk(milk.hotCocoa.pitcherLineG, 62f);
+                // 左手：拿起馬克杯（溫杯區上的空杯是倒扣的，拿起來才翻正、才放得進東西）
+                yield return Move(Left, mug.transform.position + new Vector3(0f, 0.04f, -0.08f), 10, Measure);
+                IntentResult? grab = Left.GripDown();
+                Assert.IsTrue(grab.HasValue && grab.Value.Accepted, $"第 {i + 1} 杯：拿得起來");
+                yield return null;
+                Assert.IsFalse(mug.IsUpsideDown, $"第 {i + 1} 杯：拿在手上是正的");
+                // 這一杯熱可可【自動測試】：可可糊和蒸好的牛奶直接放進杯子（舀、攪、打奶泡、倒的手在 VrMilkTests）。
+                // 2026-12-10 第一次在有她的模型的主專案跑才發現原本的順序不合遊戲實際的行為：沒做完的杯子放到出杯的位置會被收走，
+                // 不能「先放到出杯的位置、再在那裡倒牛奶」。所以改成做完才端出去；奶缸在出杯位置上方傾斜的那個動作照樣做、照樣量（見下面）。
+                mug.AddCocoa(milk.CocoaRecipeG);
+                mug.AddHotWater(milk.cocoaPasteWaterG);
+                mug.Stir(milk.cocoaStirTurns + 1f);
+                mug.AddMilk(new MilkPour(200f, 25f, 62f, 0.9f, 0.9f, 0f, true));
+                Assert.IsNotNull(mug.Result, $"第 {i + 1} 杯：算得出結果（{mug.Built}）");
+                Assert.AreEqual(DrinkKind.HotCocoa, mug.Result.Kind, $"第 {i + 1} 杯是熱可可：{mug.Built}");
+                // 左手：做好的熱可可放到出杯位置（她面前）
+                yield return Move(Left, spot.Socket.transform.position + Vector3.up * 0.01f - cupLocal, 16, Measure);
+                IntentResult? put = Left.GripUp();
+                Assert.IsTrue(put.HasValue && put.Value.Intent.Kind == IntentKind.Offer && put.Value.Accepted, $"第 {i + 1} 杯：放到出杯位置");
+                yield return Move(Left, rest + Vector3.forward * 0.2f, 10, Measure);
+                // 右手：拿奶缸到出杯位置上方、傾斜（像在她面前把牛奶倒進杯子的那個姿勢；奶缸比杯子大，手比較靠近她：這是要量的）
+                yield return Move(Right, pitcher.transform.position + new Vector3(0f, 0.05f, 0f), 10, Measure);
+                IntentResult? take = Right.GripDown();
+                Assert.IsTrue(take.HasValue && take.Value.Accepted, $"第 {i + 1} 杯：拿起奶缸");
+                yield return null;
+                // 奶缸在手上的相對位置、方向照實際量（和 VrMilkTests 的 Carry 同一個做法）
+                Vector3 heldLocal = Quaternion.Inverse(Right.transform.rotation) * (pitcher.transform.position - Right.transform.position);
+                Quaternion heldRotation = Quaternion.Inverse(Right.transform.rotation) * pitcher.transform.rotation;
+                Vector3 mouth = spot.Socket.transform.position + Vector3.up * mug.Height;
+                Quaternion tilt = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(75f, 0f, 0f);
+                Quaternion pourHand = tilt * Quaternion.Inverse(heldRotation);
+                Vector3 spout = new Vector3(0f, BaristaLayout.PitcherHeight, BaristaLayout.PitcherRadius + 0.012f);
+                Vector3 origin = mouth + Vector3.up * 0.04f - tilt * spout;
+                for (int f = 0; f < 90; f++)
+                {
+                    Right.transform.SetPositionAndRotation(origin - pourHand * heldLocal, pourHand);
+                    yield return null;
+                    Measure();
+                }
+                Right.GripUp();
+                yield return Move(Right, rest + Vector3.back * 0.2f, 12, Measure);
+                yield return Wait(0.5f, Measure);
+                // 她喝完、空杯收回去（正式流程裡事件會做）
+                mug.Empty();
+                mug.ReturnHomeNow();
+                yield return null;
+            }
+
+            Assert.AreEqual(incidents, _root.PersonalSpace.IncidentCount, "端三杯熱可可、在出杯位置上方倒牛奶都不算碰到她（R13）");
+            Assert.AreEqual(before, TrustAndWariness(), "信任和戒心都沒有變");
+            Assert.Greater(closest, 0.15f, $"手離她的身體最近 {closest:F2} 公尺");
+            Debug.Log($"[R13・一日店長・熱可可] 三杯、奶缸在出杯位置上方倒：手離她的身體最近 {closest:F2} 公尺；個人空間的事件 {_root.PersonalSpace.IncidentCount - incidents} 次");
+            VrTestUtil.AssertXrNotStarted("一日店長的 R13 檢查（熱可可）");
+        }
     }
 }

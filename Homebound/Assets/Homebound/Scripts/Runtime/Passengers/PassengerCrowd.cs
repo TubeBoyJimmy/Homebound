@@ -231,8 +231,10 @@ namespace Homebound.Runtime.Passengers
             if (masters)
             {
                 DeterministicRandom lookRng = DeterministicRandom.For(seed, day, "passenger-look:" + location.Id);
-                looks = PassengerCasting.Cast(PassengerModelBank.CastingPool(_catalog, templates), placements.Count, Neighbours(placements), lookRng,
-                    out PassengerCasting.Stats stats);
+                PassengerCasting.Pool pool = PassengerModelBank.CastingPool(_catalog, templates);
+                // 背景裡不會有一個和你一模一樣的人（collect2；設計第 7.4 節）：男主角現在的臉＋髮型那幾張牌拿掉
+                pool.ExcludedFaceHair = Protagonist.ProtagonistBody.FaceHairMasterIds(_catalog);
+                looks = PassengerCasting.Cast(pool, placements.Count, Neighbours(placements), lookRng, out PassengerCasting.Stats stats);
                 LastCast = stats;
             }
             for (int i = 0; i < placements.Count; i++)

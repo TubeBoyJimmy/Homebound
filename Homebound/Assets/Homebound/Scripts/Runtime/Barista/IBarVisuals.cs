@@ -20,7 +20,7 @@ namespace Homebound.Runtime.Barista
     /// 所以掛在支點底下的外觀要剛好佔 y = 0 到 1（往上長），水柱則是 y = 0 到 −1（往下長）。
     /// </para>
     /// </summary>
-    public interface IBarVisuals : IEspressoVisuals, IPourOverVisuals
+    public interface IBarVisuals : IEspressoVisuals, IPourOverVisuals, IMilkVisuals
     {
         /// <summary>七段顯示器的發光材質（整個吧台共用一個）。</summary>
         Material DisplayMaterial(BarStation station);
@@ -153,19 +153,90 @@ namespace Homebound.Runtime.Barista
     }
 
     /// <summary>
+    /// 吧台第二輪 B 段的外觀：奶缸、兩台的蒸氣閥、熱水的水柱、牛奶冰箱的門、牛奶瓶、濕毛巾、量匙、攪拌匙、卡布杯的杯碟。規則見 <see cref="IBarVisuals"/>
+    /// （只加 MeshFilter、MeshRenderer；材質共用；沒有文字、商標——牛奶瓶、可可罐上不要有字）。支點只改 localScale（液面、水柱）或整個開關。
+    /// </summary>
+    public interface IMilkVisuals
+    {
+        /// <summary>
+        /// 奶缸：原點在壺底中心，壺嘴朝 +Z、握把在 −Z，溫度計夾在 +X 側的壺口、錶面朝 −Z（掛在蒸氣管下時朝著操作的人）。
+        /// milk：液面的支點（原點在壺底內側，只畫 y = 1 的頂面）；needle：溫度計指針的支點（在錶面中心，繞自己的 −Z 轉）；
+        /// puff：冒熱氣（整個開關）；stream：倒進杯子的牛奶柱（往下長，y 0 到 −1）。
+        /// </summary>
+        void Pitcher(Transform visual, BarStation station, out Transform milk, out Transform needle, out Transform puff, out Transform stream);
+
+        /// <summary>Strada 頂上的翼形蒸氣撥片：原點在轉軸，撥片往 side（−1 左、+1 右）伸出去 <see cref="BaristaLayout.StradaSteamWingHandle"/>。</summary>
+        void StradaSteamWing(Transform visual, BarStation station, float side);
+
+        /// <summary>Leva 頂面的蒸氣撥桿：原點在轉軸（鍍鉻支架的根部），黑色橫向圓柱握把的中心在 <see cref="BaristaLayout.LevaSteamLeverHandle"/>。</summary>
+        void LevaSteamLever(Transform visual, BarStation station, float side);
+
+        /// <summary>蒸氣管口放蒸氣時的一團白煙：原點在管口（功能零件整個開關）。</summary>
+        void SteamPlume(Transform visual, BarStation station);
+
+        /// <summary>熱水出水管的水柱：原點在出水口，往下長（y 0 到 −1）。</summary>
+        void HotWaterStream(Transform visual, BarStation station);
+
+        /// <summary>
+        /// 牛奶冰箱的門：原點在鉸鏈、門的高度中間；門往 −X 伸出去（寬 <see cref="BaristaLayout.FridgeDoorWidth"/>）、正面朝 +Z（工作走道）。
+        /// 門板、橫向把手，內側的門架、下層的布丁和三明治（外觀）。
+        /// </summary>
+        void FridgeDoor(Transform visual, BarStation station);
+
+        /// <summary>冰箱打開時看得到的裡面（吧台座標：門後面的那一格）。精修版畫在後櫃的網格裡，這裡可以不畫。</summary>
+        void FridgeInside(Transform visual, BarStation station);
+
+        /// <summary>牛奶瓶（沒有字）：原點在瓶底中心，瓶口朝 +Y。回傳倒進奶缸的牛奶柱（往下長）。</summary>
+        Transform MilkBottle(Transform visual, BarStation station);
+
+        /// <summary>擦蒸氣管的濕毛巾（摺好的一條）：原點在底面的中心，大小 <see cref="BaristaLayout.SteamTowelSize"/>。</summary>
+        void SteamTowel(Transform visual, BarStation station);
+
+        /// <summary>量匙：原點在碗的中心，握柄往 −Z。回傳匙裡的可可粉（整個開關）。</summary>
+        Transform CocoaScoop(Transform visual, BarStation station);
+
+        /// <summary>攪拌匙：原點在匙尖，握柄往 +Y。</summary>
+        void StirSpoon(Transform visual, BarStation station);
+
+        /// <summary>卡布奇諾杯的杯碟：原點在杯碟底的中心（功能零件掛在杯子底下，放到出杯的位置時才打開）。</summary>
+        void Saucer(Transform visual, BarStation station);
+
+        /// <summary>一疊杯碟（吧台座標：出杯的位置旁邊，<see cref="BaristaLayout.SaucerStack"/>）。精修版畫在出杯的杯墊的網格裡，這裡可以不畫。</summary>
+        void SaucerStack(Transform visual, BarStation station);
+    }
+
+    /// <summary>
     /// 把兩半的外觀合成一套：義式用一個、手沖用一個（哪一半還沒有精修的版本，就放方塊版 <see cref="BoxBarVisuals"/>）。
+    /// 牛奶這一部分（吧台第二輪 B 段）跟著義式那一半：它也有精修的版本就用它，沒有就是方塊版。
     /// </summary>
     public sealed class BarVisuals : IBarVisuals
     {
         readonly IEspressoVisuals _espresso;
         readonly IPourOverVisuals _pourOver;
+        readonly IMilkVisuals _milk;
         readonly BoxBarVisuals _box = new BoxBarVisuals();
 
         public BarVisuals(IEspressoVisuals espresso, IPourOverVisuals pourOver)
         {
             _espresso = espresso ?? _box;
             _pourOver = pourOver ?? _box;
+            _milk = _espresso as IMilkVisuals ?? _box;
         }
+
+        public void Pitcher(Transform visual, BarStation station, out Transform milk, out Transform needle, out Transform puff, out Transform stream)
+            => _milk.Pitcher(visual, station, out milk, out needle, out puff, out stream);
+        public void StradaSteamWing(Transform visual, BarStation station, float side) => _milk.StradaSteamWing(visual, station, side);
+        public void LevaSteamLever(Transform visual, BarStation station, float side) => _milk.LevaSteamLever(visual, station, side);
+        public void SteamPlume(Transform visual, BarStation station) => _milk.SteamPlume(visual, station);
+        public void HotWaterStream(Transform visual, BarStation station) => _milk.HotWaterStream(visual, station);
+        public void FridgeDoor(Transform visual, BarStation station) => _milk.FridgeDoor(visual, station);
+        public void FridgeInside(Transform visual, BarStation station) => _milk.FridgeInside(visual, station);
+        public Transform MilkBottle(Transform visual, BarStation station) => _milk.MilkBottle(visual, station);
+        public void SteamTowel(Transform visual, BarStation station) => _milk.SteamTowel(visual, station);
+        public Transform CocoaScoop(Transform visual, BarStation station) => _milk.CocoaScoop(visual, station);
+        public void StirSpoon(Transform visual, BarStation station) => _milk.StirSpoon(visual, station);
+        public void Saucer(Transform visual, BarStation station) => _milk.Saucer(visual, station);
+        public void SaucerStack(Transform visual, BarStation station) => _milk.SaucerStack(visual, station);
 
         public Material DisplayMaterial(BarStation station) => _box.DisplayMaterial(station);
 

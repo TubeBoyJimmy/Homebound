@@ -52,6 +52,8 @@ namespace Homebound.Runtime.Barista
                 return (!w.HasGrounds && !w.BasketDirty) || (w.HasGrounds && !w.Spent && !w.GroundsOnDirtyBasket);
             },
             ["dosed"] = Dosed,
+            // 吧台第二輪：「填壓」拆成兩步——把手放到填壓墊上（或已經壓過、已經裝回去）
+            ["portafilter_on_mat"] = r => r.Working != null && (r.Working.Socket == r.Station.TampMat || r.Working.Tamped),
             ["tamped"] = r => r.Working != null && r.Working.Tamped,
             // 裝上沖煮頭了（放上去之後會自己轉到鎖緊，0.3 秒；VR 放開握把也一樣）
             ["portafilter_locked"] = r =>
@@ -59,7 +61,8 @@ namespace Homebound.Runtime.Barista
                 EspressoGroup g = BrewingGroup(r);
                 return g != null && g.Loaded != null && g.Loaded.Tamped;
             },
-            ["cup_on_tray"] = r => BrewingGroup(r)?.CupOnTray != null,
+            // 吧台第二輪：拿鐵、卡布先放杯子（這一杯的杯子放在這一台的沖煮頭下面就算）
+            ["cup_on_tray"] = r => CupGroup(r) != null || BrewingGroup(r)?.CupOnTray != null,
             ["shot_started"] = ShotStarted,
             ["lever_cocked"] = r =>
             {
@@ -77,6 +80,23 @@ namespace Homebound.Runtime.Barista
                 Portafilter w = r.Working;
                 return w != null && w.SeatedIn != null && w.SeatedIn.SourceName == r.Recipe.machine && !w.HasGrounds && !w.BasketDirty;
             },
+
+            // ---- 吧台第二輪 B 段：牛奶、熱水、可可（設計 §3.4 的名稱） ----
+            ["fridge_open"] = r => (r.Station.Fridge != null && r.Station.Fridge.IsOpen) || PitcherFilled(r) || MilkPoured(r),
+            ["pitcher_filled"] = r => PitcherFilled(r) || MilkPoured(r),
+            ["fridge_closed"] = r => r.Station.Fridge != null && !r.Station.Fridge.IsOpen && (PitcherFilled(r) || MilkPoured(r)),
+            ["wand_purged"] = r => AnyWandPurged(r) || MilkStretched(r),
+            ["milk_stretched"] = MilkStretched,
+            ["milk_hot"] = MilkHot,
+            ["steam_closed"] = SteamClosed,
+            ["wand_wiped"] = r => r.MilkWand != null && !r.MilkWand.Dirty,
+            ["milk_swirled"] = r => r.Swirled || MilkPoured(r),
+            ["milk_poured"] = MilkPoured,
+            ["cup_at_hot_water"] = r => CupAtHotWater(r) != null || HotWaterInCup(r),
+            ["hot_water_in_cup"] = HotWaterInCup,
+            ["espresso_in_cup"] = r => r.WorkingCup != null && r.WorkingCup.Ingredients.EspressoG >= r.Station.Milk.traceG && r.WorkingCup.Ingredients.Espresso != null,
+            ["cocoa_in_cup"] = CocoaInCup,
+            ["cocoa_paste"] = CocoaPaste,
         };
 
         /// <summary>目標：名稱 → 場景裡的那一樣東西（標小箭頭的地方）。找不到時回傳 null（例如那一樣東西拿在手上）。</summary>
@@ -121,13 +141,29 @@ namespace Homebound.Runtime.Barista
             ["brewed_cup"] = r => BrewedCup(r),
             ["paddle"] = r => MechanismOf(GroupFor(r), " 的撥桿"),
             ["lever"] = r => MechanismOf(GroupFor(r), " 的拉霸"),
+
+            // ---- 吧台第二輪 B 段 ----
+            ["latte_cup"] = r => FreeCupOfKind(r, CupKind.LatteCup),
+            ["cappuccino_cup"] = r => FreeCupOfKind(r, CupKind.CappuccinoCup),
+            ["working_cup"] = r => r.WorkingCup,
+            ["espresso_cup"] = r => EspressoCupForTransfer(r),
+            ["pitcher"] = r => r.Station.Pitcher,
+            ["fridge"] = r => r.Station.Fridge != null ? (Component)r.Station.Fridge.Panel : null,
+            ["milk"] = r => MilkBottleFor(r),
+            ["steam_wand"] = r => WandFor(r),
+            ["steam_valve"] = r => WandFor(r)?.Valve,
+            ["steam_towel"] = r => r.Station.SteamTowel,
+            ["hot_water_spot"] = r => TapFor(r)?.Spot,
+            ["hot_water_knob"] = r => TapFor(r)?.Knob,
+            ["cocoa"] = r => r.Station.Cocoa,
+            ["stir_spoon"] = r => r.Station.StirSpoon,
         };
 
         /// <summary>機器的名稱：strada、leva，或空字串（手沖）。</summary>
         public static bool IsKnownMachine(string machine) => string.IsNullOrEmpty(machine) || machine == DrinkSources.Strada || machine == DrinkSources.Leva;
 
-        /// <summary>做出來的飲料（點單的字串）。之後的段落加 latte、cappuccino… 時在這裡加。</summary>
-        public static bool IsKnownDrink(string drink) => drink == DrinkTasting.WantEspresso || drink == DrinkTasting.WantPourOver;
+        /// <summary>做出來的飲料（點單的字串）：飲料表（<see cref="DrinkMenu"/>）上的任何一種（吧台第二輪：拿鐵、卡布奇諾、美式、熱可可…）。</summary>
+        public static bool IsKnownDrink(string drink) => DrinkMenu.Exists(drink);
 
         public static bool IsKnown(string condition) => !string.IsNullOrEmpty(condition) && Conditions.ContainsKey(condition);
 
@@ -215,6 +251,16 @@ namespace Homebound.Runtime.Barista
                     if (held != null && held.Height > BaristaLayout.GroupCupClearance) return "這個杯子太高，放不進沖煮頭下面：換一個矮的";
                     return null;
                 }
+                case "pitcher_filled":
+                    if (s.Fridge != null && !s.Fridge.HasMilk) return "冰箱裡的牛奶用完了";
+                    return null;
+                case "milk_stretched":
+                case "milk_hot":
+                    if (s.Pitcher != null && !s.Pitcher.HasMilk) return "奶缸裡還沒有牛奶：先從冰箱拿牛奶倒進去";
+                    return null;
+                case "hot_water_in_cup":
+                    if (CupAtHotWater(run) == null && (run.WorkingCup == null || run.WorkingCup.Ingredients.HotWaterG < 0.5f)) return "熱水出水管下面還沒有杯子";
+                    return null;
                 default:
                     return null;
             }
@@ -291,6 +337,9 @@ namespace Homebound.Runtime.Barista
         /// <summary>這一杯正在用的沖煮頭：那一台機器上，裝著這一杯的把手（或裝著壓好的粉）的那一個。</summary>
         public static EspressoGroup BrewingGroup(BarGuideRun r)
         {
+            // 吧台第二輪：拿鐵、卡布先把杯子放到沖煮頭下面——之後就用那一個沖煮頭（空著、裝著這一杯的把手、或裝著壓好的粉的時候）
+            EspressoGroup cupGroup = CupGroup(r);
+            if (cupGroup != null && (cupGroup.Loaded == null || cupGroup.Loaded == r.Working || cupGroup.Loaded.Tamped)) return cupGroup;
             EspressoGroup fallback = null;
             foreach (EspressoGroup g in r.Station.Groups)
             {
@@ -316,9 +365,20 @@ namespace Homebound.Runtime.Barista
             return first;
         }
 
+        /// <summary>這一杯的杯子（拿鐵杯、卡布杯）放在這一台的哪一個沖煮頭下面（沒有是 null）。</summary>
+        static EspressoGroup CupGroup(BarGuideRun r)
+        {
+            Cup c = r.WorkingCup;
+            if (c == null || c.IsHeld || c.Socket == null) return null;
+            return c.Socket.Owner is EspressoGroup g && g.SourceName == r.Recipe.machine ? g : null;
+        }
+
         static Component WorkingOrHome(BarGuideRun r)
         {
             if (r.Working != null) return r.Working;
+            // 杯子已經放在某一個沖煮頭下面：卸下那一個沖煮頭上的把手
+            EspressoGroup cupGroup = CupGroup(r);
+            if (cupGroup != null && cupGroup.Loaded != null) return cupGroup.Loaded;
             foreach (Portafilter p in r.Station.Portafilters)
                 if (p != null && p.SeatedIn != null && p.SeatedIn.SourceName == r.Recipe.machine) return p;
             return r.Station.Portafilters.Count > 0 ? r.Station.Portafilters[0] : null;
@@ -343,6 +403,8 @@ namespace Homebound.Runtime.Barista
         /// <summary>這一杯做好的杯子（還在吧台上、不在手上的）。</summary>
         static Component BrewedCup(BarGuideRun r)
         {
+            // 吧台第二輪：牛奶、熱水、可可的做法——這一杯的杯子
+            if (r.WorkingCup != null && r.Recipe.drink != DrinkTasting.WantPourOver && r.Recipe.drink != DrinkTasting.WantEspresso) return r.WorkingCup;
             DrinkKind kind = r.Recipe.drink == DrinkTasting.WantPourOver ? DrinkKind.PourOver : DrinkKind.Espresso;
             foreach (Cup cup in r.Station.Cups)
                 if (cup != null && cup.HasDrink && cup.Result != null && cup.Result.Kind == kind && r.IsNewResult(cup)) return cup;
@@ -358,6 +420,317 @@ namespace Homebound.Runtime.Barista
             if (p.Filter != null) return p.Filter;
             if (p.FilterSpot != null) return p.FilterSpot;
             return p.Dripper;
+        }
+
+        // ---- 吧台第二輪 B 段：共用的判斷 ----
+
+        /// <summary>這一杯要打的牛奶的目標（拿鐵、卡布、熱可可；其他做法照拿鐵）。</summary>
+        public static MilkTarget TargetFor(BarGuideRun r) => r.Station.Milk.TargetFor(DrinkMenu.Get(r.Recipe.drink)?.BaseId ?? r.Recipe.drink) ?? r.Station.Milk.latte;
+
+        static bool PitcherFilled(BarGuideRun r)
+        {
+            MilkPitcher p = r.Station.Pitcher;
+            if (p == null) return false;
+            // 到刻線才打勾（差 4 公克以內）：太早打勾的話，照著卡做的人倒到九成就停，拿鐵會倒不到九分滿
+            return p.MilkG >= TargetFor(r).pitcherLineG - 4f || p.WasSteamed;
+        }
+
+        /// <summary>
+        /// 進氣夠了：發泡量到「很棒」範圍的前四分之一（拿鐵 18.75 %、卡布 40 %、熱可可 13.75 %；照設定裡的範圍算，不另外定數字）。
+        /// merge.md 建議的是「很棒下限的 60 %」：照卡上的勾就往下一步的人會停在泡太少（拿鐵 9 %），所以改成這樣。
+        /// </summary>
+        static bool MilkStretched(BarGuideRun r)
+        {
+            MilkPitcher p = r.Station.Pitcher;
+            MilkTarget t = TargetFor(r);
+            bool now = p != null && p.Steam != null && p.Steam.StretchSeconds > 0f && p.Steam.AirRatio >= t.foamGreatMin + 0.25f * (t.foamGreatMax - t.foamGreatMin);
+            return now || MilkHot(r);
+        }
+
+        /// <summary>
+        /// 夠熱了：溫度到「很棒」範圍的中間（預設 60 °C）。merge.md 建議的是「很棒的下限」：剛好到 55 °C 就停的話，放一下就涼到 55 以下（不夠熱），所以改成中間。
+        /// </summary>
+        static bool MilkHot(BarGuideRun r)
+        {
+            MilkPitcher p = r.Station.Pitcher;
+            MilkTarget t = TargetFor(r);
+            bool now = p != null && p.Steam != null && p.Steam.TempC >= (t.tempGreatMinC + t.tempGreatMaxC) / 2f;
+            return now || MilkPoured(r);
+        }
+
+        static bool SteamClosed(BarGuideRun r)
+        {
+            MilkPitcher p = r.Station.Pitcher;
+            if (MilkPoured(r)) return true;
+            if (p == null || !p.WasSteamed || p.Steaming || p.Docked != null) return false;
+            return p.LastWand == null || !p.LastWand.IsOn || p.Under == null;
+        }
+
+        static bool MilkPoured(BarGuideRun r)
+        {
+            Cup c = r.WorkingCup;
+            if (c == null) return false;
+            if (c.Ingredients.MilkG < r.Station.Milk.traceG) return false;
+            // 卡上寫「倒到九分滿」：到了才打勾（不然卡一換到下一步，倒的人就看不到滿了幾成）；只倒到七成也可以，拿起杯子、端出去就算
+            return c.FillRatio >= r.Station.Milk.fillGreatMin || (c.FillRatio >= r.Station.Milk.fillOkMin && (c.IsHeld || r.ServedFlag));
+        }
+
+        static bool AnyWandPurged(BarGuideRun r)
+        {
+            foreach (SteamWand w in r.Station.SteamWands)
+                if (w != null && w.Purged) return true;
+            return false;
+        }
+
+        /// <summary>這一杯要用的熱水量（美式的水、熱可可攪糊的水）。</summary>
+        static float HotWaterTarget(BarGuideRun r)
+        {
+            string id = DrinkMenu.Get(r.Recipe.drink)?.BaseId ?? r.Recipe.drink;
+            return id == DrinkMenu.HotCocoa ? r.Station.Milk.cocoaPasteWaterG : r.Station.Milk.americanoWaterG;
+        }
+
+        static bool HotWaterInCup(BarGuideRun r)
+        {
+            Cup c = r.WorkingCup;
+            float target = HotWaterTarget(r);
+            // 到了卡上的克數才打勾（差一點點也算：差 2 公克或 5 %）；太早打勾的話，照著卡做的人會停在八成
+            return c != null && c.Ingredients.HotWaterG >= target - Mathf.Max(2f, target * 0.05f);
+        }
+
+        static bool CocoaInCup(BarGuideRun r)
+        {
+            Cup c = r.WorkingCup;
+            return c != null && c.Ingredients.CocoaG >= r.Station.Milk.CocoaRecipeG - 1f;
+        }
+
+        static bool CocoaPaste(BarGuideRun r)
+        {
+            Cup c = r.WorkingCup;
+            if (c == null) return false;
+            CupContents i = c.Ingredients;
+            bool paste = i.StirTurns >= r.Station.Milk.cocoaStirTurns && i.HotWaterG >= r.Station.Milk.traceG && i.CocoaG >= r.Station.Milk.traceG;
+            return paste || MilkPoured(r);
+        }
+
+        /// <summary>這一杯放在熱水出水管下面的杯子（沒有就是 null）。</summary>
+        static Cup CupAtHotWater(BarGuideRun r)
+        {
+            foreach (HotWaterTap tap in r.Station.HotWaterTaps)
+                if (tap != null && tap.CupUnder != null && (r.WorkingCup == null || tap.CupUnder == r.WorkingCup)) return tap.CupUnder;
+            return null;
+        }
+
+        /// <summary>這一杯用哪一支蒸氣管：打過這一杯的那一支；還沒打的話，照做法（拿鐵、卡布：Strada 右邊；熱可可：Leva 左邊）。</summary>
+        public static SteamWand WandFor(BarGuideRun r)
+        {
+            if (r.MilkWand != null) return r.MilkWand;
+            MilkPitcher p = r.Station.Pitcher;
+            if (p != null && p.Docked != null) return p.Docked;
+            int index = r.Recipe.machine == DrinkSources.Leva ? 2 : 1;
+            return index < r.Station.SteamWands.Count ? r.Station.SteamWands[index] : null;
+        }
+
+        /// <summary>這一杯用哪一支熱水出水管：這一杯的杯子已經在下面的那一支；不然照做法的機器。</summary>
+        public static HotWaterTap TapFor(BarGuideRun r)
+        {
+            foreach (HotWaterTap tap in r.Station.HotWaterTaps)
+                if (tap != null && r.WorkingCup != null && tap.CupUnder == r.WorkingCup) return tap;
+            foreach (HotWaterTap tap in r.Station.HotWaterTaps)
+                if (tap != null && tap.Machine == r.Recipe.machine) return tap;
+            return r.Station.HotWaterTaps.Count > 0 ? r.Station.HotWaterTaps[0] : null;
+        }
+
+        static Component MilkBottleFor(BarGuideRun r)
+        {
+            MilkFridge f = r.Station.Fridge;
+            if (f == null) return null;
+            foreach (MilkBottle b in f.Bottles)
+                if (b != null && b.IsHeld) return b;
+            foreach (MilkBottle b in f.Bottles)
+                if (b != null && b.HasMilk) return b;
+            return null;
+        }
+
+        /// <summary>這一種杯子裡：已經拿在手上的那一個；沒有的話，第一個空的、沒拿在手上的。</summary>
+        static Component FreeCupOfKind(BarGuideRun r, CupKind kind)
+        {
+            if (r.WorkingCup != null && r.WorkingCup.CupType == kind) return r.WorkingCup;
+            foreach (Cup c in r.Station.Cups)
+                if (c != null && c.CupType == kind && c.IsHeld && !c.HasDrink) return c;
+            foreach (Cup c in r.Station.Cups)
+                if (c != null && c.CupType == kind && !c.HasDrink && !c.IsHeld) return c;
+            return null;
+        }
+
+        /// <summary>美式：剛做好的那一杯濃縮（在濃縮杯裡，要倒進馬克杯）。</summary>
+        static Component EspressoCupForTransfer(BarGuideRun r)
+        {
+            foreach (Cup cup in r.Station.Cups)
+                if (cup != null && cup != r.WorkingCup && cup.CupType == CupKind.EspressoCup && cup.HasDrink && cup.Result != null && r.IsNewResult(cup)) return cup;
+            return null;
+        }
+
+        /// <summary>
+        /// 這一杯是不是「做到一半」（吧台第二輪：做到一半來了新的點單，卡不會換掉）：已經開始動手做了東西——磨了粉、放了濾紙或豆子、
+        /// 奶缸裡倒了牛奶、杯子裡放了東西——而且還沒做完。只是拿起來看看、放回去不算。
+        /// </summary>
+        public static bool CupUnderway(BarGuideRun r)
+        {
+            if (r == null || r.Complete) return false;
+            BarStation s = r.Station;
+            if (r.WorkingCup != null && r.WorkingCup.HasDrink) return true;
+            if (string.IsNullOrEmpty(r.Recipe.machine) && r.Recipe.drink == DrinkMenu.PourOver)
+            {
+                PourOverStation p = s.PourOver;
+                return (p != null && (p.GroundsG > 0.05f || p.Brew != null)) || (s.CatchCup != null && s.CatchCup.HasGrounds)
+                    || (s.Ek43 != null && s.Ek43.HopperBeansG > 0.1f) || (s.Server != null && s.Server.HasDrink);
+            }
+            Portafilter w = r.Working;
+            if (w != null && w.HasGrounds && !w.Spent) return true;
+            EspressoGroup g = BrewingGroup(r);
+            if (g != null && g.Shot != null) return true;
+            if (AnyNewResult(r, DrinkKind.Espresso, r.Recipe.machine) && !r.ServedFlag) return true;
+            if (DrinkMenu.UsesSteamedMilk(r.Recipe.drink) && s.Pitcher != null && s.Pitcher.HasMilk) return true;
+            return false;
+        }
+
+        // ---- 吧台第二輪：要等的步驟的進度（卡上、筆記本上多一行，看得出還要等多久／到了沒） ----
+
+        /// <summary>
+        /// 這一步現在的進度：一句話（「碼表停了 9／15 秒」「杯子 24.3／36 公克」）和 0–1 的比例（沒有比例是 -1）。
+        /// 不是要等、或還沒開始的步驟回傳 false。
+        /// </summary>
+        public static bool Progress(BarStep step, BarGuideRun run, out string text, out float fraction)
+        {
+            text = null;
+            fraction = -1f;
+            if (step == null || run == null) return false;
+            BarStation s = run.Station;
+            CoffeeSettings coffee = s.Coffee;
+            MilkSettings milk = s.Milk;
+            switch (step.done)
+            {
+                case "bloomed":
+                {
+                    PourOverBrew brew = s.PourOver?.Brew;
+                    if (brew == null || brew.Bloomed) return false;
+                    if (brew.BloomPauseAtG >= 0f)
+                    {
+                        text = $"悶蒸：停了 {brew.BloomPauseSeconds:0}／{coffee.bloomSeconds:0} 秒（秤上的碼表）";
+                        fraction = Mathf.Clamp01(brew.BloomPauseSeconds / coffee.bloomSeconds);
+                    }
+                    else
+                    {
+                        text = $"秤上 {brew.PouredG:0} 公克（悶蒸注 {coffee.bloomWaterMinG:0}–{coffee.bloomWaterMaxG:0} 公克就停）";
+                        fraction = Mathf.Clamp01(brew.PouredG / Mathf.Max(1f, coffee.bloomWaterMinG + 15f));
+                    }
+                    return true;
+                }
+                case "water_at_target":
+                {
+                    PourOverBrew brew = s.PourOver?.Brew;
+                    if (brew == null) return false;
+                    text = $"秤上 {brew.PouredG:0}／{coffee.pourWaterG:0} 公克";
+                    fraction = Mathf.Clamp01(brew.PouredG / coffee.pourWaterG);
+                    return true;
+                }
+                case "drained":
+                {
+                    PourOverBrew brew = s.PourOver?.Brew;
+                    if (brew == null || !brew.Started) return false;
+                    text = brew.Drained ? "滴完了" : $"還在滴：碼表 {brew.Seconds:0} 秒（大約 {coffee.PourSecondsTarget:0} 秒滴完）";
+                    fraction = brew.Drained ? 1f : Mathf.Clamp01(brew.Seconds / coffee.PourSecondsTarget);
+                    return true;
+                }
+                case "dosed":
+                {
+                    Portafilter w = run.Working;
+                    if (s.Grinder == null || w == null || s.Grinder.Fork.Occupant != w) return false;
+                    text = $"磨豆機 {w.DoseG:0.0}／{coffee.espressoDoseG:0.0} 公克";
+                    fraction = Mathf.Clamp01(w.DoseG / coffee.espressoDoseG);
+                    return true;
+                }
+                case "lever_released":
+                {
+                    EspressoGroup g = BrewingGroup(run);
+                    if (g == null || !(g.Source is LevaLever lever) || !lever.HeldDown || g.Shot == null) return false;
+                    text = $"預浸 {g.Shot.Seconds:0} 秒（停 {coffee.preinfusionSecondsMin:0}–{coffee.preinfusionSecondsMax:0} 秒再放手）";
+                    fraction = Mathf.Clamp01(g.Shot.Seconds / coffee.preinfusionSecondsMin);
+                    return true;
+                }
+                case "shot_done":
+                {
+                    EspressoGroup g = BrewingGroup(run);
+                    Cup cup = g != null ? g.CupOnTray : null;
+                    if (g == null || g.Shot == null || cup == null) return false;
+                    text = $"杯子 {cup.Ingredients.EspressoG:0.0}／{coffee.espressoYieldG:0} 公克・碼表 {g.Shot.Seconds:0} 秒";
+                    fraction = Mathf.Clamp01(cup.Ingredients.EspressoG / coffee.espressoYieldG);
+                    return true;
+                }
+                case "pitcher_filled":
+                {
+                    MilkPitcher p = s.Pitcher;
+                    if (p == null) return false;
+                    float line = TargetFor(run).pitcherLineG;
+                    text = $"奶缸 {p.MilkG:0}／{line:0} 公克（內側的刻線）";
+                    fraction = Mathf.Clamp01(p.MilkG / line);
+                    return true;
+                }
+                case "milk_stretched":
+                {
+                    MilkPitcher p = s.Pitcher;
+                    if (p == null || p.Steam == null) return false;
+                    MilkTarget t = TargetFor(run);
+                    text = $"發泡 {p.Steam.AirRatio * 100f:0}%（目標 {t.foamGreatMin * 100f:0}–{t.foamGreatMax * 100f:0}%）・溫度 {p.TempC:0} °C";
+                    fraction = Mathf.Clamp01(p.Steam.AirRatio / Mathf.Max(0.01f, t.foamGreatMin));
+                    return true;
+                }
+                case "milk_hot":
+                {
+                    MilkPitcher p = s.Pitcher;
+                    if (p == null || p.Steam == null) return false;
+                    MilkTarget t = TargetFor(run);
+                    text = $"溫度 {p.TempC:0} °C（目標 {t.tempGreatMinC:0}–{t.tempGreatMaxC:0} °C）・發泡 {p.Steam.AirRatio * 100f:0}%";
+                    fraction = Mathf.Clamp01((p.TempC - milk.fridgeTempC) / Mathf.Max(1f, t.tempGreatMinC - milk.fridgeTempC));
+                    return true;
+                }
+                case "hot_water_in_cup":
+                {
+                    Cup c = run.WorkingCup ?? CupAtHotWater(run);
+                    if (c == null) return false;
+                    float target = HotWaterTarget(run);
+                    text = $"熱水 {c.Ingredients.HotWaterG:0}／{target:0} 公克（沖煮頭旁的小螢幕）";
+                    fraction = Mathf.Clamp01(c.Ingredients.HotWaterG / target);
+                    return true;
+                }
+                case "cocoa_in_cup":
+                {
+                    Cup c = run.WorkingCup;
+                    if (c == null) return false;
+                    int now = Mathf.RoundToInt(c.Ingredients.CocoaG / milk.cocoaScoopG);
+                    text = $"可可粉 {now}／{milk.cocoaScoops} 匙";
+                    fraction = Mathf.Clamp01(c.Ingredients.CocoaG / milk.CocoaRecipeG);
+                    return true;
+                }
+                case "cocoa_paste":
+                {
+                    Cup c = run.WorkingCup;
+                    if (c == null) return false;
+                    text = $"攪了 {c.Ingredients.StirTurns:0}／{milk.cocoaStirTurns:0} 圈";
+                    fraction = Mathf.Clamp01(c.Ingredients.StirTurns / Mathf.Max(1f, milk.cocoaStirTurns));
+                    return true;
+                }
+                case "milk_poured":
+                {
+                    Cup c = run.WorkingCup;
+                    if (c == null) return false;
+                    text = $"杯子 {Mathf.Min(c.FillRatio, 1.2f) * 100f:0}% 滿（九分滿到滿；滿出來就灑了）";
+                    fraction = Mathf.Clamp01(c.FillRatio / milk.fillGreatMin);
+                    return true;
+                }
+                default:
+                    return false;
+            }
         }
 
         static Component MechanismOf(EspressoGroup group, string suffix)

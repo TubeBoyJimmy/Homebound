@@ -7,6 +7,8 @@
 // 她提議（offer）：心情好、曖昧以上、這個去處還沒拍過的時候，約會的事件結束之後。你可以婉拒，婉拒不扣分。
 // 兩個檢查：沒有接觸（只有說話）；身邊的人只是背景，沒有任何「被看到」的判斷（R15）。
 // 換姿勢時她說的話在 Scripts/Runtime/Photo/PhotoTexts.cs（拍照的時候不跳對話框，只出字幕）。
+// 合照（第八批 collect2）：Photo_Ask 多一個「一起拍一張？」（不在第一個）。選了只設 $photo_duo，拍照模式在同一個事件裡接著跑
+// Dialogue/Photo/PhotoTogether.yarn 的 Photo_Together（這個檔的節點和指令有現有的檢查，合照的節點放在那裡）。
 
 title: Photo_Ask
 ---
@@ -17,6 +19,8 @@ title: Photo_Ask
     <<else>>
         <<jump Photo_Refused>>
     <<endif>>
+-> 一起拍一張？ <<if duo_can("")>>
+    <<set $photo_duo to true>>
 -> （還是算了）
 ===
 

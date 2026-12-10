@@ -1,0 +1,90 @@
+{
+  "來源檔": "data/source/officeMan/4886849182802820029.vrm",
+  "原始模型 SHA-256": "040f579f174aedc8e1a9e1bbc8dd9fa54ded319bbfdc03092fe77b41db2c13c1",
+  "原始授權": {
+    "version": "",
+    "author": "",
+    "contactInformation": "",
+    "reference": "",
+    "title": "",
+    "texture": 28,
+    "allowedUserName": "Everyone",
+    "violentUssageName": "Allow",
+    "sexualUssageName": "Allow",
+    "commercialUssageName": "Allow",
+    "otherPermissionUrl": "https://hub.vroid.com/license?allowed_to_use_user=everyone&characterization_allowed_user=everyone&corporate_commercial_use=allow&credit=unnecessary&modification=allow&personal_commercial_use=profit&redistribution=allow&sexual_expression=allow&version=1&violent_expression=allow",
+    "licenseName": "Other",
+    "otherLicenseUrl": "https://hub.vroid.com/license?allowed_to_use_user=everyone&characterization_allowed_user=everyone&corporate_commercial_use=allow&credit=unnecessary&modification=allow&personal_commercial_use=profit&redistribution=allow&sexual_expression=allow&version=1&violent_expression=allow"
+  },
+  "官方發布者": "deth",
+  "官方作品": "officeMan",
+  "官方作品頁": "https://hub.vroid.com/en/characters/9109863938196909985/models/8965265124728465474",
+  "modelVersion": "3621921732950747001",
+  "官方使用條件": "允許改造、再配布、性相關用途及商用，免署名；禁止單售模型。",
+  "作品附加條件原文": "It's unacceptable to sell only models.",
+  "檢查方式": "核對交接包內 officeMan 與兩個母版的 SHA-256、原始 VRM 內嵌授權及母版的來源紀錄。作品頁與發布者沿用母版紀錄。",
+  "直接使用的母版": [
+    {
+      "檔案": "data/masters/male/01-Navy-Tailoring.vrm",
+      "用途": "西裝、髮型、骨架、蒙皮、表情與貼圖的直接來源",
+      "SHA-256": "85e1fe9e8b471edb3fc66433d3aa75f5034a95422d5dd0ff63f4bb1d297b10f1",
+      "來源紀錄": "data/masters/male/01-Navy-Tailoring.provenance.json"
+    },
+    {
+      "檔案": "data/masters/male/02-Teal-Field-Jacket.vrm",
+      "用途": "預設臉形的第二個參照",
+      "SHA-256": "8f1121f0b95cc5a762692e118a0a4ae1b8540dfabf9e6327e72dd7941b0cc0b3",
+      "來源紀錄": "data/masters/male/02-Teal-Field-Jacket.provenance.json"
+    }
+  ],
+  "成品檔名": "HB_M_Protagonist_Base.vrm",
+  "成品 SHA-256": "814fa0b82c2b08d0d45f37954f7569a5a17062e9b92f2ad9fa2eaf8ecf4ba76f",
+  "造型": "動漫風成年男性上班族，深藍西裝、淺色襯衫、領帶、深色西褲及皮鞋。",
+  "修改": "製作臉部、頭部比例與身形滑桿。共用的滑桿以同名形狀鍵驅動對應的身體、衣物及頭髮。各鍵分布和權重見 blendshapes.json。",
+  "匯出": {
+    "格式": "VRM 0.x",
+    "座標系": "檔案正面為 −Z，向上為 +Y，1 單位等於 1 公尺。",
+    "檔案內的 meta": {
+      "version": "1.0",
+      "author": "deth／Homebound",
+      "contactInformation": "",
+      "reference": "officeMan (deth) / VRoid Hub 8965265124728465474. 禁止單獨販售模型。",
+      "title": "Homebound 男主角公版",
+      "allowedUserName": "Everyone",
+      "violentUssageName": "Allow",
+      "sexualUssageName": "Allow",
+      "commercialUssageName": "Allow",
+      "otherPermissionUrl": "https://hub.vroid.com/license?allowed_to_use_user=everyone&characterization_allowed_user=everyone&corporate_commercial_use=allow&credit=unnecessary&modification=allow&personal_commercial_use=profit&redistribution=allow&sexual_expression=allow&version=1&violent_expression=allow",
+      "licenseName": "Other",
+      "otherLicenseUrl": "https://hub.vroid.com/license?allowed_to_use_user=everyone&characterization_allowed_user=everyone&corporate_commercial_use=allow&credit=unnecessary&modification=allow&personal_commercial_use=profit&redistribution=allow&sexual_expression=allow&version=1&violent_expression=allow"
+    },
+    "網格": [
+      "Face.baked",
+      "Body.baked",
+      "Hair001.baked"
+    ],
+    "三角形": 52032,
+    "材質數": 24,
+    "使用中的材質數": 22,
+    "人形骨頭數": 54,
+    "玩家滑桿方向鍵數": 44,
+    "表情修正鍵數": 192
+  },
+  "製作器 SHA-256": {
+    "build_protagonist.py": "9851a909adb0cce80b77ad4caba65d896bf609c7fd0abe41061d89879955dc5f",
+    "check_face_apertures.py": "58b9dc771415e204c8e303cd72ea9da8590320af138971b3683f502044eee220",
+    "check_model.py": "7db183a66b2e88fa50b87524285eafeda77adeeb53f0e578fed152214e1aee19",
+    "inspect_lapels.py": "6dd104b391187c5053696544bbac283d949418669ac1a8ea76d69ee64a714cfd",
+    "photo_sheets.py": "c4b87778aac42b96794929936bd902f5f20d11c10e31f4df42666544c4d17313",
+    "photograph.py": "1e62b3bb9b75e130e266321d10e9159f33c5642ed332ef29a5b966f22b42833b",
+    "write_provenance.py": "1ecf25fe1e7d8ad6aad58d20204b51e2f01bd2f8eb7bb18576c5c2dff40c4466"
+  },
+  "形狀鍵清單 SHA-256": "1c0a441470bfb27de593106d1acac0e5e942861c560e59ead2f7ac12a49bfed5",
+  "工具版本": {
+    "Python": "3.13.12",
+    "NumPy": "2.3.5",
+    "Pillow": "12.0.0",
+    "Blender": "5.2.5 LTS",
+    "VRM Add-on for Blender": "4.10.5"
+  }
+}

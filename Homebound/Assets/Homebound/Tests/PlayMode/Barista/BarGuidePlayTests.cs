@@ -149,8 +149,10 @@ namespace Homebound.Tests.PlayMode
                 yield return Act(step, Guide.CurrentTarget);
             }
             _station.Served -= OnServed;
+            if (!Guide.Run.Complete) SaveTranscript(recipeId + "-沒做完");
             Assert.IsTrue(Guide.Run.Complete, $"{recipeId}：照著指引做完了（停在第 {Guide.Run.Current + 1} 步「{Guide.CurrentStep?.text}」，阻擋：{Guide.CurrentBlocker}；" +
-                $"箭頭：{Guide.CurrentTarget}；手上：{Held}；最後幾個動作：{string.Join(" → ", _log)}）");
+                $"箭頭：{Guide.CurrentTarget}；手上：{Held}；奶缸 {(_station.Pitcher != null ? _station.Pitcher.MilkG : 0f):0} 公克；這一杯：{Guide.Run.WorkingCup?.Built}；" +
+                $"最後幾個動作：{string.Join(" → ", _log)}）");
             _transcript.AppendLine($"#### {Guide.Recipe.name}：做完了");
             _transcript.AppendLine("```");
             _transcript.Append(BarGuideView.Of(Guide, vr: false).ToText(false));
@@ -161,6 +163,13 @@ namespace Homebound.Tests.PlayMode
         IEnumerator Act(BarStep step, Component target)
         {
             IGrabbable held = Held;
+
+            // 吧台第二輪：牛奶、熱水、可可那幾步（讀卡上的進度，照做）
+            if (HandlesMilk(step, target))
+            {
+                yield return Milk(step, target);
+                yield break;
+            }
 
             // 沒有標任何東西：要等的那一步。手上有東西（例如細口壺）就先放開（F），然後等
             if (target == null)
@@ -363,11 +372,203 @@ namespace Homebound.Tests.PlayMode
             kettle.DriveByPointer(new PointerDrive { UseUp = true, DeltaTime = Step });
         }
 
+        // ---- 吧台第二輪 B 段：牛奶、熱水、可可的「玩家」 ----
+
+        /// <summary>卡上「進度」那一行的兩個數字（「奶缸 120／200 公克」→ 120、200）。沒有就是 (-1, -1)。</summary>
+        (float now, float goal) ProgressNumbers()
+        {
+            string text = BarGuideView.Of(Guide, vr: false).Progress;
+            MatchCollection m = Regex.Matches(text ?? string.Empty, @"\d+(\.\d+)?");
+            if (m.Count < 2) return (-1f, -1f);
+            return (float.Parse(m[0].Value, CultureInfo.InvariantCulture), float.Parse(m[1].Value, CultureInfo.InvariantCulture));
+        }
+
+        bool HandlesMilk(BarStep step, Component target)
+        {
+            IGrabbable held = Held;
+            switch (step.done)
+            {
+                case "fridge_open":
+                case "fridge_closed":
+                    return target is FridgeDoorPanel;
+                case "pitcher_filled":
+                    return held is MilkBottle && target is MilkPitcher;
+                case "milk_stretched":
+                case "milk_hot":
+                    return held is MilkPitcher p && p.Docked != null;
+                case "steam_closed":
+                    return held is MilkPitcher;
+                case "milk_swirled":
+                    return held is MilkPitcher && ReferenceEquals(target, held as Component);
+                case "milk_poured":
+                    return held is MilkPitcher && target is Cup;
+                case "hot_water_in_cup":
+                case "wand_purged":
+                    return target is HingeControl;
+                case "cocoa_paste":
+                    return held is StirSpoon && target is Cup;
+                default:
+                    return false;
+            }
+        }
+
+        IEnumerator Milk(BarStep step, Component target)
+        {
+            IGrabbable held = Held;
+            switch (step.done)
+            {
+                case "fridge_open":
+                case "fridge_closed":
+                {
+                    // 拿著牛奶的話先放開（會自己飛回門架），再按 E 開、關冰箱
+                    if (held != null)
+                    {
+                        Submit(Intent.Release(Hand), "先放開手上的東西");
+                        for (int i = 0; i < 20; i++) yield return null;
+                    }
+                    Submit(Intent.Press(Hand, (IPressable)target), "按冰箱的門");
+                    for (int i = 0; i < 60 && Guide.CurrentStep == step; i++) yield return null;
+                    yield break;
+                }
+                case "pitcher_filled":
+                {
+                    // 對準奶缸按住左鍵倒，看卡上的克數，到了刻線就放開
+                    var bottle = (MilkBottle)held;
+                    var pitcher = (MilkPitcher)target;
+                    for (int i = 0; i < 900 && Guide.CurrentStep == step; i++)
+                    {
+                        (float now, float goal) = ProgressNumbers();
+                        if (goal > 0f && now >= goal) break;
+                        bottle.DriveByPointer(new PointerDrive { Use = true, Aimed = pitcher, DeltaTime = Step });
+                        yield return null;
+                    }
+                    bottle.DriveByPointer(new PointerDrive { Aimed = pitcher, DeltaTime = Step });
+                    yield return null;
+                    yield break;
+                }
+                case "milk_stretched":
+                {
+                    // 掛著：按住左鍵（嘶嘶），卡上打勾就是夠了
+                    var pitcher = (MilkPitcher)held;
+                    pitcher.DriveByPointer(new PointerDrive { Use = true, UseDown = true, DeltaTime = Step });
+                    for (int i = 0; i < 600 && Guide.CurrentStep == step; i++)
+                    {
+                        yield return null;
+                        pitcher.DriveByPointer(new PointerDrive { Use = true, DeltaTime = Step });
+                    }
+                    yield break;
+                }
+                case "milk_hot":
+                {
+                    // 滑鼠往上（奶缸往上、管口沉下去：轟），繼續按著，溫度到了卡上打勾
+                    var pitcher = (MilkPitcher)held;
+                    MilkSettings milk = _station.Milk;
+                    if (pitcher.DepthMm < milk.stretchMaxMm + 2f)
+                        pitcher.DriveByPointer(new PointerDrive { Use = true, Delta = new Vector2(0f, (18f - pitcher.DepthMm) / milk.desktopDepthMmPerDegree), DeltaTime = Step });
+                    for (int i = 0; i < 3000 && Guide.CurrentStep == step; i++)
+                    {
+                        yield return null;
+                        pitcher.DriveByPointer(new PointerDrive { Use = true, DeltaTime = Step });
+                    }
+                    yield break;
+                }
+                case "steam_closed":
+                {
+                    // 放開左鍵（關蒸氣），再按 E 把奶缸拿開
+                    var pitcher = (MilkPitcher)held;
+                    pitcher.DriveByPointer(new PointerDrive { UseUp = true, DeltaTime = Step });
+                    yield return null;
+                    if (pitcher.Docked != null) Submit(Intent.Use(Hand, pitcher.Docked), "把奶缸拿開");
+                    for (int i = 0; i < 10 && Guide.CurrentStep == step; i++) yield return null;
+                    yield break;
+                }
+                case "milk_swirled":
+                {
+                    // 沒對準杯子：點一下左鍵＝敲一下
+                    var pitcher = (MilkPitcher)held;
+                    pitcher.DriveByPointer(new PointerDrive { Use = true, UseDown = true, DeltaTime = Step });
+                    yield return null;
+                    pitcher.DriveByPointer(new PointerDrive { UseUp = true, DeltaTime = Step });
+                    yield return null;
+                    yield break;
+                }
+                case "milk_poured":
+                {
+                    // 對準杯子按住左鍵倒，看卡上「滿了幾成」：九分滿以上（卡布倒到滿）就放開
+                    var pitcher = (MilkPitcher)held;
+                    var cup = (Cup)target;
+                    float stopAt = cup.CupType == CupKind.CappuccinoCup ? 97f : 93f;
+                    for (int i = 0; i < 900 && pitcher.HasMilk; i++)
+                    {
+                        // 卡上打勾（換到下一步）就停；不然照「滿了幾成」
+                        if (Guide.CurrentStep != step) break;
+                        (float now, float _) = ProgressNumbers();
+                        if (now >= stopAt) break;
+                        pitcher.DriveByPointer(new PointerDrive { Use = true, Aimed = cup, DeltaTime = Step });
+                        yield return null;
+                    }
+                    pitcher.DriveByPointer(new PointerDrive { Aimed = cup, DeltaTime = Step });
+                    yield return null;
+                    yield break;
+                }
+                case "hot_water_in_cup":
+                {
+                    // 按住旋鈕出熱水，看卡上的克數，到了就放開
+                    if (held != null)
+                    {
+                        Submit(Intent.Release(Hand), "先放開手上的東西");
+                        yield return null;
+                    }
+                    var knob = (HingeControl)target;
+                    Submit(Intent.Grab(Hand, knob), "按住熱水的旋鈕");
+                    for (int i = 0; i < 900; i++)
+                    {
+                        // 卡上打勾（換到下一步）就放開；不然照卡上的克數
+                        if (Guide.CurrentStep != step) break;
+                        (float now, float goal) = ProgressNumbers();
+                        if (goal > 0f && now >= goal - 0.6f) break;
+                        yield return null;
+                    }
+                    Submit(Intent.Release(Hand), "放開旋鈕");
+                    for (int i = 0; i < 10 && Guide.CurrentStep == step; i++) yield return null;
+                    yield break;
+                }
+                case "wand_purged":
+                {
+                    // 點一下蒸氣開關（放一下蒸氣）
+                    if (held != null)
+                    {
+                        Submit(Intent.Release(Hand), "先放開手上的東西");
+                        yield return null;
+                    }
+                    Submit(Intent.Grab(Hand, (HingeControl)target), "握住蒸氣開關");
+                    yield return null;
+                    Submit(Intent.Release(Hand), "放開（點一下）");
+                    for (int i = 0; i < 30 && Guide.CurrentStep == step; i++) yield return null;
+                    yield break;
+                }
+                case "cocoa_paste":
+                {
+                    // 對準杯子按住左鍵、移動滑鼠畫圈，攪到卡上打勾
+                    var spoon = (StirSpoon)held;
+                    var cup = (Cup)target;
+                    for (int i = 0; i < 600 && Guide.CurrentStep == step; i++)
+                    {
+                        spoon.DriveByPointer(new PointerDrive { Use = true, Aimed = cup, Delta = new Vector2(Mathf.Cos(i * 0.4f), Mathf.Sin(i * 0.4f)) * 4f, DeltaTime = Step });
+                        yield return null;
+                    }
+                    yield break;
+                }
+            }
+            yield return null;
+        }
+
         void SaveTranscript(string name)
         {
             try
             {
-                string dir = "E:/Dev/hb/tools-bar1/results/readthrough-raw";
+                // 吧台第二輪：逐字稿放在 barmilk 的資料夾（bar1 的那幾份在 tools-bar1，不再覆寫別人的資料夾）
+                string dir = "E:/Dev/hb/tools-barmilk/results/readthrough-raw";
                 Directory.CreateDirectory(dir);
                 File.WriteAllText(Path.Combine(dir, $"{name}-yaw{_yaw:0}.md"), _transcript.ToString(), new UTF8Encoding(false));
             }
@@ -432,6 +633,167 @@ namespace Homebound.Tests.PlayMode
             Assert.AreEqual(DrinkSources.Leva, served.Source, "是拉霸那台做的");
             Assert.That((int)served.Result.Grade, Is.GreaterThanOrEqualTo((int)DrinkGrade.Good), served.Result.ToString());
             Debug.Log($"[指引・Leva・吧台 {_yaw:0} 度] {served.Result}");
+        }
+
+        // ---- 吧台第二輪 B 段，驗收 1：照著指引做得出拿鐵、卡布奇諾、熱可可、美式（「不錯」以上） ----
+
+        IEnumerator FollowMilkRecipe(string recipeId, DrinkKind kind, Action<Cup> done)
+        {
+            yield return null;
+            Cup served = null;
+            yield return FollowGuide(recipeId, 600f, c => served = c);
+            SaveTranscript(recipeId);
+            Assert.IsNotNull(served, "放到出杯的位置了");
+            Assert.IsNotNull(served.Result, "這一杯有結果：" + served.Built);
+            Assert.AreEqual(kind, served.Result.Kind, served.Built?.ToString());
+            Assert.That((int)served.Result.Grade, Is.GreaterThanOrEqualTo((int)DrinkGrade.Good), served.Built?.ToString());
+            StringAssert.Contains("進度：", _transcript.ToString(), "要等的步驟卡上有進度");
+            Debug.Log($"[指引・{recipeId}・吧台 {_yaw:0} 度] {served.Built}");
+            done(served);
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_Latte_OnlyFollowingTheHighlightedStep_MakesAGoodLatte()
+        {
+            Cup cup = null;
+            yield return FollowMilkRecipe("latte", DrinkKind.Latte, c => cup = c);
+            Assert.AreEqual(CupKind.LatteCup, cup.CupType);
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_Cappuccino_OnlyFollowingTheHighlightedStep_MakesAGoodCappuccino()
+        {
+            Cup cup = null;
+            yield return FollowMilkRecipe("cappuccino", DrinkKind.Cappuccino, c => cup = c);
+            Assert.AreEqual(CupKind.CappuccinoCup, cup.CupType);
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_HotCocoa_OnlyFollowingTheHighlightedStep_MakesAGoodHotCocoa()
+        {
+            Cup cup = null;
+            yield return FollowMilkRecipe("hot_cocoa", DrinkKind.HotCocoa, c => cup = c);
+            Assert.IsFalse(cup.Result.Has(DrinkNotes.Lumpy), "照指引攪開了");
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_Americano_OnlyFollowingTheHighlightedStep_MakesAnAmericano()
+        {
+            Cup cup = null;
+            yield return FollowMilkRecipe("americano", DrinkKind.Americano, c => cup = c);
+            Assert.AreEqual(CupKind.Mug, cup.CupType);
+        }
+
+        // ---- 吧台第二輪：指引的五個小修 ----
+
+        [UnityTest]
+        public IEnumerator Guide_StepsThatWereAlreadyDone_AreMarked_AndTheTampIsTwoSteps()
+        {
+            yield return null;
+            Guide.Choose("pour_over");
+            yield return null;
+            yield return null;
+            BarRecipe pour = Guide.Recipe;
+            // 第一次打開：還沒有一步是「已經好了」；做完前兩步（折、放濾紙）、倒豆子之後，接粉杯本來就夾著 → 標「（已經好了）」
+            // （一個動作一幀，和真的玩家一樣：同一幀做好幾件事的話，分不出哪一步是「本來就好了」）
+            Submit(Intent.Grab(Hand, _station.Filter), "拿一張濾紙");
+            yield return null;
+            _station.Filter.DriveByPointer(new PointerDrive { Use = true, UseDown = true, DeltaTime = Step });
+            yield return null;
+            Submit(Intent.Offer(Hand, _station.PourOver.FilterSpot), "放進濾杯");
+            yield return null;
+            Submit(Intent.Grab(Hand, _station.BeanCup), "拿豆杯");
+            yield return null;
+            Submit(Intent.Use(Hand, _station.Ek43.Hopper), "倒進豆倉");
+            yield return null;
+            Submit(Intent.Release(Hand), "放開");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Guide.Run.Already[pour.IndexOf("fold_filter")], "濾紙是你折的");
+            Assert.IsFalse(Guide.Run.Already[pour.IndexOf("place_filter")], "濾紙是你放的");
+            int clamp = pour.IndexOf("clamp_catch_cup");
+            Assert.IsTrue(Guide.Run.Done[clamp]);
+            Assert.IsTrue(Guide.Run.Already[clamp], "接粉杯本來就夾著：一輪到它就好了");
+            Assert.IsFalse(Guide.Run.Already[pour.IndexOf("load_beans")], "豆子是你倒的：不是「已經好了」");
+            BarGuideView view = BarGuideView.Of(Guide, vr: false);
+            StringAssert.Contains(BarGuideView.AlreadyMark, view.LabelOf(clamp), "卡上寫「（已經好了）」");
+            StringAssert.Contains(BarGuideView.AlreadyMark, Guide.Stand.LeftText.Replace("\n", string.Empty), "VR 的筆記本也寫");
+            // 填壓拆成兩步：放到填壓墊、壓
+            BarRecipe strada = Guide.Data.Find("strada");
+            Assert.AreEqual(strada.IndexOf("put_on_mat") + 1, strada.IndexOf("tamp"), "先放到填壓墊，下一步才壓");
+            Assert.IsFalse(strada.steps[strada.IndexOf("tamp")].text.Contains("填壓墊上"), "「壓」那一步不再包含「放到填壓墊」");
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_WaitingSteps_ShowHowLongToGo()
+        {
+            yield return null;
+            Guide.Choose("strada");
+            yield return null;
+            // 做到萃取中：卡上「杯子 x／36 公克・碼表 y 秒」
+            EspressoGroup group = _station.Groups[0];
+            Portafilter p = _station.Portafilters[0];
+            Submit(Intent.Grab(Hand, p), "卸下把手");
+            Submit(Intent.Offer(Hand, _station.Grinder.Fork), "放上磨豆機");
+            yield return null;
+            yield return null;
+            StringAssert.Contains("磨豆機", BarGuideView.Of(Guide, false).Progress, "磨的時候：卡上看得到磨到幾公克");
+            for (int i = 0; i < 300 && _station.Grinder.Grinding; i++) yield return null;
+            Submit(Intent.Grab(Hand, p), "拿回來");
+            Submit(Intent.Offer(Hand, _station.TampMat), "放到填壓墊");
+            Submit(Intent.Grab(Hand, _station.Tamper), "拿填壓器");
+            for (int i = 0; i < 45; i++)
+            {
+                _station.Tamper.DriveByPointer(new PointerDrive { Use = true, UseDown = i == 0, Aimed = p, DeltaTime = Step });
+                yield return null;
+            }
+            _station.Tamper.DriveByPointer(new PointerDrive { UseUp = true, Aimed = p, DeltaTime = Step });
+            Submit(Intent.Release(Hand), "放回填壓器");
+            Submit(Intent.Grab(Hand, p), "拿把手");
+            Submit(Intent.Offer(Hand, group.Seat), "裝回去");
+            for (int i = 0; i < 20; i++) yield return null;
+            Cup cup = _station.Cups[0];
+            Submit(Intent.Grab(Hand, cup), "拿杯子");
+            Submit(Intent.Offer(Hand, group.Tray), "放到沖煮頭下面");
+            HingeControl paddle = group.transform.parent.Find(group.GroupName + " 的撥桿").GetComponent<HingeControl>();
+            Submit(Intent.Grab(Hand, paddle), "握住撥桿");
+            paddle.DriveByPointer(new PointerDrive { Use = true, Delta = new Vector2(-200f, 0f), DeltaTime = Step });
+            for (int i = 0; i < 600 && cup.LiquidG < 10f; i++) yield return null;
+            Assert.AreEqual("stop_shot", Guide.CurrentStep.id);
+            BarGuideView view = BarGuideView.Of(Guide, false);
+            StringAssert.Contains("／36 公克", view.Progress, "萃取中：卡上看得到幾公克");
+            Assert.That(view.ProgressFraction, Is.InRange(0.2f, 0.9f));
+            StringAssert.Contains("進度：", Guide.Stand.RightText.Replace("\n", string.Empty), "VR 的筆記本也有進度");
+            paddle.DriveByPointer(new PointerDrive { Use = true, Delta = new Vector2(200f, 0f), DeltaTime = Step });
+            Submit(Intent.Release(Hand), "放開撥桿");
+        }
+
+        [UnityTest]
+        public IEnumerator Guide_ANewOrderInTheMiddleOfACup_DoesNotSwitchTheCardUntilItIsDone()
+        {
+            yield return null;
+            string order = DrinkSources.Strada;
+            Guide.OrderProvider = () => order;
+            yield return null;
+            Assert.AreEqual("strada", Guide.Recipe.id);
+            // 開始做（磨了粉：這一杯做到一半）
+            Portafilter p = _station.Portafilters[0];
+            Submit(Intent.Grab(Hand, p), "卸下把手");
+            Submit(Intent.Offer(Hand, _station.Grinder.Fork), "放上磨豆機");
+            for (int i = 0; i < 300 && (_station.Grinder.Grinding || p.DoseG < 1f); i++) yield return null;
+            Assert.IsTrue(BarGuideConditions.CupUnderway(Guide.Run), "磨了粉：做到一半");
+            // 新的點單（手沖）來了：卡不換，寫下一張是什麼
+            order = DrinkTasting.WantPourOver;
+            yield return null;
+            yield return null;
+            Assert.AreEqual("strada", Guide.Recipe.id, "做到一半：先做完這一杯");
+            StringAssert.Contains("先做完這一杯", Guide.Reason);
+            StringAssert.Contains("手沖", Guide.Reason, "寫下一張點單是什麼");
+            // 你自己換也可以
+            Guide.Choose("pour_over");
+            yield return null;
+            Assert.AreEqual("pour_over", Guide.Recipe.id, "你自己選的：照你的");
+            Assert.IsNotNull(Guide.RunOf("strada"), "做到一半的那一杯還記著");
         }
 
         // ---- 驗收 2：步驟是資料：對調兩步，畫面上的順序跟著變 ----

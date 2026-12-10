@@ -46,6 +46,8 @@ half _HbFade;
 half4 _HbRecolor;
 // 指定色相、飽和度（給原本幾乎沒有顏色的東西）：色相、飽和度、沒用到、程度
 half4 _HbColorize;
+// 《Homebound》不接影子（見 vrmc_materials_mtoon_lighting_unity.hlsl）：0 = 照常接，1 = 這個材質不接別人投過來的影子
+half _HbShadowless;
 CBUFFER_END
 
 // No Using on shader

@@ -276,10 +276,20 @@ namespace Homebound.Runtime.Commute
                 // 拍貼機的第一段說完（倒數）：真的拍一張，歸進這次約會的照片回憶。那件事還沒結束（_activitySpot 留著）。
                 _activityEventStarted = false;
                 _boothShotDone = false;
-                _boothStage = BoothStage.Shooting;
                 Photo.PhotoMode photo = Photo.PhotoMode.Current;
+                // 合照（collect2）：倒數之前她要先答應一起進去拍。她說今天不要（<<booth_skip>>）、或沒有答應：這一次不拍、不印，
+                // 那件事照樣算做過，話題和禮物照常接在後面（第二段只跑後面那兩樣）
+                bool skip = Photo.PhotoMode.BoothSkipRequested || photo == null || !photo.TogetherGrantedHere();
+                Photo.PhotoMode.BoothSkipRequested = false;
+                if (skip)
+                {
+                    _boothStage = BoothStage.Print;
+                    StartBoothPrint(printed: false);
+                    return;
+                }
+                _boothStage = BoothStage.Shooting;
                 string why = string.Empty;
-                if (photo == null || !photo.TryTakeBoothPhoto(null, ok => _boothShotDone = true, out why))
+                if (photo == null || !photo.TryTakeDuoBoothPhoto(null, ok => _boothShotDone = true, out why))
                 {
                     // 拍不了（例如 VR、沒有拍照模式）：不拍，照樣接第二段
                     if (!string.IsNullOrEmpty(why)) Debug.Log("拍貼機這一次沒有真的拍照：" + why);
@@ -293,10 +303,13 @@ namespace Homebound.Runtime.Commute
             AfterActivity();
         }
 
-        /// <summary>拍貼機的第二段：「照片印出來了」。開不起來（例如她不在了）就照常收尾。話題和禮物接在這一段後面。</summary>
-        void StartBoothPrint()
+        /// <summary>
+        /// 拍貼機的第二段：「照片印出來了」。開不起來（例如她不在了）就照常收尾。話題和禮物接在這一段後面。
+        /// printed 是 false（她說今天不要，沒有拍）：不跑「印出來了」的那一段，只接話題和禮物。
+        /// </summary>
+        void StartBoothPrint(bool printed = true)
         {
-            FlowActivityEvent.PendingNode = PhotoBoothPrintNode;
+            FlowActivityEvent.PendingNode = printed ? PhotoBoothPrintNode : string.Empty;
             FlowActivityEvent.PendingActivity = PhotoBoothActivity;
             FlowActivityEvent.SkipExtras = false;
             if (HeroineIsHere() && _activitySpot != null
@@ -335,6 +348,12 @@ namespace Homebound.Runtime.Commute
             FlowActivityEvent.PendingActivity = activityId;
             // 拍貼機分兩段（有第二段的節點時）：第一段只聊到倒數，話題和禮物放到第二段後面
             _boothStage = activityId == PhotoBoothActivity && HasDialogueNode(PhotoBoothPrintNode) ? BoothStage.Chat : BoothStage.None;
+            // 合照（collect2）：大頭貼兩個人都入鏡，男主角的模型趁聊天的時候先在背景載
+            if (_boothStage == BoothStage.Chat)
+            {
+                Photo.PhotoMode.BoothSkipRequested = false;
+                Protagonist.ProtagonistBody.Current?.Preload();
+            }
             FlowActivityEvent.SkipExtras = _boothStage == BoothStage.Chat;
             _activitySpot = spot;
             if (_root.Events.TryStartScripted(FlowActivityEvent.Definition, typeof(FlowActivityEvent), DialogueEvent.HeroineMustBePresent, out string why))

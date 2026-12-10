@@ -124,6 +124,21 @@ namespace Homebound.Core
         public string MomentKeepsakeIn(string key) =>
             !string.IsNullOrEmpty(key) && _momentKeepsake.TryGetValue(key, out string id) ? id : string.Empty;
 
+        /// <summary>
+        /// 拍了一張合照（第八批 collect2）：一次約會（group）、一種（kind：selfie／booth／helper）一筆，記張數。不是回憶、不碰任何數值。
+        /// </summary>
+        public void RecordDuo(string group, int day, string venue, string kind)
+        {
+            if (string.IsNullOrEmpty(group)) return;
+            foreach (DuoRecord d in _duo)
+                if (d.group == group && d.kind == kind)
+                {
+                    d.count++;
+                    return;
+                }
+            _duo.Add(new DuoRecord { group = group, day = day, venue = venue ?? string.Empty, kind = kind ?? string.Empty, count = 1 });
+        }
+
         // ---- 存檔 ----
 
         public CollectionSaveData Capture()

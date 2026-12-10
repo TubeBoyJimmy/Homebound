@@ -1,0 +1,135 @@
+// 一起拍一張（合照，第八批 collect2；設計 collection-design.md 第 6 節）。
+// 你問她：Photo_Ask（Photo.yarn）的「一起拍一張？」設 $photo_duo，拍照模式在同一個事件裡接著跑 Photo_Together。
+// 她提議：Photo_TogetherOffer（約會的事件結束之後、她心情好、曖昧以上、這個地方還沒有合照時，一半的機會提的是這個）。
+// 同意的流程和「你拍她」一樣（R4–R11）：一律經過同意閘門（請求 photo_together）。她累、壓力大的時候說今天不要（R6）；
+//   被拒絕的每一個選項都是好好接受（R10）；拒絕算同一家：她這次約會拒絕過「你拍她」或合照，兩種都不能再問（R7，程式那邊擋）。
+// 她答應之後選怎麼拍（這個去處有的：自拍、請人幫忙拍）。比什麼手勢是她決定的，不是請求，也不加任何數值。
+// 站多近（2026-12-10 晚上你看過照片之後改的；原本離得像陌生人）：還不是戀人 → 肩並肩；戀人 → 她會問可不可以靠著你拍
+//   （Photo_TogetherCloseOffer：同意請求 photo_close，她提議、你回答，R5；你說並排就好也完全可以，R6，什麼都不扣）。
+//   你答應 → 依偎（她站在你前面一點、肩膀疊在你身前、頭靠過來；R16：公共地點到「靠肩」的程度）。不加任何數值。
+// 幫忙拍的人只是旁白裡的一個動作，沒有任何「被看到」的判斷（R15）。
+// 這幾個節點放在自己的檔：Photo.yarn 的節點和指令有一個現有的檢查（StoryLinesTests）要求和改寫之前一樣。
+
+title: Photo_Together
+---
+<<declare $photo_duo = false>>
+<<if duo_seated()>>
+    （她還坐著。一起拍的話，等她站起來再說吧。）
+<<else>>
+    <<ask "photo_together">>
+    <<if consent() == "accepted">>
+        <<jump Photo_TogetherYes>>
+    <<else>>
+        <<jump Photo_TogetherRefused>>
+    <<endif>>
+<<endif>>
+===
+
+title: Photo_TogetherYes
+---
+<<face Happy>>
+<<if stage() >= 5>>
+    她: 好啊。……一起的，比較好。
+    <<detour Photo_TogetherCloseOffer>>
+<<else>>
+    <<face Surprised>>
+    她: 一起？……嗯。好啊。
+    <<face Happy>>
+    她: 被拍就已經很緊張了。兩個人一起……好像更緊張。
+<<endif>>
+-> 自拍吧。我拿手機。 <<if duo_can("selfie")>>
+    <<duo_photo "selfie">>
+    <<if duo_you_shorter()>>
+        她: ……那我們都伸手看看？……還是你拿。
+    <<else>>
+        她: 嗯。你的手比較長。
+    <<endif>>
+-> 請人幫忙拍。 <<if duo_can("helper")>>
+    <<duo_photo "helper">>
+    （你請{duo_helper()}幫忙。她把手機交給對方，小聲說了一句「麻煩了」。）
+    她: ……我們站這裡，好嗎？
+===
+
+title: Photo_TogetherRefused
+---
+<<face Neutral>>
+<<if asked_again()>>
+    她: ……剛才不是說過了嗎。今天先不要。
+<<elseif consent() == "not_yet">>
+    她: 一起……拍？
+    她: 兩個人一起被拍，我還有一點不好意思。……再等一陣子，好嗎？
+<<elseif mood() == "Stressed">>
+    她: 抱歉，今天的臉一定很糟……一起拍的話，更不想了。下次，好嗎？
+<<else>>
+    她: 抱歉，今天有點累……不太想拍。
+    她: 下次精神好一點的時候，再一起拍。說好了。
+<<endif>>
+-> 好，沒關係。下次再一起拍。
+    <<respect_refusal>>
+    <<if not asked_again()>>
+        她: ……嗯。謝謝你。
+    <<endif>>
+-> （收起手機，點點頭）
+    <<respect_refusal>>
+    <<if not asked_again()>>
+        （她看著你把手機收起來，小小地笑了一下。）
+    <<endif>>
+===
+
+title: Photo_TogetherOffer
+---
+（她拿出手機，看了看你，又看了看四周。）
+<<if stage() >= 5>>
+    她: ……一起拍一張？今天的這裡，我想要兩個人都在。
+<<else>>
+    她: 那個……要不要一起拍一張？難得來這裡。
+<<endif>>
+<<offer "photo_together" "好啊，一起。" "今天先不用了。">>
+<<if consent() == "accepted">>
+    <<face Happy>>
+    <<duo_photo "selfie">>
+    <<if stage() >= 5>>
+        <<detour Photo_TogetherCloseOffer>>
+    <<endif>>
+    <<if duo_you_shorter()>>
+        她: ……那我們都伸手看看？……還是你拿。
+    <<else>>
+        她: 你拿。……你的手比較長。
+    <<endif>>
+<<elseif consent() == "declined">>
+    <<face Neutral>>
+    她: 嗯，也是。……那下次。
+    （她把手機收回包包，又看了一眼四周。）
+<<endif>>
+===
+
+title: Photo_TogetherCloseOffer
+---
+// 戀人：她問可不可以靠著你拍（她提議、你回答；R5、R6）。只在她已經答應一起拍之後、同一個事件裡問。
+// 你答應 → 這次約會、這個地點的合照用依偎的站法；你說並排就好 → 貼著並排，沒有任何代價。不加任何數值、不寫回憶。
+<<if stage() >= 5 and can_ask("photo_close")>>
+    <<if has_flag("duo_close_once")>>
+        <<if mood() == "Happy">>
+            她: ……今天也靠著拍，可以嗎？
+        <<else>>
+            她: 靠著拍……好不好？
+        <<endif>>
+    <<else>>
+        （她看了看手機的畫面，又看了看你們中間空著的那一截。）
+        她: ……那個。可以靠著你拍嗎？
+    <<endif>>
+    <<offer "photo_close" "嗯，過來。" "今天並排拍就好。">>
+    <<if consent() == "accepted">>
+        <<face Happy>>
+        <<if has_flag("duo_close_once")>>
+            （她靠了過來，頭輕輕碰在你的肩膀上。）
+        <<else>>
+            （她往你這邊靠了過來。肩膀碰在一起，她的頭輕輕靠著你。）
+            她: ……這樣，比較像一起拍的。
+            <<flag "duo_close_once">>
+        <<endif>>
+    <<elseif consent() == "declined">>
+        她: 嗯。……那就這樣並排。
+    <<endif>>
+<<endif>>
+===

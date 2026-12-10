@@ -276,17 +276,110 @@ namespace Homebound.Runtime.Barista
         public static readonly Vector3 PitcherHome = new Vector3(0.880f, 0.004f, 0.420f);
         public const float PitcherRadius = 0.040f;
         public const float PitcherHeight = 0.100f;
+        /// <summary>奶缸內側的底比原點（壺底的外側）高多少。</summary>
+        public const float PitcherFloorY = 0.003f;
         public static readonly Vector3 SteamTowelHome = new Vector3(0.880f, 0f, 0.565f);
+        /// <summary>擦蒸氣管的濕毛巾（摺小一點）的大小。</summary>
+        public static readonly Vector3 SteamTowelSize = new Vector3(0.070f, 0.022f, 0.105f);
+
+        // ---- 吧台第二輪 B 段：蒸氣管、蒸氣閥、熱水出水管（位置照兩台的精修外觀，外觀也讀這裡的數字） ----
+
+        /// <summary>兩台蒸氣管的管口（噴嘴的尖端）都在這個高度：離滴水盤 8.9 公分，奶缸放得進去。</summary>
+        public const float SteamTipY = 0.234f;
+        /// <summary>Strada 的蒸氣管：離機器中線多遠、管口在哪個 z。</summary>
+        public const float StradaWandOffsetX = 0.312f;
+        public const float StradaWandTipZ = StradaTrayFrontZ + 0.075f;
+        /// <summary>
+        /// Leva 的蒸氣管：離機器中線多遠、管口在哪個 z。第二段把管口抬高到和 Strada 一樣（照片量的管口離滴水盤只有 1 公分多，奶缸放不進去；
+        /// 真的 Leva X 的蒸氣管可以往外撥，這裡先簡化成短一點）。
+        /// </summary>
+        public const float LevaWandOffsetX = 0.361f;
+        public const float LevaWandTipZ = LevaTrayFrontZ + 0.140f;
+        /// <summary>四支蒸氣管的管口：0 Strada 左、1 Strada 右、2 Leva 左、3 Leva 右。</summary>
+        public static Vector3 SteamTip(int index)
+        {
+            switch (index)
+            {
+                case 0: return new Vector3(StradaCenterX - StradaWandOffsetX, SteamTipY, StradaWandTipZ);
+                case 1: return new Vector3(StradaCenterX + StradaWandOffsetX, SteamTipY, StradaWandTipZ);
+                case 2: return new Vector3(LevaCenterX - LevaWandOffsetX, SteamTipY, LevaWandTipZ);
+                default: return new Vector3(LevaCenterX + LevaWandOffsetX, SteamTipY, LevaWandTipZ);
+            }
+        }
+        public const int SteamWandCount = 4;
+
+        /// <summary>Strada 頂上兩角的翼形蒸氣撥片：轉軸（撥片根部的小軸座）和握點（撥片的中心，相對於轉軸）。撥片在頂面上水平地轉。</summary>
+        public static Vector3 StradaSteamWingPivot(float side) => new Vector3(StradaCenterX + side * 0.320f, 0.4215f, StradaTrayFrontZ + 0.271f);
+        public static Vector3 StradaSteamWingHandle(float side) => new Vector3(side * 0.046f, 0f, 0f);
+        /// <summary>Leva 頂面兩端的蒸氣撥桿：轉軸（鍍鉻支架的根部）和握點（黑色橫向圓柱握把的中心，相對於轉軸）。往操作的人那邊扳就是開。</summary>
+        public static Vector3 LevaSteamLeverPivot(float side) => new Vector3(LevaCenterX + side * 0.288f, LevaBodyTopY, LevaTrayFrontZ + 0.248f);
+        public static Vector3 LevaSteamLeverHandle(float side) => new Vector3(side * 0.0505f, 0.042f, -0.012f);
+
+        /// <summary>熱水出水管的出水口（Strada 在右邊、Leva 在右邊）和放杯子的位置（出水口正下方的滴水盤）。</summary>
+        public static readonly Vector3 StradaHotWaterOutlet = new Vector3(StradaCenterX + 0.262f, 0.268f, StradaTrayFrontZ + 0.172f);
+        public static readonly Vector3 LevaHotWaterOutlet = new Vector3(LevaCenterX + 0.278f, 0.240f, LevaBodyFrontZ - 0.040f);
+        /// <summary>熱水的旋鈕：Strada 正面右側的黑色小旋鈕、Leva 正面右邊沖煮頭和出水管之間的旋鈕（都朝著操作的人，繞 −Z 轉）。</summary>
+        public static readonly Vector3 StradaHotWaterKnob = new Vector3(StradaCenterX + 0.350f, 0.386f, StradaBodyFrontZ - 0.019f);
+        public static readonly Vector3 LevaHotWaterKnob = new Vector3(LevaCenterX + 0.218f, 0.305f, LevaBodyFrontZ - 0.012f);
+
+        // ---- 吧台第二輪：杯碟（使用者 2026-12-10 18:55：「盤子也不放在咖啡機上」）——一疊放在出杯的位置旁邊，卡布杯放到出杯的位置時自動墊一個 ----
+
+        public static readonly Vector3 SaucerStack = new Vector3(2.860f, 0f, 0.645f);
+        public const int SaucerStackCount = 4;
+        /// <summary>寬口杯子（拿鐵杯、卡布杯）的液面：杯子內側最低、最高處的半徑（液面跟著變寬）。</summary>
+        public const float LatteSurfaceBottomRadius = 0.028f;
+        public const float LatteSurfaceTopRadius = 0.047f;
+        public const float CappuccinoSurfaceBottomRadius = 0.022f;
+        public const float CappuccinoSurfaceTopRadius = 0.040f;
+
+        // ---- 吧台第二輪：後櫃（咖啡廳的座標換算成吧台座標；在咖啡廳以外搭的吧台，這些也在同樣的相對位置） ----
+
+        /// <summary>咖啡廳的座標 → 吧台座標（吧台在咖啡廳裡的原點和朝向，CafeSpec.BarOrigin、BarYaw）。</summary>
+        public static Vector3 FromCafe(Vector3 cafe) => Quaternion.Inverse(Homebound.Runtime.Locations.CafeSpec.BarRotation) * (cafe - Homebound.Runtime.Locations.CafeSpec.BarOrigin);
+
+        /// <summary>
+        /// 牛奶冰箱的門：鉸鏈在右邊（往 Leva 那一側；打開時門的內側朝 Strada 那一邊、朝著工作走道），門從鉸鏈往左（−X）伸出去，往工作走道（+Z）開。
+        /// 原點在鉸鏈上、門的高度中間。
+        /// </summary>
+        public static Vector3 FridgeHinge
+        {
+            get
+            {
+                Vector3 door = FromCafe(Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoor);
+                // 門板的中間（bar1 畫的門板比門面往外 0.7 公分）
+                return door + new Vector3(Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoorWidth / 2f, 0f, 0.007f);
+            }
+        }
+        public static float FridgeDoorWidth => Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoorWidth;
+        public static float FridgeDoorHeight => Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoorHeight;
+        /// <summary>門板的厚度（不鏽鋼的門）；把手離門板多遠、在多高（離門的中間）。</summary>
+        public const float FridgeDoorThickness = 0.026f;
+        /// <summary>門內側的門架：兩瓶牛奶（門的座標：鉸鏈在原點、門往 −X、門內側往 −Z）。</summary>
+        public static Vector3 FridgeBottleSpot(int index) => new Vector3(-0.15f - 0.14f * index, 0.02f, -FridgeDoorThickness / 2f - 0.055f);
+        public const float MilkBottleRadius = 0.042f;
+        public const float MilkBottleHeight = 0.22f;
+        public const int MilkBottleCount = 2;
+
+        /// <summary>可可粉罐（罐底的中心）和它的大小；量匙、攪拌匙放的位置（後櫃，糖罐旁邊的小盤上）。</summary>
+        public static Vector3 CocoaCanister => FromCafe(Homebound.Runtime.Locations.CafeSpec.CocoaCanister);
+        public const float CocoaCanisterRadius = 0.058f;
+        public const float CocoaCanisterHeight = 0.176f;
+        // 小盤（吧台座標 x ±0.08、z ±0.05）上：量匙的碗在右前、握柄往左（放置點轉 90 度）；攪拌匙在後面那一排、平放（兩支不重疊）
+        public static Vector3 CocoaScoopHome => FromCafe(Homebound.Runtime.Locations.CafeSpec.CocoaSpoons) + new Vector3(0.045f, 0.012f, 0.025f);
+        public static Vector3 StirSpoonHome => FromCafe(Homebound.Runtime.Locations.CafeSpec.CocoaSpoons) + new Vector3(-0.065f, 0.011f, -0.025f);
 
         // ---- 店長的筆記（順序指引的立牌，第八批 bar1）：兩個擺的位置，照這一杯是哪一台換 ----
 
         /// <summary>Strada 那一杯：E80S 的後面、敲渣桶的右後方（從 Strada、填壓區都看得到）。</summary>
         public static readonly Vector3 GuideStandStrada = new Vector3(1.200f, 0f, 0.625f);
-        /// <summary>Leva 和手沖：吧台最右邊的後角（收工的鈴的後面，不擋它）。</summary>
-        public static readonly Vector3 GuideStandRight = new Vector3(3.200f, 0f, 0.665f);
-        /// <summary>立牌（攤開的筆記本）的寬、高（斜靠在架子上）和往後仰的角度。</summary>
-        public const float GuideStandWidth = 0.180f;
-        public const float GuideStandHeight = 0.130f;
+        /// <summary>
+        /// Leva 和手沖：吧台最右邊的後角（收工的鈴的後面，不擋它）。吧台第二輪：筆記本放大了（字在手臂的距離看得清楚），
+        /// 往左、往前挪一點：右邊不超出檯面（3.30）、後面不超出檯面的邊（0.72）、前面不碰到鈴（鈴的後緣 0.625）。
+        /// </summary>
+        public static readonly Vector3 GuideStandRight = new Vector3(3.160f, 0f, 0.655f);
+        /// <summary>立牌（攤開的筆記本）的寬、高（斜靠在架子上）和往後仰的角度。吧台第二輪：18 × 13 → 24 × 16 公分（字放大）。</summary>
+        public const float GuideStandWidth = 0.240f;
+        public const float GuideStandHeight = 0.160f;
         public const float GuideStandTilt = 28f;
         /// <summary>筆記本的頁面（左下角）在架子原點的哪裡：頁面從這裡往上、往後仰。</summary>
         public static readonly Vector3 GuidePageOrigin = new Vector3(0f, 0.012f, -0.012f);

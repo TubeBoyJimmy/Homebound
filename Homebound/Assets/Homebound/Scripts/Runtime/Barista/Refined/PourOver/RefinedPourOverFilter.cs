@@ -160,23 +160,14 @@ namespace Homebound.Runtime.Barista
             void Cylinder(Vector3 cafeBase, float radius, float height, int segments, Rect uv)
                 => mesh.Lathe(m.Atlas, FromCafe(cafeBase), new[] { new Vector2(0f, 0f), new Vector2(radius, 0f), new Vector2(radius, height), new Vector2(0f, height) }, segments, uv);
 
-            // 牛奶冰箱：門（比櫃子的正面凸出 1–2.6 公分，蓋住原本那一格的木門和把手）、門封、橫向把手、下面的通風格子
+            // 牛奶冰箱（吧台第二輪 B 段）：門、門架上的牛奶瓶、布丁、三明治都是會動的零件（MilkFridge），自己畫；
+            // 這裡只畫門後面那一格的裡面（門關著的時候被門板擋住，打開才看得到）：淺色的內襯、一圈深色的門封、兩條層架
             Vector3 door = Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoor;
             float w = Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoorWidth, h = Homebound.Runtime.Locations.CafeSpec.MilkFridgeDoorHeight;
-            Box(door + new Vector3(-0.007f, 0f, 0f), new Vector3(0.026f, h, w), metal);
-            Box(door + new Vector3(-0.0205f, 0f, 0f), new Vector3(0.002f, h + 0.006f, 0.008f), dark);
-            Box(door + new Vector3(-0.05f, h / 2f - 0.07f, 0f), new Vector3(0.016f, 0.016f, w - 0.12f), metal);
-            foreach (float z in new[] { -w / 2f + 0.07f, w / 2f - 0.07f })
-                Box(door + new Vector3(-0.034f, h / 2f - 0.07f, z), new Vector3(0.03f, 0.012f, 0.012f), metal);
-            Box(door + new Vector3(-0.021f, -h / 2f + 0.035f, 0f), new Vector3(0.002f, 0.03f, w - 0.10f), dark);
-            Vector3[] items = Homebound.Runtime.Locations.CafeSpec.MilkFridgeItems;
-            for (int i = 0; i < 2; i++)
-            {
-                Cylinder(items[i], 0.045f, 0.22f, 10, white);
-                Cylinder(items[i] + Vector3.up * 0.22f, 0.018f, 0.03f, 8, metal);
-            }
-            Cylinder(items[2], 0.035f, 0.06f, 10, cream);
-            Box(items[3] + Vector3.up * 0.045f, new Vector3(0.05f, 0.09f, 0.12f), cream);
+            Box(door + new Vector3(0.0045f, 0f, 0f), new Vector3(0.002f, h - 0.02f, w - 0.02f), dark);
+            Box(door + new Vector3(0.0040f, 0f, 0f), new Vector3(0.002f, h - 0.06f, w - 0.06f), white);
+            foreach (float y in new[] { -0.12f, 0.12f })
+                Box(door + new Vector3(0.0035f, y, 0f), new Vector3(0.002f, 0.008f, w - 0.07f), metal);
 
             // 冰桶（蓋子往後掀開一點，裡面看得到冰塊）、冰勺
             Vector3 ice = Homebound.Runtime.Locations.CafeSpec.IceBin;
@@ -192,10 +183,8 @@ namespace Homebound.Runtime.Barista
             Cylinder(cocoa, 0.058f, 0.16f, 14, brown);
             Cylinder(cocoa + Vector3.up * 0.16f, 0.061f, 0.016f, 14, metal);
             Vector3 spoons = Homebound.Runtime.Locations.CafeSpec.CocoaSpoons;
+            // 量匙、攪拌匙是拿得起來的工具（吧台第二輪 B 段，CocoaScoop、StirSpoon），這裡只畫它們的小盤
             Box(spoons + new Vector3(0f, 0.004f, 0f), new Vector3(0.10f, 0.008f, 0.16f), dark);
-            Cylinder(spoons + new Vector3(-0.02f, 0.009f, -0.04f), 0.018f, 0.008f, 10, metal);
-            Box(spoons + new Vector3(-0.02f, 0.011f, 0.02f), new Vector3(0.008f, 0.004f, 0.08f), metal);
-            Box(spoons + new Vector3(0.025f, 0.011f, 0.005f), new Vector3(0.006f, 0.004f, 0.13f), metal);
 
             // 一疊工作用的盤子（8 個）、蛋糕夾
             Vector3 plates = Homebound.Runtime.Locations.CafeSpec.WorkPlates;

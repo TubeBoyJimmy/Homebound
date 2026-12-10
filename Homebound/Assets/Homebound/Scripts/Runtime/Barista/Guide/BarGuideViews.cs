@@ -21,6 +21,14 @@ namespace Homebound.Runtime.Barista
         public string How = string.Empty;
         public string Blocker = string.Empty;
         public bool Complete;
+        /// <summary>吧台第二輪：每一步是不是「一輪到它就已經好了」（卡上標「（已經好了）」；和 <see cref="Steps"/> 一一對應）。</summary>
+        public readonly List<bool> Already = new List<bool>();
+        /// <summary>吧台第二輪：要等的步驟的進度（「碼表停了 9／15 秒」）和比例（0–1；沒有是 -1）。沒有進度是空字串。</summary>
+        public string Progress = string.Empty;
+        public float ProgressFraction = -1f;
+        /// <summary>吧台給的一句提醒（幾秒內的；例如「蒸氣管上次打完沒擦」）。</summary>
+        public string Hint = string.Empty;
+        public const string AlreadyMark = "（已經好了）";
 
         public static BarGuideView Of(BarGuide guide, bool vr)
         {
@@ -36,6 +44,7 @@ namespace Homebound.Runtime.Barista
                 BarStepState state = run.Done[i] ? BarStepState.Done : run.Skipped[i] ? BarStepState.Skipped
                     : i == run.Current && !run.Complete ? BarStepState.Current : BarStepState.Later;
                 view.Steps.Add((state, steps[i].text, steps[i].optional));
+                view.Already.Add(run.Already != null && i < run.Already.Length && run.Already[i] && run.Done[i]);
             }
             if (!run.Complete && run.CurrentStep != null)
             {
@@ -43,8 +52,25 @@ namespace Homebound.Runtime.Barista
                 view.CurrentText = run.CurrentStep.text;
                 view.How = BarGuide.HowFor(run.CurrentStep, vr);
                 view.Blocker = guide.CurrentBlocker ?? string.Empty;
+                if (BarGuideConditions.Progress(run.CurrentStep, run, out string progress, out float fraction))
+                {
+                    view.Progress = progress ?? string.Empty;
+                    view.ProgressFraction = fraction;
+                }
             }
+            BarStation station = guide.Station;
+            if (station != null && station.Hint.Length > 0 && Time.time - station.HintAt < 6f) view.Hint = station.Hint;
             return view;
+        }
+
+        /// <summary>這一步在卡上的樣子：可以跳過、沒做、已經好了。</summary>
+        public string LabelOf(int index)
+        {
+            (BarStepState state, string text, bool optional) = Steps[index];
+            if (optional) text += "（可以跳過）";
+            if (state == BarStepState.Skipped) text += "（沒做）";
+            if (index < Already.Count && Already[index]) text += AlreadyMark;
+            return text;
         }
 
         /// <summary>一段純文字（逐字稿、測試用）：和畫面上的順序、字句一樣。</summary>
@@ -56,14 +82,17 @@ namespace Homebound.Runtime.Barista
             {
                 (BarStepState state, string text, bool optional) = Steps[i];
                 string mark = state == BarStepState.Done ? "[v]" : state == BarStepState.Skipped ? "[-]" : state == BarStepState.Current ? "[>]" : "[ ]";
-                sb.AppendLine($"{mark} {i + 1}. {text}{(optional ? "（可以跳過）" : string.Empty)}");
+                bool already = i < Already.Count && Already[i];
+                sb.AppendLine($"{mark} {i + 1}. {text}{(optional ? "（可以跳過）" : string.Empty)}{(already ? AlreadyMark : string.Empty)}");
             }
             if (Complete) sb.AppendLine("這一杯做好了。再拿起工具，就從頭開始下一杯。");
             else
             {
                 sb.AppendLine((vr ? "怎麼做：" : "怎麼按：") + How);
+                if (Progress.Length > 0) sb.AppendLine("進度：" + Progress);
                 if (Blocker.Length > 0) sb.AppendLine("現在不行：" + Blocker);
             }
+            if (Hint.Length > 0) sb.AppendLine("提醒：" + Hint);
             return sb.ToString();
         }
     }
@@ -137,9 +166,11 @@ namespace Homebound.Runtime.Barista
             // 先量高度
             float h = pad + Height(_title, view.Title, inner - 28f) + Height(_small, view.Reason, inner) + 6f;
             for (int i = 0; i < view.Steps.Count; i++)
-                h += Height(view.Steps[i].state == BarStepState.Current ? _current : _step, Label(view.Steps[i]), inner - 20f) + 2f;
+                h += Height(view.Steps[i].state == BarStepState.Current ? _current : _step, view.LabelOf(i), inner - 20f) + 2f;
             h += 8f + (view.Complete ? Height(_how, "這一杯做好了！再拿起工具，就從頭開始下一杯。", inner) : Height(_how, "怎麼按：" + view.How, inner));
+            if (view.Progress.Length > 0) h += Height(_how, view.Progress, inner) + (view.ProgressFraction >= 0f ? 10f : 0f);
             if (view.Blocker.Length > 0) h += Height(_block, "現在不行：" + view.Blocker, inner);
+            if (view.Hint.Length > 0) h += Height(_block, "提醒：" + view.Hint, inner);
             h += 6f + Height(_small, Footer(), inner) + pad;
 
             var card = new Rect(x, y, width, Mathf.Min(h, screen.y - y - 20f));
@@ -155,27 +186,32 @@ namespace Homebound.Runtime.Barista
                 Color color = state == BarStepState.Done ? new Color(0.62f, 0.80f, 0.62f) : state == BarStepState.Skipped ? new Color(0.6f, 0.6f, 0.6f)
                     : state == BarStepState.Current ? Color.white : new Color(0.68f, 0.66f, 0.62f, optional ? 0.6f : 0.85f);
                 style.normal.textColor = color;
-                float lineHeight = Height(style, Label(view.Steps[i]), inner - 20f);
+                string label = view.LabelOf(i);
+                float lineHeight = Height(style, label, inner - 20f);
                 Mark(new Rect(x + pad, cy + 5f, 10f, 10f), state);
                 if (state == BarStepState.Current) Fill(new Rect(x + 4f, cy - 1f, 4f, lineHeight + 2f), new Color(1f, 0.75f, 0.3f));
-                GUI.Label(new Rect(x + pad + 18f, cy, inner - 20f, lineHeight), Label(view.Steps[i]), style);
+                GUI.Label(new Rect(x + pad + 18f, cy, inner - 20f, lineHeight), label, style);
                 cy += lineHeight + 2f;
             }
             cy += 8f;
             cy = Line(_how, view.Complete ? "這一杯做好了！再拿起工具，就從頭開始下一杯。" : "怎麼按：" + view.How, x + pad, cy, inner);
+            if (view.Progress.Length > 0)
+            {
+                // 要等的步驟：一行進度和一條小進度條（看得出還要等多久、到了沒）
+                cy = Line(_how, view.Progress, x + pad, cy, inner);
+                if (view.ProgressFraction >= 0f)
+                {
+                    Fill(new Rect(x + pad, cy + 2f, inner, 5f), new Color(0.35f, 0.32f, 0.28f));
+                    Fill(new Rect(x + pad, cy + 2f, inner * Mathf.Clamp01(view.ProgressFraction), 5f), new Color(1f, 0.75f, 0.3f));
+                    cy += 10f;
+                }
+            }
             if (view.Blocker.Length > 0) cy = Line(_block, "現在不行：" + view.Blocker, x + pad, cy, inner);
+            if (view.Hint.Length > 0) cy = Line(_block, "提醒：" + view.Hint, x + pad, cy, inner);
             Line(_small, Footer(), x + pad, cy + 6f, inner);
         }
 
         string Footer() => "[N] 收起筆記　[Shift+N] 換一種做法";
-
-        static string Label((BarStepState state, string text, bool optional) step)
-        {
-            string text = step.text;
-            if (step.optional) text += "（可以跳過）";
-            if (step.state == BarStepState.Skipped) text += "（沒做）";
-            return text;
-        }
 
         static float Height(GUIStyle style, string text, float width) => string.IsNullOrEmpty(text) ? 0f : style.CalcHeight(new GUIContent(text), width);
 
@@ -324,6 +360,11 @@ namespace Homebound.Runtime.Barista
     public sealed class BarGuideStand : MonoBehaviour
     {
         const int FontSize = 48;
+        /// <summary>
+        /// 字的大小（吧台第二輪：bar1 的 6.5 公釐在手臂的距離看不清楚）：「1.0」的字高幾公尺。現在這一步的字是它的 1.25 倍（約 1.06 公分：60 公分外約 1 度），
+        /// 「怎麼做」1.05 倍。換行的寬度照頁寬和字高算（<see cref="UnitsFor"/>）。
+        /// </summary>
+        public const float CharHeight = 0.0085f;
         static readonly string[] FontNames = { "Microsoft JhengHei UI", "Microsoft JhengHei", "PMingLiU", "Noto Sans CJK TC", "Arial Unicode MS", "Arial" };
         static Font s_Font;
 
@@ -424,7 +465,7 @@ namespace Homebound.Runtime.Barista
             text.alignment = TextAlignment.Left;
             text.richText = true;
             text.color = new Color(0.16f, 0.12f, 0.09f);
-            text.characterSize = 0.0065f / (FontSize * 0.1f);
+            text.characterSize = CharHeight / (FontSize * 0.1f);
             var renderer = go.GetComponent<MeshRenderer>();
             _textMaterial.mainTexture = Font.material.mainTexture;
             renderer.sharedMaterial = _textMaterial;
@@ -469,40 +510,80 @@ namespace Homebound.Runtime.Barista
             if (_guide == null || _left == null) return;
             BarGuideView view = BarGuideView.Of(_guide, vr: true);
             var left = new StringBuilder();
-            left.AppendLine(Size(Wrap(view.Title.Replace("店長的筆記：", string.Empty), 16), 1.2f));
-            if (view.Reason.Length > 0) left.AppendLine(Size(Wrap("（" + view.Reason + "）", 20), 0.8f));
-            left.AppendLine();
-            // 做完的（或沒做就過了的）最後四步
+            left.AppendLine(Size(Wrap(view.Title.Replace("店長的筆記：", string.Empty), UnitsFor(1.15f)), 1.15f));
+            if (view.Reason.Length > 0) left.AppendLine(Size(Wrap("（" + view.Reason + "）", UnitsFor(0.85f)), 0.85f));
+            // 做完的（或沒做就過了的）最後三步；「一輪到它就已經好了」的標出來
             var finished = new List<int>();
             for (int i = 0; i < view.Steps.Count; i++)
                 if (view.Steps[i].state == BarStepState.Done || view.Steps[i].state == BarStepState.Skipped) finished.Add(i);
-            for (int k = Mathf.Max(0, finished.Count - 4); k < finished.Count; k++)
+            for (int k = Mathf.Max(0, finished.Count - 3); k < finished.Count; k++)
             {
-                (BarStepState state, string text, bool _) = view.Steps[finished[k]];
-                left.AppendLine(Size((state == BarStepState.Done ? "√ " : "－ ") + Wrap(text, 20), 0.85f));
+                int i = finished[k];
+                (BarStepState state, string text, bool _) = view.Steps[i];
+                bool already = i < view.Already.Count && view.Already[i];
+                left.AppendLine(Size((state == BarStepState.Done ? "√ " : "－ ") + Wrap(text + (already ? BarGuideView.AlreadyMark : string.Empty), UnitsFor(0.9f) - 2), 0.9f));
             }
             _left.text = left.ToString();
 
             var right = new StringBuilder();
             if (view.Complete)
             {
-                right.AppendLine(Size("這一杯做好了！", 1.2f));
-                right.AppendLine(Size(Wrap("再拿起工具，就從頭開始下一杯。", 18), 0.9f));
+                right.AppendLine(Size("這一杯做好了！", 1.25f));
+                right.AppendLine(Size(Wrap("再拿起工具，就從頭開始下一杯。", UnitsFor(1.0f)), 1.0f));
             }
             else
             {
-                right.AppendLine(Size($"→ 第 {view.CurrentIndex + 1} 步／共 {view.Steps.Count} 步", 0.8f));
-                right.AppendLine(Size(Wrap(view.CurrentText, 16), 1.1f));
-                right.AppendLine(Size(Wrap("怎麼做：" + view.How, 20), 0.85f));
-                if (view.Blocker.Length > 0) right.AppendLine(Size("<color=#a0401a>" + Wrap("現在不行：" + view.Blocker, 20) + "</color>", 0.85f));
-                if (view.CurrentIndex + 1 < view.Steps.Count)
-                    right.AppendLine(Size("<color=#7a6e60>下一步：" + Wrap(view.Steps[view.CurrentIndex + 1].text, 18) + "</color>", 0.75f));
+                right.AppendLine(Size($"→ 第 {view.CurrentIndex + 1} 步／共 {view.Steps.Count} 步", 0.85f));
+                right.AppendLine(Size(Wrap(view.CurrentText, UnitsFor(1.25f)), 1.25f));
+                right.AppendLine(Size(Wrap("怎麼做：" + view.How, UnitsFor(1.05f)), 1.05f));
+                if (view.Progress.Length > 0) right.AppendLine(Size("<color=#8a5a10>" + Wrap("進度：" + view.Progress, UnitsFor(1.0f)) + "</color>", 1.0f));
+                if (view.Blocker.Length > 0) right.AppendLine(Size("<color=#a0401a>" + Wrap("現在不行：" + view.Blocker, UnitsFor(1.0f)) + "</color>", 1.0f));
             }
-            right.AppendLine(Size("<color=#7a6e60>（戳頁角：換一種做法）</color>", 0.7f));
+            if (view.Hint.Length > 0) right.AppendLine(Size("<color=#a0401a>" + Wrap("提醒：" + view.Hint, UnitsFor(0.9f)) + "</color>", 0.9f));
+            right.AppendLine(Size("<color=#7a6e60>（戳頁角：換一種做法）</color>", 0.8f));
             _right.text = right.ToString();
         }
 
+        /// <summary>一頁一行放得下幾個「單位」（中文字算 2）：頁寬（減掉邊界）÷ 字高。字大小是 <see cref="CharHeight"/> 的幾倍。</summary>
+        public static int UnitsFor(float scale)
+        {
+            float pageText = BaristaLayout.GuideStandWidth / 2f - 0.012f;
+            return Mathf.Max(8, 2 * Mathf.FloorToInt(pageText / (CharHeight * scale) * 0.92f));
+        }
+
         static string Size(string text, float scale) => $"<size={Mathf.RoundToInt(FontSize * scale)}>{text}</size>";
+
+        /// <summary>
+        /// 量字的高度（公尺）：用筆記本同一套字型、大小寫一個「店」字，量它的外框（吧台第二輪：用假的 XR 量字的高度和視角）。
+        /// 量不到（字型沒有產生網格）時回傳 0。
+        /// </summary>
+        public float MeasureCharHeight(float scale)
+        {
+            if (_textRoot == null) return 0f;
+            var go = new GameObject("量字的高度");
+            go.transform.SetParent(_textRoot, false);
+            go.transform.rotation = Quaternion.identity;
+            var text = go.AddComponent<TextMesh>();
+            text.font = Font;
+            text.fontSize = FontSize;
+            text.characterSize = CharHeight / (FontSize * 0.1f);
+            text.anchor = TextAnchor.UpperLeft;
+            text.richText = true;
+            text.text = Size("店", scale);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = _textMaterial;
+            float height = r.bounds.size.y;
+            Destroy(go);
+            return height;
+        }
+
+        /// <summary>兩頁的字的外框（世界座標；測試用）。</summary>
+        public Bounds TextBounds()
+        {
+            Bounds b = _left.GetComponent<Renderer>().bounds;
+            b.Encapsulate(_right.GetComponent<Renderer>().bounds);
+            return b;
+        }
 
         /// <summary>照寬度換行：中文字算 2、其他算 1，超過 units 就換行。</summary>
         public static string Wrap(string text, int units)

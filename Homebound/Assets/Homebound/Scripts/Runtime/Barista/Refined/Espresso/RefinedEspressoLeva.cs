@@ -58,7 +58,7 @@ namespace Homebound.Runtime.Barista
             }
             foreach (float side in new[] { -1f, 1f })
             {
-                SteamLever(b, m, side);
+                // 蒸氣撥桿會動（吧台第二輪 B 段）：拿出來自己一個零件（RefinedMilkParts.LevaLever），不併在機身裡
                 SteamWand(b, m, side);
             }
             HotWater(b, m);
@@ -301,7 +301,8 @@ namespace Homebound.Runtime.Barista
             float x = side * 0.345f;
             b.Use(m.Chrome);
             b.Sphere(L(x, 0.305f, PanelZ - 0.006f), 0.013f, 16, 8);
-            Vector3[] corners = { L(x, 0.305f, PanelZ - 0.004f), L(side * 0.360f, 0.305f, 0.145f), L(side * 0.361f, 0.185f, 0.140f) };
+            // 吧台第二輪 B 段：管口抬高到和 Strada 一樣（BaristaLayout.SteamTipY；照片量的管口離滴水盤只有 1 公分多，奶缸放不進去）
+            Vector3[] corners = { L(x, 0.305f, PanelZ - 0.004f), L(side * 0.360f, 0.305f, 0.145f), L(side * BaristaLayout.LevaWandOffsetX, BaristaLayout.SteamTipY + 0.028f, BaristaLayout.LevaWandTipZ - Z0) };
             b.Tube(RefinedEspressoMesh.Rounded(corners, 0.030f, 7), 0.0058f, 12, false, false);
             Vector3 tip = corners[2];
             b.Push(tip, Quaternion.FromToRotation(Vector3.up, Vector3.down));
