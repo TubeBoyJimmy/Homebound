@@ -433,6 +433,10 @@ namespace Homebound.Tests.PlayMode.Photo
             Assert.IsTrue(Mode.Album.Cells.All(c => !c.Missing && PhotoThumbnails.Get(c.Entry, loadNow: false) != null), "三格都有縮圖");
             Mode.Album.Close();
             yield return null;
+
+            // 手機的相簿頁：這一筆回憶算「有照片」（旁邊會畫縮圖）；文字照舊
+            Assert.AreEqual(1, Root.Phone.AlbumPhotoRowCount(), "手機的相簿頁：一筆有照片的回憶");
+            StringAssert.Contains("在公園拍的照片", Root.Phone.BuildAlbumText());
         }
 
         [UnityTest]

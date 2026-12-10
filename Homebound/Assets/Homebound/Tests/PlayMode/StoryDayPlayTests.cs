@@ -125,6 +125,8 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(State.Story.RequirementsActive, "用的是測試的假資料");
             var seen = new List<string>();
             SetHer(RelationshipStage.Friends, 15, 12);
+            // 第八批 W4-H：第一次約會多了「知道她幾件事」的條件；這個測試看的是一天的流程，不是那個條件。
+            State.Story.Rules.Requirement("first_date").facts = 0;
             DepartureData hers = NextDaySheRides(DeparturePeriod.OnTime);
             int day = State.Clock.Day;
             int moneyAtStart = State.Story.Money;
@@ -136,7 +138,7 @@ namespace Homebound.Tests.PlayMode
             Assert.IsTrue(View.IsChoosing, "選班次的選單");
             StringAssert.Contains("錢包 " + CommuteLoop.Yen(moneyAtStart), Loop.LastMessage);
             string label = View.Options.First(o => o.Contains(GameClock.Format(hers.departureMinute) + " 發車"));
-            StringAssert.Contains("收入 " + CommuteLoop.Yen(State.Story.Rules.incomeOnTime), label, "選項上寫這一班的收入");
+            StringAssert.Contains("可以花的錢 +" + CommuteLoop.Yen(State.Story.Rules.incomeOnTime), label, "選項上寫這一班能多多少可以花的錢");
             yield return null;
             Assert.IsTrue(Root.Router.Submit(Intent.Choose(View, View.Options.ToList().IndexOf(label))).Accepted);
             yield return WaitForSwitch();
@@ -210,9 +212,10 @@ namespace Homebound.Tests.PlayMode
             // 當天總結：收支
             yield return WaitUntil(() => Loop.Phase == CommutePhase.Street && !Root.Locations.IsTransitioning, "她回家了");
             yield return FinishToSummary();
-            StringAssert.Contains("今天收入 +" + CommuteLoop.Yen(2000), Loop.Summary);
+            int income = State.Story.Rules.incomeOnTime;
+            StringAssert.Contains("今天收入 +" + CommuteLoop.Yen(income), Loop.Summary);
             StringAssert.Contains("支出 −" + CommuteLoop.Yen(1600), Loop.Summary);
-            StringAssert.Contains("錢包 " + CommuteLoop.Yen(moneyAtStart + 2000 - 1600), Loop.Summary);
+            StringAssert.Contains("錢包 " + CommuteLoop.Yen(moneyAtStart + income - 1600), Loop.Summary);
             StringAssert.Contains("約會：", Loop.Summary);
             StringAssert.Contains("相簿：", Loop.Summary);
             Assert.AreEqual(day, State.Story.Dates.Single().day);

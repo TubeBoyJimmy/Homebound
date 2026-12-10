@@ -115,8 +115,16 @@ namespace Homebound.Runtime.Locations
         {
             if (_state == null || location == null || location.Definition == null) return false;
             int today = _events != null ? _events.Today : _state.Clock.Day;
-            return _state.Company.Allows(CharacterIds.Heroine, location.Definition.id, today);
+            if (_state.Company.Allows(CharacterIds.Heroine, location.Definition.id, today)) return true;
+            // 第八批 W4-B（nights）：去同行目的地的路上被困住的地方（受困的電梯：她答應來你家、電梯真的困住時；由通勤流程判斷）
+            return HeroinePrivateEnRoute != null && HeroinePrivateEnRoute(location);
         }
+
+        /// <summary>
+        /// 第八批 W4-B（nights）：去同行目的地的路上，她能不能在這個 Private 地點（R17：只在同行成立的那一天、真的被困在路上時；由通勤流程設定）。
+        /// 沒有設定時沒有這條路（照原本只看同行的目的地）。
+        /// </summary>
+        public Func<LocationRoot, bool> HeroinePrivateEnRoute { get; set; }
 
         /// <summary>依目前的條件重新決定她在不在目前的地點（例如通勤流程換了階段，或她的模型剛載入完成）。</summary>
         public void RefreshHeroine()

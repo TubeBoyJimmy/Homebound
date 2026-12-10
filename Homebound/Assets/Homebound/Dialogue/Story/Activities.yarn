@@ -609,11 +609,18 @@ title: Act_arcade_photo_booth
     她: 會開始數數字。……簾子留一點縫，好嗎？看得到外面，就不怕了。
     <<learn "afraid_of_small_spaces">>
 <<endif>>
-（螢幕開始倒數。三、二、一——）
+（螢幕開始倒數。）
 -> 比個手勢？
     她: 手勢……我只會比 YA。……好啦，比 YA。
 -> （看著鏡頭笑）
     她: ……你笑得好自然。不公平。
+（三、二、一——）
+===
+
+title: Act_arcade_photo_booth_print
+---
+// 拍貼機的第二段：流程在真的拍完那一張之後接過來（CommuteLoop.Activities 的 PhotoBoothPrintNode）。節點的名字不要改。
+// 照片存進這次約會的相簿；話題和禮物接在這一段後面。
 （照片印出來了。她拿著那張小小的照片，看了好久。）
 <<if first_visit()>>
     她: 你看，我眼睛閉起來了。……算了，這樣也很像我。

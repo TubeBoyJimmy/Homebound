@@ -4,7 +4,7 @@
     {
       "id": "cafe",
       "name": "咖啡廳",
-      "cost": 1200,
+      "cost": 1700,
       "afterWork": true,
       "saturday": true,
       "fit": [ { "fact": "likes_hot_cocoa", "score": 1 }, { "fact": "likes_window_seat", "score": 1 } ],
@@ -30,7 +30,7 @@
     {
       "id": "aquarium",
       "name": "水族館",
-      "cost": 4400,
+      "cost": 6200,
       "afterWork": true,
       "saturday": true,
       "fit": [ { "fact": "likes_aquarium", "score": 2 } ],
@@ -43,7 +43,7 @@
     {
       "id": "restaurant",
       "name": "餐廳",
-      "cost": 3600,
+      "cost": 5000,
       "afterWork": true,
       "saturday": true,
       "fit": [ { "fact": "likes_napolitan", "score": 2 }, { "fact": "bad_at_cooking", "score": 1 } ],
@@ -55,7 +55,7 @@
     {
       "id": "cinema",
       "name": "電影院",
-      "cost": 3800,
+      "cost": 5300,
       "afterWork": true,
       "saturday": true,
       "fit": [ { "fact": "likes_gentle_films", "score": 2 } ],
@@ -87,15 +87,15 @@
       "fit": [ { "fact": "dislikes_noisy_crowds", "score": -1 } ],
       "moodFit": [ { "mood": "Happy", "score": 2 }, { "mood": "Tired", "score": -2 }, { "mood": "Stressed", "score": -1 } ],
       "activities": [
-        { "id": "crane_game", "name": "夾娃娃機", "cost": 500, "fit": [ { "fact": "shark_keychain", "score": 2 }, { "fact": "neighborhood_cat", "score": 1 } ], "reveals": "shark_keychain", "node": "Act_arcade_crane_game" },
-        { "id": "rhythm_game", "name": "音樂遊戲", "cost": 400, "fit": [ { "fact": "dislikes_noisy_crowds", "score": -2 } ], "reveals": "dislikes_noisy_crowds", "node": "Act_arcade_rhythm_game" },
-        { "id": "photo_booth", "name": "拍貼機", "cost": 500, "fit": [ { "fact": "afraid_of_small_spaces", "score": -1 } ], "reveals": "afraid_of_small_spaces", "node": "Act_arcade_photo_booth" }
+        { "id": "crane_game", "name": "夾娃娃機", "cost": 700, "fit": [ { "fact": "shark_keychain", "score": 2 }, { "fact": "neighborhood_cat", "score": 1 } ], "reveals": "shark_keychain", "node": "Act_arcade_crane_game" },
+        { "id": "rhythm_game", "name": "音樂遊戲", "cost": 600, "fit": [ { "fact": "dislikes_noisy_crowds", "score": -2 } ], "reveals": "dislikes_noisy_crowds", "node": "Act_arcade_rhythm_game" },
+        { "id": "photo_booth", "name": "拍貼機", "cost": 700, "fit": [ { "fact": "afraid_of_small_spaces", "score": -1 } ], "reveals": "afraid_of_small_spaces", "node": "Act_arcade_photo_booth" }
       ]
     },
     {
       "id": "beach",
       "name": "海邊",
-      "cost": 1200,
+      "cost": 1700,
       "afterWork": false,
       "saturday": true,
       "fit": [ { "fact": "wants_sunset_sea", "score": 2 }, { "fact": "hometown_tea", "score": 1 } ],
@@ -109,7 +109,7 @@
     {
       "id": "hill_trail",
       "name": "山上的步道",
-      "cost": 1000,
+      "cost": 1400,
       "afterWork": false,
       "saturday": true,
       "fit": [ { "fact": "weak_stamina", "score": -1 }, { "fact": "hometown_tea", "score": 1 } ],
@@ -117,21 +117,21 @@
       "activities": [
         { "id": "trail", "name": "爬步道", "cost": 0, "fit": [ { "fact": "weak_stamina", "score": -2 } ], "reveals": "weak_stamina", "node": "Act_hill_trail_trail" },
         { "id": "lookout", "name": "山頂的觀景台", "cost": 0, "fit": [ { "fact": "hometown_tea", "score": 2 }, { "fact": "likes_lit_windows", "score": 1 } ], "reveals": "hometown_tea", "node": "Act_hill_trail_lookout" },
-        { "id": "pavilion", "name": "在涼亭吃便當", "cost": 800, "fit": [ { "fact": "bad_at_cooking", "score": 1 } ], "reveals": "bad_at_cooking", "node": "Act_hill_trail_pavilion" }
+        { "id": "pavilion", "name": "在涼亭吃便當", "cost": 1100, "fit": [ { "fact": "bad_at_cooking", "score": 1 } ], "reveals": "bad_at_cooking", "node": "Act_hill_trail_pavilion" }
       ]
     },
     {
       "id": "amusement_park",
       "name": "遊樂園",
-      "cost": 9000,
+      "cost": 12600,
       "afterWork": false,
       "saturday": true,
       "fit": [ { "fact": "likes_dusk_ferris_wheel", "score": 2 }, { "fact": "dislikes_thrill_rides", "score": -1 }, { "fact": "dislikes_noisy_crowds", "score": -1 } ],
       "moodFit": [ { "mood": "Happy", "score": 2 }, { "mood": "Tired", "score": -1 } ],
       "activities": [
         { "id": "ferris_wheel", "name": "坐摩天輪", "cost": 0, "fit": [ { "fact": "likes_dusk_ferris_wheel", "score": 3 }, { "fact": "likes_window_seat", "score": 1 } ], "reveals": "likes_dusk_ferris_wheel", "node": "Act_amusement_park_ferris_wheel" },
-        { "id": "shooting_stall", "name": "射擊攤位", "cost": 600, "fit": [], "reveals": "dislikes_thrill_rides", "node": "Act_amusement_park_shooting_stall" },
-        { "id": "crepe_stand", "name": "可麗餅攤", "cost": 1000, "fit": [ { "fact": "friday_pudding", "score": 1 }, { "fact": "likes_hot_cocoa", "score": 1 } ], "reveals": "", "node": "Act_amusement_park_crepe_stand" }
+        { "id": "shooting_stall", "name": "射擊攤位", "cost": 800, "fit": [], "reveals": "dislikes_thrill_rides", "node": "Act_amusement_park_shooting_stall" },
+        { "id": "crepe_stand", "name": "可麗餅攤", "cost": 1400, "fit": [ { "fact": "friday_pudding", "score": 1 }, { "fact": "likes_hot_cocoa", "score": 1 } ], "reveals": "", "node": "Act_amusement_park_crepe_stand" }
       ]
     }
   ]

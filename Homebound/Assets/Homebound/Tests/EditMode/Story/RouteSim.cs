@@ -19,8 +19,12 @@ namespace Homebound.Tests.EditMode.StoryLayer
     /// 星期六是可以玩的一天（約好了就和她出門，沒有就去咖啡廳打工）、新的去處（約會由活動點組成）、舊去處的第二件事、整次約會合計最多兩個話題。
     /// 沒有打開時和以前一模一樣（現有的測試照舊）。
     /// </para>
+    /// <para>
+    /// 第八批 W4-H（balance）：<see cref="World.Dialogue"/> 打開時，另外照 .yarn 的寫法補上對話裡的回憶、知道、「記得」的選項、日曆上的日子、
+    /// 拍照，並記下「想做的事錢不夠」（寫在 RouteSim.Dialogue.cs）。沒有打開時和以前一模一樣。
+    /// </para>
     /// </summary>
-    public sealed class RouteSim
+    public sealed partial class RouteSim
     {
         // ---- 對話裡的數字（和 .yarn 對照；改了 .yarn 要一起改）----
 
@@ -74,6 +78,22 @@ namespace Homebound.Tests.EditMode.StoryLayer
             /// 沒有打開時和以前一模一樣（現有的測試照舊）。
             /// </summary>
             public bool Daily;
+            /// <summary>
+            /// 第八批 W4-H（balance）：照 .yarn 的寫法補上對話裡的東西——事件留下的回憶（第一次聊開、員工證、交換聯絡方式、第一次約會、來你家、一日店長、告白）、
+            /// 事件和約會的對話裡知道、用上的事、日曆上的日子（特展、生日、上映）、拍照（<see cref="Bot.Photos"/>），以及「想做的事錢不夠」的紀錄。
+            /// 沒有打開時和以前一模一樣（現有的測試照舊）。
+            /// </summary>
+            public bool Dialogue;
+
+            // ---- 第八批 W4-B（nights）：兩個夜晚的事件（E5、E6）的掛勾；由 Tests/EditMode/Nights/NightsRouteSim.cs 設定。沒有設定時和以前一模一樣 ----
+            /// <summary>選完班次之後（可以換成別的班次）：模擬、哪一天、選好的班次 id → 要搭的班次 id。</summary>
+            public Func<RouteSim, int, string, string> NightsTrain;
+            /// <summary>這一天她的行程要不要換（E5 的那一天她加班拖到末班車）：模擬、哪一天 → 這一天用的行程；null 照原本的班表。</summary>
+            public Func<RouteSim, int, CommuteSchedule> NightsSchedule;
+            /// <summary>上車之後、車上的事件之前：回傳 true 表示這一趟是 E5（車上不再有別的事件、她不會睡著、下車後沒有撐傘）。</summary>
+            public Func<RouteSim, CommuteDayPlan, List<string>, bool> NightsRide;
+            /// <summary>她來你家（E13）之前：一起搭的那一趟電梯（E6）。</summary>
+            public Action<RouteSim, int, List<string>> NightsBeforeVisit;
         }
 
         /// <summary>機器人玩家的做法。</summary>
@@ -112,6 +132,28 @@ namespace Homebound.Tests.EditMode.StoryLayer
             public virtual bool Observes => false;
             /// <summary>她在月台時會不會請她喝一罐（一天一次）。</summary>
             public virtual bool BuysDrinks => false;
+
+            // ---- 第八批 W4-H（World.Dialogue）----
+
+            /// <summary>約會時拍不拍照：每一次都問她、只有她提議時答應（每個選單選第一個的玩家）、從不拍。</summary>
+            public virtual PhotoHabit Photos => PhotoHabit.WhenSheOffers;
+            /// <summary>今天搭哪一班（回傳班次 id；null＝照她的訊息選，和以前一樣）。加班賺錢的機器人用這個一直搭最晚的那一班。</summary>
+            public virtual string ChooseDeparture(RouteSim sim, Timetable timetable, int day) => null;
+            /// <summary>知道她的生日時，那天早上要不要先買一樣禮物（回傳 item 的 id，或 null＝不準備）。</summary>
+            public virtual string BirthdayGift(RouteSim sim) => null;
+            /// <summary>對話裡會不會選「多問一句」的那條路（一日店長最後「下次換你煮給我喝？」→ 知道她想學手沖）。每個選單選第一個的玩家不會。</summary>
+            public virtual bool AsksFollowUps => false;
+        }
+
+        /// <summary>第八批 W4-H：約會時拍不拍照。</summary>
+        public enum PhotoHabit
+        {
+            /// <summary>從不拍（她提議也婉拒）。</summary>
+            Never,
+            /// <summary>只有她提議時答應（她心情好、曖昧以上、這個去處還沒拍過，在約會的事件之後提）。</summary>
+            WhenSheOffers,
+            /// <summary>每一次約會都問她「可以拍一張嗎？」（她可以說不要；被拒絕就好好接受）。</summary>
+            EveryDate,
         }
 
         public readonly World W;
@@ -210,11 +252,14 @@ namespace Homebound.Tests.EditMode.StoryLayer
             var events = new List<string>();
             int moneyBefore = Story.Money;
             string departure = ChooseTrain(day);
+            if (W.NightsTrain != null) departure = W.NightsTrain(this, day, departure);
             var plan = new CommuteDayPlan(_timetable, _schedule, State.Seed, day, departure);
+            if (W.NightsSchedule?.Invoke(this, day) is CommuteSchedule late) plan = new CommuteDayPlan(_timetable, late, State.Seed, day, departure);
             State.Relationships.SetMood(CharacterIds.Heroine, DailyMood.Roll(State.Seed, day, CharacterIds.Heroine));
             bool present = plan.HeroineRides && State.Route.CanShareTrain(CharacterIds.Heroine);
             State.Company.End();
             string dateNote = string.Empty;
+            DialogueBirthday(day, present, events);
 
             // 第八批 W4-A（World.Daily）：她今天在做的小事、睡著、今天很糟、誤點、下雨（照遊戲的做法；沒有打開時什麼都不做）
             HabitInfo habit = W.Daily && present && Her.stage >= RelationshipStage.Acquaintance ? DailyLife.HabitToday(State.Seed, day, Story, Her.stage) : null;
@@ -223,14 +268,16 @@ namespace Homebound.Tests.EditMode.StoryLayer
             if (badDay) DailyBadDay(plan, events);
             else if (present) TryEvent(plan.PlatformSlotId, PlatformId, plan, events);
             if (W.Daily && present) DailyDelayAndDrink(plan, habit, events);
-            bool dozing = W.Daily && present && Her.mood == Mood.Tired && plan.Period != DeparturePeriod.OnTime && Her.stage >= RelationshipStage.Acquaintance
+            // 第八批 W4-B（nights）：這一趟是 E5（末班車睡過頭）的話，車上不再有別的事件、她不會自己睡著
+            bool night = W.NightsRide != null && present && W.NightsRide(this, plan, events);
+            bool dozing = !night && W.Daily && present && Her.mood == Mood.Tired && plan.Period != DeparturePeriod.OnTime && Her.stage >= RelationshipStage.Acquaintance
                 && DailyLife.Dozes(State.Seed, day, Story.Rules);
             if (dozing) events.Add("睡著了");
             if (habit != null && habit.Place == DailyPlace.Train && !dozing && Player.Observes) Observe(habit, day, events);
             for (int s = 0; s < plan.StationCount - 1; s++)
             {
                 // 她睡著的這一趟：不會有任何事件、不能找她聊天（R8）
-                if (dozing) break;
+                if (dozing || night) break;
                 if (present) TryEvent(plan.SegmentSlotId(s), CarId, plan, events);
                 if (s == 0 && present && Player.TalksOnTrain) TryTrainChat(plan, events);
             }
@@ -248,7 +295,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     if (after != null && after.DestinationId == "his_room") Visit(plan, events);
                 }
             }
-            else if (W.Daily && present && !dozing && Her.stage >= RelationshipStage.Chatting && DailyLife.IsRainy(State.Seed, day, Story.Rules)) Umbrella(plan, events);
+            else if (!night && W.Daily && present && !dozing && Her.stage >= RelationshipStage.Chatting && DailyLife.IsRainy(State.Seed, day, Story.Rules)) Umbrella(plan, events);
 
             // 一天結束：收入、同行結束、戒心和結局
             State.Company.End();
@@ -264,7 +311,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
             {
                 bool[] met =
                 {
-                    Story.KnownCount >= confess.facts, Story.KnownDeepCount >= confess.deepFacts, Story.MemoryCount >= confess.memories,
+                    Story.KnownCount >= confess.facts, Story.KnownDeepCount >= confess.deepFacts, Story.MilestoneMemoryCount >= confess.memories,
                     Story.CountMemories(MemoryKind.Unforgettable) >= confess.unforgettable, r.affection >= confess.affection, r.trust >= confess.trust,
                 };
                 for (int i = 0; i < met.Length; i++)
@@ -279,6 +326,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 (ending != Ending.None ? $"｜結局：{ending}" : "");
             DayLines.Add(line);
             _log.AppendLine(line);
+            DialogueEndOfDay(day);
             if (TopicsExhaustedDay < 0 && day > 7 && NoTopicsLeftAnywhere()) TopicsExhaustedDay = day;
         }
 
@@ -296,6 +344,9 @@ namespace Homebound.Tests.EditMode.StoryLayer
         /// <summary>照她的訊息選班次（交換聯絡方式之後才有）；沒有訊息就搭準時的慣用班次（和 PlayMode 的路線機器人一樣）。</summary>
         string ChooseTrain(int day)
         {
+            // 第八批 W4-H：機器人自己決定搭哪一班（加班賺錢的：一直搭最晚的那一班）
+            string own = W.Dialogue ? Player.ChooseDeparture(this, _timetable, day) : null;
+            if (!string.IsNullOrEmpty(own) && _timetable.FindDeparture(own) != null) return own;
             string fallback = _timetable.DeparturesIn(DeparturePeriod.OnTime)[0].id;
             DepartureData hers = _schedule.DepartureOn(State.Seed, day);
             if (!State.Route.CanShareTrain(CharacterIds.Heroine)) return fallback;
@@ -348,7 +399,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
             if (s.Stage == RelationshipStage.Acquaintance)
             {
                 if (!s.CanAsk("talk")) return;
-                if (s.Ask("talk").IsAccepted) s.Relate(3, 2, 0, "第一次聊開");
+                if (s.Ask("talk").IsAccepted)
+                {
+                    s.Relate(3, 2, 0, "第一次聊開");
+                    DialogueFirstTalk(s.Day);
+                }
                 else s.RespectLastRefusal();
                 return;
             }
@@ -360,6 +415,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
         void DroppedBadge(EventSession s)
         {
             s.Relate(3, 2, 0, "撿到員工證還給她");
+            DialogueBadge(s.Day);
             if (s.CanAsk("greet"))
             {
                 ConsentResolution r = s.Ask("greet");
@@ -388,10 +444,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
             else s.Relate(1, 1, 0, "在車上聊了幾句");
         }
 
-        static void Exchanged(EventSession s)
+        void Exchanged(EventSession s)
         {
             s.Relate(2, 2, 0, "交換了聯絡方式");
             s.SetFlag("contacts_exchanged");
+            DialogueContacts(s.Day);
         }
 
         /// <summary>E11 下班後的邀約：朋友 → 第一次約會（只有咖啡廳）；曖昧以上 → 再約一次（可以選去處）。她心情好時由她提出。</summary>
@@ -412,10 +469,14 @@ namespace Homebound.Tests.EditMode.StoryLayer
             }
             if (!accepted) return;
             var options = new List<string>();
+            var wanted = new List<string>();
             foreach (var spot in DateSpots)
-                if (s.CanChooseDestination(spot.venue) && Array.IndexOf(spot.open, plan.Period) >= 0
-                    && (spot.venue == "cafe" || Story.CanAfford(Story.VenueCost(spot.venue))))
-                    options.Add(spot.venue);
+                if (s.CanChooseDestination(spot.venue) && Array.IndexOf(spot.open, plan.Period) >= 0)
+                {
+                    wanted.Add(spot.venue);
+                    if (spot.venue == "cafe" || Story.CanAfford(Story.VenueCost(spot.venue))) options.Add(spot.venue);
+                }
+            NoteVenueShortfall(wanted, options, plan.Day);
             if (options.Count > 1)
             {
                 string venue = Player.ChooseVenue(this, options);
@@ -560,8 +621,14 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     return;
                 }
                 var options = new List<string>();
+                var wanted = new List<string>();
                 foreach (VenueInfo v in W.Story.Venues)
-                    if (v.Saturday && (Legacy(v.Id) != null || v.Activities.Count > 0) && Story.CanAfford(Story.VenueCost(v.Id))) options.Add(v.Id);
+                    if (v.Saturday && (Legacy(v.Id) != null || v.Activities.Count > 0))
+                    {
+                        wanted.Add(v.Id);
+                        if (Story.CanAfford(Story.VenueCost(v.Id))) options.Add(v.Id);
+                    }
+                NoteSaturdayShortfall(wanted, options, plan.Day);
                 if (options.Count == 0) return;
                 if (Story.PlanSaturday(r, saturday, Player.ChooseSaturdayVenue(this, options), plan.Day)) SaturdaysPlanned++;
             }
@@ -579,16 +646,21 @@ namespace Homebound.Tests.EditMode.StoryLayer
         void ChooseTodayVenue(EventSession s, CommuteDayPlan plan)
         {
             var options = new List<string>();
+            var wanted = new List<string>();
             foreach (VenueInfo v in W.Story.Venues)
             {
                 var legacy = Legacy(v.Id);
                 bool open = legacy != null ? Array.IndexOf(legacy.Value.open, plan.Period) >= 0 : v.AfterWork && v.Activities.Count > 0;
                 if (!open || !s.CanChooseDestination(v.Id)) continue;
+                wanted.Add(v.Id);
                 if (v.Id != "cafe" && !Story.CanAfford(Story.VenueCost(v.Id))) continue;
                 options.Add(v.Id);
             }
             options.Remove("cafe");
             options.Insert(0, "cafe");
+            wanted.Remove("cafe");
+            wanted.Insert(0, "cafe");
+            NoteVenueShortfall(wanted, options, plan.Day);
             if (options.Count > 1)
             {
                 string venue = Player.ChooseVenue(this, options);
@@ -681,7 +753,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
             string gift = Player.GiftFor(this, venue);
             if (gift != null && Story.Buy(gift, day)) { }
             else gift = null;
-            Story.BeginDate(venue, day);
+            DateSession began = Story.BeginDate(venue, day);
+            if (began.SheTreated) NoteShortfall(day, "她請客：" + venue);
             TopicEncounter encounter = Story.OpenEncounter(StoryCatalog.Date, venue, day);
             Story.Callback(encounter);
             VenueInfo info = W.Story.Venue(venue);
@@ -693,9 +766,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 events.Add(definition.id.Split('_')[0]);
                 EventSession s = State.BeginEvent(definition, day);
                 Story.DoActivity(legacy.Value.activity);
+                DialogueActivity(venue, legacy.Value.activity, day);
                 GiveDuringDate(ref gift, day);
                 Round(s.Day, encounter);
                 if (Story.HasAnotherRound(encounter)) Round(s.Day, encounter);
+                DialogueLegacyDate(venue, day);
                 if (venue == "cafe")
                 {
                     if (!s.HasFlag("date_1")) s.SetFlag("date_1");
@@ -712,8 +787,10 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     if (Player.MakesCoffee)
                     {
                         Story.DoActivity("barista_for_her");
+                        DialogueActivity(venue, "barista_for_her", day);
                         bar.Relate(BarShiftRelate.f, BarShiftRelate.a, BarShiftRelate.t, "當了一日店長");
                         bar.SetFlag("bar_unlocked");
+                        DialogueBarShift(day);
                     }
                     bar.End();
                 }
@@ -728,14 +805,21 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     foreach (string id in Player.ChooseActivities(this, info, available, slots))
                     {
                         if (Story.CurrentDate.Activities.Count >= Story.Rules.maxActivitiesPerDate) break;
-                        if (!Story.DoActivity(id)) continue;
+                        if (!Story.DoActivity(id))
+                        {
+                            NoteShortfall(day, "活動：" + id);
+                            continue;
+                        }
                         ExtraActivities++;
                         events.Add("活動 " + id);
+                        DialogueActivity(venue, id, day);
                         GiveDuringDate(ref gift, day);
                         if (encounter.RoundsDone < encounter.Limit) Round(day, encounter);
                     }
             }
             GiveDuringDate(ref gift, day);
+            DialogueCalendarAtDate(venue, day, events);
+            DialoguePhoto(venue, day, legacy != null, events);
             DateScore score = Story.FinishDate();
             DatesHad++;
             DatesAt[venue] = DatesAt.TryGetValue(venue, out int n) ? n + 1 : 1;
@@ -799,15 +883,18 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 $"｜事 {Story.KnownCount}（深 {Story.KnownDeepCount}） 回憶 {Story.MemoryCount}（難忘 {Story.CountMemories(MemoryKind.Unforgettable)}） 錢 {Story.Money}｜{note}";
             DayLines.Add(line);
             _log.AppendLine(line);
+            DialogueEndOfDay(day);
         }
 
         void FarewellOn(int day, List<string> events) => FarewellCore(day, events);
 
         void VisitOn(int day, List<string> events)
         {
+            W.NightsBeforeVisit?.Invoke(this, day, events);
             EventDefinition definition = State.Events.Events.First(e => e.id == E13);
             events.Add("E13");
             EventSession s = State.BeginEvent(definition, day);
+            DialogueVisit(day);
             s.Relate(VisitRelate.f, VisitRelate.a, VisitRelate.t, "她來家裡坐了一下");
             s.SetFlag("visited");
             s.End();
@@ -832,6 +919,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     {
                         s.Relate(ConfessRelate.f, ConfessRelate.a, ConfessRelate.t, "告白，她答應了");
                         s.SetFlag("confessed");
+                        DialogueConfessed(day);
                     }
                     else s.RespectLastRefusal();
                 }
@@ -850,9 +938,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
 
         void Visit(CommuteDayPlan plan, List<string> events)
         {
+            W.NightsBeforeVisit?.Invoke(this, plan.Day, events);
             EventDefinition definition = State.Events.Events.First(e => e.id == E13);
             events.Add("E13");
             EventSession s = State.BeginEvent(definition, plan.Day);
+            DialogueVisit(plan.Day);
             s.Relate(VisitRelate.f, VisitRelate.a, VisitRelate.t, "她來家裡坐了一下");
             s.SetFlag("visited");
             s.End();
@@ -898,6 +988,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
             if (W.Flow)
                 sb.AppendLine($"第八批第三波：車上主動約今天（答應）{TrainInvitesAccepted} 次、約好星期六 {SaturdaysPlanned} 次；星期六 {SaturdaysPlayed} 個：出門 {SaturdayOutings}、" +
                     $"打工 {SaturdayShifts}（賺 {ShiftEarned}）、在家 {SaturdaysPlayed - SaturdayOutings - SaturdayShifts}；第二件以後的事 {ExtraActivities} 件");
+            if (W.Dialogue) sb.AppendLine(DialogueSummary());
             string missing = Story.MissingFor("confess");
             if (r.stage < RelationshipStage.Lovers)
                 sb.AppendLine($"還缺：交換聯絡方式 {Describe(Story.MissingFor("exchange_contacts"))}；告白 {Describe(missing)}");

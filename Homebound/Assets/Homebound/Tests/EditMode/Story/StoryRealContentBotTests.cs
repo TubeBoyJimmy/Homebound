@@ -20,6 +20,11 @@ namespace Homebound.Tests.EditMode.StoryLayer
     /// <item>只會乾等的、只花錢的：到期限不是戀人。</item>
     /// </list>
     /// 每一次的紀錄寫到 Homebound/Logs/route-sim-real-*.txt。內容或數字改了，這裡的結果會跟著變：先看紀錄再決定改哪一邊。
+    /// <para>
+    /// 第八批 W4-H（balance）：世界換成現在的遊戲（流程、日常、對話都打開，和 <see cref="BalanceLab"/> 一樣），用心的機器人換成
+    /// <see cref="BalanceAttentiveBot"/>（會觀察、請她喝、拍照、記得日曆上的日子）。原本的世界沒有星期六、沒有對話裡的回憶，
+    /// 照真的內容重調過的告白條件（回憶 22 筆、難忘 2 筆）在那個世界裡走不到——那已經不是遊戲現在的樣子。十二週的節奏的完整驗收在 <see cref="BalanceRouteTests"/>。
+    /// </para>
     /// </summary>
     public class StoryRealContentBotTests
     {
@@ -52,6 +57,9 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 Route = library.RouteSettings(),
                 Story = story,
                 Rules = new StoryRules(),
+                Flow = true,
+                Daily = true,
+                Dialogue = true,
             };
         }
 
@@ -69,17 +77,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
             File.WriteAllText(path, text, Encoding.UTF8);
         }
 
-        /// <summary>【自動測試】用心的機器人，但不買禮物（禮品樓層還沒接進遊戲時，玩家走得到的路）。</summary>
-        sealed class NoGiftAttentiveBot : RouteSim.Bot
-        {
-            readonly AttentiveBot _inner = new AttentiveBot();
-            public override string Name => "用心的機器人（不買禮物）";
-            public override bool TalksOnTrain => _inner.TalksOnTrain;
-            public override bool MakesCoffee => _inner.MakesCoffee;
-            public override bool AsksComeOverBeforeConfessing => _inner.AsksComeOverBeforeConfessing;
-            public override int ChooseTopic(RouteSim sim, IReadOnlyList<TopicInfo> offer) => _inner.ChooseTopic(sim, offer);
-            public override string ChooseVenue(RouteSim sim, IReadOnlyList<string> options) => _inner.ChooseVenue(sim, options);
-        }
+        /// <summary>【自動測試】用心的機器人，但不買禮物（第八批 W4-H：換成 <see cref="BalanceAttentiveBot"/> 的不買禮物版）。</summary>
+        static RouteSim.Bot NoGiftAttentiveBot() => new BalanceAttentiveBot(gifts: false);
 
         [Test]
         public void RealContent_ReadsCleanly_AndIsBigEnough()
@@ -103,7 +102,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
         [Test]
         public void AttentiveBot_RealContent_ReachesTheGoodEnding()
         {
-            RouteSim sim = Play(new AttentiveBot(), "attentive");
+            RouteSim sim = Play(new BalanceAttentiveBot(), "attentive");
             string summary = sim.Summary();
             Debug.Log("[第八批・真的內容] 用心的機器人：\n" + summary);
             Assert.AreEqual(Ending.Good, sim.Ending, summary);
@@ -114,7 +113,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
         [Test]
         public void AttentiveBot_RealContent_WithoutGifts_StillReachesTheGoodEnding()
         {
-            RouteSim sim = Play(new NoGiftAttentiveBot(), "attentive-no-gifts");
+            RouteSim sim = Play(NoGiftAttentiveBot(), "attentive-no-gifts");
             string summary = sim.Summary();
             Debug.Log("[第八批・真的內容] 用心的機器人（不買禮物）：\n" + summary);
             Assert.AreEqual(0, sim.GiftsGiven);
@@ -133,7 +132,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 var lines = new StringBuilder();
                 for (int seed = 1; seed <= 20; seed++)
                 {
-                    RouteSim sim = Play(gifts ? (RouteSim.Bot)new AttentiveBot() : new NoGiftAttentiveBot(), "x", seed, writeLog: false);
+                    RouteSim sim = Play(gifts ? new BalanceAttentiveBot() : NoGiftAttentiveBot(), "x", seed, writeLog: false);
                     if (sim.Ending == Ending.Good) good++;
                     weeks.Add(sim.LoversWeek);
                     string exhausted = sim.TopicsExhaustedDay < 0 ? "沒有聊完" : $"第 {sim.TopicsExhaustedDay / 7 + 1} 週聊完";
@@ -148,8 +147,10 @@ namespace Homebound.Tests.EditMode.StoryLayer
             }
             Write("route-sim-real-attentive-20-seeds.txt", text.ToString());
             Debug.Log("[第八批・真的內容] 用心的機器人，20 個種子：\n" + text);
-            // 2026-12-10 量到的：有買禮物 20/20（第 6–12 週，中位數第 8–9 週）、不買禮物 19/20（種子 14 約會 16 次都沒有難忘的一次）。
-            Assert.AreEqual(20, goodCounts[0], "有買禮物：每個種子都要走得到好結局\n" + text);
+            // 2026-12-10 量到的（舊的世界、舊的數字）：有買禮物 20/20（第 6–12 週，中位數第 8–9 週）、不買禮物 19/20。
+            // 第八批 W4-H（現在的遊戲、重調過的數字）：有買禮物 19/20、不買禮物 19/20（都是第 7–12 週、中位數第 8 週；
+            // 沒走到的種子 4 是開頭三週都沒有聊開——點頭之交到第 6 週才聊得來）。說明書的目標：至少 18/20、不買禮物至少 16/20。
+            Assert.GreaterOrEqual(goodCounts[0], 18, "有買禮物：20 個種子至少 18 個走得到好結局\n" + text);
             Assert.GreaterOrEqual(goodCounts[1], 17, "不買禮物：絕大多數的種子也要走得到（禮物是加分，不是必要的）\n" + text);
         }
 

@@ -44,6 +44,9 @@ namespace Homebound.Runtime.Events
             { E17RestaurantDate.EventId, new ScriptEntry { Type = typeof(E17RestaurantDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { E18CinemaDate.EventId, new ScriptEntry { Type = typeof(E18CinemaDate), WhyNotNow = DialogueEvent.HeroineMustBePresent } },
             { TrainChat.EventId, new ScriptEntry { Type = typeof(TrainChat), WhyNotNow = TrainChat.WhyNotNow } },
+            // 第八批 W4-B（nights）：末班車睡過頭（她問能不能靠一下）、電梯受困
+            { E5LastTrain.EventId, new ScriptEntry { Type = typeof(E5LastTrain), WhyNotNow = E5LastTrain.WhyNotNow } },
+            { E6StuckElevator.EventId, new ScriptEntry { Type = typeof(E6StuckElevator), WhyNotNow = E6StuckElevator.WhyNotNow } },
         };
 
         GameState _state;

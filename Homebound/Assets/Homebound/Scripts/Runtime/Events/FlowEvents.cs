@@ -39,22 +39,35 @@ namespace Homebound.Runtime.Events
         /// <summary>這一次要做的事（開始事件之前由通勤流程設定）。</summary>
         public static string PendingActivity { get; set; } = string.Empty;
 
+        /// <summary>
+        /// 這一次只跑活動的節點，後面不接話題和禮物（開始事件之前由通勤流程設定；用一次就清掉）。
+        /// 拍貼機分兩段時第一段用：聊到倒數 →（流程真的拍一張）→ 第二段「照片印出來了」，話題和禮物接在第二段後面。
+        /// </summary>
+        public static bool SkipExtras { get; set; }
+
         protected override void OnBegin()
         {
             ActivityId = PendingActivity ?? string.Empty;
             string node = PendingNode ?? string.Empty;
+            bool skipExtras = SkipExtras;
             PendingNode = string.Empty;
             PendingActivity = string.Empty;
-            Run(node);
+            SkipExtras = false;
+            Run(node, skipExtras);
         }
 
-        async void Run(string node)
+        async void Run(string node, bool skipExtras)
         {
             DialogueHost dialogue = Runner.Dialogue;
             if (node.Length > 0 && dialogue.Project != null && System.Array.IndexOf(dialogue.Project.NodeNames, node) >= 0)
             {
                 await RunDialogueAsync(node);
                 if (this == null || IsFinished) return;
+            }
+            if (skipExtras)
+            {
+                Finish();
+                return;
             }
             if (DialogueBridge.DateTopicRoundsLeft(Session.Story) > 0 && Session.Story.Catalog.HasStoryLayer)
             {

@@ -80,7 +80,13 @@ namespace Homebound.Runtime.DebugTools
                 else if (shift) BoostHeroineValues(_state);
                 else CycleHeroineMood(_state);
             }
-            if (kb.f6Key.wasPressedThisFrame && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
+            if (kb.f6Key.wasPressedThisFrame)
+            {
+                // 第八批 W4-B（nights）：Ctrl+F6 下一次和她搭電梯會卡住（E6）、Shift+F6 末班車上她問能不能靠一下（E5）
+                if (ctrl && Commute != null) LastFlowMessage = Commute.DebugArmStuckElevator();
+                else if (shift && Commute != null) LastFlowMessage = Commute.DebugStartLastTrainNight();
+                else if (!ctrl && !shift && _events != null) _events.TryStartIgnoringChance(E2GiveUpSeat.EventId, out _);
+            }
             if (kb.f7Key.wasPressedThisFrame && kb.ctrlKey.isPressed) CycleUpscalingMethod();
             else if (kb.f7Key.wasPressedThisFrame && shift) CycleUpscaling();
             else if (kb.f7Key.wasPressedThisFrame && _state != null) CyclePassengerDensity(Passengers, _state);
@@ -377,7 +383,7 @@ namespace Homebound.Runtime.DebugTools
             if (upscaling.Length > 0) _text.AppendLine(upscaling);
             if (Homebound.Runtime.Audio.AudioService.Current != null) _text.AppendLine(Homebound.Runtime.Audio.AudioService.Current.DebugLine());
 
-            _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）　Ctrl+F5 錢 +10,000　Ctrl+Shift+F5 她直接變成曖昧（驗收用）　Ctrl+F9 跳到星期六（選班次時）　Ctrl+F11 約好這個星期六（照樣要她答應；再按換去處）");
+            _text.Append("按鍵：點畫面鎖定游標／Esc 選單　WASD 移動　E 動作　F 放開　Q 揮手　F1 面板　F2 她的表情　F3 她坐下／站起　F4 開始 E1　F5 她的心情　F6 讓座　F7 乘客人數　F8 換地點　F9 通勤的下一步　F11 關係事件　F12 桌面／VR　Tab 手機　Shift+F5 數值 +10　Shift+F7 抗鋸齒／超解析度　Ctrl+F7 換方法　Shift+F8 開關咖啡廳的吧台　Shift+F9 跳到期限那天（選班次時）　Ctrl+F5 錢 +10,000　Ctrl+Shift+F5 她直接變成曖昧（驗收用）　Ctrl+F9 跳到星期六（選班次時）　Ctrl+F11 約好這個星期六（照樣要她答應；再按換去處）　Ctrl+F6 下一次和她搭電梯會卡住（E6，只跳過機率）　Shift+F6 末班車上她問能不能靠一下（E5，條件照樣要符合）");
             return _text.ToString();
         }
 

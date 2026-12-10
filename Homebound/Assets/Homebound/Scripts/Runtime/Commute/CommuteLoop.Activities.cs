@@ -34,6 +34,15 @@ namespace Homebound.Runtime.Commute
         string _pendingActivity = string.Empty;
         ActivitySpot _activitySpot;
         bool _activityEventStarted;
+
+        /// <summary>電玩場所拍貼機的活動 id，和「照片印出來了」那一段的節點（Dialogue/Story/Activities.yarn）。</summary>
+        public const string PhotoBoothActivity = "photo_booth";
+        public const string PhotoBoothPrintNode = "Act_arcade_photo_booth_print";
+
+        /// <summary>拍貼機分三步：聊到倒數（Chat）→ 真的拍一張（Shooting，拍照模式自己淡出淡入）→ 照片印出來的那一段（Print）。</summary>
+        enum BoothStage { None, Chat, Shooting, Print }
+        BoothStage _boothStage;
+        bool _boothShotDone;
         CancellationTokenSource _counterChoosing;
 
         /// <summary>活動進行中（就位的淡出開始到那件事的對話結束）在哪個活動點；沒有是 null。拍照的幫手用。</summary>
@@ -56,6 +65,8 @@ namespace Homebound.Runtime.Commute
             _pendingActivity = string.Empty;
             _activitySpot = null;
             _activityEventStarted = false;
+            _boothStage = BoothStage.None;
+            _boothShotDone = false;
         }
 
         void ResetActivityState()
@@ -67,6 +78,8 @@ namespace Homebound.Runtime.Commute
             _pendingActivity = string.Empty;
             _activitySpot = null;
             _activityEventStarted = false;
+            _boothStage = BoothStage.None;
+            _boothShotDone = false;
         }
 
         /// <summary>
@@ -235,6 +248,18 @@ namespace Homebound.Runtime.Commute
         void UpdateActivity()
         {
             UpdateReturnFromSeat();
+            if (_boothStage == BoothStage.Shooting)
+            {
+                // 拍貼機：等那一張拍完、存好，再接「照片印出來了」的那一段。
+                // 拍到一半被打斷（暫停、離開）時拍照模式不會通知（它把自己的流程整個停掉）：拍照模式回到平常了，也算結束。
+                Photo.PhotoMode shooting = Photo.PhotoMode.Current;
+                bool stillShooting = shooting != null && shooting.State != Photo.PhotoMode.ModeState.Idle;
+                if ((!_boothShotDone && stillShooting) || Busy()) return;
+                _boothShotDone = false;
+                _boothStage = BoothStage.Print;
+                StartBoothPrint();
+                return;
+            }
             if (_pendingSpot != null)
             {
                 if (Busy()) return;
@@ -246,9 +271,52 @@ namespace Homebound.Runtime.Commute
                 return;
             }
             if (_activitySpot == null || !_activityEventStarted || _root.State.ActiveEvent != null || Busy()) return;
+            if (_boothStage == BoothStage.Chat)
+            {
+                // 拍貼機的第一段說完（倒數）：真的拍一張，歸進這次約會的照片回憶。那件事還沒結束（_activitySpot 留著）。
+                _activityEventStarted = false;
+                _boothShotDone = false;
+                _boothStage = BoothStage.Shooting;
+                Photo.PhotoMode photo = Photo.PhotoMode.Current;
+                string why = string.Empty;
+                if (photo == null || !photo.TryTakeBoothPhoto(null, ok => _boothShotDone = true, out why))
+                {
+                    // 拍不了（例如 VR、沒有拍照模式）：不拍，照樣接第二段
+                    if (!string.IsNullOrEmpty(why)) Debug.Log("拍貼機這一次沒有真的拍照：" + why);
+                    _boothShotDone = true;
+                }
+                return;
+            }
+            _boothStage = BoothStage.None;
             _activitySpot = null;
             _activityEventStarted = false;
             AfterActivity();
+        }
+
+        /// <summary>拍貼機的第二段：「照片印出來了」。開不起來（例如她不在了）就照常收尾。話題和禮物接在這一段後面。</summary>
+        void StartBoothPrint()
+        {
+            FlowActivityEvent.PendingNode = PhotoBoothPrintNode;
+            FlowActivityEvent.PendingActivity = PhotoBoothActivity;
+            FlowActivityEvent.SkipExtras = false;
+            if (HeroineIsHere() && _activitySpot != null
+                && _root.Events.TryStartScripted(FlowActivityEvent.Definition, typeof(FlowActivityEvent), DialogueEvent.HeroineMustBePresent, out _))
+            {
+                _activityEventStarted = true;
+                return;
+            }
+            FlowActivityEvent.PendingNode = string.Empty;
+            FlowActivityEvent.PendingActivity = string.Empty;
+            _boothStage = BoothStage.None;
+            _activitySpot = null;
+            _activityEventStarted = false;
+            AfterActivity();
+        }
+
+        bool HasDialogueNode(string node)
+        {
+            DialogueHost dialogue = _root.Dialogue;
+            return dialogue != null && dialogue.Project != null && System.Array.IndexOf(dialogue.Project.NodeNames, node) >= 0;
         }
 
         void StartActivityEvent(ActivitySpot spot, string activityId)
@@ -265,6 +333,9 @@ namespace Homebound.Runtime.Commute
             }
             FlowActivityEvent.PendingNode = activity != null ? activity.Node : string.Empty;
             FlowActivityEvent.PendingActivity = activityId;
+            // 拍貼機分兩段（有第二段的節點時）：第一段只聊到倒數，話題和禮物放到第二段後面
+            _boothStage = activityId == PhotoBoothActivity && HasDialogueNode(PhotoBoothPrintNode) ? BoothStage.Chat : BoothStage.None;
+            FlowActivityEvent.SkipExtras = _boothStage == BoothStage.Chat;
             _activitySpot = spot;
             if (_root.Events.TryStartScripted(FlowActivityEvent.Definition, typeof(FlowActivityEvent), DialogueEvent.HeroineMustBePresent, out string why))
             {
@@ -274,6 +345,8 @@ namespace Homebound.Runtime.Commute
                 return;
             }
             _activitySpot = null;
+            _boothStage = BoothStage.None;
+            FlowActivityEvent.SkipExtras = false;
             Debug.LogWarning("活動點的對話沒有開始：" + why);
             AfterActivity();
         }

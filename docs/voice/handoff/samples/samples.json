@@ -1,0 +1,20 @@
+{
+ "note": "測試用的日文句子和設計聲音用的描述。角色是 24 歲的成年女性（上班族）。只用來測伺服器，不是完整的台詞。",
+ "language": "Japanese",
+ "reference_text": "毎日同じ電車なのに、ちゃんと話すのは初めてですね。……ちょっと不思議。この時間の電車は、ドアの横に立てたらラッキーなんです。",
+ "reference_text_zh": "每天搭同一班車，卻是第一次好好聊天呢。……有點奇怪。這個時間的車，能站到門邊就算運氣好了。",
+ "test_lines": [
+  {"length": "短", "ja": "……いいよ。", "zh": "……好啊。"},
+  {"length": "中", "ja": "今日はやめとく。……いい？また今度ね。", "zh": "今天先不要，好嗎？下次。"},
+  {"length": "長", "ja": "すみません、今日は本当にちょっと疲れてて……ぼーっとしていたいんです。また今度でもいいですか？", "zh": "抱歉，今天真的有點累，想放空一下。下次，好嗎？"},
+  {"length": "中", "ja": "あ……これ、私の社員証ですか？", "zh": "啊……這是我的員工證？"},
+  {"length": "短", "ja": "うん。また明日。……約束だよ。", "zh": "嗯。明天見。……說好了喔。"}
+ ],
+ "voice_descriptions": [
+  {"name": "安靜偏低", "text": "Female, 24 years old, an adult Japanese office worker in her mid-twenties. A calm, quiet voice with a slightly low pitch and a clear, soft tone. Speaks gently at an unhurried pace, polite and a little reserved, slightly tired after work. Natural and realistic, not cute, not girlish."},
+  {"name": "清楚明亮但成熟", "text": "Female, 24 years old, an adult Japanese woman. A clear, bright but mature mid-range voice, articulate and friendly, with a light smile in the voice. Steady, measured pace. Sounds like a young working adult, not a teenager, not anime-cute."},
+  {"name": "溫柔帶一點沙", "text": "Female, 24 years old, an adult Japanese woman. A gentle, warm voice with a slight husky texture, mid-low pitch. Soft and calm, speaks slowly with small natural pauses. Mature and relaxed, not childish."}
+ ],
+ "mood_instruction": "Very tired after a long workday, low energy, slow, a slight sigh in the voice.",
+ "fallback_voice": null
+}

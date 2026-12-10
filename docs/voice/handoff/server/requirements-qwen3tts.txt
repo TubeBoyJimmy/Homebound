@@ -1,0 +1,7 @@
+# 路線 B：直接載入 Qwen3-TTS（官方套件 qwen-tts）。【沒有實測】
+# 先另外裝 PyTorch（RTX 50 系列要 2.7 以上、CUDA 12.8 以上的版本），例：
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+# （寫這個檔時 cu128 的索引上最新的是 torch 2.11.0+cu128；以 https://pytorch.org 當下的指示為準）
+-r requirements-base.txt
+qwen-tts==0.1.1     # PyPI，作者 Alibaba Qwen Team，Apache-2.0；會帶入 transformers==4.57.3、accelerate==1.12.0 等
+# flash-attn         # 選配（官方「建議」用來省顯示記憶體）；Windows 上通常裝不起來，用預設的 sdpa 就好

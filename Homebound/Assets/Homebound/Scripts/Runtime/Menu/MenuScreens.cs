@@ -104,6 +104,9 @@ namespace Homebound.Runtime.Menu
                     MenuItem.Button("resume", () => S("pause.resume"), () => ctx.Resume?.Invoke()),
                     MenuItem.Button("settings", () => S("pause.settings"), () => ctx.Controller.Push(SettingsPages.Build(ctx))),
                 };
+                // 第八批 W4-G：她的造型和衣櫃。只有桌面有（造型畫面是桌面的畫面）；參觀模式沒有進度，不放。
+                if (!ctx.InVr && !GameLaunch.IsTour)
+                    items.Add(MenuItem.Button("look", () => S("pause.look"), () => OpenLook(ctx), detail: () => S("pause.look.detail")));
                 if (GameLaunch.IsTour)
                     items.Add(MenuItem.Button("tour", () => S("pause.change_location"), () => ctx.Controller.Push(Tour(ctx)), detail: () => S("pause.change_location.detail")));
                 items.Add(MenuItem.Button("title", () => S("pause.to_title"), () => ReturnToTitle(ctx),
@@ -112,6 +115,16 @@ namespace Homebound.Runtime.Menu
                 return items;
             };
             return screen;
+        }
+
+        /// <summary>
+        /// 暫停選單的「她的造型」：先關暫停選單（開著時造型畫面不讓開；造型畫面自己會再讓遊戲停著），下一幀才打開造型畫面——
+        /// 暫停關上的那一幀遊戲的輸入還擋著（同一個按鍵不會被選單和遊戲各用一次）。打不開時造型那邊會用提示說原因。
+        /// </summary>
+        static void OpenLook(MenuContext ctx)
+        {
+            ctx.Resume?.Invoke();
+            Homebound.Runtime.Look.LookService.OpenScreenNextFrame();
         }
 
         static string PauseSubtitle(MenuContext ctx)

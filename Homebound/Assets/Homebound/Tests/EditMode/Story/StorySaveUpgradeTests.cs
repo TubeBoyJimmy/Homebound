@@ -92,7 +92,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
             GameState again = GameState.Restore(serializer.Deserialize(json), Events, StoryTestUtil.Requests(), null, StoryFakeData.Catalog(string.Empty));
             Assert.AreEqual(json, serializer.Serialize(again.Capture()), "讀回來再存一次，內容完全相同");
             Assert.IsTrue(again.Story.Knows("likes_hot_cocoa"));
-            Assert.AreEqual(StoryRules.DefaultStartingMoney + 2000, again.Story.Money);
+            // 第八批 W4-H：準時下班的收入照規則（2,000 → 1,000），不寫死
+            Assert.AreEqual(StoryRules.DefaultStartingMoney + again.Story.Rules.incomeOnTime, again.Story.Money);
             Assert.AreEqual(again.Relationships.Get(CharacterIds.Heroine).affection, state.Relationships.Get(CharacterIds.Heroine).affection);
         }
 

@@ -42,7 +42,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
         public static GameState NewState(RelationshipStage stage = RelationshipStage.Recognized, StoryCatalog catalog = null, StoryRules rules = null,
             Mood mood = Mood.Neutral, int seed = 7)
         {
-            var state = new GameState(seed, new[] { Talk }, Requests(), null, catalog ?? StoryFakeData.Catalog(string.Empty), rules);
+            // 第八批 W4-H：沒給規則時用「假資料用的規則」（里程碑的條件照假資料的大小，其他數字照遊戲的預設；見 BalanceLab.FakeDataRules）
+            var state = new GameState(seed, new[] { Talk }, Requests(), null, catalog ?? StoryFakeData.Catalog(string.Empty), rules ?? BalanceLab.FakeDataRules());
             TestUtil.AdvanceTo(state, Heroine, stage);
             state.Relationships.SetMood(Heroine, mood);
             return state;

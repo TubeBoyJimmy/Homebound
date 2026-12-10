@@ -154,13 +154,104 @@ namespace Homebound.Runtime.Phone
             IReadOnlyList<MemoryRecord> memories = _root.State.Story.Memories;
             if (memories.Count == 0) return "（還沒有回憶。一起去個地方吧）";
             var sb = new StringBuilder();
-            foreach (MemoryRecord m in memories)
-            {
-                sb.AppendLine($"第 {m.day + 1} 天　{(m.title.Length > 0 ? m.title : m.id)}");
-                if (m.text.Length > 0) sb.AppendLine("　" + m.text);
-            }
+            foreach (MemoryRecord m in memories) sb.AppendLine(AlbumEntryText(m));
             return sb.ToString().TrimEnd();
         }
+
+        /// <summary>相簿裡一筆回憶的文字：哪一天、標題，下一行是那一句話。</summary>
+        static string AlbumEntryText(MemoryRecord m)
+        {
+            string head = $"第 {m.day + 1} 天　{(m.title.Length > 0 ? m.title : m.id)}";
+            return m.text.Length > 0 ? head + "\n　" + m.text : head;
+        }
+
+        /// <summary>相簿頁上有照片的回憶有幾筆（旁邊會畫縮圖；測試也用這個檢查）。</summary>
+        public int AlbumPhotoRowCount()
+        {
+            if (_root == null || _root.State == null) return 0;
+            int count = 0;
+            foreach (MemoryRecord m in _root.State.Story.Memories)
+                if (m != null && Photo.PhotoAlbum.HasPhotos(m.id)) count++;
+            return count;
+        }
+
+        /// <summary>相簿頁最近一次畫的時候，畫出了幾張縮圖（看得到的那幾列；除錯、驗收用）。</summary>
+        public int AlbumThumbnailsDrawn { get; private set; }
+
+        const float AlbumThumbWidth = 128f;
+        const float AlbumThumbHeight = 72f;
+        const float AlbumThumbGap = 10f;
+        const float AlbumRowGap = 8f;
+
+        /// <summary>
+        /// 相簿頁（第八批的整合）：文字和 <see cref="BuildAlbumText"/> 一樣，一筆回憶一段；有照片的那幾筆左邊畫縮圖
+        /// （<see cref="Photo.PhotoAlbum.Thumbnail"/>：用到才讀、有上限的快取；只讀捲到看得到的那幾列）。最上面一行提示相簿的按鍵。
+        /// </summary>
+        void DrawAlbum(Rect view)
+        {
+            IReadOnlyList<MemoryRecord> memories = _root.State.Story.Memories;
+            if (memories.Count == 0)
+            {
+                GUI.Label(view, BuildAlbumText(), _textStyle);
+                return;
+            }
+            float width = view.width - 16f;
+            bool anyPhoto = AlbumPhotoRowCount() > 0;
+            float header = 0f;
+            if (anyPhoto)
+            {
+                header = 28f;
+                GUI.Label(new Rect(view.x, view.y, view.width, 24f), "有照片的回憶：按 [V] 打開相簿看大圖", _textStyle);
+            }
+            _albumHeights.Clear();
+            float total = 0f;
+            foreach (MemoryRecord m in memories)
+            {
+                bool photo = Photo.PhotoAlbum.HasPhotos(m.id);
+                float textWidth = photo ? width - AlbumThumbWidth - AlbumThumbGap : width;
+                float h = _textStyle.CalcHeight(new GUIContent(AlbumEntryText(m)), textWidth);
+                if (photo) h = Mathf.Max(h, AlbumThumbHeight);
+                _albumHeights.Add(h);
+                total += h + AlbumRowGap;
+            }
+            var area = new Rect(view.x, view.y + header, view.width, view.height - header);
+            _scroll = GUI.BeginScrollView(area, _scroll, new Rect(0f, 0f, width, total));
+            bool repaint = Event.current.type == EventType.Repaint;
+            int drawn = 0;
+            float cy = 0f;
+            for (int i = 0; i < memories.Count; i++)
+            {
+                MemoryRecord m = memories[i];
+                float h = _albumHeights[i];
+                bool photo = Photo.PhotoAlbum.HasPhotos(m.id);
+                float tx = 0f;
+                if (photo)
+                {
+                    tx = AlbumThumbWidth + AlbumThumbGap;
+                    bool visible = cy + h >= _scroll.y && cy <= _scroll.y + area.height;
+                    if (repaint && visible)
+                    {
+                        var box = new Rect(0f, cy, AlbumThumbWidth, AlbumThumbHeight);
+                        Texture2D thumb = Photo.PhotoAlbum.Thumbnail(m.id);
+                        if (thumb != null)
+                        {
+                            GUI.DrawTexture(box, thumb, ScaleMode.ScaleToFit);
+                            drawn++;
+                        }
+                        else
+                        {
+                            GUI.Box(box, "照片不見了", _cellStyle);
+                        }
+                    }
+                }
+                GUI.Label(new Rect(tx, cy, width - tx, h), AlbumEntryText(m), _textStyle);
+                cy += h + AlbumRowGap;
+            }
+            GUI.EndScrollView();
+            if (repaint) AlbumThumbnailsDrawn = drawn;
+        }
+
+        readonly List<float> _albumHeights = new List<float>();
 
         /// <summary>每一頁標題旁邊的那一行：錢包。</summary>
         public string WalletLine() => _root != null && _root.State != null ? "錢包 " + CommuteLoop.Yen(_root.State.Story.Money) : string.Empty;
@@ -351,6 +442,11 @@ namespace Homebound.Runtime.Phone
 
             GUI.Label(new Rect(x + 16f, cursor, inner, 30f), $"手機・{PageNames[(int)CurrentPage]}　{WalletLine()}　（← → 換頁　Tab 關閉）", _titleStyle);
             cursor += 38f;
+            if (CurrentPage == Page.Album)
+            {
+                DrawAlbum(new Rect(x + 16f, cursor, inner, y + height - cursor - 14f));
+                return;
+            }
             if (CurrentPage != Page.Messages)
             {
                 string text = CurrentPage == Page.Notebook ? BuildNotebookText() : CurrentPage == Page.Album ? BuildAlbumText()

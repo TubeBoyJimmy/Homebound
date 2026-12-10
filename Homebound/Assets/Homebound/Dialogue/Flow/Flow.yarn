@@ -51,6 +51,16 @@ title: Flow_TrainChatAskMenu
     <<set $say_ask_today to "下車之後，陪我去哪裡坐一下再回家？">>
     <<set $say_ask_saturday to "星期六，我們去哪裡走走吧。">>
 <<endif>>
+// 朋友的時候還不能約她出去（第一次約會要先多知道她一點，StoryRules 的 first_date）：一句你心裡的話當提示。只是提示，不是她的回答（R4）。
+<<if stage() == 3 and going_to() == "" and missing("first_date") == "facts">>
+    <<if day_variant("Flow_FirstDateHint", 3) == 0>>
+        （……想約她下車之後去坐坐。可是我對她知道的還太少——再多聊幾次吧。）
+    <<elseif day_variant("Flow_FirstDateHint", 3) == 1>>
+        （……她喜歡什麼樣的店、幾點要回家，我都還不知道。再多認識她一點，再開口。）
+    <<else>>
+        （……還不是約她的時候。先把她說過的事，一件一件記起來。）
+    <<endif>>
+<<endif>>
 -> {$say_ask_today} <<if going_to() == "" and not asked_today("first_date") and not asked_today("go_out") and (can_ask("first_date") or can_ask("go_out"))>>
     <<if can_ask("first_date")>>
         <<ask "first_date">>

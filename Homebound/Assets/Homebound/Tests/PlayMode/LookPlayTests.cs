@@ -531,6 +531,34 @@ namespace Homebound.Tests.PlayMode
 
         // ================================================================ 造型畫面
 
+        [UnityTest]
+        public IEnumerator PauseMenu_HerLook_ClosesThePauseMenu_AndOpensTheScreen()
+        {
+            LookService.AllowDuringAutomatedTests = true;
+            try
+            {
+                Assert.IsTrue(GamePause.Request(), "打開暫停選單");
+                yield return null;
+                MenuController menu = PauseMenu.Current.Controller;
+                CollectionAssert.Contains(menu.Current.Items.Select(i => i.Id).ToList(), "look", "暫停選單有「她的造型」");
+                Assert.IsTrue(menu.Activate("look"));
+                Assert.IsFalse(GamePause.IsPaused, "選了就先回到遊戲");
+                LookScreen screen = LookService.ScreenUi;
+                Assert.IsNotNull(screen);
+                // 暫停關上的那一幀遊戲的輸入還擋著，造型畫面下一幀才開
+                for (int i = 0; i < 5 && !screen.IsOpen; i++) yield return null;
+                Assert.IsTrue(screen.IsOpen, "造型畫面打開了");
+                Assert.IsFalse(PauseMenu.Current.IsOpen, "暫停選單關掉了（造型畫面自己會讓遊戲停著）");
+                screen.Close(false);
+                yield return null;
+                Assert.IsFalse(screen.IsOpen);
+            }
+            finally
+            {
+                if (GamePause.IsPaused) GamePause.Resume();
+            }
+        }
+
         IEnumerator OpenScreen()
         {
             LookService.AllowDuringAutomatedTests = true;

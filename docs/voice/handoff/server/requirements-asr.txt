@@ -1,0 +1,6 @@
+# 選配：伺服器上的語音辨識（念回來比對用）。開發電腦也能自己在 CPU 上跑，所以不是必要。
+# 寫這個檔的機器上在 CPU 跑過 faster-whisper 1.2.1＋kotoba-tech/kotoba-whisper-v2.0-faster（int8），可以用。
+# 注意：faster-whisper 1.2.1 用 PyAV 解碼檔案時和 PyAV 19 不相容（open() 不認得 metadata_errors）；
+# 這裡的後端自己解碼成 16 kHz 再交給它，所以不受影響。
+-r requirements-base.txt
+faster-whisper>=1.1

@@ -312,7 +312,7 @@ namespace Homebound.Tests.EditMode.StoryLayer
             { "E10_PlatformMeet.yarn", new[] { "E10_Stranger:2 1 0", "E10_Acquaintance:1 0 0", "E10_FirstTalk:3 2 0", "E10_Chat:2 1 0", "E10_Close:2 1 0" } },
             { "E11_AfterWorkInvite.yarn", new[] { "E11_Going:1 1 0", "E11_SmallTalk:1 1 0" } },
             { "E12_CafeDate.yarn", new[] { "E12_First:2 0 3", "E12_Second:2 0 3", "E12_Third:2 0 3", "E12_Usual:2 0 3" } },
-            { "E13_Visit.yarn", new[] { "E13_Start:2 3 2" } },
+            { "E13_Visit.yarn", new[] { "E13_Start:2 3 2", "E13_Again:2 3 2" } },
             { "E14_BarShift.yarn", new[] { "E14_End:1 2 1" } },
             { "E15_ParkDate.yarn", new[] { "E15_First:2 0 3", "E15_Second:2 0 3", "E15_Third:2 0 3", "E15_Usual:2 0 3" } },
             { "E16_AquariumDate.yarn", new[] { "E16_First:2 0 3", "E16_Second:2 0 3", "E16_Third:2 0 3", "E16_Usual:2 0 3" } },

@@ -37,7 +37,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 ConsentRequests = library.ConsentDefinitions(),
                 Route = library.RouteSettings(),
                 Story = story,
-                Rules = new StoryRules(),
+                // 第八批 W4-H：假資料用照它的大小訂的里程碑條件（BalanceLab.FakeDataRules）；真的內容用遊戲的預設
+                Rules = realContent ? new StoryRules() : BalanceLab.FakeDataRules(),
                 Flow = true,
             };
         }
@@ -129,6 +130,9 @@ namespace Homebound.Tests.EditMode.StoryLayer
                     $"約會 {dates.First()}–{dates.Last()} 次（中位數 {(dates[9] + dates[10]) / 2f}）；最後的錢包 {money.First()}–{money.Last()}（中位數 {(money[9] + money[10]) / 2f}）");
                 text.Append(lines);
             }
+            // 第八批 W4-H：真的內容的告白條件（回憶 22 筆、難忘 2 筆）要算進對話裡的回憶和拍照，這裡的世界沒有打開 World.Dialogue，
+            // 所以真的內容那一半走不到戀人是正常的（這個測試本來就只看流程）；十二週的節奏看 BalanceRouteTests（Logs/balance-report.md）
+            text.AppendLine("（第八批 W4-H：真的內容那一半沒有算對話裡的回憶和拍照，走不到新的告白條件；節奏看 Logs/balance-report.md）");
             Write("route-sim-flow-attentive-20-seeds.txt", text.ToString());
             Debug.Log("[第八批第三波] 用心的機器人，20 個種子（流程打開）：\n" + text);
         }

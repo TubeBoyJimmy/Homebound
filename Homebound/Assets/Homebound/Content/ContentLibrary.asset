@@ -26,6 +26,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: fca3ced85c0482a4d8abdf04929f4766, type: 2}
   - {fileID: 11400000, guid: 00f6770d9c8388940bc3ec9b72c6c3b2, type: 2}
   - {fileID: 11400000, guid: aa7958a0d9a09b447bab8334aea8026f, type: 2}
+  - {fileID: 11400000, guid: 3541cdddc94844f4be38b1876314e1d2, type: 2}
   events:
   - {fileID: 11400000, guid: 04d2a986c9adc1145aec073fc9489933, type: 2}
   - {fileID: 11400000, guid: c4743e53b4d1ef841ba42fbf895831e0, type: 2}
@@ -41,6 +42,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e2b6a05a8d5e20a4d9d6f2af1a93f8a1, type: 2}
   - {fileID: 11400000, guid: f734ddd837d2e5a4692c79493f6ddb52, type: 2}
   - {fileID: 11400000, guid: 5f01c843e0d16f44f902c0ed07ff76f3, type: 2}
+  - {fileID: 11400000, guid: 5a060d34bb4a45c4a233e4a763823833, type: 2}
+  - {fileID: 11400000, guid: 5f3bf96782de4654914238a4424e7905, type: 2}
   locations:
   - {fileID: 11400000, guid: fb0552e079276ab46b293756104f1d76, type: 2}
   - {fileID: 11400000, guid: 2a7aebbc1ffe44c4a9eda7d8ff433bbd, type: 2}

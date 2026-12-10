@@ -1,0 +1,10 @@
+# voicelab-server 的 HTTP 層（所有路線都要）。
+# 寫這個檔的機器上實際裝過、測過的版本（Windows 11，Python 3.13.1，2026-12-10）：
+#   fastapi 0.166.0、uvicorn 0.56.0、python-multipart 0.0.34、numpy 2.5.5、soundfile 0.14.0、psutil 7.2.2
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+numpy>=1.26
+soundfile>=0.12
+scipy>=1.11      # 重新取樣（沒有也能跑，會改用線性內插）
+psutil>=5.9      # /health 回報行程的記憶體（沒有也能跑）

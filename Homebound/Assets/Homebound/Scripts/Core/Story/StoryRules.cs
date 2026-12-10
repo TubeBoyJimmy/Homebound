@@ -29,7 +29,8 @@ namespace Homebound.Core
     /// <summary>
     /// 「她的事」這一層的數字（第八批）：知道、用上、話題的上限、錢、約會的評分、禮物、回憶、里程碑的條件。
     /// 都集中在這裡，可以調；預設值是 2026-12-10 用規則核心的機器人玩家（Tests/EditMode/Story/RouteSim）調出來的，
-    /// 表在 tools-spine/results/numbers.md。
+    /// 表在 tools-spine/results/numbers.md。第八批 W4-H（balance）把錢、約會的等級、里程碑的條件重調過一次（流程、日常、對話裡的回憶都接上之後量的；
+    /// 驗收在 Tests/EditMode/Story/BalanceRouteTests，紀錄在 tools-balance/results/）。
     /// </summary>
     [Serializable]
     public sealed class StoryRules
@@ -80,13 +81,20 @@ namespace Homebound.Core
         // ---- 錢 ----
 
         public int startingMoney = DefaultStartingMoney;
-        /// <summary>每個上班日的收入（照下班的時段；一天結束時入帳）。</summary>
-        public int incomeOnTime = 2000;
-        public int incomeOvertime = 3500;
-        public int incomeLastTrain = 4500;
-        /// <summary>星期六去咖啡廳打工（第三波接）：每一杯多少、做得很好的一杯另外多少。</summary>
-        public int shiftPayPerCup = 900;
-        public int shiftPayGreatBonus = 300;
+        /// <summary>
+        /// 每個上班日的收入（照下班的時段；一天結束時入帳）。這是「可以自由用的錢」，不是薪水。
+        /// 第八批 W4-H（balance）：2,000／3,500／4,500 → 1,000／2,000／3,000。原本十二週收入 12 萬以上、用心的玩家最後還剩 4–8 萬，
+        /// 錢不是取捨；現在準時下班一週 5,000，一次約會（去處＋一件事）大約是兩三天的收入，加班一天多賺一倍——「搭她那班車還是多賺一點」要想。
+        /// </summary>
+        public int incomeOnTime = 1000;
+        public int incomeOvertime = 2000;
+        public int incomeLastTrain = 3000;
+        /// <summary>
+        /// 星期六去咖啡廳打工：每一杯多少、做得很好的一杯另外多少（第八批 W4-H：900／300 → 300／200。原本一次打工 5,100，
+        /// 比一整週準時下班還多，前五週存下來的錢讓後面怎麼花都花不完）。
+        /// </summary>
+        public int shiftPayPerCup = 300;
+        public int shiftPayGreatBonus = 200;
 
         // ---- 星期六、約會的流程（第八批第三波，flow）----
 
@@ -109,9 +117,10 @@ namespace Homebound.Core
         public int repeatPenalty = 2;
         /// <summary>
         /// 去處合不合她、每一件做的事合不合她，各自最多算幾分、最少算幾分（資料寫了好幾條喜歡的時候不會一下子就難忘：
-        /// 「心意」——用上知道的事——要佔大部分）。
+        /// 「心意」——用上知道的事——要佔大部分）。第八批 W4-H：去處的上限 2 → 3（她特別喜歡的地方——資料加起來 +3 的——多一分，
+        /// 選對地方才看得出差別；和「難忘」的門檻 11 → 14 一起調）。
         /// </summary>
-        public int venueFitMax = 2;
+        public int venueFitMax = 3;
         public int venueFitMin = -2;
         public int activityFitMax = 1;
         public int activityFitMin = -1;
@@ -125,9 +134,12 @@ namespace Homebound.Core
         /// <summary>禮物合不合（禮物的 fit）：≥2、1 各幾分。合不上的禮物是 0（不會讓約會變差：猜錯不扣分，禮物也不能讓她的回答變差）。</summary>
         public int giftPointsGreat = 1;
         public int giftPointsGood = 0;
-        /// <summary>總分到這裡是「開心」、「難忘」。</summary>
-        public int happyAt = 5;
-        public int unforgettableAt = 11;
+        /// <summary>
+        /// 總分到這裡是「開心」、「難忘」。第八批 W4-H：5／11 → 8／14。對話裡「記得」的選項、活動的節點都會用上知道的事之後，
+        /// 用心的玩家一半以上的約會都是難忘（量到 52%）、幾乎沒有普通的；現在大約普通一成、開心六成、難忘三成。
+        /// </summary>
+        public int happyAt = 8;
+        public int unforgettableAt = 14;
         /// <summary>三個等級的好感：普通、開心、難忘。</summary>
         public int affectionOrdinary = 2;
         public int affectionHappy = 5;
@@ -187,12 +199,34 @@ namespace Homebound.Core
 
         // ---- 里程碑的條件（只決定能不能開口，R4）----
 
+        /// <summary>
+        /// 照片的回憶算不算進里程碑的「回憶幾筆」（第八批 W4-H）。**預設＝不算**（2026-12-10 照平衡量到的結果改的；使用者可以改回來）：
+        /// 算的時候，從不拍照的用心玩家 20 局只有 5 局走得到告白；而且拍照是要先問她、她可以說不要的事（R5、R6），
+        /// 不該變成「為了告白一直問她可不可以拍」。不算的時候相簿裡照樣有照片，只是告白（和其他里程碑）要的回憶筆數不看照片。
+        /// 要改成算：這裡設成 true，同時把告白的 memories 改成 22（兩種的差別量在 tools-balance/results/REPORT.md）。
+        /// </summary>
+        public bool photosCountForMilestones = false;
+
+        /// <summary>
+        /// 第八批 W4-H（balance）：照用心的玩家「第 2–3 週聊得來、第 4–5 週朋友、第 6–7 週曖昧、第 8 週前後告白」調的（數字和量法在
+        /// tools-balance/results/tuning-log.md）：
+        /// <list type="bullet">
+        /// <item>交換聯絡方式：知道 5 件 → 14 件（原本第 2 週就是朋友）。</item>
+        /// <item>第一次約會（→ 曖昧；新加的一筆）：知道 26 件。原本交換完聯絡方式隔天就約得出去，朋友這一階只有一兩天。
+        /// 還不到時「下車之後一起去坐坐」不出現、她也不會先開口（R4：只決定能不能開口；答不答應照舊是她的決定）。</item>
+        /// <item>告白：知道 20 → 36 件（深的照舊 3 件）、回憶 6 → 14 筆（照片不算；照片算的話要 22 筆）、其中難忘 1 → 2 筆（不同的去處；只去咖啡廳的人最多 1 筆）、
+        /// 信任 18 → 40；好感 60 照舊。對話裡的回憶（第一次聊開、交換聯絡方式、第一次約會、來你家…）、照片、禮物、日子都進來之後，
+        /// 原本的 6 筆第 2–3 週就到了。信任 40 是「相處的時間」：守約的約會、好好接受她的拒絕一點一點累積，照片算或不算都一樣。</item>
+        /// </list>
+        /// 告白的回憶 14 筆是配「照片不算」（<see cref="photosCountForMilestones"/> 關著）量的：用心的玩家拍不拍照都是第 8 週左右（見回報）。
+        /// </summary>
         public List<MilestoneRequirement> milestones = new List<MilestoneRequirement>
         {
-            new MilestoneRequirement { requestId = "exchange_contacts", facts = 5 },
+            new MilestoneRequirement { requestId = "exchange_contacts", facts = 14 },
+            new MilestoneRequirement { requestId = "first_date", facts = 26 },
             new MilestoneRequirement
             {
-                requestId = "confess", facts = 20, deepFacts = 3, memories = 6, unforgettable = 1, affection = 60, trust = 18,
+                requestId = "confess", facts = 36, deepFacts = 3, memories = 14, unforgettable = 2, affection = 60, trust = 40,
             },
         };
 

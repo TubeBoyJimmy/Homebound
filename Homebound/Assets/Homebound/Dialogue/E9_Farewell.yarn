@@ -16,9 +16,13 @@
 //     她回的那一句照今天是星期幾（$say_see_you_close：星期六、沒有約的星期五是「星期一見」，約好了星期六的星期五是「明天見」，其他是「明天見」）。
 //   - 難忘的回憶幾筆（unforgettable_count()）用在告白前後、戀人的道別；她請客的那一天（she_treated()）她會說一句。
 //   - 「記得」的小選單、你心裡的那一句話原本照 visited_count 輪流（遊戲裡每天都落在第一種）：改成 day_variant（同一天一樣、隔天會換）。
+// 第八批 W4-B（nights）：在機廠醒來的那一晚（E5 末班車睡過頭；depot_tonight()），E9_Start 最前面先分到 E9_DepotNight（在輪流的外層）；其他節點沒有動。
 
 title: E9_Start
 ---
+<<if depot_tonight()>>
+    <<jump E9_DepotNight>>
+<<endif>>
 （走到路口，她停下腳步。）
 她: 我家往這邊。……今天謝謝你。
 <<relate 0 1 0 "送她到路口">>
@@ -85,8 +89,10 @@ title: E9_Dating
         （……她心裡還有很多話，我還沒聽她說過。）
     <<endif>>
 <<elseif confess_missing() == "memories">>
-    <<if memory_count() >= 4 and unforgettable_count() == 0>>
-        <<if day_variant("E9_Dating", 3) == 0>>
+    <<if confess_needs_unforgettable()>>
+        <<if unforgettable_count() >= 1>>
+            （……那一天，她到現在還會提起。想再給她一次那樣的日子——換一個她會喜歡的地方。）
+        <<elseif day_variant("E9_Dating", 3) == 0>>
             （……一起去過不少地方了。可是，還沒有一天是她會記一輩子的。）
         <<elseif day_variant("E9_Dating", 3) == 1>>
             （……想為她安排一天。照她喜歡的，讓她回家之後還一直想起來的那種。）
@@ -267,4 +273,46 @@ title: E9_Goodbye
     她: 嗯。{$say_see_you_close}
 <<endif>>
 （她揮了揮手，轉進巷子裡。走了幾步，又回頭看了一眼。）
+===
+
+title: E9_DepotNight
+---
+// 第八批 W4-B（nights）：在機廠醒來的那一晚（depot_tonight()）的道別。E9_Start 最前面只加了一個分路跳到這裡；其他節點都沒有動。
+//   機廠的人開門之後，兩個人走回來：巷口的販賣機（她說好的「換我請你」）→ 路口道別。
+//   這一晚不問要不要來你家（已經快兩點了）、不拿準備的東西給她；告白的選項照樣在（能不能開口照 can_ask，答不答應照她：
+//   受困、深夜、只有兩人都不會讓她更容易答應，R4、R9）。這一個節點沒有 relate（E9_Start 開頭的那一條，這一晚不加）。
+（機廠的人開了車門，帶你們從旁邊的小門出去，指了回住家站的路。）
+（走了二十分鐘。路上的店都關了，只剩便利商店還亮著。）
+（走到路口。巷口的販賣機，在黑黑的巷子裡亮著。她停下來，買了兩罐熱可可，一罐遞給你。）
+-> ……那台販賣機，今天也亮著。 <<if knows("cocoa_first_winter")>>
+    <<use "cocoa_first_winter">>
+    她: ……嗯。
+    她: 那一年，我一個人站在這裡喝完一罐。……今天，買兩罐。
+-> 謝謝。
+    她: 說好的。……換我請你。
+-> 好燙。
+    <<if knows("sensitive_to_cold")>>
+        她: 嗯。……冰箱的手，終於有地方放了。
+    <<else>>
+        她: 嗯。……兩隻手捧著，剛剛好。
+    <<endif>>
+她: 我家往這邊。
+她: ……今天，謝謝你。不對，已經是昨天了。
+<<if weekday() == 5>>
+    <<if saturday_planned()>>
+        <<set $say_see_you_close to "明天見。">>
+    <<else>>
+        <<set $say_see_you_close to "星期一見。">>
+    <<endif>>
+<<else>>
+    <<set $say_see_you_close to "明天見。">>
+<<endif>>
+-> 有件事，想趁今天告訴你。 <<if can_ask("confess")>>
+    <<jump E9_Confess>>
+-> 快回去睡吧。路上小心。
+    她: 嗯。……一躺下，大概就睡著了。
+    她: 這次，不會坐過站了。
+-> 到家傳個訊息給我。
+    她: 好。……第一句，一定是「到家了，這次沒有坐過站」。
+（她兩隻手捧著罐子，對你點了點頭，轉進巷子裡。走了幾步，又回頭看了一眼。）
 ===

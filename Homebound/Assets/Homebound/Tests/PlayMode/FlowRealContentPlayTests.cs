@@ -41,11 +41,15 @@ namespace Homebound.Tests.PlayMode
         GameState State => Root.State;
         DialogueView View => Root.Dialogue.View;
         string _savePath;
+        string _saveFolder;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
-            _savePath = Path.Combine(Application.temporaryCachePath, TestTag + "flow_real_" + System.Guid.NewGuid().ToString("N") + ".json");
+            // 每個測試自己的資料夾：照片存在存檔旁邊（PhotoStore.Folder），共用資料夾的話會數到上一次跑留下的照片
+            _saveFolder = Path.Combine(Application.temporaryCachePath, TestTag + "flow_real_" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_saveFolder);
+            _savePath = Path.Combine(_saveFolder, "save.json");
             SaveSlot.PathOverride = _savePath;
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
             StoryContent.Override = null;   // 不給假資料：照遊戲平常的方式讀 Resources
@@ -61,6 +65,15 @@ namespace Homebound.Tests.PlayMode
         {
             if (File.Exists(_savePath)) File.Delete(_savePath);
             SaveSlot.PathOverride = null;
+            PhotoThumbnails.Clear();
+            try
+            {
+                if (!string.IsNullOrEmpty(_saveFolder) && Directory.Exists(_saveFolder)) Directory.Delete(_saveFolder, true);
+            }
+            catch (IOException)
+            {
+                // 檔案還被佔著就留著（暫存資料夾，系統會清）
+            }
             PassengerCrowd.DensityOverride = PassengerDensity.Empty;
             StoryContent.Override = StoryCatalog.Empty;
             StoryContent.TextSourceForTests = null;
@@ -245,6 +258,103 @@ namespace Homebound.Tests.PlayMode
             yield return Press("離開");
             Assert.AreEqual(CommutePhase.Farewell, Loop.Phase);
             CollectionAssert.Contains(State.Story.LastDate.Activities, "ferris_wheel");
+        }
+
+        /// <summary>
+        /// 電玩場所的拍貼機（2026-12-10 整合）：聊到倒數 → 真的拍一張（存進這次約會的照片回憶）→「照片印出來了」的那一段。
+        /// 那件事只算一次、只收一次錢。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RealContent_Saturday_Arcade_PhotoBooth_TakesARealPhoto_ThenThePrintScene()
+        {
+            if (Root.Content.FindLocation("arcade") == null) Assert.Ignore("這個專案還沒有電玩場所的地點（內容清單裡沒有 arcade）");
+            var seen = new List<string>();
+            yield return SaturdayAtTheArcade(seen);
+            int day = State.Story.CurrentDate.Day;
+            string memoryId = PhotoStore.MemoryIdFor(day, "arcade");
+            Assert.AreEqual(0, PhotoStore.EntriesFor(memoryId).Count, "還沒拍");
+            int money = State.Story.Money;
+            ActivityInfo booth = State.Story.Catalog.Venue("arcade").Activity(CommuteLoop.PhotoBoothActivity);
+            Assert.IsNotNull(booth, "電玩場所有拍貼機這件事");
+
+            seen.Clear();
+            yield return PressMarker(CommuteLoop.PhotoBoothActivity);
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen);
+            Assert.IsTrue(seen.Any(l => l.Contains("三、二、一")), "第一段聊到倒數：" + string.Join("／", seen));
+            Assert.IsFalse(seen.Any(l => l.Contains("照片印出來了")), "第一段還沒有印出來");
+
+            // 真的拍一張：存進這次約會的照片回憶；拍的時候那件事還沒結束
+            yield return WaitUntil(() => PhotoStore.EntriesFor(memoryId).Count == 1, "拍貼機拍了一張、存進相簿");
+            Assert.IsNotNull(Loop.CurrentActivitySpot, "拍照的時候那件事還在進行");
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen);
+            Assert.IsTrue(seen.Any(l => l.Contains("照片印出來了")), "第二段：照片印出來了：" + string.Join("／", seen));
+            yield return WaitUntil(() => Loop.CurrentActivitySpot == null && !Root.Locations.IsTransitioning, "那件事做完了");
+
+            Assert.AreEqual(1, State.Story.CurrentDate.Activities.Count(a => a == CommuteLoop.PhotoBoothActivity), "那件事只算一次");
+            Assert.AreEqual(money - booth.Cost, State.Story.Money, "只收一次錢");
+            Assert.AreEqual(1, PhotoStore.EntriesFor(memoryId).Count, "只拍一張");
+            Assert.IsTrue(State.Story.Memories.Any(m => m.id == memoryId), "這次約會多了一筆照片的回憶");
+            Assert.IsTrue(PhotoAlbum.HasPhotos(memoryId), "相簿裡看得到");
+        }
+
+        /// <summary>
+        /// 拍貼機拍到一半被打斷（暫停、離開時拍照模式會把自己的流程整個停掉，不會通知）：那件事照樣收得了尾——
+        /// 沒有照片，但「照片印出來了」的那一段照常、之後的活動點照常按得到。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RealContent_Saturday_Arcade_PhotoBooth_InterruptedShot_StillFinishes()
+        {
+            if (Root.Content.FindLocation("arcade") == null) Assert.Ignore("這個專案還沒有電玩場所的地點（內容清單裡沒有 arcade）");
+            var seen = new List<string>();
+            yield return SaturdayAtTheArcade(seen);
+            string memoryId = PhotoStore.MemoryIdFor(State.Story.CurrentDate.Day, "arcade");
+
+            seen.Clear();
+            yield return PressMarker(CommuteLoop.PhotoBoothActivity);
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen);
+            yield return WaitUntil(() => PhotoMode.Current.State != PhotoMode.ModeState.Idle, "拍貼機開始拍了");
+            PhotoMode.Current.EndNow("【自動測試】拍到一半被打斷");
+            Assert.AreEqual(PhotoMode.ModeState.Idle, PhotoMode.Current.State);
+
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen);
+            Assert.IsTrue(seen.Any(l => l.Contains("照片印出來了")), "第二段照常：" + string.Join("／", seen));
+            yield return WaitUntil(() => Loop.CurrentActivitySpot == null && !Root.Locations.IsTransitioning, "那件事做完了（沒有卡住）");
+            Assert.AreEqual(0, PhotoStore.EntriesFor(memoryId).Count, "被打斷的那一張沒有存");
+            Assert.AreEqual(1, State.Story.CurrentDate.Activities.Count(a => a == CommuteLoop.PhotoBoothActivity), "那件事只算一次");
+
+            // 之後別的活動點照常按得到（沒有被卡死）
+            yield return PressMarker("crane_game");
+            yield return WaitForEvent(FlowActivityEvent.EventId);
+            yield return PlayToEnd(seen);
+            yield return WaitUntil(() => Loop.CurrentActivitySpot == null && !Root.Locations.IsTransitioning, "夾娃娃機也做完了");
+            CollectionAssert.Contains(State.Story.CurrentDate.Activities, "crane_game");
+        }
+
+        /// <summary>約好星期六去電玩場所、跳到星期六、和她出門、到了之後她說的那幾句說完。</summary>
+        IEnumerator SaturdayAtTheArcade(List<string> seen)
+        {
+            SetHer(RelationshipStage.Dating, 40, 40, 15);
+            State.Story.Earn(0, 30000, TestTag);
+            State.Relationships.SetMood(Heroine, Mood.Neutral);
+            Loop.Begin();
+            Loop.AutoEventsEnabled = false;
+            yield return null;
+            for (int i = 0; i < 14 && State.Story.SaturdayPlanVenue != "arcade"; i++)
+                StringAssert.StartsWith("約好了", Loop.DebugPlanSaturday());
+            Assert.AreEqual("arcade", State.Story.SaturdayPlanVenue, "約得到電玩場所");
+            Assert.IsTrue(Loop.DebugJumpToSaturday());
+            yield return WaitUntil(() => Loop.Phase == CommutePhase.Saturday && View.IsChoosing && View.Options.Count > 0
+                && View.Options[0].StartsWith("和她出門："), "星期六的選單（第一項是和她出門）");
+            yield return Choose(View.Options[0]);
+            yield return WaitUntil(() => Root.Location != null && Root.Location.Id == "arcade" && !Root.Locations.IsTransitioning,
+                () => $"到了電玩場所（現在：{Loop.Phase}／{(Root.Location != null ? Root.Location.Id : "-")}；畫面上：{Loop.LastMessage}）");
+            yield return WaitForEvent(FlowSaturdayArriveEvent.EventId);
+            yield return PlayToEnd(seen);
+            Assert.IsNotNull(PhotoMode.Current, "拍照模式自己啟動了");
         }
 
         static float Apart(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;

@@ -1,0 +1,18 @@
+# systemd 的範本（Linux，路線 B 或路線 A 的閘道）。【範本，沒有實測】
+# 放到 /etc/systemd/system/voicelab.service（需要管理員權限：這一步請先問使用者），然後
+#   sudo systemctl daemon-reload && sudo systemctl enable --now voicelab
+# 金鑰放在只有服務帳號讀得到的檔案（例 /etc/voicelab/env，權限 600），內容一行：VOICELAB_API_KEY=<隨機長字串>
+[Unit]
+Description=voicelab speech server
+After=network-online.target
+
+[Service]
+User=<執行服務的帳號>
+WorkingDirectory=<交接包>/server
+EnvironmentFile=/etc/voicelab/env
+ExecStart=<交接包>/server/.venv/bin/python run_server.py --backend qwen3_tts --backend-opt design_model=<...> --backend-opt base_model=<...> --host <區域網路位址> --port 8090 --data-dir <交接包>/server/voicelab-data
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

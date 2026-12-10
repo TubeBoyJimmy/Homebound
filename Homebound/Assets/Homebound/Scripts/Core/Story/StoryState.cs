@@ -706,6 +706,9 @@ namespace Homebound.Core
         public IReadOnlyList<MemoryRecord> Memories => _memories;
         public int MemoryCount => _memories.Count;
 
+        /// <summary>里程碑的「回憶幾筆」算的筆數：照片算不算照 <see cref="StoryRules.photosCountForMilestones"/>（第八批 W4-H）。</summary>
+        public int MilestoneMemoryCount => Rules.photosCountForMilestones ? _memories.Count : _memories.Count - CountMemories(MemoryKind.Photo);
+
         public bool HasMemory(string memoryId)
         {
             foreach (MemoryRecord m in _memories)
@@ -885,12 +888,23 @@ namespace Homebound.Core
             if (KnownCount < Math.Min(req.facts, Catalog.Facts.Count) || KnownDeepCount < Math.Min(req.deepFacts, deepInCatalog)) return MissingFacts;
             int memoriesInCatalog = Catalog.Memories.Count;
             int unforgettableInCatalog = Catalog.CountMemories(MemoryKind.Unforgettable);
-            if (MemoryCount < Math.Min(req.memories, memoriesInCatalog)
+            if (MilestoneMemoryCount < Math.Min(req.memories, memoriesInCatalog)
                 || CountMemories(MemoryKind.Unforgettable) < Math.Min(req.unforgettable, unforgettableInCatalog)) return MissingMemories;
             RelationshipState her = Her;
             if (her.affection < req.affection) return MissingAffection;
             if (her.trust < req.trust) return MissingTrust;
             return string.Empty;
+        }
+
+        /// <summary>
+        /// 這個里程碑缺的是回憶、而且缺的只是「難忘的那幾天」（回憶的筆數已經夠了）。對話挑提示用：
+        /// 和 <see cref="MissingFor"/> 一樣只是提示，不是她回答的理由（R4）。
+        /// </summary>
+        public bool MissingOnlyUnforgettable(string requestId)
+        {
+            if (MissingFor(requestId) != MissingMemories) return false;
+            MilestoneRequirement req = Rules.Requirement(requestId);
+            return req != null && MilestoneMemoryCount >= Math.Min(req.memories, Catalog.Memories.Count);
         }
 
         // =====================================================================

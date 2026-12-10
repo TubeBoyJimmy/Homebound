@@ -336,6 +336,8 @@ namespace Homebound.Runtime.Commute
             ClearExits();
             _root.State.Company.End();
             _root.Locations.RefreshHeroine();
+            // 第八批 W4-B（nights）：末班車睡過頭（E5）的那一天，她早上傳「今天要搭末班車了」（取代平常的訊息）
+            ReceiveNightsHint();
             ReceiveTodaysMessage();
             ChooseAsync();
         }
@@ -357,7 +359,7 @@ namespace Homebound.Runtime.Commute
             foreach (DepartureData d in _timetable.Departures)
             {
                 ids.Add(d.id);
-                labels.Add($"{PeriodName(d.period)}　{GameClock.Format(d.departureMinute)} 發車　收入 {Yen(_root.State.Story.Rules.IncomeFor(d.period))}{NotebookNote(clock.Weekday, d.id)}");
+                labels.Add($"{PeriodName(d.period)}　{GameClock.Format(d.departureMinute)} 發車　可以花的錢 +{Yen(_root.State.Story.Rules.IncomeFor(d.period))}{NotebookNote(clock.Weekday, d.id)}");
             }
             Say($"第 {clock.Day + 1} 天（第 {clock.Day / 7 + 1} 週星期{WeekdayName(clock.Weekday)}）：今天搭哪一班回家？（數字鍵選擇；錢包 {Yen(_root.State.Story.Money)}）" + PlanNote());
             _choosing?.Cancel();
@@ -413,6 +415,8 @@ namespace Homebound.Runtime.Commute
             _departureMenuSuspended = false;
             int day = _root.State.Clock.Day;
             Plan = new CommuteDayPlan(_timetable, _heroineSchedule, _root.State.Seed, day, departureId);
+            // 第八批 W4-B（nights）：E5 的那一天，她累、本來加班的話，加班拖到末班車（只換這一天）
+            NightsAdjustPlan(day, departureId);
             RollMood(day);
             // 第八批 W4-A（日常）：今天她在做的小事、雨、誤點……照種子決定（沒有她的事的資料時什麼都沒有）
             ResetDaily(day);
@@ -476,6 +480,8 @@ namespace Homebound.Runtime.Commute
                     if (!TrainArrived && CommuteMinute >= DepartureMinuteNow) TrainArrives();
                     break;
                 case CommutePhase.Riding:
+                    // 第八批 W4-B（nights）：末班車睡過頭（E5）：她問能不能靠一下、答應之後的睡著、機廠、救援
+                    if (UpdateNightsRide()) break;
                     // 第八批 W4-A（日常）：到住家站時叫醒睡著的她、下雨的共傘；觀察
                     if (UpdateDailyRide()) break;
                     if (TryStartCalendarEvent()) break;
@@ -504,6 +510,8 @@ namespace Homebound.Runtime.Commute
                     UpdateStreetGuide();
                     break;
                 case CommutePhase.Elevator:
+                    // 第八批 W4-B（nights）：電梯受困（E6）：走到一半停住、受困的那一段、救援
+                    if (UpdateNightsElevator()) break;
                     if (_elevatorTimer > 0f)
                     {
                         _elevatorTimer -= Time.deltaTime;
@@ -629,6 +637,8 @@ namespace Homebound.Runtime.Commute
             if (!AutoEventsEnabled) return;
             // 第八批 W4-A（日常）：她睡著的這一趟不會有任何事件（R8：睡著的人不能被問任何事）
             if (HeroineDozing) return;
+            // 第八批 W4-B（nights）：末班車睡過頭（E5）條件都符合的那一天，電車離開第二站之後自己開始
+            if (TryStartNightOnSegment()) return;
             _root.Events.TrySelectAndStart(Plan.SegmentSlotId(Station), Plan.Day, Plan.Period, IsAutoEvent, out string message);
             LastMessage = message;
         }
@@ -777,6 +787,8 @@ namespace Homebound.Runtime.Commute
             }
             // 第八批 W4-A（日常）：海報、她在做的小事、販賣機、雨、找她聊天的提示（沒有她的事的資料時什麼都不做）
             DailyOnEntered(location);
+            // 第八批 W4-B（nights）：受困的電梯、救援之後的電梯、機廠的車廂
+            NightsOnEntered(location);
         }
 
         /// <summary>街道：放「回家」的出入口。一個人時提示公寓在哪裡、看你往哪走；和她一起時已經站在公寓門口。</summary>
@@ -1121,6 +1133,8 @@ namespace Homebound.Runtime.Commute
 
         void OnFloorPressed()
         {
+            // 第八批 W4-B（nights）：電梯困住的這一段按樓層沒有用
+            if (NightsBlocksFloorButton()) return;
             if (Phase != CommutePhase.Elevator || _elevatorTimer > 0f) return;
             _elevatorTimer = ElevatorRideSeconds;
             Say("電梯往上……");
@@ -1335,6 +1349,8 @@ namespace Homebound.Runtime.Commute
             why = Phase != CommutePhase.Riding ? "不在搭乘中" : null;
             if (why != null) return false;
             _trainChatAimed = false;
+            // 第八批 W4-B（nights）：末班車睡過頭（E5）的那一天，走到她旁邊是她問能不能靠一下
+            if (TryStartNightOnTrain(out why)) return true;
             return _root.Events.TryStartTrainChat(out why);
         }
 
@@ -1366,6 +1382,8 @@ namespace Homebound.Runtime.Commute
                 }
                 else if (Phase == CommutePhase.Riding)
                 {
+                    // 第八批 W4-B（nights）：末班車睡過頭（E5）答應之後，時間由那個事件推
+                    if (NightsHoldsRide()) return;
                     if (Busy()) return;
                     if (AtStation)
                     {
@@ -1499,6 +1517,8 @@ namespace Homebound.Runtime.Commute
             }
             else if (!HeroineOnTrain) return false;
             string id = location.Definition.id;
+            // 第八批 W4-B（nights）：受困的電梯、機廠的車廂
+            if (NightsHeroineAllowed(id, out bool night)) return night;
             if (Phase == CommutePhase.OriginPlatform) return id == PlatformId;
             if (Phase == CommutePhase.Riding) return id == CarId;
             CompanionPlan plan = CompanionToday();

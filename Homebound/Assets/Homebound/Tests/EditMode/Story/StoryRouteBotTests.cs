@@ -37,7 +37,8 @@ namespace Homebound.Tests.EditMode.StoryLayer
                 ConsentRequests = library.ConsentDefinitions(),
                 Route = library.RouteSettings(),
                 Story = StoryFakeData.Catalog(string.Empty),
-                Rules = new StoryRules(),
+                // 第八批 W4-H：遊戲的里程碑條件照真的內容（51 件事）調了；假資料（40 件、聊得來以前只有 10 件）用當初照它訂的那一組（BalanceLab.FakeDataRules）
+                Rules = BalanceLab.FakeDataRules(),
             };
         }
 

@@ -199,18 +199,21 @@ namespace Homebound.Tests.EditMode.StoryLayer
             GameState state = NewState();
             StoryRules rules = state.Story.Rules;
             Assert.AreEqual(rules.startingMoney, state.Story.Money);
-            Assert.AreEqual(2000, state.Story.EarnWorkday(0, DeparturePeriod.OnTime));
-            Assert.AreEqual(3500, state.Story.EarnWorkday(1, DeparturePeriod.Overtime));
-            Assert.AreEqual(4500, state.Story.EarnWorkday(2, DeparturePeriod.LastTrain));
+            // 第八批 W4-H：收入的數字照規則（2,000／3,500／4,500 → 1,000／2,000／3,000），不寫死；留下的檢查：照時段入帳、越晚越多
+            Assert.AreEqual(rules.incomeOnTime, state.Story.EarnWorkday(0, DeparturePeriod.OnTime));
+            Assert.AreEqual(rules.incomeOvertime, state.Story.EarnWorkday(1, DeparturePeriod.Overtime));
+            Assert.AreEqual(rules.incomeLastTrain, state.Story.EarnWorkday(2, DeparturePeriod.LastTrain));
+            Assert.Less(rules.incomeOnTime, rules.incomeOvertime, "加班賺得比準時多");
+            Assert.Less(rules.incomeOvertime, rules.incomeLastTrain, "待到末班車又更多");
             int money = state.Story.Money;
             Assert.IsFalse(state.Story.TrySpend(2, money + 1, "【自動測試】太貴"), "不夠就不付");
             Assert.AreEqual(money, state.Story.Money);
             Assert.IsTrue(state.Story.TrySpend(2, 1500, "【自動測試】"));
-            Assert.AreEqual(4500, state.Story.IncomeOn(2));
+            Assert.AreEqual(rules.incomeLastTrain, state.Story.IncomeOn(2));
             Assert.AreEqual(1500, state.Story.SpentOn(2));
             Assert.AreEqual(money - 1500, state.Story.Money);
             DayReport report = state.Story.ReportFor(2);
-            Assert.AreEqual((4500, 1500, money - 1500), (report.Income, report.Spent, report.Balance));
+            Assert.AreEqual((rules.incomeLastTrain, 1500, money - 1500), (report.Income, report.Spent, report.Balance));
         }
 
         // ---- 約會的評分 ----

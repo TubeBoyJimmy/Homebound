@@ -95,6 +95,9 @@ namespace Homebound.Tests.PlayMode
 
             var seen = new List<string>();
             SetHer(RelationshipStage.Friends, 15, 12);
+            // 第八批 W4-H：第一次約會多了「知道她 26 件事」才能開口的條件（StoryRules.milestones）。這個測試看的是一天的流程
+            // （真的話題 → 約會 → 記得 → 評分 → 相簿），不是那個條件：這一局先把它拿掉（條件本身在 BalanceRouteTests 驗）
+            State.Story.Rules.Requirement("first_date").facts = 0;
             DepartureData hers = NextDayTheTopicComesUp(DeparturePeriod.OnTime, topic.Id);
             int day = State.Clock.Day;
             int moneyAtStart = State.Story.Money;

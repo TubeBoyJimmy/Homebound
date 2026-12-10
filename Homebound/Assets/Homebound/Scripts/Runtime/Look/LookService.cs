@@ -374,6 +374,24 @@ namespace Homebound.Runtime.Look
         //         if (why != null && ctx.Root != null) ctx.Root.ShowHint(Homebound.Runtime.Look.LookText.CantOpenNow + why);
         //     }
         // 兩份字串表各加 pause.look（她的造型／Her look）、pause.look.detail（髮色、瞳色、衣服的配色，和她的衣櫃（平日、假日穿哪幾套）。）。
+        /// <summary>
+        /// 下一幀再打開造型畫面（暫停選單用：它關上的那一幀 <see cref="LookGate"/> 還會說「暫停選單開著」）。打不開時用畫面上的提示說原因。
+        /// </summary>
+        public static void OpenScreenNextFrame()
+        {
+            EnsureInstance();
+            if (Instance != null) Instance.StartCoroutine(Instance.OpenNextFrame());
+        }
+
+        System.Collections.IEnumerator OpenNextFrame()
+        {
+            yield return null;
+            string why = OpenScreen();
+            if (why == null) yield break;
+            GameRoot root = FindAnyObjectByType<GameRoot>();
+            if (root != null) root.ShowHint(LookText.CantOpenNow + why);
+        }
+
         /// <summary>打開造型畫面（開新遊戲的流程、手機的頁面、暫停選單也呼叫這裡）。不能打開時回傳原因，可以打開時回傳 null。</summary>
         public static string OpenScreen()
         {

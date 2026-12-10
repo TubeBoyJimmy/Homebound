@@ -92,6 +92,20 @@ namespace Homebound.Runtime.Dialogue
         [YarnFunction("confess_missing")]
         public static string ConfessMissing() => DialogueBridge.Current?.ConfessMissing ?? string.Empty;
 
+        /// <summary>
+        /// <c>missing("request_id")</c>：這個請求還缺什麼才能開口（facts、memories、affection、trust；都不缺、或沒有條件是空字串）。
+        /// 拿來挑你心裡的那一句提示（例如朋友的時候還不能約她出去）。不是她拒絕你的理由（R4）。
+        /// </summary>
+        [YarnFunction("missing")]
+        public static string Missing(string requestId) => DialogueBridge.Current?.MissingFor(requestId) ?? string.Empty;
+
+        /// <summary>
+        /// <c>confess_needs_unforgettable()</c>：告白缺的是不是只剩「難忘的那幾天」（回憶的筆數已經夠了）。
+        /// confess_missing() 是 memories 的時候，用這個分兩種提示。
+        /// </summary>
+        [YarnFunction("confess_needs_unforgettable")]
+        public static bool ConfessNeedsUnforgettable() => DialogueBridge.Current != null && DialogueBridge.Current.ConfessNeedsUnforgettable;
+
         /// <summary><c>short_places()</c>：開著、但錢不夠去的地方和差多少（例如「水族館差 1200 圓」）；沒有是空字串。選去處的時候用。</summary>
         [YarnFunction("short_places")]
         public static string ShortPlaces() => DialogueBridge.Current?.ShortPlaces ?? string.Empty;

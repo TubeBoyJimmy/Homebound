@@ -392,6 +392,12 @@ namespace Homebound.Runtime.Dialogue
         /// <summary>腳本的 confess_missing()：告白還缺什麼才能開口（facts、memories、affection、trust，或空字串）。不是她拒絕你的理由（R4）。</summary>
         public string ConfessMissing => _session.MissingFor("confess");
 
+        /// <summary>腳本的 missing("request_id")：這個請求還缺什麼才能開口（facts、memories、affection、trust，或空字串）。只是提示（R4）。</summary>
+        public string MissingFor(string requestId) => _session.MissingFor(requestId);
+
+        /// <summary>腳本的 confess_needs_unforgettable()：告白缺的只是「難忘的那幾天」（回憶的筆數已經夠了）。</summary>
+        public bool ConfessNeedsUnforgettable => Story.MissingOnlyUnforgettable("confess");
+
         // ---- 話題的選單（StoryMenus.yarn 的 TopicMenu、TopicRound）----
 
         /// <summary>
