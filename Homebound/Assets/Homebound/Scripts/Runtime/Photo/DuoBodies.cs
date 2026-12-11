@@ -30,14 +30,25 @@ namespace Homebound.Runtime.Photo
             Transform la = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             Transform ra = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             if (head == null || hips == null || la == null || ra == null) return fallback;
-            Transform chest = animator.GetBoneTransform(HumanBodyBones.UpperChest) ?? animator.GetBoneTransform(HumanBodyBones.Chest) ?? animator.GetBoneTransform(HumanBodyBones.Spine);
+            HumanBodyBones chestBone = animator.GetBoneTransform(HumanBodyBones.UpperChest) != null ? HumanBodyBones.UpperChest
+                : animator.GetBoneTransform(HumanBodyBones.Chest) != null ? HumanBodyBones.Chest : HumanBodyBones.Spine;
+            Transform chest = animator.GetBoneTransform(chestBone);
             Transform le = animator.GetBoneTransform(HumanBodyBones.LeftEye);
             Transform re = animator.GetBoneTransform(HumanBodyBones.RightEye);
 
+            // 你的造型（第八批 collect3）：頭的大小、脖子、肩寬、腿長的滑桿是烘進網格的，骨頭沒有跟著動。
+            // 照滑桿清單的骨頭位移（jointPivotOffsets）補上：眼睛、頭、肩關節、胸口、腰「應該」在的位置。沒有滑桿（她、膠囊、沒有改過）時全部是 0，和以前一樣。
+            Look.PlayerShapeApplier shape = actor.GetComponent<Look.PlayerShapeApplier>();
+            Vector3 At(Transform bone, HumanBodyBones id) => bone.position + (shape != null ? shape.WorldBoneOffset(id) : Vector3.zero);
+            Vector3 headAt = At(head, HumanBodyBones.Head);
+            Vector3 hipsAt = At(hips, HumanBodyBones.Hips);
+            Vector3 laAt = At(la, HumanBodyBones.LeftUpperArm);
+            Vector3 raAt = At(ra, HumanBodyBones.RightUpperArm);
+
             float floor = actor.transform.position.y;
-            float s = Mathf.Clamp(Vector3.Distance(head.position, hips.position) / ReferenceTorso, 0.6f, 1.8f);
+            float s = Mathf.Clamp(Vector3.Distance(headAt, hipsAt) / ReferenceTorso, 0.6f, 1.8f);
             float top = RenderedTop(actor, out bool hasRenderers);
-            float eye = le != null && re != null ? (le.position.y + re.position.y) * 0.5f : head.position.y + 0.07f * s;
+            float eye = le != null && re != null ? (At(le, HumanBodyBones.LeftEye).y + At(re, HumanBodyBones.RightEye).y) * 0.5f : headAt.y + 0.07f * s;
             if (!hasRenderers || top < eye + 0.02f) top = eye + 0.13f * s;
             float r = (top - eye) * 0.95f;
 
@@ -47,17 +58,17 @@ namespace Homebound.Runtime.Photo
                 EyeHeight = eye - floor,
                 HeadRadius = r,
                 HeadCenterHeight = top - r - floor,
-                ShoulderHalfWidth = Vector3.Distance(la.position, ra.position) * 0.5f + ShoulderFlesh * s,
-                ChestHeight = (chest != null ? chest.position.y : hips.position.y + 0.3f * s) - floor,
-                WaistHeight = hips.position.y + 0.02f * s - floor,
+                ShoulderHalfWidth = Vector3.Distance(laAt, raAt) * 0.5f + ShoulderFlesh * s,
+                ChestHeight = (chest != null ? At(chest, chestBone).y : hipsAt.y + 0.3f * s) - floor,
+                WaistHeight = hipsAt.y + 0.02f * s - floor,
             };
             b.ArmReach = DuoSpec.ArmReachPerHeight * b.Height;
-            b.ShoulderHeight = (la.position.y + ra.position.y) * 0.5f - floor;
-            b.ShoulderJoint = Vector3.Distance(la.position, ra.position) * 0.5f;
+            b.ShoulderHeight = (laAt.y + raAt.y) * 0.5f - floor;
+            b.ShoulderJoint = Vector3.Distance(laAt, raAt) * 0.5f;
             Transform lowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             b.ArmLength = lowerArm != null && hand != null
-                ? Vector3.Distance(ra.position, lowerArm.position) + Vector3.Distance(lowerArm.position, hand.position)
+                ? Vector3.Distance(raAt, At(lowerArm, HumanBodyBones.RightLowerArm)) + Vector3.Distance(At(lowerArm, HumanBodyBones.RightLowerArm), At(hand, HumanBodyBones.RightHand))
                 : 0.305f * b.Height;
             return b;
         }

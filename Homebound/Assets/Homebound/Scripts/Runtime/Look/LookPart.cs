@@ -28,6 +28,11 @@ namespace Homebound.Runtime.Look
         Lashes,
         /// <summary>皮膚、臉、嘴、眼白、眼睛的高光：不能改（R2）。</summary>
         Locked,
+        /// <summary>
+        /// 皮膚（臉和身體的皮膚，手跟著身體）：只有男主角（你的造型）可以換。分析模型時要明說「皮膚可以換」（<see cref="LookModelInfo.Analyze"/> 的 skinChoosable）
+        /// 才會把皮膚的材質從 <see cref="Locked"/> 改分到這裡；她的模型照舊是 <see cref="Locked"/>（她的皮膚是鎖著的）。第八批 collect3 加的。
+        /// </summary>
+        Skin,
     }
 
     public static class LookParts
@@ -36,6 +41,15 @@ namespace Homebound.Runtime.Look
         public static readonly LookPart[] Choosable =
         {
             LookPart.Hair, LookPart.Eyes, LookPart.Outer, LookPart.Tops, LookPart.Bottoms, LookPart.Shoes, LookPart.Accessory,
+        };
+
+        /// <summary>
+        /// 男主角（你的造型）可以選顏色的部位，照套用的順序：膚色排第一個（頭髮和皮膚的對比要照換過的膚色算）。
+        /// 她的造型不用這一份（她的皮膚鎖著，見 <see cref="Choosable"/>）。
+        /// </summary>
+        public static readonly LookPart[] PlayerChoosable =
+        {
+            LookPart.Skin, LookPart.Hair, LookPart.Eyes, LookPart.Outer, LookPart.Tops, LookPart.Bottoms, LookPart.Shoes, LookPart.Accessory,
         };
 
         /// <summary>衣服（一鍵換一套配色會換的部位；每套服裝模型自己記）。</summary>

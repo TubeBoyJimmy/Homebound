@@ -151,6 +151,16 @@ title: E9_Confess
     她: 我也是。每天上車之前，都會先找你在哪裡。
     <<memory "confession">>
     她: 所以……嗯。請多指教。
+    // 第八批 collect3（你的造型）：年紀差的那一句（她 24 歲；you_vs_her()、you_age_gap()）
+    <<if you_vs_her() == "younger">>
+        她: ……我比你大喔。這樣，也可以嗎？
+        你: 我喜歡的是你。
+        她: ……嗯。那我不問了。
+    <<elseif you_age_gap() >= 8>>
+        她: ……說真的，我們差了好幾歲。你會不會覺得我還不夠成熟？
+        你: 我喜歡的是現在的你。
+        她: ……嗯。那我就不想了。
+    <<endif>>
     <<if has_memory("unforgettable_beach")>>
         她: 那天在海邊，一直看著太陽的時候……我就知道了。
     <<elseif has_memory("unforgettable_amusement_park")>>

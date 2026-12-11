@@ -457,17 +457,24 @@ namespace Homebound.Runtime.Photo
             Vector3 wrist = shoulder;
             bool outside = false;
             for (int i = 0; i <= 20 && !outside; i++)
-            {
-                Vector3 aim = Vector3.Lerp(cam.position, corner, i / 20f);
-                Vector3 dir = aim - shoulder;
-                float length = dir.magnitude;
-                if (length < 1e-4f) continue;
-                dir /= length;
-                wrist = shoulder + dir * Mathf.Min(length, arm);
-                outside = !InFrame(wrist, tanV, tanH) && !InFrame(wrist + dir * hand, tanV, tanH);
-            }
+                outside = AimPhoneArm(shoulder, Vector3.Lerp(cam.position, corner, i / 20f), arm, hand, tanV, tanH, ref wrist);
+            // 手機比手臂遠很多的時候（依偎的自拍：手機在你前面約一公尺），往鏡頭伸的手會停在畫面裡：
+            // 把手臂往下壓，直到手腕和整隻手都在畫面的下緣外面（照片裡是手臂從下面伸出畫面）
+            for (int i = 1; i <= 30 && !outside; i++)
+                outside = AimPhoneArm(shoulder, corner - cam.up * (0.03f * i), arm, hand, tanV, tanH, ref wrist);
             PhoneHandOutOfFrame = outside;
             _him.Poser.SetPhone(wrist, cam.forward);
+        }
+
+        /// <summary>手臂從肩膀往 aim 伸（最多伸到手臂的長度）：手腕和整隻手是不是都在畫面外。</summary>
+        bool AimPhoneArm(Vector3 shoulder, Vector3 aim, float arm, float hand, float tanV, float tanH, ref Vector3 wrist)
+        {
+            Vector3 dir = aim - shoulder;
+            float length = dir.magnitude;
+            if (length < 1e-4f) return false;
+            dir /= length;
+            wrist = shoulder + dir * Mathf.Min(length, arm);
+            return !InFrame(wrist, tanV, tanH) && !InFrame(wrist + dir * hand, tanV, tanH);
         }
 
         bool InFrame(Vector3 p, float tanV, float tanH)

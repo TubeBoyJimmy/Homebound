@@ -79,6 +79,11 @@ namespace Homebound.Runtime.Photo
         public float ShoulderGap = DuoSpec.SideGap;
         /// <summary>你站在她那一排後面多遠（依偎時她在前）。</summary>
         public float HisBehind;
+        /// <summary>
+        /// 自拍時你站在她後面多遠。0：和 <see cref="HisBehind"/> 一樣，手機往你的外側偏（肩並肩、貼著並排）。
+        /// 大於 0（依偎）：自拍用這個距離，而且手機不往外側偏、改成往前放遠——她才會在你的肩膀前面（<see cref="DuoFraming.Solve"/>）。
+        /// </summary>
+        public float SelfieBehind;
         /// <summary>要先有一次同意才用（依偎）。</summary>
         public bool RequiresConsent;
         public float HerHeadLeanDegrees;
@@ -107,7 +112,8 @@ namespace Homebound.Runtime.Photo
 
         public static readonly DuoStance Close = new DuoStance
         {
-            Id = "close", Name = "依偎", ShoulderGap = -DuoSpec.CloseOverlap, HisBehind = DuoSpec.CloseBehind, RequiresConsent = true,
+            Id = "close", Name = "依偎", ShoulderGap = -DuoSpec.CloseOverlap, HisBehind = DuoSpec.CloseBehind, SelfieBehind = DuoSpec.CloseSelfieBehind,
+            RequiresConsent = true,
             HerHeadLeanDegrees = DuoSpec.CloseHerHeadLean, HisHeadLeanDegrees = DuoSpec.CloseHisHeadLean,
             HerTurnDegrees = DuoSpec.CloseHerTurn, HisTurnDegrees = DuoSpec.CloseHisTurn,
             HerBodyLeanDegrees = DuoSpec.CloseHerBodyLean, HisBodyLeanDegrees = DuoSpec.CloseHisBodyLean,
@@ -174,13 +180,15 @@ namespace Homebound.Runtime.Photo
         public float HerSurface;
         public float HisDistance;
         public float ShoulderGap;
+        /// <summary>從鏡頭看她比你靠近鏡頭多少（<see cref="DuoFraming.HerLead"/>；正的是她在前）。只是量出來給測試和紀錄看，不是規則。</summary>
+        public float HerLead;
         public bool HerHeadInFrame;
         public bool HisHeadInFrame;
         public List<string> Problems;
 
         public bool Ok => Problems == null || Problems.Count == 0;
         public override string ToString() =>
-            $"鏡頭離地 {CameraHeight:F2}、仰 {PitchUp:F1}°、到她中軸 {HerDistance:F2}、到她身體 {HerSurface:F2}、到你中軸 {HisDistance:F2}、肩膀之間 {ShoulderGap:F3}"
+            $"鏡頭離地 {CameraHeight:F2}、仰 {PitchUp:F1}°、到她中軸 {HerDistance:F2}、到她身體 {HerSurface:F2}、到你中軸 {HisDistance:F2}、肩膀之間 {ShoulderGap:F3}、她在前 {HerLead:F3}"
             + (Ok ? string.Empty : "；問題：" + string.Join("；", Problems));
     }
 
@@ -246,8 +254,9 @@ namespace Homebound.Runtime.Photo
             side = side < 0 ? -1 : 1;
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             float d = AxisDistance(her, him, stance);
-            // 依偎：他站在她那一排後面一點（她在前）
-            float behind = stance != null ? Mathf.Max(0f, stance.HisBehind) : 0f;
+            // 依偎：他站在她那一排後面一點（她在前）。依偎的自拍有自己的距離，而且手機往前放遠（見下面自拍那一段）
+            bool selfieInFront = kind == DuoKind.Selfie && stance != null && stance.SelfieBehind > 0f;
+            float behind = selfieInFront ? stance.SelfieBehind : stance != null ? Mathf.Max(0f, stance.HisBehind) : 0f;
             adjust = ClampAdjust(kind, adjust);
             Vector3 outward = right * side; // 他的外側
             var shot = new DuoShot
@@ -268,8 +277,12 @@ namespace Homebound.Runtime.Photo
                 case DuoKind.Selfie:
                 {
                     // 手機在你外側那隻手伸出去的地方：你中軸前方「身高 × 0.40」（再加上你要它更遠的那一點）、外側照「到她中軸至少 0.9」解
-                    float reach = him.ArmReach + Mathf.Max(0f, adjust.Dolly);
-                    float lateral = SelfieLateral(reach, d, adjust.Yaw, forward, outward, behind);
+                    // 依偎（selfieInFront）反過來：往外側偏的量固定、手機往前放遠到夠——鏡頭幾乎在你的正前方，她才會在你的肩膀前面
+                    float reach = him.ArmReach;
+                    float lateral = DuoSpec.SelfieLateral;
+                    if (selfieInFront) reach = SelfieReach(reach, lateral, d, adjust.Yaw, forward, outward, behind);
+                    reach += Mathf.Max(0f, adjust.Dolly);
+                    if (!selfieInFront) lateral = SelfieLateral(reach, d, adjust.Yaw, forward, outward, behind);
                     Vector3 c = P + Quaternion.AngleAxis(adjust.Yaw, Vector3.up) * (forward * reach + outward * lateral);
                     c.y = herFeet.y + SelfieHeight(her, him) + adjust.Rise;
                     shot.CameraPosition = c;
@@ -340,6 +353,38 @@ namespace Homebound.Runtime.Photo
                 lateral += 0.01f;
             }
             return lateral;
+        }
+
+        /// <summary>
+        /// 依偎的自拍：手機往前要放多遠。從手臂伸得到的距離開始，手機到她中軸（水平）不到 0.9（再加一點誤差）時<b>往前</b>加到夠為止；
+        /// 往外側偏的量不變，所以鏡頭幾乎在你的正前方。左右轉了 yaw 度之後也要夠。
+        /// 這樣手機會比真的手臂伸得到的地方遠（身高 1.77 時離你的肩膀約 1 公尺）：照片看不出來（拿手機的手本來就在畫面外），
+        /// 是「鏡頭離她至少 0.9 公尺」這條規則的結果——規則不動。
+        /// </summary>
+        public static float SelfieReach(float reach, float lateral, float axisDistance, float yaw, Vector3 forward, Vector3 outward, float hisBehind)
+        {
+            float need = PhotoSpec.MinDistance + DuoSpec.DistanceMargin;
+            Quaternion turn = Quaternion.AngleAxis(yaw, Vector3.up);
+            for (int i = 0; i < 200; i++)
+            {
+                Vector3 offset = turn * (forward * reach + outward * lateral);
+                Vector3 fromHer = offset + outward * axisDistance - forward * hisBehind;
+                if (new Vector2(fromHer.x, fromHer.z).magnitude >= need) break;
+                reach += 0.01f;
+            }
+            return reach;
+        }
+
+        /// <summary>
+        /// 從鏡頭看，她比你靠近鏡頭多少（公尺）：沿著「鏡頭看向兩個人中間」的水平方向量兩個人的中軸。正的是她在前。
+        /// 依偎的自拍要是正的——兩個人各自轉向鏡頭之後，她的頭才會在你的肩膀前面，不會被你的肩膀擋住。
+        /// </summary>
+        public static float HerLead(DuoShot shot)
+        {
+            Vector3 view = (shot.HerPosition + shot.HisPosition) * 0.5f - shot.CameraPosition;
+            view.y = 0f;
+            if (view.sqrMagnitude < 1e-8f) return 0f;
+            return Vector3.Dot(shot.HisPosition - shot.HerPosition, view.normalized);
         }
 
         /// <summary>
@@ -470,6 +515,7 @@ namespace Homebound.Runtime.Photo
                 : Mathf.Sqrt(Mathf.Pow(Mathf.Max(0f, check.HerDistance - her.ShoulderHalfWidth), 2f) + Mathf.Pow(check.CameraHeight - her.Height, 2f));
             check.HisDistance = new Vector2(c.x - shot.HisPosition.x, c.z - shot.HisPosition.z).magnitude;
             check.ShoulderGap = shot.AxisDistance - her.ShoulderHalfWidth - him.ShoulderHalfWidth;
+            check.HerLead = HerLead(shot);
             check.HerHeadInFrame = HeadInFrame(shot, shot.HerPosition, her);
             check.HisHeadInFrame = HeadInFrame(shot, shot.HisPosition, him);
 

@@ -15,6 +15,6 @@ MonoBehaviour:
   characterId: player
   displayName: "你"
   age: 30
-  vrmFile: Characters/Passengers/01-Navy-Tailoring.vrm
+  vrmFile: Characters/Player/HB_M_Protagonist_Base.vrm
   animatorController: {fileID: 9100000, guid: ab1d02b0cfbdbff408b7f211fa85f140, type: 2}
   keepOutRadius: 0.6

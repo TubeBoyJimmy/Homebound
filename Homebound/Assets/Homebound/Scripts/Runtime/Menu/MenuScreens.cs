@@ -107,6 +107,9 @@ namespace Homebound.Runtime.Menu
                 // 第八批 W4-G：她的造型和衣櫃。只有桌面有（造型畫面是桌面的畫面）；參觀模式沒有進度，不放。
                 if (!ctx.InVr && !GameLaunch.IsTour)
                     items.Add(MenuItem.Button("look", () => S("pause.look"), () => OpenLook(ctx), detail: () => S("pause.look.detail")));
+                // 第八批 collect3：你的造型（男主角），在「她的造型」旁邊，條件和她的一樣（合併時把 MenuGamePlayTests 寫死的那一行加上 "you_look"，這裡不再分自動測試）。
+                if (!ctx.InVr && !GameLaunch.IsTour)
+                    items.Add(MenuItem.Button("you_look", () => S("pause.you_look"), () => OpenPlayerLook(ctx), detail: () => S("pause.you_look.detail")));
                 if (GameLaunch.IsTour)
                     items.Add(MenuItem.Button("tour", () => S("pause.change_location"), () => ctx.Controller.Push(Tour(ctx)), detail: () => S("pause.change_location.detail")));
                 items.Add(MenuItem.Button("title", () => S("pause.to_title"), () => ReturnToTitle(ctx),
@@ -125,6 +128,13 @@ namespace Homebound.Runtime.Menu
         {
             ctx.Resume?.Invoke();
             Homebound.Runtime.Look.LookService.OpenScreenNextFrame();
+        }
+
+        /// <summary>暫停選單的「你的造型」（第八批 collect3）：和「她的造型」一樣先關暫停選單，下一幀才打開（打不開時用提示說原因）。</summary>
+        static void OpenPlayerLook(MenuContext ctx)
+        {
+            ctx.Resume?.Invoke();
+            Homebound.Runtime.Look.PlayerLookService.OpenScreenNextFrame();
         }
 
         static string PauseSubtitle(MenuContext ctx)

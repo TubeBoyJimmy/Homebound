@@ -70,6 +70,16 @@ namespace Homebound.Runtime.Look
         public LookSelection Current { get; private set; } = new LookSelection();
         public LookApplyReport LastReport { get; private set; }
 
+        /// <summary>
+        /// 這個模型可以換色的部位（照套用的順序）：她是 <see cref="LookParts.Choosable"/>（皮膚鎖著）；男主角（<see cref="ForPlayer"/>）是 <see cref="LookParts.PlayerChoosable"/>（多了膚色）。
+        /// </summary>
+        public LookPart[] Parts { get; private set; } = LookParts.Choosable;
+        /// <summary>這是男主角（你的造型）：皮膚可以換、頭髮和皮膚的對比照換過的膚色算，而且可以是「頭髮比較亮」（見 <see cref="LookSelection.KeepAwayFromSkin"/>）。</summary>
+        public bool ForPlayer { get; private set; }
+
+        /// <summary>頭髮的對比要對的膚色：換了膚色時是換過的顏色，否則是模型原本的膚色。</summary>
+        Lab SkinForHair => _transforms.TryGetValue(LookPart.Skin, out LookTransform skin) ? skin.Target : Info.Skin;
+
         readonly Dictionary<Material, Original> _originals = new Dictionary<Material, Original>();
         readonly Dictionary<LookPart, List<Baked>> _baked = new Dictionary<LookPart, List<Baked>>();
         /// <summary>每個部位現在換成的目標（還沒換的不在裡面）。</summary>
@@ -101,11 +111,22 @@ namespace Homebound.Runtime.Look
         public bool TryGetTransform(LookPart part, out LookTransform transform) => _transforms.TryGetValue(part, out transform);
 
         /// <summary>掛上（已經有就直接用）並分析模型。fileName、sha256 給分部位的覆寫用。</summary>
-        public static LookApplier Attach(GameObject model, string fileName, string sha256)
+        public static LookApplier Attach(GameObject model, string fileName, string sha256) => Attach(model, fileName, sha256, false);
+
+        /// <summary>
+        /// 掛上並分析模型。forPlayer：男主角（你的造型）——皮膚的材質分到 <see cref="LookPart.Skin"/>（可以換），可以換的部位是 <see cref="LookParts.PlayerChoosable"/>。
+        /// 她的造型一律走上面那一個（forPlayer 是 false），行為和以前一樣。
+        /// </summary>
+        public static LookApplier Attach(GameObject model, string fileName, string sha256, bool forPlayer)
         {
             LookApplier applier = model.GetComponent<LookApplier>();
             if (applier == null) applier = model.AddComponent<LookApplier>();
-            if (applier.Info == null) applier.Info = LookModelInfo.Analyze(model, fileName, sha256);
+            if (applier.Info == null)
+            {
+                applier.Info = LookModelInfo.Analyze(model, fileName, sha256, skinChoosable: forPlayer);
+                applier.ForPlayer = forPlayer;
+                applier.Parts = forPlayer ? LookParts.PlayerChoosable : LookParts.Choosable;
+            }
             return applier;
         }
 
@@ -118,10 +139,14 @@ namespace Homebound.Runtime.Look
             var changed = new List<LookPart>();
             selection = selection ?? new LookSelection();
             bool hairChanged = false;
-            foreach (LookPart part in LookParts.Choosable)
+            bool skinChanged = false;
+            foreach (LookPart part in Parts)
             {
                 LookChoice want = selection.Get(part);
-                if (want.SameAs(Current.Get(part)) && (want.IsOriginal || _transforms.ContainsKey(part) || !Info.Has(part))) continue;
+                // 男主角換了膚色：頭髮的對比要照新的膚色重新算（頭髮有選顏色時）
+                bool hairFollowsSkin = part == LookPart.Hair && skinChanged && !want.IsOriginal;
+                if (!hairFollowsSkin && want.SameAs(Current.Get(part)) && (want.IsOriginal || _transforms.ContainsKey(part) || !Info.Has(part))) continue;
+                if (part == LookPart.Skin) skinChanged = true;
                 if (Info.Has(part))
                 {
                     RebakePart(part, want);
@@ -180,7 +205,7 @@ namespace Homebound.Runtime.Look
             _transforms.Remove(part);
             LookMaterialInfo reference = Info.ReferenceOf(part);
             LookStats stats = Info.StatsOf(part);
-            Lab? target = stats.Valid ? LookSelection.TargetOf(choice, stats.Dominant, part == LookPart.Hair ? Info.Skin : default) : null;
+            Lab? target = stats.Valid ? LookSelection.TargetOf(choice, stats.Dominant, part == LookPart.Hair ? SkinForHair : default, ForPlayer) : null;
             if (target.HasValue)
             {
                 LookTransform main = LookTransform.Build(stats.Dominant, target.Value);

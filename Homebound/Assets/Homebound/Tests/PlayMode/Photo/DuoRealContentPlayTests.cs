@@ -81,7 +81,8 @@ namespace Homebound.Tests.PlayMode.Photo
             ProtagonistBody.PreloadInTests = false;
         }
 
-        static bool HasModel() => File.Exists(Path.Combine(Application.streamingAssetsPath, "Characters/Passengers/01-Navy-Tailoring.vrm"));
+        // 第八批 collect3：男主角是公版（Characters/Player/HB_M_Protagonist_Base.vrm），不在時退回 01-Navy-Tailoring：兩個檔有哪一個就用哪一個
+        static bool HasModel() => File.Exists(ProtagonistBody.ResolveModelPath() ?? string.Empty);
 
         // ---- 拍貼機 ----
 
@@ -120,7 +121,7 @@ namespace Homebound.Tests.PlayMode.Photo
         public IEnumerator Booth_SheSaysYes_BothOfYouInTheShot_StillTheDatesPhotoMemory_AndSheTearsOffYourHalf()
         {
             if (Root.Content.FindLocation("arcade") == null) Assert.Ignore("沒有電玩場所");
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             var seen = new List<string>();
             yield return SaturdayAtTheArcade(seen);
             int day = State.Story.CurrentDate.Day;
@@ -159,7 +160,7 @@ namespace Homebound.Tests.PlayMode.Photo
             var md = new StringBuilder();
             md.AppendLine("# 讀本：合照（collect2）");
             md.AppendLine();
-            md.AppendLine("用 PlayMode 測試照玩家的操作走（真的內容、真的對話）。她在這個副本是膠囊；男主角是真的模型（01-Navy-Tailoring）。");
+            md.AppendLine("用 PlayMode 測試照玩家的操作走（真的內容、真的對話）。她在這個副本是膠囊；男主角是真的模型（公版；不在時是 01-Navy-Tailoring）。");
             md.AppendLine("`【選】` 是你選的選項，`［提示］` 是畫面中間的那一行，`［拍照模式］` 是取景框上面、下面的字。");
             md.AppendLine();
 

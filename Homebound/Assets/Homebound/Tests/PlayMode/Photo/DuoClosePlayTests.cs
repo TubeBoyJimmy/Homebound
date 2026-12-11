@@ -176,8 +176,88 @@ namespace Homebound.Tests.PlayMode.Photo
             Assert.AreEqual(DuoKind.Selfie, Mode.Duo.Kind, "她提的是自拍");
             DuoCheck check = Mode.Duo.Check();
             Assert.IsTrue(check.Ok, check.ToString());
+            // 2026-12-10 使用者看到的：依偎的自拍裡她的臉像穿到男主角的左手臂後面。照真的骨頭量：她的頭在他肩膀的前面、視線沒有穿過他的上臂
+            float settle = Time.realtimeSinceStartup + 1.2f;
+            while (Time.realtimeSinceStartup < settle) yield return null;
+            AssertHerFaceInFrontOfHisShoulder();
+            Assert.IsTrue(Mode.Duo.PhoneHandOutOfFrame, "拿手機的那隻手在畫面外（照片裡看不到一隻空手）");
             Assert.AreEqual(before, (Her.familiarity, Her.affection, Her.trust, Her.wariness), "兩個同意都不改任何數值");
             Mode.EndNow("【自動測試】");
+        }
+
+        /// <summary>
+        /// 【自動測試】依偎的自拍：她的臉沒有被他的肩膀擋住。照兩個人真的骨頭量——從鏡頭看，她的頭比他靠她那一邊的肩關節近（至少 5 公分）；
+        /// 鏡頭到她兩隻眼睛的視線，離他那隻上臂（肩關節到手肘）的中線至少 6 公分（上臂加袖子的半徑）。
+        /// </summary>
+        void AssertHerFaceInFrontOfHisShoulder()
+        {
+            DuoPhotoSession duo = Mode.Duo;
+            Animator hers = duo.Her.Actor.Body != null ? duo.Her.Actor.Body.Animator : null;
+            Animator his = duo.Him.Actor.Body != null ? duo.Him.Actor.Body.Animator : null;
+            Assert.IsNotNull(hers, "她有骨架");
+            Assert.IsNotNull(his, "他有骨架");
+            // 他在她的右手邊（Side > 0）時，他靠她那一邊的是左手
+            bool innerIsLeft = duo.Shot.Side > 0;
+            Transform shoulder = his.GetBoneTransform(innerIsLeft ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            Transform elbow = his.GetBoneTransform(innerIsLeft ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            Transform head = hers.GetBoneTransform(HumanBodyBones.Head);
+            Assert.IsNotNull(shoulder, "他的上臂");
+            Assert.IsNotNull(elbow, "他的前臂");
+            Assert.IsNotNull(head, "她的頭");
+            Transform cam = duo.Camera.transform;
+            Vector3 headCenter = head.position + Vector3.up * (duo.HerBody.HeadRadius * 0.6f);
+            float headDepth = Vector3.Dot(headCenter - cam.position, cam.forward);
+            float shoulderDepth = Vector3.Dot(shoulder.position - cam.position, cam.forward);
+            Debug.Log($"[合照・測試] 依偎的自拍：她的頭離鏡頭 {headDepth:F3}、他靠她那一邊的肩膀 {shoulderDepth:F3}（她在前 {shoulderDepth - headDepth:F3}）；{duo.Check()}");
+            Assert.Greater(shoulderDepth - headDepth, 0.05f, "從鏡頭看，她的頭在他肩膀的前面");
+            foreach (HumanBodyBones eyeBone in new[] { HumanBodyBones.LeftEye, HumanBodyBones.RightEye })
+            {
+                Transform eye = hers.GetBoneTransform(eyeBone);
+                Vector3 target = eye != null ? eye.position : headCenter;
+                float clearance = SegmentDistance(cam.position, target, shoulder.position, elbow.position);
+                string which = eyeBone == HumanBodyBones.LeftEye ? "左" : "右";
+                Assert.Greater(clearance, 0.06f, $"鏡頭到她{which}眼的視線沒有穿過他的上臂（離上臂的中線 {clearance:F3}）");
+            }
+        }
+
+        /// <summary>兩條線段之間最近的距離。</summary>
+        static float SegmentDistance(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+        {
+            Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+            float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2), f = Vector3.Dot(d2, r);
+            float s, t;
+            if (a <= 1e-8f && e <= 1e-8f) return r.magnitude;
+            if (a <= 1e-8f)
+            {
+                s = 0f;
+                t = Mathf.Clamp01(f / e);
+            }
+            else
+            {
+                float c = Vector3.Dot(d1, r);
+                if (e <= 1e-8f)
+                {
+                    t = 0f;
+                    s = Mathf.Clamp01(-c / a);
+                }
+                else
+                {
+                    float b = Vector3.Dot(d1, d2), denom = a * e - b * b;
+                    s = denom > 1e-8f ? Mathf.Clamp01((b * f - c * e) / denom) : 0f;
+                    t = (b * s + f) / e;
+                    if (t < 0f)
+                    {
+                        t = 0f;
+                        s = Mathf.Clamp01(-c / a);
+                    }
+                    else if (t > 1f)
+                    {
+                        t = 1f;
+                        s = Mathf.Clamp01((b - c) / a);
+                    }
+                }
+            }
+            return ((p1 + d1 * s) - (p2 + d2 * t)).magnitude;
         }
 
         /// <summary>戀人、她提議一起拍、你答應；她問靠著拍、你說並排就好 → 貼著並排，照樣進合照、沒有任何代價。</summary>

@@ -76,6 +76,27 @@ title: E8_Exchanged
 -> 我的大頭貼就只是風景照。
     <<face Happy>>
     她: 很像你會用的。……不是壞話啦。
+// 第八批 collect3（你的造型）：她問你幾歲（年齡在「你的造型」改；you_vs_her() 照她 24 歲分三段）。之後她就知道了（旗標 you_age_told）。
+（她低頭看著手機上你的頁面，看了一會兒。）
+她: ……問一個有點失禮的問題。你幾歲？
+你: {you_age()} 歲。
+<<if you_vs_her() == "younger">>
+    <<face Surprised>>
+    她: ……咦，比我小？完全看不出來。
+    <<face Happy>>
+    她: 那我是姐姐了。……開玩笑的。
+<<elseif you_vs_her() == "same">>
+    <<if you_age_gap() == 0>>
+        她: ……跟我一樣大？那我們還真像。
+    <<else>>
+        她: ……跟我差不多嘛。那我們還真像。
+    <<endif>>
+<<else>>
+    她: ……原來你比我大。那以後，要叫你前輩嗎？
+    <<face Happy>>
+    她: ……開玩笑的。
+<<endif>>
+<<flag "you_age_told">>
 <<relate 2 2 0 "交換了聯絡方式">>
 <<flag "contacts_exchanged">>
 <<memory "exchanged_contacts">>

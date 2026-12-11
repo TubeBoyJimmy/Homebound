@@ -119,7 +119,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest, Explicit("截圖：交辦的人要看的時候才跑")]
         public IEnumerator Shots_Protagonist_ThreeKinds_ThreeHeights()
         {
-            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Characters/Passengers/01-Navy-Tailoring.vrm"))) Assert.Ignore("沒有男主角的模型");
+            if (!File.Exists(ProtagonistBody.ResolveModelPath() ?? string.Empty)) Assert.Ignore("沒有男主角的模型");
             yield return Enter(ParkSpec.LocationId);
             DateAndYes(ParkSpec.LocationId, RelationshipStage.Dating);
             ProtagonistBody body = Mode.Body;
@@ -203,7 +203,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest, Explicit("截圖：交辦的人要看的時候才跑")]
         public IEnumerator Shots_Stances_ShoulderToShoulder_Near_Nestled()
         {
-            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Characters/Passengers/01-Navy-Tailoring.vrm"))) Assert.Ignore("沒有男主角的模型");
+            if (!File.Exists(ProtagonistBody.ResolveModelPath() ?? string.Empty)) Assert.Ignore("沒有男主角的模型");
             foreach (string venue in new[] { ParkSpec.LocationId, "beach" })
             {
                 if (Root.Content.FindLocation(venue) == null) continue;
@@ -371,7 +371,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest, Explicit("截圖：交辦的人要看的時候才跑")]
         public IEnumerator Shots_EveryVenue_SelfieAndHelper()
         {
-            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Characters/Passengers/01-Navy-Tailoring.vrm"))) Assert.Ignore("沒有男主角的模型");
+            if (!File.Exists(ProtagonistBody.ResolveModelPath() ?? string.Empty)) Assert.Ignore("沒有男主角的模型");
             foreach (string venue in new[] { "cafe", "aquarium", "restaurant", "cinema", "department_store", "beach", "hill_trail", "amusement_park" })
             {
                 if (Root.Content.FindLocation(venue) == null)
@@ -432,7 +432,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest, Explicit("截圖：交辦的人要看的時候才跑")]
         public IEnumerator Shots_Protagonist_FaceCloseups()
         {
-            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Characters/Passengers/01-Navy-Tailoring.vrm"))) Assert.Ignore("沒有男主角的模型");
+            if (!File.Exists(ProtagonistBody.ResolveModelPath() ?? string.Empty)) Assert.Ignore("沒有男主角的模型");
             yield return Enter(ParkSpec.LocationId);
             DateAndYes(ParkSpec.LocationId, RelationshipStage.Dating);
             ProtagonistBody body = Mode.Body;

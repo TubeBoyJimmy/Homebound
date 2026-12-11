@@ -17,13 +17,16 @@ namespace Homebound.Runtime.Protagonist
     /// <item><b>平常不在場景裡</b>：第一人稱看不到自己（和現在一樣）。約會開始時在背景載入一份（和她同一條路：<see cref="CharacterLoader.SpawnAsync"/>，
     /// 所以表情、眨眼、視線、站姿都照她那一套），載好的那一刻就藏起來（不啟用）；合照時才擺出來（<see cref="Show"/>）、拍完收回（<see cref="Hide"/>），
     /// 換地點、回標題時放掉（<see cref="Release"/>；多一份大約 100–150 MB 的貼圖，只在約會的地點存在）。</item>
-    /// <item>模型是角色定義檔 <c>Characters/Resources/Player.asset</c> 的 <c>vrmFile</c>（預設 <c>01-Navy-Tailoring</c> 原樣）：之後換預設的臉只改定義檔，不改程式。
+    /// <item>模型是角色定義檔 <c>Characters/Resources/Player.asset</c> 的 <c>vrmFile</c>（第八批 collect3 起是男主角公版 <c>HB_M_Protagonist_Base</c>；不在時退回 <c>01-Navy-Tailoring</c> 原樣）：之後換預設的模型只改定義檔，不改程式。
     /// 年齡照 R1 填 30（真正的年齡在存檔 <c>SaveData.protagonist</c>）。</item>
     /// <item>她專用的元件不掛在他身上：個人空間（<see cref="CharacterPresence"/>）、準心用的膠囊都拿掉（他不是互動的對象，鏡頭的檢查另外算他的身體）。
     /// 端莊模式（通勤包、裙子的深色布料）只在坐著時出現，他不坐。</item>
     /// <item>站姿用乘客目錄裡男性的放鬆站姿（角色共用的待機動作是握拳、兩腳張開的）。</item>
     /// <item>下一段（你的造型）接這裡：<see cref="ModelPathProvider"/>（換臉、髮型、衣服時給另一個檔）、<see cref="Loaded"/>（載好的那一刻套顏色、身高、頭的大小），
     /// 背景乘客的選角看 <see cref="FaceHairMasterIds"/>（同一張臉、同一個髮型的牌拿掉）。</item>
+    /// <item>第八批 collect3（你的造型）：定義檔指到男主角公版（<c>Characters/Player/HB_M_Protagonist_Base.vrm</c>，不進版本控制）；這個檔不在時退回乘客的紺青西裝母版
+    /// （<see cref="DefaultFallbackModels"/>），再沒有就是膠囊——三種情況都不報錯（<see cref="ResolveModelPath"/>）。
+    /// 你選的身高在擺出來時照「量到的原本身高」換算成整體縮放（<see cref="HeightProvider"/>）；造型改了之後 <see cref="ResetNaturalHeight"/> 讓下一次重新量。</item>
     /// </list>
     /// 自動測試（設定在測試模式）預設不在約會開始時先載（很多測試都會開始約會，每次都載一個模型太慢）：合照時才載，或測試設 <see cref="PreloadInTests"/>。
     /// </summary>
@@ -46,6 +49,27 @@ namespace Homebound.Runtime.Protagonist
         /// <summary>載好、藏起來之後通知一次（造型套顏色、身高、頭的大小用）。</summary>
         public static event Action<CharacterActor> Loaded;
 
+        /// <summary>
+        /// 定義檔的模型不在時（男主角公版不進版本控制），照順序找第一個存在的檔（StreamingAssets 底下的相對路徑）：乘客的紺青西裝母版原樣。都不在時是膠囊。
+        /// </summary>
+        public static readonly string[] DefaultFallbackModels = { "Characters/Passengers/01-Navy-Tailoring.vrm" };
+        /// <summary>測試用：換掉退回的檔（null＝<see cref="DefaultFallbackModels"/>）。每次進 Play Mode 清掉。</summary>
+        public static string[] FallbackModelsOverride;
+        /// <summary>
+        /// 你選的身高（公尺，站著、含鞋子和頭髮；0＝模型原本的身高、不縮放）。你的造型設定（<c>PlayerLookService</c>）。
+        /// 擺出來（<see cref="Show"/>）時照量到的原本身高換算成整體縮放；沒有設定時不動別人設的縮放（截圖的工具會自己設）。
+        /// </summary>
+        public static Func<float> HeightProvider;
+
+        /// <summary>
+        /// 不是乘客母版、但臉和髮型來自某個母版的模型（檔名 → 臉、髮型的母版 id）：背景乘客照樣拿掉那一組牌。
+        /// 男主角公版：髮型、骨架、西裝來自 m_navy；臉是 m_navy 和 m_teal 各一半（做模型的那一邊的報告）——照說明書拿掉 m_navy 臉＋m_navy 髮型的牌。
+        /// </summary>
+        public static readonly (string File, string Face, string Hair)[] DerivedFaceHair =
+        {
+            ("HB_M_Protagonist_Base.vrm", "m_navy", "m_navy"),
+        };
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
@@ -56,6 +80,8 @@ namespace Homebound.Runtime.Protagonist
             FaceHairProvider = null;
             Loaded = null;
             s_definition = null;
+            FallbackModelsOverride = null;
+            HeightProvider = null;
         }
 
         static CharacterDefinition s_definition;
@@ -75,6 +101,8 @@ namespace Homebound.Runtime.Protagonist
         bool _shown;
         float _naturalHeight;
         string _loadedPath;
+        /// <summary>現在的縮放是照你選的身高設的（沒有選身高時才知道要不要還原成 1）。</summary>
+        bool _heightApplied;
 
         public CharacterDefinition Definition => _definition;
         /// <summary>載好的身體（膠囊佔位也算）；還沒載或放掉了是 null。</summary>
@@ -195,7 +223,12 @@ namespace Homebound.Runtime.Protagonist
             Prepare(actor);
             _actor = actor;
             _loadedPath = CharacterLoader.ModelPathOf(actor);
-            LastMessage = actor.IsPlaceholder ? "男主角的模型找不到，用膠囊佔位" : "男主角載好了：" + Path.GetFileName(_loadedPath);
+            _heightApplied = false;
+            bool fellBack = !actor.IsPlaceholder && _definition != null && !SamePath(_loadedPath, Path.Combine(Application.streamingAssetsPath, _definition.vrmFile))
+                && IsFallbackModel(_loadedPath);
+            LastMessage = actor.IsPlaceholder ? "男主角的模型找不到，用膠囊佔位"
+                : fellBack ? "男主角的公版模型不在這台電腦上，先用乘客的母版：" + Path.GetFileName(_loadedPath)
+                : "男主角載好了：" + Path.GetFileName(_loadedPath);
             Action<CharacterActor> handlers = Loaded;
             if (handlers != null)
                 foreach (Action<CharacterActor> h in handlers.GetInvocationList())
@@ -205,17 +238,61 @@ namespace Homebound.Runtime.Protagonist
                 }
         }
 
-        /// <summary>這一次要載的定義檔：下一段給了別的檔時，複製一份定義檔換掉 vrmFile（不改原本的定義檔）。</summary>
+        /// <summary>
+        /// 這一次要載的定義檔：要載的檔（<see cref="ResolveModelPath"/>）不是定義檔原本的那一個時，複製一份定義檔換掉 vrmFile（不改原本的定義檔）。
+        /// </summary>
         CharacterDefinition DefinitionForThisLoad()
         {
-            string path = null;
-            try { path = ModelPathProvider?.Invoke(_definition); }
-            catch (Exception e) { Debug.LogException(e); }
-            if (string.IsNullOrEmpty(path)) return _definition;
+            string path = ResolveModelPath(_definition);
+            if (string.IsNullOrEmpty(path) || SamePath(path, Path.Combine(Application.streamingAssetsPath, _definition.vrmFile))) return _definition;
             CharacterDefinition copy = Instantiate(_definition);
             copy.name = _definition.name;
             copy.vrmFile = path;
             return copy;
+        }
+
+        /// <summary>
+        /// 男主角這一次要載的模型檔（完整路徑）：<see cref="ModelPathProvider"/> 給的檔，沒有就是定義檔的 vrmFile；那個檔不在時退回 <see cref="DefaultFallbackModels"/>
+        /// 裡第一個存在的（乘客的紺青西裝母版）；都不在時回傳原本那一個（<see cref="CharacterLoader"/> 會放膠囊，不報錯）。沒有定義檔時是 null。
+        /// 你的造型畫面也用這個（展示台上載的和合照裡的是同一個檔）。
+        /// </summary>
+        public static string ResolveModelPath(CharacterDefinition definition = null)
+        {
+            if (definition == null) definition = LoadDefinition();
+            if (definition == null) return null;
+            string provided = null;
+            try { provided = ModelPathProvider?.Invoke(definition); }
+            catch (Exception e) { Debug.LogException(e); }
+            string primary = !string.IsNullOrEmpty(provided) ? provided : Path.Combine(Application.streamingAssetsPath, definition.vrmFile ?? string.Empty);
+            if (File.Exists(primary)) return primary;
+            foreach (string file in FallbackModelsOverride ?? DefaultFallbackModels)
+            {
+                if (string.IsNullOrEmpty(file)) continue;
+                string path = Path.Combine(Application.streamingAssetsPath, file);
+                if (File.Exists(path)) return path;
+            }
+            return primary;
+        }
+
+        /// <summary>這個檔是不是退回用的母版（<see cref="DefaultFallbackModels"/> 或測試換的那一份）。</summary>
+        static bool IsFallbackModel(string path)
+        {
+            foreach (string file in FallbackModelsOverride ?? DefaultFallbackModels)
+                if (!string.IsNullOrEmpty(file) && SamePath(path, Path.Combine(Application.streamingAssetsPath, file))) return true;
+            return false;
+        }
+
+        static bool SamePath(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return string.IsNullOrEmpty(a) == string.IsNullOrEmpty(b);
+            try
+            {
+                return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>她專用的元件拿掉（個人空間、準心的膠囊），站姿換成男性的放鬆站姿；藏起來。</summary>
@@ -249,9 +326,9 @@ namespace Homebound.Runtime.Protagonist
 
         /// <summary>
         /// 男性乘客的放鬆站姿（乘客目錄的第一種；乘客的母版開機時已經載好）。母版沒有載入（例如測試關掉了乘客）時是 null：用定義檔的 Animator。
-        /// 不在這裡載入母版（換一個 Animator 載入會把場上乘客的母版整個重載）。
+        /// 不在這裡載入母版（換一個 Animator 載入會把場上乘客的母版整個重載）。你的造型的展示台也用這個站姿（和合照一樣）。
         /// </summary>
-        static RuntimeAnimatorController MaleStandController()
+        public static RuntimeAnimatorController MaleStandController()
         {
             RuntimeAnimatorController controller = PassengerModelBank.StandController(PassengerSex.Male, 0f);
             return controller is AnimatorOverrideController ? controller : null;
@@ -282,8 +359,44 @@ namespace Homebound.Runtime.Protagonist
                 animator.Update(0f);
             }
             if (_naturalHeight <= 0f && !_actor.IsPlaceholder) _naturalHeight = MeasureStandingHeight(_actor) / Mathf.Max(1e-4f, _actor.transform.lossyScale.y);
+            ApplyHeight();
             _shown = true;
             return true;
+        }
+
+        /// <summary>
+        /// 你選的身高（<see cref="HeightProvider"/>）換算成整體縮放：選的身高 ÷ 量到的原本身高（含頭的大小、腿長這些滑桿之後的）。
+        /// 沒有選身高時：之前是這裡縮放的就還原成 1；別人設的縮放（截圖的工具）不動。
+        /// </summary>
+        void ApplyHeight()
+        {
+            if (_actor == null || _actor.IsPlaceholder || _naturalHeight <= 0f) return;
+            float want = 0f;
+            try { want = HeightProvider != null ? HeightProvider() : 0f; }
+            catch (Exception e) { Debug.LogException(e); }
+            Transform parent = _actor.transform.parent;
+            float parentScale = parent != null ? Mathf.Max(1e-4f, parent.lossyScale.y) : 1f;
+            if (want > 0.3f)
+            {
+                _actor.transform.localScale = Vector3.one * (want / _naturalHeight / parentScale);
+                _heightApplied = true;
+            }
+            else if (_heightApplied)
+            {
+                _actor.transform.localScale = Vector3.one;
+                _heightApplied = false;
+            }
+        }
+
+        /// <summary>
+        /// 你的造型改了（頭的大小、腿長這些會改變原本的身高；或改了選的身高）：下一次擺出來時重新量原本的身高、重新換算縮放。現在擺著的話馬上重算。
+        /// </summary>
+        public void ResetNaturalHeight()
+        {
+            _naturalHeight = 0f;
+            if (!IsShown || _actor.IsPlaceholder) return;
+            _naturalHeight = MeasureStandingHeight(_actor) / Mathf.Max(1e-4f, _actor.transform.lossyScale.y);
+            ApplyHeight();
         }
 
         /// <summary>收回（不啟用；模型留著，同一次約會再拍不用重載）。</summary>
@@ -302,6 +415,7 @@ namespace Homebound.Runtime.Protagonist
             _actor = null;
             _loadedPath = null;
             _naturalHeight = 0f;
+            _heightApplied = false;
         }
 
         /// <summary>
@@ -358,6 +472,9 @@ namespace Homebound.Runtime.Protagonist
             string file = Path.GetFileName(definition.vrmFile);
             foreach (PassengerMasterEntry entry in catalog.masters)
                 if (entry != null && string.Equals(entry.vrmFile, file, StringComparison.OrdinalIgnoreCase)) return (entry.id, entry.id);
+            // 不是母版、但臉和髮型來自母版的模型（男主角公版：m_navy）。公版不在、退回紺青西裝母版時也是 m_navy，結果一樣
+            foreach ((string File, string Face, string Hair) d in DerivedFaceHair)
+                if (string.Equals(d.File, file, StringComparison.OrdinalIgnoreCase)) return (d.Face, d.Hair);
             return (string.Empty, string.Empty);
         }
 

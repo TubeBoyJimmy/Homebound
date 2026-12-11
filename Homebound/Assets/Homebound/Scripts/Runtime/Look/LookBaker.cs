@@ -95,7 +95,10 @@ namespace Homebound.Runtime.Look
             transform.SetOn(bake);
             bake.SetVector(SrcFactorId, new Color(srcFactor.r, srcFactor.g, srcFactor.b, 1f));
             bake.SetVector(OutDivideId, new Color(outDivide.r, outDivide.g, outDivide.b, 1f));
+            RenderTexture activeBefore = RenderTexture.active;
             Graphics.Blit(source, rt, bake, 0);
+            // Blit 會把 rt 留成 active：換回原本的（等一下 rt 可能被釋放；第八批 collect3 補的）
+            if (RenderTexture.active == rt) RenderTexture.active = activeBefore;
             if (mips) rt.GenerateMips();
 
             Texture result = rt;
@@ -150,6 +153,8 @@ namespace Homebound.Runtime.Look
                 filterMode = FilterMode.Bilinear,
             };
             rt.Create();
+            // Graphics.Blit 會把 rt 留成 RenderTexture.active：釋放之前換回原本的（不然 Unity 會警告「釋放的是 active 的 RenderTexture」；第八批 collect3 補的）
+            RenderTexture activeBefore = RenderTexture.active;
             try
             {
                 Graphics.Blit(source, rt);
@@ -172,6 +177,7 @@ namespace Homebound.Runtime.Look
             }
             finally
             {
+                if (RenderTexture.active == rt) RenderTexture.active = activeBefore;
                 rt.Release();
                 UnityEngine.Object.Destroy(rt);
             }

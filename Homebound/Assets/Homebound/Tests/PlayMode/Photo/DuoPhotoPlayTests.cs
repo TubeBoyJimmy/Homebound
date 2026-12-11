@@ -29,7 +29,7 @@ namespace Homebound.Tests.PlayMode.Photo
     /// <item>請人幫忙拍：鏡頭在兩個人中間的正前方。私人地點不能拍。那天晚上的訊息。</item>
     /// <item>你很矮、很高（1.50、2.00）：在真的公園裡照樣構得出圖、規則照守（頭的大小在 EditMode 的 DuoPhotoTests 測）。</item>
     /// </list>
-    /// 這個副本裡她是膠囊（身材照主專案量的 1.54 公尺算），男主角是真的模型（01-Navy-Tailoring；沒有這個檔時略過）。存檔一律換到暫存的地方。
+    /// 這個副本裡她是膠囊（身材照主專案量的 1.54 公尺算），男主角是真的模型（公版，不在時是 01-Navy-Tailoring；都沒有時略過）。存檔一律換到暫存的地方。
     /// </summary>
     public class DuoPhotoPlayTests
     {
@@ -82,7 +82,8 @@ namespace Homebound.Tests.PlayMode.Photo
 
         // ---- 工具（照 PhotoModePlayTests）----
 
-        static bool HasModel() => File.Exists(Path.Combine(Application.streamingAssetsPath, "Characters/Passengers/01-Navy-Tailoring.vrm"));
+        // 第八批 collect3：男主角是公版（Characters/Player/HB_M_Protagonist_Base.vrm），不在時退回 01-Navy-Tailoring：兩個檔有哪一個就用哪一個
+        static bool HasModel() => File.Exists(ProtagonistBody.ResolveModelPath() ?? string.Empty);
 
         IEnumerator EnterSandbox(string locationId)
         {
@@ -202,7 +203,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator Protagonist_NotInTheScene_LoadsInTheBackgroundOnADate_RealModel_ReleasedWhenTheLocationChanges()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm（不進版本控制）");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型（公版和紺青西裝的母版都不在；不進版本控制）");
             ProtagonistBody body = Mode.Body;
             yield return EnterSandbox(ParkSpec.LocationId);
             ProtagonistBody.PreloadInTests = true;
@@ -223,7 +224,7 @@ namespace Homebound.Tests.PlayMode.Photo
             Assert.IsNotNull(him.Gaze, "有視線");
             Assert.IsNull(him.GetComponentInChildren<CharacterPresence>(true), "沒有個人空間（她專用的）");
             Assert.IsNull(him.GetComponentInChildren<Collider>(true), "沒有準心用的膠囊");
-            StringAssert.EndsWith("01-Navy-Tailoring.vrm", CharacterLoader.ModelPathOf(him).Replace('\\', '/'), "模型是定義檔指定的那一個");
+            Assert.AreEqual(Path.GetFullPath(ProtagonistBody.ResolveModelPath()), Path.GetFullPath(CharacterLoader.ModelPathOf(him)), "模型是定義檔指定的那一個（公版；不在時是乘客的母版）");
             Assert.IsTrue(him.Face.Supports(FaceExpression.Happy), "合照的笑做得到（VRM 的 joy）");
             Assert.IsTrue(him.Face.Supports(FaceExpression.Relaxed), "合照的微笑做得到（VRM 的 fun：閉著嘴的笑）");
             // 臉不接影子（頭髮的影子落在臉上會變成一條一條的亮帶）；身體、頭髮照常接
@@ -252,7 +253,7 @@ namespace Homebound.Tests.PlayMode.Photo
             yield return null;
             DuoBody measured = DuoBodies.Measure(him, male: true);
             Debug.Log("[合照・測試] 男主角量到的身體：" + measured + "；烘出來的身高 " + ProtagonistBody.MeasureStandingHeight(him).ToString("F3"));
-            Assert.That(measured.Height, Is.InRange(1.70f, 1.86f), "01-Navy-Tailoring 站直約 1.77 公尺");
+            Assert.That(measured.Height, Is.InRange(1.70f, 1.86f), "男主角（公版或紺青西裝的母版）站直約 1.77 公尺");
             Assert.That(measured.ShoulderHalfWidth, Is.InRange(0.15f, 0.32f));
             Assert.That(measured.EyeHeight, Is.InRange(1.55f, 1.72f));
             body.Hide();
@@ -271,7 +272,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator AskTogether_SheAgrees_Selfie_SavesADuoPng_CollectionPlusOne_NoMemory_NoNumbers()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             yield return DateInThePark(Mood.Neutral);
             CharacterActor her = CharacterActor.Find(Heroine);
             Vector3 herPosition = her.transform.position;
@@ -384,7 +385,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator Helper_TheCameraIsInFrontOfYouBoth_AndHerMessageComesThatNight()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             yield return DateInThePark(Mood.Neutral, RelationshipStage.Lovers);
             (int f, int a, int t, int w) before = (Her.familiarity, Her.affection, Her.trust, Her.wariness);
             var seen = new List<string>();
@@ -419,7 +420,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator Lovers_SheAsksToLeanOnYou_YouSayYes_NestledStance_NoNumbers_AndItHoldsForThisDateHere()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             yield return DateInThePark(Mood.Happy, RelationshipStage.Lovers);
             (int f, int a, int t, int w) before = (Her.familiarity, Her.affection, Her.trust, Her.wariness);
             int memories = State.Story.MemoryCount;
@@ -461,7 +462,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator Dating_ShoulderToShoulder_NoCloseQuestion()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             yield return DateInThePark(Mood.Happy);
             var seen = new List<string>();
             yield return AskTogether(seen, SelfieLine);
@@ -478,7 +479,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator Switch_FromYouPhotographingHer_ToTogether_AsksHer_AndBackWithoutAskingAgain()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             yield return DateInThePark(Mood.Neutral);
             ConsentResolution yes = State.Consent.PlayerAsks("【自動測試】photo@switch", State.ConsentRequests.Get(PhotoPermission.RequestId),
                 Heroine, ParticipantCondition.Awake, ParticipantCondition.Awake);
@@ -527,7 +528,7 @@ namespace Homebound.Tests.PlayMode.Photo
         [UnityTest]
         public IEnumerator VeryShortAndVeryTall_InTheRealPark_BothHeadsInFrame_EveryRuleHolds()
         {
-            if (!HasModel()) Assert.Ignore("沒有 01-Navy-Tailoring.vrm");
+            if (!HasModel()) Assert.Ignore("沒有男主角的模型");
             yield return DateInThePark(Mood.Neutral);
             Mode.Body.BeginLoad();
             yield return Mode.Body.WaitLoaded(20f);

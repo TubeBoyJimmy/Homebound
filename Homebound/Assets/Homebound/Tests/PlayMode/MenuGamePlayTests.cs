@@ -215,7 +215,7 @@ namespace Homebound.Tests.PlayMode
                 Assert.AreEqual(0f, Time.timeScale, "時間停住");
                 Assert.IsTrue(PauseMenu.Current.IsOpen);
                 MenuController menu = PauseMenu.Current.Controller;
-                CollectionAssert.AreEqual(new[] { "resume", "settings", "look", "title", "quit" }, menu.Current.Items.Select(i => i.Id).ToList());
+                CollectionAssert.AreEqual(new[] { "resume", "settings", "look", "you_look", "title", "quit" }, menu.Current.Items.Select(i => i.Id).ToList());
                 Assert.IsFalse(Root.Dialogue.View.enabled, "對話框先藏起來（IMGUI 會畫在選單上面）");
                 Assert.IsFalse(Root.Phone.enabled);
                 Assert.IsFalse(Root.Overlay.enabled, "除錯面板的 F 鍵暫停時也不能用");

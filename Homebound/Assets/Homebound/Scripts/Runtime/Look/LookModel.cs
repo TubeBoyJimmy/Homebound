@@ -54,8 +54,12 @@ namespace Homebound.Runtime.Look
             return s == CharacterFade.FadeShaderName || s == CharacterFade.StockShaderName || s.IndexOf("MToon", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>分析這個模型（root：Vrm10Instance 所在的物件）。fileName、sha256 給覆寫的設定比對用（可以是空的）。</summary>
-        public static LookModelInfo Analyze(GameObject root, string fileName, string sha256)
+        /// <summary>
+        /// 分析這個模型（root：Vrm10Instance 所在的物件）。fileName、sha256 給覆寫的設定比對用（可以是空的）。
+        /// skinChoosable：皮膚可以換（只有男主角，你的造型）——分到「不能改」的材質裡、名稱看得出是皮膚的（<see cref="IsSkinName"/>），改分到 <see cref="LookPart.Skin"/>；
+        /// 嘴、眼白、眼睛的高光照舊不能改。她的造型不傳這個（預設 false），分類和以前一模一樣。
+        /// </summary>
+        public static LookModelInfo Analyze(GameObject root, string fileName, string sha256, bool skinChoosable = false)
         {
             var info = new LookModelInfo { FileName = fileName ?? string.Empty, Sha256 = sha256 ?? string.Empty };
             var byMaterial = new Dictionary<Material, LookMaterialInfo>();
@@ -94,7 +98,22 @@ namespace Homebound.Runtime.Look
                                 mi.BoundProperties.Add(BindProperty(b.BindType));
                 }
             info.Classify();
+            if (skinChoosable)
+                foreach (LookMaterialInfo mi in info.Materials)
+                    if (mi.Part == LookPart.Locked && IsSkinName(mi.Name))
+                    {
+                        mi.Part = LookPart.Skin;
+                        mi.Reason = "皮膚（男主角可以換膚色；臉和身體一起換，手跟著身體）";
+                    }
             return info;
+        }
+
+        /// <summary>材質名稱看得出是皮膚（臉、身體、手、脖子的皮膚；不是嘴、眼白、高光）。</summary>
+        public static bool IsSkinName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            List<string> words = LookClassifier.Words(name, out string _);
+            return words.Contains("skin") || name.Contains("肌") || name.Contains("皮膚") || name.Contains("手部") || name.Contains("頸部");
         }
 
         static string BindProperty(UniGLTF.Extensions.VRMC_vrm.MaterialColorType type)
@@ -210,7 +229,7 @@ namespace Homebound.Runtime.Look
                 LookMaterialInfo best = null;
                 foreach (LookMaterialInfo mi in Materials)
                 {
-                    if (mi.Part != LookPart.Locked) continue;
+                    if (mi.Part != LookPart.Locked && mi.Part != LookPart.Skin) continue;
                     List<string> words = LookClassifier.Words(mi.Name, out string _);
                     bool skin = words.Contains("skin") || mi.Name.Contains("肌") || mi.Name.Contains("皮膚") || mi.Name.Contains("顔") || mi.Name.Contains("顏") || mi.Name.Contains("臉");
                     if (skin && (best == null || mi.Area > best.Area)) best = mi;

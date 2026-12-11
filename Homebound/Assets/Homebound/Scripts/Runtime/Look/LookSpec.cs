@@ -233,6 +233,8 @@ namespace Homebound.Runtime.Look
                 case LookPart.Shoes:
                 case LookPart.Accessory:
                     return ClothColors;
+                // 膚色只有男主角（你的造型）用：她的造型不會問這個部位
+                case LookPart.Skin: return PlayerLookSpec.SkinTones;
                 default: return new LookSwatch[0];
             }
         }
@@ -258,6 +260,7 @@ namespace Homebound.Runtime.Look
             {
                 case LookPart.Hair: return MaxHairChroma;
                 case LookPart.Eyes: return MaxEyeChroma;
+                case LookPart.Skin: return PlayerLookSpec.MaxSkinChroma;
                 default: return MaxClothChroma;
             }
         }

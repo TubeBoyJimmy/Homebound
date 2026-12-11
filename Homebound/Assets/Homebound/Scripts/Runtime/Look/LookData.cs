@@ -96,13 +96,14 @@ namespace Homebound.Runtime.Look
     /// </code>
     /// 髮色、瞳色跟著「她」走（換了別套服裝模型也延續）；衣服的配色照模型檔的指紋記（每套服裝自己一份；沒記過就是原本的顏色）。
     /// 第 2 版（第八批 W4-G，衣櫃）多了 <see cref="wardrobe"/>；第 1 版的檔照樣讀（衣櫃用預設：只有原本的套裝，平日、假日都穿）。
+    /// 第 3 版（第八批 collect3，你的造型）多了 <see cref="player"/>（男主角的顏色、滑桿、身高，見 <see cref="PlayerLookData"/>）；第 1、2 版的檔照樣讀（沒有就是原本的樣子）。
     /// </summary>
     [Serializable]
     public sealed class LookBook
     {
         public const string FormatName = "homebound-look";
-        /// <summary>第 1 版：顏色。第 2 版：加了衣櫃（<see cref="wardrobe"/>）。</summary>
-        public const int CurrentVersion = 2;
+        /// <summary>第 1 版：顏色。第 2 版：加了衣櫃（<see cref="wardrobe"/>）。第 3 版：加了你的造型（<see cref="player"/>）。</summary>
+        public const int CurrentVersion = 3;
 
         public string format = FormatName;
         public int version = CurrentVersion;
@@ -116,6 +117,8 @@ namespace Homebound.Runtime.Look
         public string outfitId = "";
         /// <summary>她的衣櫃：每一套服裝平日、假日穿不穿，和今天固定下來的那一套（<see cref="LookWardrobe"/>）。</summary>
         public WardrobeData wardrobe = new WardrobeData();
+        /// <summary>你的造型（男主角）：髮色、瞳色、膚色、衣服的配色、滑桿、身高（第 3 版；<see cref="PlayerLookData"/>）。年齡不在這裡，在存檔（它影響台詞）。</summary>
+        public PlayerLookData player = new PlayerLookData();
 
         public LookBook Clone() => FromJson(ToJson());
 
@@ -149,6 +152,9 @@ namespace Homebound.Runtime.Look
             // 第 1 版的檔沒有衣櫃：用預設（只有原本的套裝，平日、假日都穿）
             if (book.wardrobe == null) book.wardrobe = new WardrobeData();
             book.wardrobe.Sanitize();
+            // 第 1、2 版的檔沒有你的造型：原本的樣子
+            if (book.player == null) book.player = new PlayerLookData();
+            book.player.Sanitize();
             return book;
         }
 
@@ -251,9 +257,10 @@ namespace Homebound.Runtime.Look
 
         /// <summary>
         /// 這個選擇的目標顏色（OKLab）。source：那個部位原本主要的顏色（「原本的顏色＋微調」用它當起點）；skin：模型的膚色（頭髮的對比用）。
+        /// twoWay：頭髮和皮膚的對比可以是「頭髮比較亮」（男主角換了深的膚色、選了淺的頭髮時；見 <see cref="KeepAwayFromSkin"/>）。她的造型不傳（照舊只往暗的方向留對比）。
         /// 原本的樣子回傳 null（不換）。
         /// </summary>
-        public static Lab? TargetOf(LookChoice choice, Lab source, Lab skin)
+        public static Lab? TargetOf(LookChoice choice, Lab source, Lab skin, bool twoWay = false)
         {
             if (choice == null || choice.IsOriginal) return null;
             LookPart part = choice.Part;
@@ -264,14 +271,25 @@ namespace Homebound.Runtime.Look
             c = Mathf.Min(c, swatch != null ? LookSpec.MaxChromaFor(part) : Mathf.Max(source.C, LookSpec.MaxChromaFor(part)));
             float h = t.H;
             if (t.C > 1e-5f) t = new Lab(t.L, Mathf.Cos(h) * c, Mathf.Sin(h) * c);
-            if (part == LookPart.Hair) t = KeepAwayFromSkin(t, skin);
+            if (part == LookPart.Hair) t = KeepAwayFromSkin(t, skin, twoWay);
             t.L = Mathf.Clamp(t.L, LookSpec.MinLightness, Mathf.Pow(LookSpec.MaxAlbedoLinear, 1f / 3f));
             return LookColor.GamutMap(t, LookSpec.MaxAlbedoLinear);
         }
 
-        /// <summary>頭髮至少比皮膚暗 <see cref="LookSpec.HairBelowSkinLightness"/>、而且距離至少 <see cref="LookSpec.HairSkinMinDistance"/>：不夠就把頭髮壓暗。</summary>
-        public static Lab KeepAwayFromSkin(Lab hair, Lab skin)
+        /// <summary>
+        /// 頭髮至少比皮膚暗 <see cref="LookSpec.HairBelowSkinLightness"/>、而且距離至少 <see cref="LookSpec.HairSkinMinDistance"/>：不夠就把頭髮壓暗。
+        /// twoWay（男主角）：選的頭髮本來就比皮膚亮時（深的膚色配淺色的頭髮），改成往亮的方向留同樣的對比，不把淺色的頭髮壓成深灰；
+        /// 亮不上去（皮膚已經很淺）時照舊往暗的方向。
+        /// </summary>
+        public static Lab KeepAwayFromSkin(Lab hair, Lab skin, bool twoWay = false)
         {
+            float maxL = Mathf.Pow(LookSpec.MaxAlbedoLinear, 1f / 3f);
+            if (twoWay && hair.L > skin.L && skin.L + LookSpec.HairBelowSkinLightness <= maxL)
+            {
+                hair.L = Mathf.Max(hair.L, skin.L + LookSpec.HairBelowSkinLightness);
+                for (int i = 0; i < 40 && LookColor.Distance(hair, skin) < LookSpec.HairSkinMinDistance && hair.L + 0.01f <= maxL; i++) hair.L += 0.01f;
+                if (LookColor.Distance(hair, skin) >= LookSpec.HairSkinMinDistance) return hair;
+            }
             hair.L = Mathf.Min(hair.L, skin.L - LookSpec.HairBelowSkinLightness);
             for (int i = 0; i < 40 && LookColor.Distance(hair, skin) < LookSpec.HairSkinMinDistance; i++) hair.L -= 0.01f;
             return hair;

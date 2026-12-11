@@ -163,7 +163,9 @@ namespace Homebound.Tests.EditMode.Photo
             foreach (DuoKind kind in Kinds)
             {
                 DuoShot shot = Shot(kind, her, him, DuoStances.Close);
-                Assert.AreEqual(-DuoStances.Close.HisBehind, Vector3.Dot(shot.HisPosition - shot.HerPosition, shot.Forward), 1e-4f, kind + "：他在她後面一點");
+                // 依偎的自拍有自己的距離（2026-12-10 深夜：她要在你的肩膀前面，見 DuoCloseSelfieTests）
+                float behind = kind == DuoKind.Selfie ? DuoStances.Close.SelfieBehind : DuoStances.Close.HisBehind;
+                Assert.AreEqual(-behind, Vector3.Dot(shot.HisPosition - shot.HerPosition, shot.Forward), 1e-4f, kind + "：他在她後面一點");
                 Assert.IsTrue(DuoFraming.Check(shot, her, him, DuoStances.Close).Ok, kind + "：" + DuoFraming.Check(shot, her, him, DuoStances.Close));
                 Assert.Less(shot.AxisDistance, DuoFraming.AxisDistance(her, him, DuoStances.Near), "依偎真的比較近");
             }
@@ -624,7 +626,9 @@ namespace Homebound.Tests.EditMode.Photo
             Assert.AreEqual(CharacterIds.Player, player.characterId);
             Assert.AreEqual(ProtagonistSaveData.DefaultAge, player.age, "R1：定義檔要填年齡（預設 30；真正的年齡照存檔）");
             Assert.GreaterOrEqual(player.age, ContentRules.MinimumCharacterAge);
-            Assert.AreEqual("Characters/Passengers/01-Navy-Tailoring.vrm", player.vrmFile, "預設的男主角：01-Navy-Tailoring 原樣（路徑在定義檔，不寫死在程式裡）");
+            // 第八批 collect3：定義檔指到男主角公版（不進版本控制）；這個檔不在時退回 01-Navy-Tailoring 原樣（再沒有就是膠囊）
+            Assert.AreEqual("Characters/Player/HB_M_Protagonist_Base.vrm", player.vrmFile, "預設的男主角：男主角公版（路徑在定義檔，不寫死在程式裡）");
+            CollectionAssert.AreEqual(new[] { "Characters/Passengers/01-Navy-Tailoring.vrm" }, ProtagonistBody.DefaultFallbackModels, "公版不在時退回紺青西裝的母版");
             CollectionAssert.IsEmpty(player.Validate());
             Assert.IsNotNull(player.animatorController);
         }

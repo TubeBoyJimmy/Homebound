@@ -53,6 +53,14 @@ namespace Homebound.Runtime.Photo
         public const float CloseOverlap = 0.11f;
         /// <summary>依偎：你站在她那一排後面多遠（她在前，你靠她那一邊的手臂在她背後）。</summary>
         public const float CloseBehind = 0.13f;
+        /// <summary>
+        /// 依偎的<b>自拍</b>：你站在她後面多遠（請人拍、拍貼機還是 <see cref="CloseBehind"/>）。
+        /// 2026-12-10 你看到的：依偎的自拍裡她的臉像穿到你的左手臂後面。原因是手機離她要 0.9 公尺、原本不夠遠就往你的外側偏，
+        /// 偏到從她看大約 50 度的地方；兩個人各自轉向手機之後，你反而比她靠近鏡頭 14 公分，她的頭就落在你肩膀的後面。
+        /// 現在依偎的自拍手機不往外側偏、改成往前放遠（<see cref="DuoFraming.SelfieReach"/>），你再多退後一點：
+        /// 從鏡頭看她比你近（一般的身材約 10 公分），她的頭在你的肩膀前面。
+        /// </summary>
+        public const float CloseSelfieBehind = 0.20f;
         /// <summary>肩並肩、貼著並排：你也稍微站後面一點（兩個人垂著的手才不會穿在一起；照片裡是她的手臂在你的手臂前面）。</summary>
         public const float SideBehind = 0.05f;
         public const float NearBehind = 0.07f;

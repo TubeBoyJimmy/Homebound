@@ -109,6 +109,7 @@ namespace Homebound.Runtime.Look
                 case LookPart.Brows: return "眉毛";
                 case LookPart.Lashes: return "睫毛、眼線";
                 case LookPart.Locked: return "皮膚和臉（不能改）";
+                case LookPart.Skin: return "膚色";
                 default: return "其他（不換）";
             }
         }
