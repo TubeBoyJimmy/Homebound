@@ -65,7 +65,8 @@ namespace Homebound.Editor.Audio
         static List<SoundRecipe> _all;
 
         /// <summary>
-        /// 全部的聲音：第一批（通勤、介面）＋第三輪的腳步（<see cref="StepRecipes"/>）、地點的環境聲（<see cref="PlaceRecipes"/>）。
+        /// 全部的聲音：第一批（通勤、介面）＋第三輪的腳步（<see cref="StepRecipes"/>）、地點的環境聲（<see cref="PlaceRecipes"/>）、
+        /// 第四輪的五個新去處（<see cref="VenueRecipes"/>）、第八批的咖啡吧台（<see cref="BaristaRecipes"/>，barsound 合成、barsfx 接上）。
         /// 第一次用到時才建（靜態欄位的初始化順序不用管）。
         /// </summary>
         static List<SoundRecipe> CreateAll()
@@ -75,6 +76,7 @@ namespace Homebound.Editor.Audio
             list.AddRange(StepRecipes.SeatRecipes());
             list.AddRange(PlaceRecipes.Recipes());
             list.AddRange(VenueRecipes.Recipes());
+            list.AddRange(BaristaRecipes.Recipes());
             return list;
         }
 

@@ -1,11 +1,15 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Homebound.Core;
 using Homebound.Interaction;
 using Homebound.Runtime;
+using Homebound.Runtime.Audio;
 using Homebound.Runtime.Barista;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Passengers;
@@ -727,6 +731,46 @@ namespace Homebound.Tests.VR
         public IEnumerator FollowTheNotebook_Latte_WithTwoHands_IsGood()
         {
             yield return FollowAndCheck("latte", BaristaLayout.LevaCenterX, 0.93f, DrinkKind.Latte);
+        }
+
+        /// <summary>
+        /// 第八批 barsfx：VR（假的 XR）照著筆記本做一杯拿鐵，吧台的聲音和桌面走同一條路（同一組事件）——一樣叫聲音服務播（遊戲的聲音服務，測試裡靜音）。
+        /// 這一杯播了什麼記成 tools-barsfx/results/latte-vr.tsv。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FollowTheNotebook_Latte_TheSameBarSoundsAsOnTheDesktop_AndLogged()
+        {
+            yield return LoadScene(BaristaLayout.LevaCenterX);
+            AudioService audio = _root.Audio;
+            Assert.IsNotNull(audio, "遊戲的聲音服務");
+            BarAudio bar = BarAudio.Attach(_station, audio);
+            bar.Transcript = new List<string>();
+            Cup served = null;
+            _station.Served += (_, c) => served = c;
+            yield return Follow("latte", 0.93f);
+            yield return null;
+            Assert.IsNotNull(served, "放到杯墊上了");
+            string all = string.Join("\n", bar.Transcript);
+            foreach ((string id, string what) in new[]
+            {
+                (BarAudioSpec.E80sStart, "E80S 磨豆"), (Sounds.BarPfLock, "把手鎖上"), (Sounds.BarTampPress, "填壓"), (Sounds.BarStradaValve, "Strada 的閥"),
+                (BarAudioSpec.StradaPack ? Sounds.BarPackStradaFlow : Sounds.BarStradaPumpA, "Strada 出液"), (BarAudioSpec.StradaRelease, "撥回"),
+                (Sounds.BarFridgeOpen, "冰箱的門"), (Sounds.BarMilkBottle, "牛奶倒進奶缸"), (BarAudioSpec.SteamStretch, "進氣"), (BarAudioSpec.SteamRoll, "捲入"),
+                (BarAudioSpec.SteamOff, "關汽"), (Sounds.BarMilkPour, "牛奶倒進杯子"), (Sounds.BarReadyBell, "出杯的鈴"),
+            })
+                Assert.Greater(audio.RequestCount(id), 0, $"VR：{what}：叫聲音服務播了 {id}（這一杯播的：{all}）");
+            string text = "time\tstep\twhat\tid\tvolume\tpitch\n" + all + "\n";
+            Debug.Log($"[吧台的聲音・VR 拿鐵] {bar.Transcript.Count} 筆");
+            const string dir = "E:/Dev/hb/tools-barsfx/results";
+            try
+            {
+                if (Directory.Exists(dir)) File.WriteAllText(Path.Combine(dir, "latte-vr.tsv"), text, new UTF8Encoding(false));
+            }
+            catch (Exception e)
+            {
+                Debug.Log("聲音的紀錄沒有存到：" + e.Message);
+            }
+            VrTestUtil.AssertXrNotStarted("VR 拿鐵的聲音");
         }
 
         [UnityTest]

@@ -1,0 +1,2005 @@
+{
+  "format": {
+    "container": "WAV",
+    "codec": "PCM signed little-endian 16-bit",
+    "sample_rate_hz": 44100,
+    "channels": 1
+  },
+  "path_base": "Paths in this manifest are relative to the handoff folder.",
+  "sources_key": "take: identifies a generated input within the same equipment production record. asset: identifies a WAV in assets.",
+  "loop_key": "true identifies a prepared steady loop which wraps at the file boundary.",
+  "source_audio": "MOSS-SoundEffect v2.0 text-generated audio; local reference recordings informed timing and spectral choices.",
+  "assets": [
+    {
+      "id": "ek43-grind-middle",
+      "equipment": "EK43",
+      "path": "Audio/EK43/ek43-grind-middle.wav",
+      "role": "unlooped_source_excerpt",
+      "loop": false,
+      "frames": 108045,
+      "duration_s": 2.45,
+      "bytes": 216134,
+      "sha256": "6d2d37d8a0222e16d351ee3c89e52ef514ef259dbbc7eb947150c968ef090fe7",
+      "sources": [
+        "take:revised"
+      ]
+    },
+    {
+      "id": "ek43-grind",
+      "equipment": "EK43",
+      "path": "Audio/EK43/ek43-grind.wav",
+      "role": "time_aligned_grinding_stem",
+      "loop": false,
+      "frames": 352800,
+      "duration_s": 8.0,
+      "bytes": 705644,
+      "sha256": "cedf48093abd819c67e8c9bd4072095614214c4795fc969e7367855f348effb3",
+      "sources": [
+        "take:revised"
+      ]
+    },
+    {
+      "id": "ek43-idle",
+      "equipment": "EK43",
+      "path": "Audio/EK43/ek43-idle.wav",
+      "role": "time_aligned_motor_stem",
+      "loop": false,
+      "frames": 352800,
+      "duration_s": 8.0,
+      "bytes": 705644,
+      "sha256": "b4e80ea5c5cc9df2fcb1f6866a40aadeb514c4260c35e9591561657128e76cbc",
+      "sources": [
+        "take:idle-02"
+      ]
+    },
+    {
+      "id": "ek43-sequence",
+      "equipment": "EK43",
+      "path": "Audio/EK43/ek43-sequence.wav",
+      "role": "timed_mix",
+      "loop": false,
+      "frames": 352800,
+      "duration_s": 8.0,
+      "bytes": 705644,
+      "sha256": "95f96c50e4c71ce2668dd2a962ab5d6bf565e7d3ba4f42c6ca9521415b09573f",
+      "sources": [
+        "take:idle-02",
+        "take:revised"
+      ]
+    },
+    {
+      "id": "e80s-dose",
+      "equipment": "E80S",
+      "path": "Audio/E80S/e80s-dose.wav",
+      "role": "timed_dose",
+      "loop": false,
+      "frames": 171990,
+      "duration_s": 3.9,
+      "bytes": 344024,
+      "sha256": "1dd9c13898924e85dc89bd70cfbe5836862c4d7d866821065e88bff885601513",
+      "sources": [
+        "take:mill-04"
+      ]
+    },
+    {
+      "id": "e80s-grind-loop",
+      "equipment": "E80S",
+      "path": "Audio/E80S/e80s-grind-loop.wav",
+      "role": "continuous_grinding_loop",
+      "loop": true,
+      "frames": 87017,
+      "duration_s": 1.9731746031746031,
+      "bytes": 174078,
+      "sha256": "3da3b0da91fc180f04a712ebf8efad0f35950fa79131a35a56daa1221f339bed",
+      "sources": [
+        "asset:e80s-dose"
+      ]
+    },
+    {
+      "id": "strada-av",
+      "equipment": "StradaX",
+      "path": "Audio/StradaX/strada-av.wav",
+      "role": "extraction_in_progress_excerpt",
+      "loop": false,
+      "frames": 396900,
+      "duration_s": 9.0,
+      "bytes": 793844,
+      "sha256": "a540fedafe7b5f45c1efe1d1cd8d6318cccfbb8d64134ad238a2fd9e3806e4f6",
+      "sources": [
+        "take:pump-a",
+        "take:flow"
+      ]
+    },
+    {
+      "id": "strada-manual",
+      "equipment": "StradaX",
+      "path": "Audio/StradaX/strada-manual.wav",
+      "role": "extraction_ending_excerpt",
+      "loop": false,
+      "frames": 352800,
+      "duration_s": 8.0,
+      "bytes": 705644,
+      "sha256": "f92dd5a2c0287eab7824cc5a9ccba5a7b24f6effc9c672a6a6c8b0e44fb692c5",
+      "sources": [
+        "take:pump-b",
+        "take:flow",
+        "take:valve"
+      ]
+    },
+    {
+      "id": "leva-action",
+      "equipment": "LevaX",
+      "path": "Audio/LevaX/leva-action.wav",
+      "role": "timed_mix",
+      "loop": false,
+      "frames": 288855,
+      "duration_s": 6.55,
+      "bytes": 577754,
+      "sha256": "68e8aea3abfb21a5fbdde16e0400a71e2ceab8e502e66258c4fbc3d69c23f772",
+      "sources": [
+        "asset:leva-body",
+        "asset:leva-linkage"
+      ]
+    },
+    {
+      "id": "leva-body",
+      "equipment": "LevaX",
+      "path": "Audio/LevaX/leva-body.wav",
+      "role": "time_aligned_body_stem",
+      "loop": false,
+      "frames": 288855,
+      "duration_s": 6.55,
+      "bytes": 577754,
+      "sha256": "71043a60d663c5ac1b378f6218944904cb1c060012aa2578fcb2ade735f47b43",
+      "sources": [
+        "take:body-02"
+      ]
+    },
+    {
+      "id": "leva-linkage",
+      "equipment": "LevaX",
+      "path": "Audio/LevaX/leva-linkage.wav",
+      "role": "time_aligned_linkage_stem",
+      "loop": false,
+      "frames": 288855,
+      "duration_s": 6.55,
+      "bytes": 577754,
+      "sha256": "88122ef2a22d3f9d994eb0327241b99fa14ecc80c3546406ab0cb7b50b067f3d",
+      "sources": [
+        "take:move-01",
+        "take:move-02",
+        "take:move-03"
+      ]
+    },
+    {
+      "id": "steam-guide-roll-loop",
+      "equipment": "SteamMilk",
+      "path": "Audio/SteamMilk/steam-guide-roll-loop.wav",
+      "role": "steady_milk_roll_loop",
+      "loop": true,
+      "frames": 88976,
+      "duration_s": 2.017596371882086,
+      "bytes": 177996,
+      "sha256": "e1936839a0d76d438491e2393cdf7b30f4d9b63b42836bfc519b66fcf46201be",
+      "sources": [
+        "asset:steam-guide"
+      ]
+    },
+    {
+      "id": "steam-guide",
+      "equipment": "SteamMilk",
+      "path": "Audio/SteamMilk/steam-guide.wav",
+      "role": "timed_steaming_sequence",
+      "loop": false,
+      "frames": 647829,
+      "duration_s": 14.69,
+      "bytes": 1295702,
+      "sha256": "1629a8da1ca6d2e7e669233d438e854e454a599b9130729c9b1b7af4825fc349",
+      "sources": [
+        "take:air-01",
+        "take:roll-02",
+        "take:roll-01",
+        "take:end-02"
+      ]
+    },
+    {
+      "id": "steam-micra-roll-loop",
+      "equipment": "SteamMilk",
+      "path": "Audio/SteamMilk/steam-micra-roll-loop.wav",
+      "role": "steady_milk_roll_loop",
+      "loop": true,
+      "frames": 91244,
+      "duration_s": 2.069024943310658,
+      "bytes": 182532,
+      "sha256": "52f8c65a9e128bd31a9791018a4b32a06e0724dc3b5fd5dc340d8fdc6b169908",
+      "sources": [
+        "asset:steam-micra"
+      ]
+    },
+    {
+      "id": "steam-micra",
+      "equipment": "SteamMilk",
+      "path": "Audio/SteamMilk/steam-micra.wav",
+      "role": "timed_steaming_sequence",
+      "loop": false,
+      "frames": 582120,
+      "duration_s": 13.2,
+      "bytes": 1164284,
+      "sha256": "a923c57801bc89ceb1182b39a562e85a49cd8c3869b7f75363d7b2b4951fcd58",
+      "sources": [
+        "take:air-02",
+        "take:roll-02",
+        "take:roll-01",
+        "take:end-01"
+      ]
+    }
+  ],
+  "synchronized_stems": [
+    {
+      "mix": "ek43-sequence",
+      "stems": [
+        "ek43-idle",
+        "ek43-grind"
+      ],
+      "start_frame": 0,
+      "relative_gain_db": [
+        0,
+        0
+      ]
+    },
+    {
+      "mix": "leva-action",
+      "stems": [
+        "leva-body",
+        "leva-linkage"
+      ],
+      "start_frame": 0,
+      "relative_gain_db": [
+        0,
+        0
+      ]
+    }
+  ],
+  "licenses": [
+    {
+      "path": "Licenses/Apache-2.0.txt",
+      "sha256": "e83b87b4c86fc39a3e3278705e02f3599d63b0a9fd006a6ec7aa721d38d4086d"
+    },
+    {
+      "path": "Licenses/Qwen3-LICENSE.txt",
+      "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+    },
+    {
+      "path": "Licenses/Tencent-Hunyuan-LICENSE.txt",
+      "sha256": "7334afd50a0fbca64182b5dadd33db5a09dc6c1756034aefba08a23c703c2a5c"
+    },
+    {
+      "path": "Licenses/NOTICE.txt",
+      "sha256": "0fd970d2cd6217db73de3a48bbbf152811a998968399b5cb1b1d1544a01a961a"
+    }
+  ],
+  "production": {
+    "EK43": {
+      "settings": {
+        "model": "MOSS-SoundEffect v2.0",
+        "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+        "sample_rate": 48000,
+        "dtype": "bfloat16",
+        "negative_prompt": "",
+        "append_duration_suffix": true,
+        "max_inference_seconds": 30
+      },
+      "takes": [
+        {
+          "id": "idle-02",
+          "category": "ek43",
+          "title": "獨立空轉 2",
+          "intent": "steady",
+          "prompt": "Steady low mechanical hum of a heavy cafe coffee mill spinning freely without beans. A smooth rotating buzz and a resonant middle overtone, with faint bearing and fan noise. The machine is already on and runs evenly throughout.",
+          "seconds": 8.0,
+          "seed": 37421,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "4c4c92dcd635dd122fc4935690b736a3c11dad3526c9a10cb44861f02bfab18b",
+            "execution": "stage-offload",
+            "elapsed_s": 12.372,
+            "native_peak": 0.6579357385635376,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9370,
+            "native_sample_rate": 48000,
+            "effective_prompt": "Steady low mechanical hum of a heavy cafe coffee mill spinning freely without beans. A smooth rotating buzz and a resonant middle overtone, with faint bearing and fan noise. The machine is already on and runs evenly throughout. duration: 8.0s"
+          },
+          "native_sha256": "2204d237f083be6a1b471a2a9540e479c131095b95217516a2332e0ac72d353f"
+        },
+        {
+          "id": "revised",
+          "category": "ek43",
+          "title": "依原音改寫的 EK43",
+          "intent": "sequence",
+          "prompt": "A close recording of an electric coffee grinder already running. First a quiet even motor buzz with a clear ringing overtone. A gate opens. Suddenly a much louder continuous bright, gritty shrrr of roasted beans grinding masks the motor for two and a half seconds. The coarse rasp gradually thins into a few scattered dry ticks. For the last two seconds the same steady, quieter motor buzz is exposed again, still spinning.",
+          "seconds": 8.0,
+          "seed": 43686,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "e5950acd41b99921f5ff53ed03575e811d04eb841cd07b4c697b0883dca3ed59",
+            "execution": "stage-offload",
+            "elapsed_s": 11.304,
+            "native_peak": 0.7962985038757324,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9370,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A close recording of an electric coffee grinder already running. First a quiet even motor buzz with a clear ringing overtone. A gate opens. Suddenly a much louder continuous bright, gritty shrrr of roasted beans grinding masks the motor for two and a half seconds. The coarse rasp gradually thins into a few scattered dry ticks. For the last two seconds the same steady, quieter motor buzz is exposed again, still spinning. duration: 8.0s"
+          },
+          "native_sha256": "8646657cb975d0ae2c29c6ff39b72b05f08ddc46955aa6625c7cf50a33672c7c",
+          "intermediate_pcm16_sha256": "fa93517e06d061cb46ae10201661c842f3d4f2d698276d2e411e59d5acfc64d6",
+          "intermediate_export": {
+            "sample_rate": 44100,
+            "format": "PCM_16",
+            "channels": 1,
+            "shared_gain_db": -2.1287,
+            "edge_fade_ms": 3
+          }
+        }
+      ],
+      "motor_processing": {
+        "selection_reason": "02 的原生馬達有穩定的 120 Hz 倍頻系列，約 480 Hz 為最強峰。變速後整列可一起對齊參考空轉的 100–700 Hz，且保留同一個模型音源的風扇與軸承底噪。",
+        "reference_use": "只用原音的頻帶能量與各窄峰相對音量作為目標。成品所有取樣均來自 MOSS 新生成的 idle-02。",
+        "varispeed_ratio": 0.8333333333333334,
+        "source_rate_hz": 48000,
+        "processed_rate_hz": 44100,
+        "post_varispeed_crop_s": [
+          0.8,
+          8.8
+        ],
+        "eq_existing_harmonics_hz": [
+          100,
+          200,
+          300,
+          400,
+          500,
+          600,
+          700
+        ],
+        "eq_existing_harmonics_gain_db": [
+          5.24,
+          11.68,
+          -0.73,
+          0.0,
+          9.66,
+          15.87,
+          8.81
+        ],
+        "air_band_gain_db": 3.11,
+        "dry_master_duration_s": 8,
+        "dry_master_format": "FLOAT mono",
+        "metrics": {
+          "harmonic_centers_hz": [
+            100.26,
+            199.86,
+            300.12,
+            400.38,
+            499.97,
+            600.24,
+            699.83
+          ],
+          "harmonic_level_rel_400_db": [
+            -5.0,
+            -4.81,
+            -16.0,
+            0.0,
+            -12.21,
+            -6.31,
+            -11.81
+          ],
+          "harmonic_energy_pct": 94.2,
+          "high_2p5k_18k_pct": 0.6,
+          "rms_100ms_p10_p90_dbfs": [
+            -31.49,
+            -30.56
+          ],
+          "rms_dbfs": -31.0,
+          "peak_dbfs": -22.181
+        }
+      },
+      "assembly": {
+        "source_film_start_s": 3.6,
+        "duration_s": 8,
+        "format": "mono PCM16 44100 Hz",
+        "grind_source_range_s": [
+          1.65,
+          4.1
+        ],
+        "grind_source_sha256": "fa93517e06d061cb46ae10201661c842f3d4f2d698276d2e411e59d5acfc64d6",
+        "grind_active_range_s": [
+          1.28,
+          6.27
+        ],
+        "grind_join_ms": 45,
+        "idle_level_anchors_dbfs": [
+          [
+            0,
+            -32
+          ],
+          [
+            0.11,
+            -25.8
+          ],
+          [
+            0.36,
+            -29.8
+          ],
+          [
+            0.76,
+            -32.7
+          ],
+          [
+            1.3,
+            -33.1
+          ],
+          [
+            2.1,
+            -33.6
+          ],
+          [
+            4.2,
+            -33.4
+          ],
+          [
+            5.45,
+            -33.7
+          ],
+          [
+            6.3,
+            -33.3
+          ],
+          [
+            6.68,
+            -32.8
+          ],
+          [
+            7.13,
+            -30.0
+          ],
+          [
+            7.55,
+            -30.6
+          ],
+          [
+            8,
+            -30.7
+          ]
+        ],
+        "grind_level_anchors_dbfs": [
+          [
+            1.28,
+            -95
+          ],
+          [
+            1.34,
+            -47
+          ],
+          [
+            1.41,
+            -39.8
+          ],
+          [
+            1.47,
+            -31.0
+          ],
+          [
+            1.57,
+            -23.7
+          ],
+          [
+            1.65,
+            -20.5
+          ],
+          [
+            4.1,
+            -20.5
+          ],
+          [
+            4.19,
+            -21.9
+          ],
+          [
+            4.38,
+            -25.4
+          ],
+          [
+            4.63,
+            -26.9
+          ],
+          [
+            4.88,
+            -28.1
+          ],
+          [
+            5.13,
+            -31.1
+          ],
+          [
+            5.31,
+            -38.4
+          ],
+          [
+            5.46,
+            -43.2
+          ],
+          [
+            5.65,
+            -37.8
+          ],
+          [
+            5.79,
+            -41.7
+          ],
+          [
+            5.94,
+            -47.0
+          ],
+          [
+            6.11,
+            -53
+          ],
+          [
+            6.27,
+            -95
+          ]
+        ],
+        "mix_headroom_gain_db": 0.0,
+        "windows_s": {
+          "idle_before": [
+            0.75,
+            1.42
+          ],
+          "grind": [
+            1.65,
+            4.1
+          ],
+          "tail": [
+            4.2,
+            6.0
+          ],
+          "idle_after": [
+            6.25,
+            7.85
+          ]
+        },
+        "levels": {
+          "idle_before": {
+            "rms_dbfs": -33.238,
+            "high_band_percent": 0.869
+          },
+          "grind": {
+            "rms_dbfs": -20.283,
+            "high_band_percent": 53.011
+          },
+          "tail": {
+            "rms_dbfs": -27.963,
+            "high_band_percent": 44.192
+          },
+          "idle_after": {
+            "rms_dbfs": -30.848,
+            "high_band_percent": 0.551
+          }
+        },
+        "grind_source_take_id": "revised"
+      }
+    },
+    "E80S": {
+      "model": "MOSS-SoundEffect v2.0",
+      "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+      "dtype": "bfloat16",
+      "negative_prompt": "",
+      "append_duration_suffix": true,
+      "selected": {
+        "id": "mill-04",
+        "prompt": "Single short burst of a professional espresso grinder switched on under load. The sound springs straight into a sustained dense zingy rasp, a consistent cutting whirr with a high humming overtone and a fine gritty flutter. After several seconds it stops sharply, with a faint fast decelerating motor tail. Close, isolated machine sound.",
+        "seed": 92613,
+        "cfg_scale": 4.0,
+        "max_inference_seconds": 30,
+        "steps": 100,
+        "seconds": 6.0,
+        "sigma_shift": 5.0
+      },
+      "native_rate": 48000,
+      "generation": {
+        "signature": "a49fde028b3f6e90de2b65ccd5050e30466928442b04a79e00b6d074abdbcb59",
+        "execution": "stage-offload",
+        "elapsed_s": 11.946,
+        "native_peak": 0.993355929851532,
+        "gpu_peak_allocated_mib": 8474,
+        "gpu_peak_reserved_mib": 9378,
+        "native_sample_rate": 48000,
+        "effective_prompt": "Single short burst of a professional espresso grinder switched on under load. The sound springs straight into a sustained dense zingy rasp, a consistent cutting whirr with a high humming overtone and a fine gritty flutter. After several seconds it stops sharply, with a faint fast decelerating motor tail. Close, isolated machine sound. duration: 6.0s"
+      },
+      "native_sha256": "4d8d4cebb136c612bf4411398a9142fad75267799ff86b078c38258ae89b7fa8",
+      "source_audio": "MOSS generation only",
+      "reference_film_range_s": [
+        1.3,
+        5.2
+      ],
+      "speed": 0.6756756756756757,
+      "speed_ripple": "take envelope, band 3–19 Hz, max ±2.3%",
+      "eq_hz": [
+        0,
+        45,
+        65,
+        100,
+        140,
+        190,
+        250,
+        320,
+        420,
+        520,
+        640,
+        750,
+        845,
+        915,
+        990,
+        1100,
+        1200,
+        1380,
+        1570,
+        1710,
+        1770,
+        1855,
+        1950,
+        2110,
+        2350,
+        2590,
+        2800,
+        3000,
+        3150,
+        3340,
+        3550,
+        3900,
+        4350,
+        5000,
+        5700,
+        6500,
+        7500,
+        8800,
+        10100,
+        11900,
+        14100,
+        16500,
+        22050.0
+      ],
+      "eq_db": [
+        -14.91,
+        -14.91,
+        3.78,
+        -11.78,
+        -24.0,
+        8.65,
+        1.94,
+        -1.47,
+        -5.91,
+        0.53,
+        2.15,
+        0.7,
+        3.96,
+        3.46,
+        1.74,
+        2.0,
+        4.77,
+        2.9,
+        6.47,
+        0.34,
+        2.67,
+        -2.18,
+        -4.78,
+        -4.15,
+        0.29,
+        -4.28,
+        2.94,
+        4.45,
+        3.41,
+        11.09,
+        3.26,
+        1.88,
+        -0.73,
+        0.01,
+        -1.91,
+        3.62,
+        0.4,
+        2.14,
+        -2.61,
+        1.44,
+        15.0,
+        15.0,
+        -20.0
+      ],
+      "edit": {
+        "main_source_start_s_before_varispeed": 2.979864864864865,
+        "attack_source_start_s_before_varispeed": 0.5786486486486488,
+        "attack_crossfade_s": [
+          0.25,
+          0.37
+        ],
+        "envelope_s_dbfs": [
+          [
+            0,
+            -98
+          ],
+          [
+            0.127,
+            -98
+          ],
+          [
+            0.14,
+            -55
+          ],
+          [
+            0.15,
+            -37
+          ],
+          [
+            0.166,
+            -29
+          ],
+          [
+            0.185,
+            -25.1
+          ],
+          [
+            0.204,
+            -23.2
+          ],
+          [
+            0.245,
+            -22.84
+          ],
+          [
+            3.48,
+            -22.84
+          ],
+          [
+            3.53,
+            -23.3
+          ],
+          [
+            3.58,
+            -24.5
+          ],
+          [
+            3.64,
+            -27
+          ],
+          [
+            3.685,
+            -28.8
+          ],
+          [
+            3.707,
+            -33
+          ],
+          [
+            3.73,
+            -39
+          ],
+          [
+            3.748,
+            -44
+          ],
+          [
+            3.79,
+            -48.5
+          ],
+          [
+            3.84,
+            -54
+          ],
+          [
+            3.9,
+            -98
+          ]
+        ]
+      },
+      "loop_edit": {
+        "source_range_s": [
+          0.72,
+          2.693174603174603
+        ],
+        "overlap_s": 0.08399092970521542,
+        "correlation": 0.13451360122539363
+      },
+      "output_gain": 1,
+      "format": "WAV / 44100 Hz / mono / PCM16",
+      "outputs": {
+        "e80s-dose": {
+          "file": "Audio/E80S/e80s-dose.wav",
+          "frames": 171990,
+          "duration_s": 3.9,
+          "peak_dbfs": -7.709,
+          "sha256": "1dd9c13898924e85dc89bd70cfbe5836862c4d7d866821065e88bff885601513"
+        },
+        "e80s-grind-loop": {
+          "file": "Audio/E80S/e80s-grind-loop.wav",
+          "frames": 87017,
+          "duration_s": 1.9731746031746031,
+          "peak_dbfs": -9.819,
+          "sha256": "3da3b0da91fc180f04a712ebf8efad0f35950fa79131a35a56daa1221f339bed"
+        }
+      }
+    },
+    "StradaX": {
+      "model": "MOSS-SoundEffect v2.0",
+      "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+      "sample_rate": 48000,
+      "dtype": "bfloat16",
+      "negative_prompt": "",
+      "append_duration_suffix": true,
+      "items": [
+        {
+          "id": "pump-a",
+          "seed": 49973,
+          "seconds": 7,
+          "prompt": "Close recording of the brew pump inside a professional espresso machine pulling a shot. Steady, smooth mid-low electric purr and a quiet higher whir, softly vibrating inside a metal enclosure at fixed pressure. Continuous even hum throughout. Quiet dry room.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_wav_sha256": "2e0d02369fe8df08d2563b72ae26c244fbb9062ff640644c6f33085931927244",
+          "run": {
+            "signature": "d2e93d29c8f647fa8eb9b734c7833309b732e773290232ebedfcc1aea12e2acf",
+            "execution": "stage-offload",
+            "elapsed_s": 16.647,
+            "native_peak": 0.17021678388118744,
+            "gpu_peak_allocated_mib": 8184,
+            "gpu_peak_reserved_mib": 9130,
+            "native_sample_rate": 48000,
+            "effective_prompt": "Close recording of the brew pump inside a professional espresso machine pulling a shot. Steady, smooth mid-low electric purr and a quiet higher whir, softly vibrating inside a metal enclosure at fixed pressure. Continuous even hum throughout. Quiet dry room. duration: 7.0s"
+          }
+        },
+        {
+          "id": "pump-b",
+          "seed": 71824,
+          "seconds": 7,
+          "prompt": "A compact rotary water pump running under pressure in an espresso machine. Continuous pitched mechanical hum, with a round low motor buzz, a thinner harmonic ringing above it and faint watery friction. Stable and sustained, recorded close to the group.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_wav_sha256": "6991bdff6d61bd9ebe88d0f8fc07368f9aba00b616450fe5179d4939bfc95e07",
+          "run": {
+            "signature": "8c2ec4626eb16a7eaaba729cff6bc657e4f9904285b60fef6975b31f7dece839",
+            "execution": "stage-offload",
+            "elapsed_s": 13.567,
+            "native_peak": 0.7451653480529785,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9370,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A compact rotary water pump running under pressure in an espresso machine. Continuous pitched mechanical hum, with a round low motor buzz, a thinner harmonic ringing above it and faint watery friction. Stable and sustained, recorded close to the group. duration: 7.0s"
+          }
+        },
+        {
+          "id": "flow",
+          "seed": 56493,
+          "seconds": 7,
+          "prompt": "Espresso pours from the two tiny spouts into a small ceramic cup. Delicate close sound of a thin intermittent trickle and fine liquid patter, tiny soft splashes, gentle steady flow, quiet room.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_wav_sha256": "982480b3c047e71861d84c5e7987518529a82988b252c143690117bc214d771e",
+          "run": {
+            "signature": "7d6962b2e41eb33e90d6fb03f7af5e646d26206f26c4a7efd06d12d0ced8eb9a",
+            "execution": "stage-offload",
+            "elapsed_s": 13.145,
+            "native_peak": 0.5576960444450378,
+            "gpu_peak_allocated_mib": 8475,
+            "gpu_peak_reserved_mib": 9372,
+            "native_sample_rate": 48000,
+            "effective_prompt": "Espresso pours from the two tiny spouts into a small ceramic cup. Delicate close sound of a thin intermittent trickle and fine liquid patter, tiny soft splashes, gentle steady flow, quiet room. duration: 7.0s"
+          }
+        },
+        {
+          "id": "valve",
+          "seed": 88063,
+          "seconds": 4,
+          "prompt": "A single close dry mechanical click and a very brief soft wet pressure release from an espresso brewing valve, then silence. Small damped metal tick, with a short breath of water behind it.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_wav_sha256": "70424a0eb1bc98d3a611d6af36c0936ab475a107f991582c075441ea2f246530",
+          "run": {
+            "signature": "99f0f9f010d8b229d39605df2c8e0405b47f49b38da9d73e0e9015dff66aa46a",
+            "execution": "stage-offload",
+            "elapsed_s": 11.571,
+            "native_peak": 0.5625004172325134,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9378,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A single close dry mechanical click and a very brief soft wet pressure release from an espresso brewing valve, then silence. Small damped metal tick, with a short breath of water behind it. duration: 4.0s"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "file": "Audio/StradaX/strada-av.wav",
+          "rate": 44100,
+          "channels": 1,
+          "subtype": "PCM_16",
+          "samples": 396900,
+          "peak_dbfs": -21.0,
+          "sha256": "a540fedafe7b5f45c1efe1d1cd8d6318cccfbb8d64134ad238a2fd9e3806e4f6",
+          "edit": {
+            "id": "av",
+            "take": "pump-a",
+            "film_start": 40.0,
+            "seconds": 9.0,
+            "pitch_hz": [
+              [
+                0,
+                264
+              ],
+              [
+                1,
+                269
+              ],
+              [
+                2,
+                273
+              ],
+              [
+                3,
+                277
+              ],
+              [
+                4,
+                280
+              ],
+              [
+                5,
+                283
+              ],
+              [
+                6,
+                286
+              ],
+              [
+                7,
+                288.5
+              ],
+              [
+                8,
+                291
+              ],
+              [
+                9,
+                293
+              ]
+            ],
+            "fundamental": [
+              [
+                0,
+                -39
+              ],
+              [
+                0.9,
+                -44
+              ],
+              [
+                2.4,
+                -36
+              ],
+              [
+                3.4,
+                -36
+              ],
+              [
+                4.4,
+                -44
+              ],
+              [
+                5.1,
+                -45
+              ],
+              [
+                6,
+                -39
+              ],
+              [
+                7,
+                -39
+              ],
+              [
+                7.7,
+                -37
+              ],
+              [
+                8.4,
+                -38
+              ],
+              [
+                9,
+                -42
+              ]
+            ],
+            "harmonic": [
+              [
+                0,
+                -46
+              ],
+              [
+                0.7,
+                -39
+              ],
+              [
+                2,
+                -34
+              ],
+              [
+                2.5,
+                -34
+              ],
+              [
+                3,
+                -40
+              ],
+              [
+                3.6,
+                -36
+              ],
+              [
+                4.1,
+                -31
+              ],
+              [
+                5.0,
+                -30
+              ],
+              [
+                5.5,
+                -32
+              ],
+              [
+                6.1,
+                -36
+              ],
+              [
+                7.0,
+                -42
+              ],
+              [
+                8,
+                -39
+              ],
+              [
+                9,
+                -43
+              ]
+            ],
+            "residual": [
+              [
+                0,
+                -49
+              ],
+              [
+                3,
+                -46
+              ],
+              [
+                5,
+                -46
+              ],
+              [
+                9,
+                -49
+              ]
+            ],
+            "water": [
+              [
+                0,
+                -59
+              ],
+              [
+                2,
+                -57
+              ],
+              [
+                3.2,
+                -54
+              ],
+              [
+                4.5,
+                -51
+              ],
+              [
+                6,
+                -51
+              ],
+              [
+                7.3,
+                -50
+              ],
+              [
+                9,
+                -52
+              ]
+            ]
+          },
+          "layers": [
+            "pump-a",
+            "flow"
+          ]
+        },
+        {
+          "file": "Audio/StradaX/strada-manual.wav",
+          "rate": 44100,
+          "channels": 1,
+          "subtype": "PCM_16",
+          "samples": 352800,
+          "peak_dbfs": -15.25,
+          "sha256": "f92dd5a2c0287eab7824cc5a9ccba5a7b24f6effc9c672a6a6c8b0e44fb692c5",
+          "edit": {
+            "id": "manual",
+            "take": "pump-b",
+            "film_start": 79.5,
+            "seconds": 8.0,
+            "pitch_hz": [
+              [
+                0,
+                282
+              ],
+              [
+                0.16,
+                315
+              ],
+              [
+                0.36,
+                278
+              ],
+              [
+                0.71,
+                266
+              ],
+              [
+                0.9,
+                282
+              ],
+              [
+                1.05,
+                308
+              ],
+              [
+                1.15,
+                300
+              ],
+              [
+                1.34,
+                301
+              ],
+              [
+                1.54,
+                310
+              ],
+              [
+                1.81,
+                309
+              ],
+              [
+                2.5,
+                307
+              ],
+              [
+                3.52,
+                308
+              ],
+              [
+                3.7,
+                311
+              ],
+              [
+                3.81,
+                320
+              ],
+              [
+                3.98,
+                313
+              ],
+              [
+                6.88,
+                313
+              ],
+              [
+                6.96,
+                306
+              ],
+              [
+                8,
+                305
+              ]
+            ],
+            "fundamental": [
+              [
+                0,
+                -44
+              ],
+              [
+                0.12,
+                -32
+              ],
+              [
+                0.24,
+                -29
+              ],
+              [
+                0.34,
+                -42
+              ],
+              [
+                0.51,
+                -36
+              ],
+              [
+                0.76,
+                -42
+              ],
+              [
+                0.93,
+                -36
+              ],
+              [
+                1.02,
+                -29
+              ],
+              [
+                1.2,
+                -32
+              ],
+              [
+                1.36,
+                -31
+              ],
+              [
+                1.54,
+                -23
+              ],
+              [
+                1.65,
+                -26
+              ],
+              [
+                1.77,
+                -23
+              ],
+              [
+                2.22,
+                -25
+              ],
+              [
+                3.35,
+                -24
+              ],
+              [
+                3.58,
+                -23
+              ],
+              [
+                3.78,
+                -21.3
+              ],
+              [
+                4.1,
+                -21
+              ],
+              [
+                6.85,
+                -21
+              ],
+              [
+                6.94,
+                -25
+              ],
+              [
+                7.02,
+                -52
+              ],
+              [
+                7.09,
+                -71
+              ],
+              [
+                8,
+                -78
+              ]
+            ],
+            "harmonic": [
+              [
+                0,
+                -51
+              ],
+              [
+                0.95,
+                -53
+              ],
+              [
+                1.2,
+                -43
+              ],
+              [
+                2,
+                -44
+              ],
+              [
+                3,
+                -42
+              ],
+              [
+                3.8,
+                -46
+              ],
+              [
+                4.2,
+                -43
+              ],
+              [
+                6.9,
+                -45
+              ],
+              [
+                7.02,
+                -67
+              ],
+              [
+                8,
+                -78
+              ]
+            ],
+            "residual": [
+              [
+                0,
+                -48
+              ],
+              [
+                1,
+                -48
+              ],
+              [
+                1.55,
+                -46
+              ],
+              [
+                3,
+                -48
+              ],
+              [
+                3.8,
+                -47
+              ],
+              [
+                6.89,
+                -47
+              ],
+              [
+                7.03,
+                -63
+              ],
+              [
+                8,
+                -78
+              ]
+            ],
+            "water": [
+              [
+                0,
+                -59
+              ],
+              [
+                1.5,
+                -57
+              ],
+              [
+                3.7,
+                -56
+              ],
+              [
+                6.85,
+                -56
+              ],
+              [
+                7.12,
+                -58
+              ],
+              [
+                7.6,
+                -66
+              ],
+              [
+                8,
+                -75
+              ]
+            ]
+          },
+          "layers": [
+            "pump-b",
+            "flow",
+            "valve"
+          ]
+        }
+      ],
+      "source": "MOSS generated waveforms only; the edits use broad frequency and timing measurements from each film."
+    },
+    "LevaX": {
+      "model": "MOSS-SoundEffect v2.0",
+      "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+      "dtype": "bfloat16",
+      "negative_prompt": "",
+      "append_duration_suffix": true,
+      "reference_film_range_s": [
+        89.4,
+        95.95
+      ],
+      "sources": [
+        {
+          "id": "body-02",
+          "seed": 48417,
+          "seconds": 7,
+          "prompt": "A close microphone on the body of a commercial espresso machine during hydraulic filling. A soft nearly constant electrical humming vibration, hollow, low, slightly textured and gently fluttering. Smooth subdued resonances, a faint mechanical shudder. One continuous machine tone throughout.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_sha256": "85b98e4fce4badd2e3f883b6bc230337ba6d90033c83ce16dbfc94edb1fca3b5",
+          "generation": {
+            "signature": "3a10425c04cd15a0af95c30847e4c33c80dc57890d7d7ef491e05815786d354e",
+            "execution": "stage-offload",
+            "elapsed_s": 14.224,
+            "native_peak": 0.46395230293273926,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9370,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A close microphone on the body of a commercial espresso machine during hydraulic filling. A soft nearly constant electrical humming vibration, hollow, low, slightly textured and gently fluttering. Smooth subdued resonances, a faint mechanical shudder. One continuous machine tone throughout. duration: 7.0s"
+          }
+        },
+        {
+          "id": "move-01",
+          "seed": 51716,
+          "seconds": 3.5,
+          "prompt": "A spring loaded hand lever on a heavy espresso machine moving under pressure. One short low rubbing sound from the linkage and a small cushioned mechanical contact, an intimate dry soft sound with a little weight. One movement, then silence.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_sha256": "50b6b8dbef795f34acd69add04c717835d41930ce02307d5998eaabe6dd68d98",
+          "generation": {
+            "signature": "1194d04dc6fb629489f83b3d9788324e003ef7e1fb9bbf576426bc6529901003",
+            "execution": "stage-offload",
+            "elapsed_s": 13.554,
+            "native_peak": 0.05425136908888817,
+            "gpu_peak_allocated_mib": 8475,
+            "gpu_peak_reserved_mib": 9372,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A spring loaded hand lever on a heavy espresso machine moving under pressure. One short low rubbing sound from the linkage and a small cushioned mechanical contact, an intimate dry soft sound with a little weight. One movement, then silence. duration: 3.5s"
+          }
+        },
+        {
+          "id": "move-02",
+          "seed": 63769,
+          "seconds": 3.5,
+          "prompt": "A close foley recording of a barista lifting a heavy metal handle into position. Subtle low joint rub, a little shuffling mechanical friction, followed by a single muted hard tap of the mechanism seating. Dry, constrained, short, no ringing.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_sha256": "776b322c6c39a0e2f0764e8c42f2b94a166fc9a5237848c4443f340ac6cf1628",
+          "generation": {
+            "signature": "b148d7bcfbf1bf77f2d5d337916c440e98dab5d691e24e4ed405eb46a448dc20",
+            "execution": "stage-offload",
+            "elapsed_s": 11.817,
+            "native_peak": 0.14904648065567017,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9378,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A close foley recording of a barista lifting a heavy metal handle into position. Subtle low joint rub, a little shuffling mechanical friction, followed by a single muted hard tap of the mechanism seating. Dry, constrained, short, no ringing. duration: 3.5s"
+          }
+        },
+        {
+          "id": "move-03",
+          "seed": 83713,
+          "seconds": 3.5,
+          "prompt": "A short, subdued clack of metal linkage settling onto a stop inside the body of a lever espresso machine. Tiny bright tick with a softer hollow knock underneath, then immediate quiet. Isolated mechanical foley.",
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "native_sha256": "98fe7a765875e883642870c530e80f08b376fd03ff1464871a051e6f2d6d9f03",
+          "generation": {
+            "signature": "74c0bbe6e9da618b791e538a1bc848ae570d722cc3688cef300d5f8d53cf23d8",
+            "execution": "stage-offload",
+            "elapsed_s": 11.624,
+            "native_peak": 0.21425247192382812,
+            "gpu_peak_allocated_mib": 8475,
+            "gpu_peak_reserved_mib": 9366,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A short, subdued clack of metal linkage settling onto a stop inside the body of a lever espresso machine. Tiny bright tick with a softer hollow knock underneath, then immediate quiet. Isolated mechanical foley. duration: 3.5s"
+          }
+        }
+      ],
+      "source_audio": "Only locally generated MOSS takes",
+      "body": {
+        "take": "body-02",
+        "trim_start_s": 0.18,
+        "sub_octave_bandpass_hz": [
+          85,
+          148
+        ],
+        "sub_octave_rms_dbfs": -34.9,
+        "native_bands_low_high_rms_dbfs": [
+          [
+            165,
+            305,
+            -40.6
+          ],
+          [
+            305,
+            423,
+            -42.7
+          ],
+          [
+            429,
+            750,
+            -46.9
+          ],
+          [
+            750,
+            1400,
+            -49.5
+          ],
+          [
+            1400,
+            3500,
+            -54.4
+          ],
+          [
+            3500,
+            14200,
+            -54.8
+          ]
+        ],
+        "common_gain_s_db": [
+          [
+            0,
+            -13
+          ],
+          [
+            0.28,
+            -13
+          ],
+          [
+            0.45,
+            -11
+          ],
+          [
+            0.68,
+            -7.7
+          ],
+          [
+            0.92,
+            -5
+          ],
+          [
+            1.2,
+            -2.4
+          ],
+          [
+            1.6,
+            -0.6
+          ],
+          [
+            2.05,
+            -0.8
+          ],
+          [
+            2.6,
+            0.15
+          ],
+          [
+            3.0,
+            -0.7
+          ],
+          [
+            3.45,
+            0.45
+          ],
+          [
+            4.1,
+            -0.1
+          ],
+          [
+            4.8,
+            -0.35
+          ],
+          [
+            5.32,
+            0.2
+          ],
+          [
+            5.52,
+            -0.7
+          ],
+          [
+            5.71,
+            0.0
+          ],
+          [
+            5.86,
+            -0.55
+          ],
+          [
+            6.01,
+            -1.15
+          ],
+          [
+            6.18,
+            -2.3
+          ],
+          [
+            6.4,
+            -6.2
+          ],
+          [
+            6.55,
+            -8.4
+          ]
+        ],
+        "edge_fades_s": [
+          0.035,
+          0.065
+        ]
+      },
+      "linkage_edits": [
+        {
+          "take": "move-01",
+          "source_s": [
+            0.875,
+            1.1
+          ],
+          "at_film_s": 89.64,
+          "target_peak_rms_dbfs_10ms": -39.1,
+          "bandpass_hz": [
+            160,
+            6800
+          ]
+        },
+        {
+          "take": "move-02",
+          "source_s": [
+            0.575,
+            0.95
+          ],
+          "at_film_s": 94.68,
+          "target_peak_rms_dbfs_10ms": -32.4,
+          "bandpass_hz": [
+            105,
+            3900
+          ]
+        },
+        {
+          "take": "move-02",
+          "source_s": [
+            2.425,
+            3.025
+          ],
+          "at_film_s": 94.87,
+          "target_peak_rms_dbfs_10ms": -26.5,
+          "bandpass_hz": [
+            90,
+            4200
+          ]
+        },
+        {
+          "take": "move-03",
+          "source_s": [
+            0.77,
+            0.93
+          ],
+          "at_film_s": 95.465,
+          "target_peak_rms_dbfs_10ms": -31.3,
+          "bandpass_hz": [
+            350,
+            11100
+          ]
+        }
+      ],
+      "format": "44100 Hz mono PCM16",
+      "outputs": {
+        "leva-body": {
+          "file": "Audio/LevaX/leva-body.wav",
+          "frames": 288855,
+          "duration_s": 6.55,
+          "peak_dbfs": -23.15,
+          "sha256": "71043a60d663c5ac1b378f6218944904cb1c060012aa2578fcb2ade735f47b43"
+        },
+        "leva-linkage": {
+          "file": "Audio/LevaX/leva-linkage.wav",
+          "frames": 288855,
+          "duration_s": 6.55,
+          "peak_dbfs": -16.85,
+          "sha256": "88122ef2a22d3f9d994eb0327241b99fa14ecc80c3546406ab0cb7b50b067f3d"
+        },
+        "leva-action": {
+          "file": "Audio/LevaX/leva-action.wav",
+          "frames": 288855,
+          "duration_s": 6.55,
+          "peak_dbfs": -14.4,
+          "sha256": "68e8aea3abfb21a5fbdde16e0400a71e2ceab8e502e66258c4fbc3d69c23f772"
+        }
+      },
+      "hold_measurement_91_50_to_94_60": {
+        "rms_dbfs": -33.12,
+        "strongest_hz": [
+          118,
+          361,
+          242,
+          598,
+          840
+        ],
+        "over_4k_percent": 0.66
+      }
+    },
+    "SteamMilk": {
+      "model": "MOSS-SoundEffect v2.0",
+      "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+      "sample_rate": 48000,
+      "dtype": "bfloat16",
+      "negative_prompt": "",
+      "append_duration_suffix": true,
+      "max_inference_seconds": 30,
+      "audio_origin": "MOSS text generation only",
+      "format": "44.1 kHz mono signed 16-bit PCM WAV",
+      "processing": "Broad static EQ per stage; measured 3-band envelopes (50 ms grid, rounded to 1.5 dB); crossed generated air and milk texture; wet closing sound from a separate generated take.",
+      "selected_takes": {
+        "air-01": {
+          "id": "air-01",
+          "category": "steam",
+          "prompt": "Close microphone at the tip of an espresso steam wand skimming milk inside a stainless pitcher. A very fine bright airy ssst of tiny bubbles tearing the surface. A steady airy steam bed, with little irregular paper-like rasp on the air, dry close detail.",
+          "seconds": 6.0,
+          "seed": 61452,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "fc9944efe976e469430531dcba24da4826f1d572a430831b0ada5b55c5aacfe2",
+            "execution": "stage-offload",
+            "elapsed_s": 17.579,
+            "native_peak": 0.4697304368019104,
+            "gpu_peak_allocated_mib": 8184,
+            "gpu_peak_reserved_mib": 9130,
+            "native_sample_rate": 48000,
+            "effective_prompt": "Close microphone at the tip of an espresso steam wand skimming milk inside a stainless pitcher. A very fine bright airy ssst of tiny bubbles tearing the surface. A steady airy steam bed, with little irregular paper-like rasp on the air, dry close detail. duration: 6.0s"
+          },
+          "raw_sha256": "ff00d3d1f8e6a5d3d71b017fcfa654e77f3d063314148f11511fe6ad38ae0b19"
+        },
+        "air-02": {
+          "id": "air-02",
+          "category": "steam",
+          "prompt": "Continuous full-pressure espresso steam mixing air into cold milk at its surface. Sharp fizzy high-pitched steam hiss, tiny wet sputters and irregular soft crackles, very bright and fine. Same close perspective throughout.",
+          "seconds": 6.0,
+          "seed": 28417,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "da649f01f50f61f95dada4033f77b747ac9bb2ff2cb24f2c1fb9a93b76144362",
+            "execution": "stage-offload",
+            "elapsed_s": 12.945,
+            "native_peak": 0.5119090676307678,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9370,
+            "native_sample_rate": 48000,
+            "effective_prompt": "Continuous full-pressure espresso steam mixing air into cold milk at its surface. Sharp fizzy high-pitched steam hiss, tiny wet sputters and irregular soft crackles, very bright and fine. Same close perspective throughout. duration: 6.0s"
+          },
+          "raw_sha256": "5471e55bf0f0fba416f908dd5436e433c3474d8cd5f1e4b84de85860910dfe4e"
+        },
+        "roll-01": {
+          "id": "roll-01",
+          "category": "steam",
+          "prompt": "A steam wand below the surface of spinning milk in a small stainless steel milk jug. An even, quiet wet shushing whirl, close, a soft hollow rounded rushing sound with very fine bubbles moving fast under the surface.",
+          "seconds": 6.0,
+          "seed": 38591,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "c7f1dc5451d37f8522b08a545c19bce7a7592da311d8a25e937b13046173352a",
+            "execution": "stage-offload",
+            "elapsed_s": 13.14,
+            "native_peak": 0.31633394956588745,
+            "gpu_peak_allocated_mib": 8475,
+            "gpu_peak_reserved_mib": 9372,
+            "native_sample_rate": 48000,
+            "effective_prompt": "A steam wand below the surface of spinning milk in a small stainless steel milk jug. An even, quiet wet shushing whirl, close, a soft hollow rounded rushing sound with very fine bubbles moving fast under the surface. duration: 6.0s"
+          },
+          "raw_sha256": "52365a79707e0cfef758cba2498a03389951da5e611684fab6b1f542521bb931"
+        },
+        "roll-02": {
+          "id": "roll-02",
+          "category": "steam",
+          "prompt": "The close sound inside a barista pitcher as milk rapidly swirls over a submerged wand. A muted airy liquid rush and a resonant soft midrange murmur with finely textured steam around it. Continuous gentle circulation already underway.",
+          "seconds": 6.0,
+          "seed": 74426,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "1ad596f39dd259ca89ef4dfad24945f32149e537eb54ce2eb4f04ca18398ed22",
+            "execution": "stage-offload",
+            "elapsed_s": 12.719,
+            "native_peak": 0.26496973633766174,
+            "gpu_peak_allocated_mib": 8474,
+            "gpu_peak_reserved_mib": 9378,
+            "native_sample_rate": 48000,
+            "effective_prompt": "The close sound inside a barista pitcher as milk rapidly swirls over a submerged wand. A muted airy liquid rush and a resonant soft midrange murmur with finely textured steam around it. Continuous gentle circulation already underway. duration: 6.0s"
+          },
+          "raw_sha256": "970e165e37fc17cb27fdf6d3056c74459d7dcfd25b388157432c8fbad49d0353"
+        },
+        "end-01": {
+          "id": "end-01",
+          "category": "steam",
+          "prompt": "An espresso steam valve closing while the steam wand tip remains in warm milk. One short hollow throaty liquid hoot, a resonant woooosh falling and bubbling away quickly into silence. Close microphone at the milk pitcher, isolated sound.",
+          "seconds": 6.0,
+          "seed": 42383,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "97ff60e287fda745a50097fa19455cc23b5946531a9183cbc9c09875211a13ed",
+            "execution": "stage-offload",
+            "elapsed_s": 12.965,
+            "native_peak": 0.40602198243141174,
+            "gpu_peak_allocated_mib": 8475,
+            "gpu_peak_reserved_mib": 9366,
+            "native_sample_rate": 48000,
+            "effective_prompt": "An espresso steam valve closing while the steam wand tip remains in warm milk. One short hollow throaty liquid hoot, a resonant woooosh falling and bubbling away quickly into silence. Close microphone at the milk pitcher, isolated sound. duration: 6.0s"
+          },
+          "raw_sha256": "c9fb7ef30abe134eb1bdb590c28d6369ba836a2d1a028c153588bfbdf6e1a617"
+        },
+        "end-02": {
+          "id": "end-02",
+          "category": "steam",
+          "prompt": "Close sound of the last pressure draining from an espresso wand under milk when the knob closes. The pitcher emits a brief rising and falling wet resonant growl with little bubbles, then falls silent. One short release, no impact.",
+          "seconds": 6.0,
+          "seed": 98346,
+          "steps": 100,
+          "cfg_scale": 4,
+          "sigma_shift": 5,
+          "max_inference_seconds": 30,
+          "generation": {
+            "signature": "29f081d7094377233a22f6c145a9faeb4ed20ee417929e5f75a5e9447fe5fdcd",
+            "execution": "stage-offload",
+            "elapsed_s": 13.399,
+            "native_peak": 0.9989402294158936,
+            "gpu_peak_allocated_mib": 8476,
+            "gpu_peak_reserved_mib": 9404,
+            "native_sample_rate": 48000,
+            "effective_prompt": "Close sound of the last pressure draining from an espresso wand under milk when the knob closes. The pitcher emits a brief rising and falling wet resonant growl with little bubbles, then falls silent. One short release, no impact. duration: 6.0s"
+          },
+          "raw_sha256": "b239c0ded61b3f77d6876be9be443ebda1e501f939dfb6a08188b9c11c3277c1"
+        }
+      },
+      "edits": {
+        "guide": {
+          "original_range_s": [
+            4.45,
+            19.14
+          ],
+          "valve_on_s": 4.65,
+          "last_air_s": 12.46,
+          "valve_off_s": 17.65,
+          "decoded_reference_stereo_sha256": "5c5e3c70c69bcfb305db9ad4ad45f97aa46a59057ead1c52d1fea2fd8f47dfac",
+          "sources_id_start_end_s": {
+            "air": [
+              "air-01",
+              0.34,
+              5.82
+            ],
+            "body": [
+              "roll-02",
+              0.9,
+              5.8
+            ],
+            "foam": [
+              "roll-01",
+              0.37,
+              5.82
+            ],
+            "end": [
+              "end-02",
+              1.52,
+              3.01
+            ]
+          },
+          "loop": {
+            "start_s": 9.059999999999999,
+            "duration_s": 2.017596371882086,
+            "overlap_samples": 4190
+          },
+          "files": {
+            "steam-guide": {
+              "path": "Audio/SteamMilk/steam-guide.wav",
+              "duration_s": 14.69,
+              "peak_dbfs": -4.38,
+              "sha256": "1629a8da1ca6d2e7e669233d438e854e454a599b9130729c9b1b7af4825fc349"
+            },
+            "steam-guide-roll-loop": {
+              "path": "Audio/SteamMilk/steam-guide-roll-loop.wav",
+              "duration_s": 2.017596371882086,
+              "peak_dbfs": -33.64,
+              "sha256": "e1936839a0d76d438491e2393cdf7b30f4d9b63b42836bfc519b66fcf46201be"
+            }
+          },
+          "reference_description": "Pitcher close-up"
+        },
+        "micra": {
+          "original_range_s": [
+            6.64,
+            19.84
+          ],
+          "valve_on_s": 6.82,
+          "last_air_s": 16.07,
+          "valve_off_s": 19.16,
+          "decoded_reference_stereo_sha256": "98cdc7606c0a1b2619744422ba62fff2bb28831576f72a4e5ba039f7b0dbf054",
+          "sources_id_start_end_s": {
+            "air": [
+              "air-02",
+              0.83,
+              5.84
+            ],
+            "body": [
+              "roll-02",
+              1.75,
+              5.86
+            ],
+            "foam": [
+              "roll-01",
+              0.62,
+              5.47
+            ],
+            "end": [
+              "end-01",
+              3.48,
+              3.93
+            ]
+          },
+          "loop": {
+            "start_s": 9.91,
+            "duration_s": 2.069024943310658,
+            "overlap_samples": 4190
+          },
+          "files": {
+            "steam-micra": {
+              "path": "Audio/SteamMilk/steam-micra.wav",
+              "duration_s": 13.2,
+              "peak_dbfs": -5.63,
+              "sha256": "a923c57801bc89ceb1182b39a562e85a49cd8c3869b7f75363d7b2b4951fcd58"
+            },
+            "steam-micra-roll-loop": {
+              "path": "Audio/SteamMilk/steam-micra-roll-loop.wav",
+              "duration_s": 2.069024943310658,
+              "peak_dbfs": -29.64,
+              "sha256": "52f8c65a9e128bd31a9791018a4b32a06e0724dc3b5fd5dc340d8fdc6b169908"
+            }
+          },
+          "reference_description": "Linea Micra full steam"
+        }
+      }
+    }
+  }
+}

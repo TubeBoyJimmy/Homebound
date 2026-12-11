@@ -463,6 +463,15 @@ namespace Homebound.Runtime.Audio
         }
 
         /// <summary>
+        /// 在世界座標播一次「指定的那一個」變化（index：聲音表裡的檔案順序，超出範圍取模）。3D。
+        /// 第八批 barsfx：咖啡滴進下壺的水滴有 6 個變化，照下壺的滿度挑（<see cref="PlayVariantAt"/> 最多分 4 組，不夠用）。
+        /// </summary>
+        public bool PlayVariantIndexAt(string id, Vector3 position, int index, float volume = 1f, float pitch = 1f)
+        {
+            return StartOneShot(id, SoundRequestKind.PlayAt, true, position, null, volume, pitch, 0, 1, 0.0, Mathf.Max(0, index));
+        }
+
+        /// <summary>
         /// 在世界座標、在指定的時刻（<see cref="AudioSettings.dspTime"/>）開始播，準確到取樣（AudioSource.PlayScheduled）。
         /// 腳步用它排腳跟和前腳掌之間的時間（照走路的速度）。dspTime 已經過了就馬上播。只在一組變化裡挑（同 <see cref="PlayVariantAt"/>）。
         /// </summary>
@@ -581,6 +590,22 @@ namespace Homebound.Runtime.Audio
             return true;
         }
 
+        /// <summary>
+        /// 開始一個循環，接在一個單次的聲音後面（第八批 barsfx：EK43、E80S 的起動接空轉／磨豆的循環，葉片泵的起動接循環）：淡入只有 fadeInSeconds
+        /// （至少 <see cref="MinStartFade"/>）。只給「接過來的那一刻，前面那個聲音已經是這個大小」的時候用——那不是突然的大聲；
+        /// 其他時候用 <see cref="StartLoop(string,string,Transform,float,float)"/>（至少 <see cref="MinLoopFade"/> 秒的淡入：接的時候會掉下去一段）。
+        /// 同一個 key 已經在播同一個 id 時和 StartLoop 一樣（不重頭播、不改淡入）。
+        /// </summary>
+        public bool StartLoopHandoff(string key, string id, Transform follow, float volume, float pitch, float fadeInSeconds)
+        {
+            bool existed = IsLoopPlaying(key) && LoopSoundId(key) == id;
+            if (!StartLoop(key, id, follow, volume, pitch)) return false;
+            if (existed) return true;
+            Voice v = FindLoop(key);
+            if (v != null && !v.Stopping) v.FadeIn = Mathf.Max(MinStartFade, fadeInSeconds);
+            return true;
+        }
+
         /// <summary>這個循環現在播到檔案的第幾秒（AudioSource.time；沒有這個循環是 -1）。</summary>
         public float LoopTime(string key)
         {
@@ -600,14 +625,14 @@ namespace Homebound.Runtime.Audio
         }
 
         bool StartOneShot(string id, SoundRequestKind kind, bool positional, Vector3 position, Transform follow, float volume,
-            float pitch = 1f, int set = 0, int sets = 1, double dspStart = 0.0)
+            float pitch = 1f, int set = 0, int sets = 1, double dspStart = 0.0, int exact = -1)
         {
             SoundEntry entry = Lookup(id);
             Record(id, kind, null, entry != null);
             if (entry == null) return false;
             // 暫停選單開著：不會有新的音效、環境聲冒出來（照樣記帳）；介面的聲音照樣播
             if (GamePause.IsPaused && entry.group != SoundGroup.Interface) return false;
-            AudioClip clip = sets > 1 ? PickClipInSet(entry, set, sets) : PickClip(entry);
+            AudioClip clip = exact >= 0 ? PickExact(entry, exact) : sets > 1 ? PickClipInSet(entry, set, sets) : PickClip(entry);
             if (clip == null) return false;
             if (_lastPlayed.ContainsKey(id)) _lastPlayed[id] = clip;
             Voice v = Acquire();
@@ -1061,6 +1086,14 @@ namespace Homebound.Runtime.Audio
             }
             _lastClip[entry.id] = index;
             return clips[index];
+        }
+
+        /// <summary>指定的那一個變化（超出範圍取模；<see cref="PlayVariantIndexAt"/>）。</summary>
+        static AudioClip PickExact(SoundEntry entry, int index)
+        {
+            List<AudioClip> clips = entry.clips;
+            if (clips == null || clips.Count == 0) return null;
+            return clips[index % clips.Count];
         }
 
         /// <summary>只在一組（編號 % sets == set）裡挑：隨機、不連續兩次同一個。</summary>

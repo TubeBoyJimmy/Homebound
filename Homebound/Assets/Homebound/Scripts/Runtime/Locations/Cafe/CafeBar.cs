@@ -28,6 +28,8 @@ namespace Homebound.Runtime.Locations
         Collider _gateSolid;
 
         public BarStation Station { get; private set; }
+        /// <summary>吧台的聲音（第八批 barsfx）：吧台的器材發的聲音事件接到聲音服務。</summary>
+        public BarAudio BarAudio { get; private set; }
         /// <summary>吧台開放中：矮門打開、吧台裡面走得進去。</summary>
         public bool IsOpen { get; private set; }
         public SeatSpot HeroineSeat { get; private set; }
@@ -52,6 +54,9 @@ namespace Homebound.Runtime.Locations
                 Station.Guide.OrderProvider = CurrentOrder;
                 Station.Guide.ShowCard = () => IsOpen && PlayerInside(game);
             }
+            // 吧台的聲音（第八批 barsfx）：一日店長、星期六打工、平常開著的吧台都是這一個吧台；矮門關著（沒有人在用）時沒有任何循環
+            BarAudio = BarAudio.Attach(Station, game != null ? game.Audio : null);
+            BarAudio.InUse = () => IsOpen;
             SeatSpot[] seats = root.GetComponentsInChildren<SeatSpot>();
             HeroineSeat = seats.FirstOrDefault(s => s.name == CafeSpec.HeroineBarSeatName);
             PlayerSeat = seats.FirstOrDefault(s => s.name == CafeSpec.PlayerBarSeatName);

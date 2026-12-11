@@ -4,6 +4,7 @@ namespace Homebound.Runtime.Audio
     /// 聲音的 id（聲音表 <see cref="SoundBank"/> 裡每一筆的 id、Generated 資料夾裡的檔名）。程式裡一律用這裡的常數，不要散落字串。
     /// 第一批（DESIGN.md §5 M5 第七批）：通勤和介面。第三輪（2026-12-10）：七種地面的腳步、坐下站起、咖啡廳和餐廳的交談聲、電影院的配樂。
     /// 第四輪（2026-12-10）：五個新去處的環境聲（海邊、百貨、遊樂園、電玩場所、山上的步道）和三種新地面（木棧道、沙、土和落葉）。
+    /// 第八批（2026-12-10）：咖啡吧台的聲音（<see cref="Bar"/>）。
     /// 檔案由 Editor 的產生器（Homebound.Editor.Audio.SoundBuilder）合成。
     /// </summary>
     public static class Sounds
@@ -143,6 +144,144 @@ namespace Homebound.Runtime.Audio
         /// <summary>樹林的鳥（3D，8 個，很少響）。</summary>
         public const string SfxHillBird = "sfx_hill_bird";
 
+        // ---- 第八批（2026-12-10）：咖啡吧台（barsound 合成、barsfx 接上；什麼時候響、怎麼帶動在 Barista/BarAudio.cs）----
+        // 全部是音效的群組、3D（在機器上、在手上的東西的位置）、屬於地點。_a／_b 是讓使用者挑的兩個版本（用哪一個在 BarAudioSpec，改一個字就換）。
+        // 同一台機器（家族）的幾段用同一個增益合成，聲音表裡的音量也要一樣（EditMode 測試看住）。長度、評估見 tools-barsound/results/sounds.md。
+
+        /// <summary>EK43（手沖的大磨豆機）：開（1.8 秒）、空轉（循環）、磨豆（循環，轉速被豆子拖慢 5%）、最後幾顆（1 秒）、關（3.6 秒）。版本 a 馬達為主、b 碎豆為主。</summary>
+        public const string BarEk43StartA = "bar_ek43_start_a";
+        public const string BarEk43IdleA = "bar_ek43_idle_a";
+        public const string BarEk43GrindA = "bar_ek43_grind_a";
+        public const string BarEk43LastA = "bar_ek43_last_a";
+        public const string BarEk43StopA = "bar_ek43_stop_a";
+        public const string BarEk43StartB = "bar_ek43_start_b";
+        public const string BarEk43IdleB = "bar_ek43_idle_b";
+        public const string BarEk43GrindB = "bar_ek43_grind_b";
+        public const string BarEk43LastB = "bar_ek43_last_b";
+        public const string BarEk43StopB = "bar_ek43_stop_b";
+        /// <summary>E80S GbW（義式的定量磨豆機）：磨一份（5.2 秒，18 g）、起動（0.6 秒）、磨豆（循環）、到重量停（1 秒）。版本 a 馬達為主、b 碎豆為主。</summary>
+        public const string BarE80sDoseA = "bar_e80s_dose_a";
+        public const string BarE80sStartA = "bar_e80s_start_a";
+        public const string BarE80sGrindA = "bar_e80s_grind_a";
+        public const string BarE80sStopA = "bar_e80s_stop_a";
+        public const string BarE80sDoseB = "bar_e80s_dose_b";
+        public const string BarE80sStartB = "bar_e80s_start_b";
+        public const string BarE80sGrindB = "bar_e80s_grind_b";
+        public const string BarE80sStopB = "bar_e80s_stop_b";
+        /// <summary>手沖注水：2／5／9 g/s 三個循環（照水量交叉淡接），版本 a 落在粉層上、b 比較像水；悶蒸（循環）、水柱落下的那一下、收水。</summary>
+        public const string BarPourLowA = "bar_pour_low_a";
+        public const string BarPourMidA = "bar_pour_mid_a";
+        public const string BarPourHighA = "bar_pour_high_a";
+        public const string BarPourLowB = "bar_pour_low_b";
+        public const string BarPourMidB = "bar_pour_mid_b";
+        public const string BarPourHighB = "bar_pour_high_b";
+        public const string BarPourBloom = "bar_pour_bloom";
+        public const string BarPourStart = "bar_pour_start";
+        public const string BarPourStop = "bar_pour_stop";
+        /// <summary>咖啡滴進下壺：細流（10／50／85% 滿三個循環）、最後的水滴（6 個變化，照滿的程度挑）。</summary>
+        public const string BarServerStream1 = "bar_server_stream_1";
+        public const string BarServerStream2 = "bar_server_stream_2";
+        public const string BarServerStream3 = "bar_server_stream_3";
+        public const string BarServerDrop = "bar_server_drop";
+        /// <summary>Strada（撥桿）：閥、幫浦（a 齒輪泵：音高跟著壓力；b 葉片泵：固定的嗡＋起動、停）、低壓的水（預浸）、撥回的洩壓；咖啡流進杯子（循環）、滴完。</summary>
+        public const string BarStradaValve = "bar_strada_valve";
+        public const string BarStradaPumpA = "bar_strada_pump_a";
+        public const string BarStradaPumpB = "bar_strada_pump_b";
+        public const string BarStradaPumpStartB = "bar_strada_pumpstart_b";
+        public const string BarStradaPumpStopB = "bar_strada_pumpstop_b";
+        public const string BarStradaLine = "bar_strada_line";
+        public const string BarStradaRelease = "bar_strada_release";
+        public const string BarEspressoStream = "bar_espresso_stream";
+        public const string BarEspressoDrips = "bar_espresso_drips";
+        /// <summary>Leva（拉霸）：拉下來（a 機械聲為主、b 水聲為主）、彈簧帶回去（循環，很小聲）、回到頂。</summary>
+        public const string BarLevaPullA = "bar_leva_pull_a";
+        public const string BarLevaPullB = "bar_leva_pull_b";
+        public const string BarLevaRise = "bar_leva_rise";
+        public const string BarLevaTop = "bar_leva_top";
+        /// <summary>手上的小動作（單次）：把手鎖上、卸下、填壓、輕敲、敲渣（3）、杯子放到滴水盤（2）、檯面（2）、溫杯區（2）、豆子倒進豆倉、粉倒進濾杯、折濾紙、放濾紙、丟濾紙、擦粉碗、EK43 的開關、拍粉桿（2）、出杯的鈴。</summary>
+        public const string BarPfLock = "bar_pf_lock";
+        public const string BarPfUnlock = "bar_pf_unlock";
+        public const string BarTampPress = "bar_tamp_press";
+        public const string BarTampTap = "bar_tamp_tap";
+        public const string BarKnock = "bar_knock";
+        public const string BarCupTray = "bar_cup_tray";
+        public const string BarCupCounter = "bar_cup_counter";
+        public const string BarCupWarmer = "bar_cup_warmer";
+        public const string BarBeansHopper = "bar_beans_hopper";
+        public const string BarGroundsPour = "bar_grounds_pour";
+        public const string BarFilterFold = "bar_filter_fold";
+        public const string BarFilterPlace = "bar_filter_place";
+        public const string BarFilterToss = "bar_filter_toss";
+        public const string BarTowelWipe = "bar_towel_wipe";
+        public const string BarEk43Switch = "bar_ek43_switch";
+        public const string BarEk43Knock = "bar_ek43_knock";
+        public const string BarReadyBell = "bar_ready_bell";
+        /// <summary>
+        /// 打奶泡和其他：放蒸氣（單次）、進氣的嘶嘶、捲入的轟、噴濺、太深（循環）、關蒸氣、撥片；濕毛巾擦蒸氣管、搖奶缸、熱水、牛奶從瓶子倒進奶缸、攪拌（循環）、
+        /// 新點單的輕鈴、甜點櫃的拉門、卡布杯連杯碟（2）、牛奶倒進杯子（循環）、奶缸敲檯面（2）、冰塊、冰箱的門、蛋糕盤（2）。
+        /// </summary>
+        public const string BarSteamPurge = "bar_steam_purge";
+        public const string BarSteamStretch = "bar_steam_stretch";
+        public const string BarSteamRoll = "bar_steam_roll";
+        public const string BarSteamSpit = "bar_steam_spit";
+        public const string BarSteamDeep = "bar_steam_deep";
+        public const string BarSteamOff = "bar_steam_off";
+        public const string BarSteamLever = "bar_steam_lever";
+        public const string BarTowelWand = "bar_towel_wand";
+        public const string BarPitcherSwirl = "bar_pitcher_swirl";
+        public const string BarHotWater = "bar_hot_water";
+        public const string BarMilkBottle = "bar_milk_bottle";
+        public const string BarSpoonStir = "bar_spoon_stir";
+        public const string BarOrderBell = "bar_order_bell";
+        public const string BarCaseOpen = "bar_case_open";
+        public const string BarCaseClose = "bar_case_close";
+        public const string BarCappaSaucer = "bar_cappa_saucer";
+        public const string BarMilkPour = "bar_milk_pour";
+        public const string BarPitcherTap = "bar_pitcher_tap";
+        public const string BarIceGlass = "bar_ice_glass";
+        public const string BarFridgeOpen = "bar_fridge_open";
+        public const string BarFridgeClose = "bar_fridge_close";
+        public const string BarPlateCounter = "bar_plate_counter";
+
+        // ---- 第八批（2026-12-10）：吧台音效包（使用者親自試聽過；MOSS-SoundEffect v2.0 在本機生成、後製）----
+        // 不是合成的：檔案在 Audio/BarPack/Cuts/（從交接包剪出來的循環和片段，來源紀錄在 Audio/BarPack/README.md），聲音表的條目由 Editor 的 BarPackSounds 登記。
+        // 所以不在 All 裡（All 的每一個都有合成函式）。發行地區有限制（Assets/ThirdParty/BarSfx/README.md）：BarAudioSpec.UseGeneratedPack 關掉就一個都不播。
+
+        /// <summary>EK43：空轉的循環（空轉分軌）、研磨的循環（純研磨中段，疊在空轉上面）。</summary>
+        public const string BarPackEk43Idle = "barpack_ek43_idle";
+        public const string BarPackEk43Grind = "barpack_ek43_grind";
+        /// <summary>E80S：起聲（定量檔的開頭）、研磨的循環、停（定量檔的結尾）。</summary>
+        public const string BarPackE80sStart = "barpack_e80s_start";
+        public const string BarPackE80sGrind = "barpack_e80s_grind";
+        public const string BarPackE80sStop = "barpack_e80s_stop";
+        /// <summary>Strada：出液中（幫浦、機械聲、落杯的細流混在一起）的循環、撥回的收尾。</summary>
+        public const string BarPackStradaFlow = "barpack_strada_flow";
+        public const string BarPackStradaRelease = "barpack_strada_release";
+        /// <summary>Leva：下壓的接觸聲、保持時的機身低鳴（循環）、手帶回位的接觸聲、回到頂的輕點。</summary>
+        public const string BarPackLevaPress = "barpack_leva_press";
+        public const string BarPackLevaBody = "barpack_leva_body";
+        public const string BarPackLevaReturn = "barpack_leva_return";
+        public const string BarPackLevaTap = "barpack_leva_tap";
+        /// <summary>打奶泡（近拍版）：進氣的循環、旋奶的循環、關汽的尾聲。</summary>
+        public const string BarPackSteamStretch = "barpack_steam_stretch";
+        public const string BarPackSteamRoll = "barpack_steam_roll";
+        public const string BarPackSteamOff = "barpack_steam_off";
+        /// <summary>打奶泡（Linea Micra 版）：同上。</summary>
+        public const string BarPackSteam2Stretch = "barpack_steam2_stretch";
+        public const string BarPackSteam2Roll = "barpack_steam2_roll";
+        public const string BarPackSteam2Off = "barpack_steam2_off";
+
+        /// <summary>吧台音效包的全部 id（不在 <see cref="All"/> 裡）。</summary>
+        public static readonly string[] BarPack =
+        {
+            BarPackEk43Idle, BarPackEk43Grind, BarPackE80sStart, BarPackE80sGrind, BarPackE80sStop, BarPackStradaFlow, BarPackStradaRelease,
+            BarPackLevaPress, BarPackLevaBody, BarPackLevaReturn, BarPackLevaTap,
+            BarPackSteamStretch, BarPackSteamRoll, BarPackSteamOff, BarPackSteam2Stretch, BarPackSteam2Roll, BarPackSteam2Off,
+        };
+
+        /// <summary>這個 id 是不是吧台音效包的（發行地區的限制：總開關關掉時一個都不能播）。</summary>
+        public static bool IsBarPack(string id) => id != null && id.StartsWith("barpack_", System.StringComparison.Ordinal);
+
         /// <summary>對話前進（2D）。</summary>
         public const string UiAdvance = "ui_advance";
         /// <summary>選項確認（2D）。</summary>
@@ -163,8 +302,24 @@ namespace Homebound.Runtime.Audio
             AmbHillForest, AmbHillLookout, SfxHillBird,
         };
 
-        /// <summary>全部的 id（聲音表的檢查、測試用：每一個都要在聲音表裡、都要有檔——不進版本控制的長循環可以還沒產生）。</summary>
-        public static readonly string[] All =
+        /// <summary>第八批：咖啡吧台的聲音（全部，含兩個版本；用哪一個版本在 BarAudioSpec）。</summary>
+        public static readonly string[] Bar =
+        {
+            BarEk43StartA, BarEk43IdleA, BarEk43GrindA, BarEk43LastA, BarEk43StopA, BarEk43StartB, BarEk43IdleB, BarEk43GrindB, BarEk43LastB, BarEk43StopB,
+            BarE80sDoseA, BarE80sStartA, BarE80sGrindA, BarE80sStopA, BarE80sDoseB, BarE80sStartB, BarE80sGrindB, BarE80sStopB,
+            BarPourLowA, BarPourMidA, BarPourHighA, BarPourLowB, BarPourMidB, BarPourHighB, BarPourBloom, BarPourStart, BarPourStop,
+            BarServerStream1, BarServerStream2, BarServerStream3, BarServerDrop,
+            BarStradaValve, BarStradaPumpA, BarStradaPumpB, BarStradaPumpStartB, BarStradaPumpStopB, BarStradaLine, BarStradaRelease, BarEspressoStream, BarEspressoDrips,
+            BarLevaPullA, BarLevaPullB, BarLevaRise, BarLevaTop,
+            BarPfLock, BarPfUnlock, BarTampPress, BarTampTap, BarKnock, BarCupTray, BarCupCounter, BarCupWarmer, BarBeansHopper, BarGroundsPour,
+            BarFilterFold, BarFilterPlace, BarFilterToss, BarTowelWipe, BarEk43Switch, BarEk43Knock, BarReadyBell,
+            BarSteamPurge, BarSteamStretch, BarSteamRoll, BarSteamSpit, BarSteamDeep, BarSteamOff, BarSteamLever, BarTowelWand, BarPitcherSwirl, BarHotWater,
+            BarMilkBottle, BarSpoonStir, BarOrderBell, BarCaseOpen, BarCaseClose, BarCappaSaucer, BarMilkPour, BarPitcherTap, BarIceGlass,
+            BarFridgeOpen, BarFridgeClose, BarPlateCounter,
+        };
+
+        /// <summary>全部的 id（聲音表的檢查、測試用：每一個都要在聲音表裡、都要有檔——不進版本控制的長循環可以還沒產生）。最後面是吧台的（<see cref="Bar"/>）。</summary>
+        public static readonly string[] All = Join(new[]
         {
             AmbTrainRun, AmbTrainIdle, AmbPlatform, TrainRoll, TrainBrake, TrainDepart,
             DoorChime, DoorOpen, DoorClose, CarArrival,
@@ -177,6 +332,14 @@ namespace Homebound.Runtime.Audio
             AmbDeptBed, AmbDeptMusic, AmbDeptEscalator, AmbDeptFridge,
             AmbHillForest, AmbHillLookout, SfxHillBird,
             UiAdvance, UiChoice, PhoneMessage,
-        };
+        }, Bar);
+
+        static string[] Join(string[] first, string[] second)
+        {
+            var all = new string[first.Length + second.Length];
+            first.CopyTo(all, 0);
+            second.CopyTo(all, first.Length);
+            return all;
+        }
     }
 }

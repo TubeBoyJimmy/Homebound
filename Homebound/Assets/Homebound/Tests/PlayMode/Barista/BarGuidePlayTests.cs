@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Homebound.Core;
 using Homebound.Interaction;
+using Homebound.Runtime.Audio;
 using Homebound.Runtime.Barista;
 using Homebound.Runtime.Interactables;
 using Homebound.Runtime.Player;
@@ -658,6 +659,57 @@ namespace Homebound.Tests.PlayMode
             Cup cup = null;
             yield return FollowMilkRecipe("latte", DrinkKind.Latte, c => cup = c);
             Assert.AreEqual(CupKind.LatteCup, cup.CupType);
+        }
+
+        /// <summary>
+        /// 第八批 barsfx：照著指引做一杯拿鐵，吧台的聲音照順序叫聲音服務播（測試裡靜音：看聲音服務的記帳），
+        /// 這一杯從頭到尾播了什麼記成 tools-barsfx/results/latte-desktop-yaw*.tsv（給使用者看「做一杯會聽到什麼」）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Guide_Latte_TheBarSoundsArePlayedInOrder_AndLogged()
+        {
+            var bank = LocationTestUtil.LoadAsset<SoundBank>("Assets/Homebound/Content/Audio/SoundBank.asset");
+            Assert.IsNotNull(bank, "專案的聲音表");
+            var go = new GameObject("【自動測試】聲音服務");
+            go.transform.SetParent(_root.transform, false);
+            AudioService audio = go.AddComponent<AudioService>();
+            audio.Init(bank, null);
+            BarAudio bar = BarAudio.Attach(_station, audio);
+            bar.Transcript = new List<string>();
+            // 直接照指引做（不經過 FollowMilkRecipe：它會把逐字稿寫進 barmilk 的資料夾）
+            yield return null;
+            Cup cup = null;
+            yield return FollowGuide("latte", 600f, c => cup = c);
+            Assert.IsNotNull(cup?.Result, "放到出杯的位置了，而且有結果");
+            Assert.AreEqual(DrinkKind.Latte, cup.Result.Kind, cup.Built?.ToString());
+            Assert.That((int)cup.Result.Grade, Is.GreaterThanOrEqualTo((int)DrinkGrade.Good), cup.Built?.ToString());
+            yield return null;
+            string all = string.Join("\n", bar.Transcript);
+            foreach ((string id, string what) in new[]
+            {
+                (BarAudioSpec.E80sStart, "E80S 磨豆"), (Sounds.BarPfLock, "把手鎖上"), (Sounds.BarTampPress, "填壓"), (Sounds.BarStradaValve, "Strada 的閥"),
+                (BarAudioSpec.StradaPack ? Sounds.BarPackStradaFlow : Sounds.BarStradaPumpA, "Strada 出液"), (BarAudioSpec.StradaRelease, "撥回"),
+                (Sounds.BarFridgeOpen, "冰箱的門"), (Sounds.BarMilkBottle, "牛奶倒進奶缸"), (BarAudioSpec.SteamStretch, "進氣"), (BarAudioSpec.SteamRoll, "捲入"),
+                (BarAudioSpec.SteamOff, "關汽"), (Sounds.BarMilkPour, "牛奶倒進杯子"), (Sounds.BarReadyBell, "出杯的鈴"),
+            })
+                Assert.Greater(audio.RequestCount(id), 0, $"{what}：叫聲音服務播了 {id}（這一杯播的：{all}）");
+            SaveSoundLog($"latte-desktop-yaw{_yaw:0}", bar.Transcript);
+        }
+
+        /// <summary>這一杯播了什麼（tab 分隔：遊戲時間、筆記本上的那一步、做什麼、id、音量、音高）存到 tools-barsfx/results（那個資料夾不在就只寫進 Console）。</summary>
+        static void SaveSoundLog(string name, List<string> lines)
+        {
+            string text = "time\tstep\twhat\tid\tvolume\tpitch\n" + string.Join("\n", lines) + "\n";
+            Debug.Log($"[吧台的聲音・{name}] {lines.Count} 筆");
+            const string dir = "E:/Dev/hb/tools-barsfx/results";
+            try
+            {
+                if (Directory.Exists(dir)) File.WriteAllText(Path.Combine(dir, name + ".tsv"), text, new UTF8Encoding(false));
+            }
+            catch (Exception e)
+            {
+                Debug.Log("聲音的紀錄沒有存到：" + e.Message);
+            }
         }
 
         [UnityTest]

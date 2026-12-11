@@ -270,6 +270,8 @@ namespace Homebound.Tests.EditMode
                 { Sounds.AmbDeptBed, (40, 90) }, { Sounds.AmbDeptMusic, (90, 110) }, { Sounds.AmbDeptEscalator, (12, 20) }, { Sounds.AmbDeptFridge, (10, 20) },
                 { Sounds.AmbHillForest, (40, 90) }, { Sounds.AmbHillLookout, (40, 90) }, { Sounds.SfxHillBird, (0.8, 2.5) },
             };
+            // 第八批：咖啡吧台（barsound 的 sounds.md 列的長度，±0.05 秒）
+            foreach ((string id, double seconds) in BarSeconds) expected[id] = (seconds - 0.05, seconds + 0.05);
             foreach (SoundRecipe recipe in SoundRecipes.All)
             {
                 for (int v = 0; v < recipe.Variants; v++)
@@ -291,6 +293,30 @@ namespace Homebound.Tests.EditMode
             Assert.AreEqual(TrainExteriorSpec.BogieHalfSpacing * 2.0, SoundRecipes.BogieSpacing, 1e-4, "轉向架的間距");
             Assert.AreEqual(StationPlatformSpec.CarPitch, SoundRecipes.CarPitch, 1e-6, "車廂的間距");
         }
+
+        /// <summary>咖啡吧台的聲音的長度（tools-barsound/results/sounds.md 的「秒」欄；好幾個變化的每一個都一樣長）。</summary>
+        static readonly (string id, double seconds)[] BarSeconds =
+        {
+            (Sounds.BarEk43StartA, 1.80), (Sounds.BarEk43IdleA, 4.00), (Sounds.BarEk43GrindA, 4.00), (Sounds.BarEk43LastA, 1.00), (Sounds.BarEk43StopA, 3.60),
+            (Sounds.BarEk43StartB, 1.80), (Sounds.BarEk43IdleB, 4.00), (Sounds.BarEk43GrindB, 4.00), (Sounds.BarEk43LastB, 1.00), (Sounds.BarEk43StopB, 3.60),
+            (Sounds.BarE80sDoseA, 5.15), (Sounds.BarE80sStartA, 0.60), (Sounds.BarE80sGrindA, 4.00), (Sounds.BarE80sStopA, 1.00),
+            (Sounds.BarE80sDoseB, 5.15), (Sounds.BarE80sStartB, 0.60), (Sounds.BarE80sGrindB, 4.00), (Sounds.BarE80sStopB, 1.00),
+            (Sounds.BarPourLowA, 6.00), (Sounds.BarPourMidA, 6.00), (Sounds.BarPourHighA, 6.00), (Sounds.BarPourLowB, 6.00), (Sounds.BarPourMidB, 6.00), (Sounds.BarPourHighB, 6.00),
+            (Sounds.BarPourBloom, 6.00), (Sounds.BarPourStart, 0.40), (Sounds.BarPourStop, 0.90),
+            (Sounds.BarServerStream1, 6.00), (Sounds.BarServerStream2, 6.00), (Sounds.BarServerStream3, 6.00), (Sounds.BarServerDrop, 0.25),
+            (Sounds.BarStradaValve, 0.90), (Sounds.BarStradaPumpA, 4.00), (Sounds.BarStradaPumpB, 4.00), (Sounds.BarStradaPumpStartB, 0.60), (Sounds.BarStradaPumpStopB, 0.60),
+            (Sounds.BarStradaLine, 4.00), (Sounds.BarStradaRelease, 1.30), (Sounds.BarEspressoStream, 4.00), (Sounds.BarEspressoDrips, 2.50),
+            (Sounds.BarLevaPullA, 1.80), (Sounds.BarLevaPullB, 1.80), (Sounds.BarLevaRise, 6.00), (Sounds.BarLevaTop, 0.40),
+            (Sounds.BarPfLock, 0.80), (Sounds.BarPfUnlock, 0.80), (Sounds.BarTampPress, 0.40), (Sounds.BarTampTap, 0.20), (Sounds.BarKnock, 0.60),
+            (Sounds.BarCupTray, 0.50), (Sounds.BarCupCounter, 0.50), (Sounds.BarCupWarmer, 0.50), (Sounds.BarBeansHopper, 0.90), (Sounds.BarGroundsPour, 1.10),
+            (Sounds.BarFilterFold, 0.90), (Sounds.BarFilterPlace, 0.50), (Sounds.BarFilterToss, 1.00), (Sounds.BarTowelWipe, 0.90), (Sounds.BarEk43Switch, 0.15),
+            (Sounds.BarEk43Knock, 0.30), (Sounds.BarReadyBell, 1.60),
+            (Sounds.BarSteamPurge, 1.10), (Sounds.BarSteamStretch, 4.00), (Sounds.BarSteamRoll, 4.00), (Sounds.BarSteamSpit, 4.00), (Sounds.BarSteamDeep, 4.00),
+            (Sounds.BarSteamOff, 0.70), (Sounds.BarSteamLever, 0.12), (Sounds.BarTowelWand, 0.80), (Sounds.BarPitcherSwirl, 2.00), (Sounds.BarHotWater, 4.00),
+            (Sounds.BarMilkBottle, 4.00), (Sounds.BarSpoonStir, 4.00), (Sounds.BarOrderBell, 0.50), (Sounds.BarCaseOpen, 0.70), (Sounds.BarCaseClose, 0.70),
+            (Sounds.BarCappaSaucer, 0.50), (Sounds.BarMilkPour, 4.00), (Sounds.BarPitcherTap, 0.40), (Sounds.BarIceGlass, 1.00), (Sounds.BarFridgeOpen, 0.80),
+            (Sounds.BarFridgeClose, 0.70), (Sounds.BarPlateCounter, 0.50),
+        };
 
         [Test]
         public void DoorClose_ThumpLandsWhenTheDoorIsShut()
